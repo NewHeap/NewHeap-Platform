@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
-  "pluginVersion": "1.13.137",
-  "guidanceVersion": "1.13.137",
-  "skillContentHash": "5b3e5b1ea0d07814efd2df411987f22772943a9aa20736c33c584737a0dbf522",
+  "pluginVersion": "1.14.0",
+  "guidanceVersion": "1.14.0",
+  "skillContentHash": "c41f2f52fdab44fc957a4c0cb06b8df06fbdaf12d59d6367a335efa7f9088f4c",
   "skills": [
     "newheap-platform-development"
   ],
@@ -105,7 +105,7 @@
     }
   },
   "evidence": {
-    "sourceRef": "newheap-platform-plugin-v1.13.137",
+    "sourceRef": "newheap-platform-plugin-v1.14.0",
     "catalog": "skills/newheap-platform-development/references/immutable-evidence.md"
   },
   "repositoryTarget": ".agents/skills/newheap-platform-development",
