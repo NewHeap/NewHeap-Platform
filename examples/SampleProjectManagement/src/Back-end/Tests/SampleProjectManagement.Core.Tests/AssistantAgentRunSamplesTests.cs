@@ -5905,6 +5905,7 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
             // own rights.
             var chat = await host.CreateConversationAsync(asker);
             var events = await host.SendAsync(asker, chat, "Can my draft project STARTNOW start?");
+            Assert.True(events.Any(evt => evt.Name == "approval.required"), JsonSerializer.Serialize(events));
             var card = events.Single(evt => evt.Name == "approval.required").Data;
             Assert.Equal(starter, card.GetProperty("consultation").GetProperty("agentId").GetString());
             Assert.Contains(starterModel.Requests[0].Options?.Tools ?? [], tool => tool.Name == "projects_change_status_v1");
