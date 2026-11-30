@@ -257,6 +257,7 @@ public sealed class DatabaseReadSessionTests
 
     [Theory]
     [InlineData("Host=example.invalid;Pooling=false;No Reset On Close=true;Password=x")]
+    [InlineData("Host=example.invalid;Multiplexing=true;Pooling=false;No Reset On Close=true;Password=x")]
     public void ReusableConnectionStringOverridesWhatASessionDependsOnForPostgreSql(string connectionString)
     {
         var builder = new Npgsql.NpgsqlConnectionStringBuilder(
@@ -264,6 +265,8 @@ public sealed class DatabaseReadSessionTests
 
         builder.Pooling.Should().BeTrue();
         builder.NoResetOnClose.Should().BeFalse();
+        new DbConnectionStringBuilder { ConnectionString = builder.ConnectionString }
+            .ContainsKey("Multiplexing").Should().BeFalse();
     }
 
     [Fact]

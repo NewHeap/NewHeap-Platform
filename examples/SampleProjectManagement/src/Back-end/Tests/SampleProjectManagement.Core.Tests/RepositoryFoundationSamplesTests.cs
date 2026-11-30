@@ -30,8 +30,16 @@ public sealed class RepositoryFoundationSamplesTests
         var major = Environment.Version.Major;
         Assert.Equal(major, typeof(Microsoft.Extensions.AI.IChatClient).Assembly.GetName().Version!.Major);
         Assert.Equal(major, typeof(Microsoft.AspNetCore.SignalR.Client.HubConnection).Assembly.GetName().Version!.Major);
-        // EF and its providers deliberately stay on 10 until a stable PostgreSQL provider supports EF 11.
-        Assert.Equal(10, typeof(Microsoft.EntityFrameworkCore.DbContext).Assembly.GetName().Version!.Major);
+        var efMajor = int.Parse(typeof(RepositoryFoundationSamplesTests).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(attribute => attribute.Key == "SampleEfCoreMajorVersion").Value!);
+        Assert.Equal(efMajor, typeof(Microsoft.EntityFrameworkCore.DbContext).Assembly.GetName().Version!.Major);
+        Assert.Equal(efMajor, typeof(Npgsql.EntityFrameworkCore.PostgreSQL.Migrations.NpgsqlMigrationsSqlGenerator)
+            .Assembly.GetName().Version!.Major);
+        Assert.Equal(efMajor, typeof(Microsoft.EntityFrameworkCore.Migrations.SqlServerMigrationsSqlGenerator)
+            .Assembly.GetName().Version!.Major);
+        Assert.Equal(10, typeof(NewHeapAspNetObservabilityExtensions).Assembly.GetReferencedAssemblies()
+            .Single(assembly => assembly.Name == "Microsoft.EntityFrameworkCore").Version!.Major);
     }
 
     [Fact]

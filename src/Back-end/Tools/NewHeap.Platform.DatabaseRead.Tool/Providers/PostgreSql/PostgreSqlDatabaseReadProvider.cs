@@ -193,11 +193,13 @@ internal sealed class PostgreSqlDatabaseReadProvider : IDatabaseReadProvider
     /// </summary>
     public string CreateReusableConnectionString(string connectionString)
     {
-        var builder = new NpgsqlConnectionStringBuilder(connectionString)
+        // Npgsql 10 defaults to non-multiplexed connections; Npgsql 11 removed multiplexing entirely.
+        var settings = new DbConnectionStringBuilder { ConnectionString = connectionString };
+        settings.Remove("Multiplexing");
+        var builder = new NpgsqlConnectionStringBuilder(settings.ConnectionString)
         {
             Pooling = true,
-            NoResetOnClose = false,
-            Multiplexing = false
+            NoResetOnClose = false
         };
 
         return builder.ConnectionString;

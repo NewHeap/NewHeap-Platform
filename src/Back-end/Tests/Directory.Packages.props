@@ -1,0 +1,21 @@
+<Project>
+  <Import Project="../Directory.Packages.props" />
+  <!-- Override only test consumers: the referenced Platform binaries still compile against EF 10. -->
+  <PropertyGroup Condition="'$(TestEfCoreMajorVersion)' == '11'">
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TestEfCoreMajorVersion)' == '11' and '$(TargetFramework)' == 'net11.0'">
+    <PackageVersion Update="Microsoft.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0" />
+    <PackageVersion Update="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <PackageVersion Update="Npgsql" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.Data.SqlClient" Version="7.1.1" />
+  </ItemGroup>
+</Project>

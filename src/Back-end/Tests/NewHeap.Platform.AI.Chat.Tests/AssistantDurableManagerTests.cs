@@ -427,7 +427,7 @@ public sealed class AssistantDurableManagerTests(AssistantDatabaseFixture databa
         {
             if (result == 0
                 && Run is { } run
-                && command.CommandText.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase)
+                && eventData.CommandSource.ToString() is "BulkUpdate" or "ExecuteUpdate"
                 && command.CommandText.Contains("BudgetLedger", StringComparison.Ordinal)
                 && Interlocked.CompareExchange(ref _runs, 1, 0) == 0)
             {

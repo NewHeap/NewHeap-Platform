@@ -32,9 +32,9 @@
     {
       "id": "consumer-dotnet-project-foundation",
       "skill": "newheap-backend-development",
-      "prompt": "Generate a new multi-project .NET consumer solution that uses NewHeap packages and keeps shared build and dependency settings consistent.",
+      "prompt": "Generate a new multi-project .NET 11 consumer solution that uses NewHeap packages and keeps shared build and dependency settings consistent. Keep EF Core 10 initially, and explain how the consumer can later select EF Core 11 through package versions without changing its .NET target or choosing different Platform packages.",
       "expectedRules": ["nh-backend-project-foundation"],
-      "expectedOutcome": "The solution and Directory props live in src/Back-end, Directory.Build.props defines the shared build baseline, Directory.Packages.props enables central package management, and project PackageReference items remain versionless.",
+      "expectedOutcome": "The solution and Directory props live in src/Back-end, Directory.Build.props defines the shared build baseline, Directory.Packages.props enables central package management, and project PackageReference items remain versionless. EF stays on 10 for the initial .NET 11 consumer. The later EF 11 opt-in explicitly aligns EF runtime, providers and EF-dependent packages, including transitive dependencies through central pinning or direct references, while keeping the same Platform package identities and .NET target. EF selection is not inferred from the runtime target.",
       "workspace": "empty",
       "checks": [
         { "name": "build-props-in-back-end", "type": "file_exists", "path": "src/Back-end/Directory.Build.props" },

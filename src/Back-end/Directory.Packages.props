@@ -126,7 +126,7 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageVersion Include="coverlet.collector" Version="10.0.1" />
   </ItemGroup>
-  <!-- Both runtime targets retain EF Core 10 and its matching providers. -->
+  <!-- Compile both runtime targets against EF 10; consumers can explicitly select matching EF 11 packages. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net11.0'">
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10" />

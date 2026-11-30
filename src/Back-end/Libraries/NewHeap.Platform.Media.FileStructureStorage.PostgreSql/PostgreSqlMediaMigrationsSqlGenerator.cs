@@ -1,26 +1,27 @@
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.Internal;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Migrations;
 
 namespace NewHeap.Media.FileStructureStorage.PostgreSql;
 
-#pragma warning disable EF1001 // Npgsql's SQL generator constructor requires its provider options.
 internal sealed class PostgreSqlMediaMigrationsSqlGenerator(
     MigrationsSqlGeneratorDependencies dependencies,
-    INpgsqlSingletonOptions options) : NpgsqlMigrationsSqlGenerator(dependencies, options)
+    IServiceProvider services) : IMigrationsSqlGenerator
 {
-    public override IReadOnlyList<MigrationCommand> Generate(
+    // Let DI resolve the installed provider's constructor, which differs between Npgsql 10 and 11.
+    private readonly IMigrationsSqlGenerator _generator = ActivatorUtilities.CreateInstance<NpgsqlMigrationsSqlGenerator>(services);
+
+    public IReadOnlyList<MigrationCommand> Generate(
         IReadOnlyList<MigrationOperation> operations,
         IModel? model = null,
         MigrationsSqlGenerationOptions options = MigrationsSqlGenerationOptions.Default)
     {
-        var schema = FileStructureModelCacheKeyFactory.GetSchema(Dependencies.CurrentContext.Context);
+        var schema = FileStructureModelCacheKeyFactory.GetSchema(dependencies.CurrentContext.Context);
 
-        FileStructureMigrationSchema.Route(operations, schema, "\"nhmedia\"", Dependencies.SqlGenerationHelper);
+        FileStructureMigrationSchema.Route(operations, schema, "\"nhmedia\"", dependencies.SqlGenerationHelper);
 
-        return base.Generate(operations, model, options);
+        return _generator.Generate(operations, model, options);
     }
 }
-#pragma warning restore EF1001

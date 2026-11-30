@@ -10,6 +10,9 @@ namespace NewHeap.Platform.AspNet.Common.DAL.Bulk;
 internal sealed class BulkUpsertPlan<TEntity>
     where TEntity : class
 {
+    // EF 11 widens this property's return type; resolve it by name to keep EF 10-built binaries compatible.
+    private static readonly PropertyInfo IndexProperties = typeof(IReadOnlyIndex).GetProperty(nameof(IReadOnlyIndex.Properties))!;
+
     private readonly BulkUpsertPlanShape _shape;
 
     private BulkUpsertPlan(
@@ -378,8 +381,8 @@ internal sealed class BulkUpsertPlan<TEntity>
         IReadOnlyCollection<IProperty> matchProperties)
     {
         static bool HasSameProperties(
-            IReadOnlyList<IProperty> candidate,
-            IReadOnlyCollection<IProperty> expected)
+            IReadOnlyList<IReadOnlyPropertyBase> candidate,
+            IReadOnlyCollection<IReadOnlyPropertyBase> expected)
         {
             return candidate.Count == expected.Count && candidate.All(expected.Contains);
         }
@@ -390,7 +393,7 @@ internal sealed class BulkUpsertPlan<TEntity>
             .Any(index =>
                 index.IsUnique &&
                 index.GetFilter() is null &&
-                HasSameProperties(index.Properties, matchProperties));
+                HasSameProperties((IReadOnlyList<IReadOnlyPropertyBase>)IndexProperties.GetValue(index)!, matchProperties));
         if (!hasUniqueKey && !hasUniqueIndex)
         {
             throw new InvalidOperationException(

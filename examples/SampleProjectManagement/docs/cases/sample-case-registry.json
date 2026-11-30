@@ -3163,7 +3163,7 @@
       "categoryId": "17",
       "title": "Shared .NET build and package policy",
       "surface": "`Directory.Build.props` and `Directory.Packages.props`",
-      "outcome": "Every backend project inherits one build baseline and central package catalog. A standalone Common consumer runs without ASP.NET or Hangfire SQL Server storage, while HTTP composition adapts neutral results to ModelState. The sample defaults to .NET 10 and also runs with SampleTargetFramework=net11.0, loading matching NewHeap target assets and framework-aligned Microsoft dependencies (10.x or 11.x). EF Core, its directly dependent packages and matching providers temporarily remain on 10.x until a stable PostgreSQL provider supports EF 11.",
+      "outcome": "Every backend project inherits one build baseline and central package catalog. A standalone Common consumer runs without ASP.NET or Hangfire SQL Server storage, while HTTP composition adapts neutral results to ModelState. The sample defaults to .NET 10 and also runs with SampleTargetFramework=net11.0, loading matching NewHeap target assets and framework-aligned Microsoft dependencies (10.x or 11.x). EF is selected independently through consumer packages: EF 10 remains the default on either runtime, and SampleEfCoreMajorVersion=11 selects EF 11 and matching providers on .NET 11 while Platform binaries remain compiled against EF 10.",
       "implementation": "implemented",
       "evidence": [
         "src/Back-end/Tests/SampleProjectManagement.Core.Tests/RepositoryFoundationSamplesTests.cs",

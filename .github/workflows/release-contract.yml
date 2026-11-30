@@ -153,6 +153,24 @@ jobs:
         run: |
           npm --prefix src/Front-end ci
           npm --prefix src/Front-end run nh-ai-chat:test:compatibility
+      - name: Verify consumer-selected EF 11 with EF 10-built Platform binaries
+        if: inputs.component == '' || inputs.component == 'all' || inputs.component == 'nuget-common' || inputs.component == 'nuget-media'
+        shell: bash
+        run: |
+          for project in NewHeap.Platform.AspNet.Common.Tests NewHeap.Platform.AI.Chat.Tests NewHeap.Platform.Media.Tests; do
+            dotnet test "src/Back-end/Tests/$project/$project.csproj" \
+              --configuration Release --framework net11.0 -p:TestEfCoreMajorVersion=11 \
+              --blame-hang-timeout 10m \
+              -p:RestoreConfigFile="$GITHUB_WORKSPACE/release/nuget.public.config"
+          done
+          dotnet test src/Back-end/Tests/NewHeap.Platform.DatabaseRead.Tool.Tests \
+            --configuration Release --framework net11.0 -p:TestEfCoreMajorVersion=11 \
+            --filter FullyQualifiedName~DatabaseReadSessionTests \
+            -p:RestoreConfigFile="$GITHUB_WORKSPACE/release/nuget.public.config"
+          dotnet test examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests \
+            --configuration Release -p:SampleTargetFramework=net11.0 -p:SampleEfCoreMajorVersion=11 \
+            --blame-hang-timeout 10m \
+            -p:RestoreConfigFile="$GITHUB_WORKSPACE/release/nuget.public.config"
       - name: Test field selection on SQL Server and PostgreSQL
         if: inputs.component == '' || inputs.component == 'all' || inputs.component == 'nuget-common'
         timeout-minutes: 15

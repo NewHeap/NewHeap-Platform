@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using Microsoft.Extensions.DependencyInjection;
 using NewHeap.Platform.AI.Chat.Persistence;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.Internal;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Migrations;
 
 namespace NewHeap.Platform.AI.Chat;
@@ -70,25 +70,26 @@ internal static class NhAssistantPostgreSqlStorage
     }
 }
 
-#pragma warning disable EF1001 // The Npgsql SQL generator constructor requires its provider options.
 internal sealed class NhAssistantPostgreSqlMigrationsSqlGenerator(
     MigrationsSqlGeneratorDependencies dependencies,
-    INpgsqlSingletonOptions npgsqlOptions)
-    : NpgsqlMigrationsSqlGenerator(dependencies, npgsqlOptions)
+    IServiceProvider services)
+    : IMigrationsSqlGenerator
 {
-    public override IReadOnlyList<MigrationCommand> Generate(
+    // Let DI resolve the installed provider's constructor, which differs between Npgsql 10 and 11.
+    private readonly IMigrationsSqlGenerator _generator = ActivatorUtilities.CreateInstance<NpgsqlMigrationsSqlGenerator>(services);
+
+    public IReadOnlyList<MigrationCommand> Generate(
         IReadOnlyList<MigrationOperation> operations,
         IModel? model = null,
         MigrationsSqlGenerationOptions options = MigrationsSqlGenerationOptions.Default)
     {
         // Checked-in migrations target the default schema; route them without rewriting history.
-        var schema = NhAssistantMigrationSchema.GetConfiguredSchema(Dependencies.CurrentContext.Context);
+        var schema = NhAssistantMigrationSchema.GetConfiguredSchema(dependencies.CurrentContext.Context);
         NhAssistantMigrationSchema.Apply(operations, schema);
-        NhAssistantMigrationSchema.ApplyToSql(operations, Dependencies.SqlGenerationHelper.DelimitIdentifier(schema));
-        return base.Generate(operations, model, options);
+        NhAssistantMigrationSchema.ApplyToSql(operations, dependencies.SqlGenerationHelper.DelimitIdentifier(schema));
+        return _generator.Generate(operations, model, options);
     }
 }
-#pragma warning restore EF1001
 
 /// <summary>
 /// The context the EF tools create to add migrations and to write scripts. It generates SQL as a host

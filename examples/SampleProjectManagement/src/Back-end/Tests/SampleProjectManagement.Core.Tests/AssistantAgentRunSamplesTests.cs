@@ -7622,7 +7622,7 @@ public class AssistantAgentRunSampleHost(SamplePostgreSqlServer postgreSql) : As
         var users = scope.ServiceProvider.GetRequiredService<UserManager<NhUser>>();
         var user = (await users.FindByIdAsync(personId.ToString()))!;
         await users.SetLockoutEnabledAsync(user, true);
-        await users.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddHours(1));
+        await users.SetLockoutEndDateAsync(user, Clock.GetUtcNow().AddHours(1));
     }
 
     public async Task<Guid> CreateProjectAsync(

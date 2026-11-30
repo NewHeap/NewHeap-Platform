@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <SampleTargetFramework Condition="'$(SampleTargetFramework)' == ''">net10.0</SampleTargetFramework>
+    <SampleEfCoreMajorVersion Condition="'$(SampleEfCoreMajorVersion)' == ''">10</SampleEfCoreMajorVersion>
     <TargetFramework>$(SampleTargetFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -9,6 +10,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <AssemblyMetadata Include="SampleEfCoreMajorVersion" Value="$(SampleEfCoreMajorVersion)" />
     <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-rvv3-g6hj-g44x" />
   </ItemGroup>
 </Project>

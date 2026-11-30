@@ -1124,9 +1124,12 @@ Run the same console or `RepositoryFoundationSamplesTests` with
 `-p:SampleTargetFramework=net11.0` to exercise the .NET 11 consumer path.
 The default remains .NET 10. The test verifies that Common and AspNet.Common
 load assemblies built for the selected framework and matching Microsoft AI/SignalR
-dependencies (10.x or 11.x). Both targets temporarily keep EF Core 10, its directly
-dependent packages and matching SQL Server/PostgreSQL providers until a stable
-PostgreSQL provider supports EF 11; no schema migration is needed.
+dependencies (10.x or 11.x). EF is selected separately: both targets default to
+EF Core 10. Add `-p:SampleEfCoreMajorVersion=11` on .NET 11 to select EF 11 and
+matching SQL Server/PostgreSQL providers through the central package catalog.
+The same Platform binaries support either choice; no Platform schema migration
+is needed. The sample checks the loaded EF and provider assembly versions, and
+its database tests exercise the consumer-selected packages.
 
 The consumer test project references `NewHeap.Platform.Common.Test` and
 `NewHeap.Platform.AspNet.Common.Test` for DI contexts, DbContext and repository

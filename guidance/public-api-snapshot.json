@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.13.136",
   "backEnd": {
-    "hash": "f3a7e77150d1bcbec433a221eac01592e9770754266151bb3aa401c87c464670",
+    "hash": "32790bed32b7553ed138ff38e3ce7b8c6d2bde8edeb6079a7e88c642596b33c4",
     "declarationCount": 14345,
     "declarations": [
       {
@@ -12519,7 +12519,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/NhAssistantPostgreSql.cs",
-        "declaration": "public override IReadOnlyList<MigrationCommand> Generate( IReadOnlyList<MigrationOperation> operations, IModel? model = null, MigrationsSqlGenerationOptions options = MigrationsSqlGenerationOptions.Default)"
+        "declaration": "public IReadOnlyList<MigrationCommand> Generate( IReadOnlyList<MigrationOperation> operations, IModel? model = null, MigrationsSqlGenerationOptions options = MigrationsSqlGenerationOptions.Default)"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/NhAssistantPostgreSql.cs",
@@ -56823,7 +56823,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.Media.FileStructureStorage.PostgreSql/PostgreSqlMediaMigrationsSqlGenerator.cs",
-        "declaration": "public override IReadOnlyList<MigrationCommand> Generate( IReadOnlyList<MigrationOperation> operations, IModel? model = null, MigrationsSqlGenerationOptions options = MigrationsSqlGenerationOptions.Default)"
+        "declaration": "public IReadOnlyList<MigrationCommand> Generate( IReadOnlyList<MigrationOperation> operations, IModel? model = null, MigrationsSqlGenerationOptions options = MigrationsSqlGenerationOptions.Default)"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.Media.FileStructureStorage.PostgreSql/PostgreSqlMigrateDatabaseHostedService.cs",
