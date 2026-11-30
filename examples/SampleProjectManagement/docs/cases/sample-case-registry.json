@@ -1864,8 +1864,8 @@
       "id": "SPM-121",
       "categoryId": "8",
       "title": "Single select",
-      "surface": "enum optionbuilder + dropdown settings; the single-select form value, `classesGetLambda`, `closed` and Escape of `nh-form-dropdown`",
-      "outcome": "The translated status choice preserves the API enum contract as one value, also for an option with the id `0` or `false`. Setting or resetting the control from code reports the value once and keeps it pristine, only a user choice marks it dirty, `closed` follows the chosen value with `closeOnSelect`, Escape closes the open list, and `classesGetLambda` shows the archived status as inactive.",
+      "surface": "enum optionbuilder + dropdown settings; the single-select form value, `classesGetLambda`, `closed`, Escape, `labelledBy`, `ariaLabel` and popup accessibility of `nh-form-dropdown`",
+      "outcome": "The translated status choice preserves the API enum contract as one value, also for an option with the id `0` or `false`. Setting or resetting the control from code reports the value once and keeps it pristine, only a user choice marks it dirty, `closed` follows the chosen value with `closeOnSelect`, Escape closes the open list, and `classesGetLambda` shows the archived status as inactive. Single, multiple and deferred dropdowns use labelledBy to retain a translated field name when empty or selected; ariaLabel is the alternative without a visible label. Each toggle exposes popup state and references its unique open menu. Single options use menuitemradio, multiple options use menuitemcheckbox, and aria-checked follows selection, search, asynchronous options and form writes.",
       "implementation": "implemented",
       "evidence": [
         "src/Front-end/projects/sample-project-management-common/src/lib/project-status-options.ts",

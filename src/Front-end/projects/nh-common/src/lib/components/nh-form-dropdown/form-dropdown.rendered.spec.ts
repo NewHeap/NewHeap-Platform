@@ -33,10 +33,16 @@ function deferredSettingsWithSynchronousLookup(): NhFormDropDownSettings {
 
 @Component({
   selector: 'nh-dropdown-reactive-host',
-  template: `<nh-form-dropdown #dropdown [formControl]="control" [settings]="settings"></nh-form-dropdown>`,
+  template: `
+    <span id="field-label">{{ label }}</span>
+    <nh-form-dropdown #dropdown [formControl]="control" [settings]="settings"
+      [labelledBy]="labelledBy" [ariaLabel]="ariaLabel"></nh-form-dropdown>`,
   standalone: false
 })
 class ReactiveHostComponent {
+  label = 'Content type';
+  labelledBy: string | undefined = 'field-label';
+  ariaLabel: string | undefined;
   @ViewChild('dropdown', {static: true}) dropdown!: NhFormDropDownComponent;
   control = new FormControl<any>(null);
   settings!: NhFormDropDownSettings;
@@ -144,6 +150,131 @@ describe('NhFormDropDownComponent in a form', () => {
 
     fixture.detectChanges();
   }
+
+  describe('accessibility', () => {
+    for (const lazyLoad of [false, true]) {
+      it(`names the toggle and tracks popup and selection state (lazyLoad=${lazyLoad})`, fakeAsync(() => {
+        const fixture = TestBed.createComponent(ReactiveHostComponent);
+        const host = fixture.componentInstance;
+        host.settings = lazyLoad ? deferredSettingsWithSynchronousLookup() : listSettings(catalogue);
+        host.settings.multiSelectTexts.defaultTitle = '';
+        settle(fixture);
+
+        const button = toggleButton(fixture);
+        expect(button.getAttribute('aria-labelledby')).toBe('field-label');
+        expect(button.getAttribute('aria-haspopup')).toBe('menu');
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(button.hasAttribute('aria-controls')).toBeFalse();
+
+        open(fixture);
+        settle(fixture);
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(button.getAttribute('aria-controls')).toBe(menu(fixture)!.id);
+        expect(menu(fixture)!.getAttribute('role')).toBe('menu');
+        expect(menu(fixture)!.getAttribute('aria-labelledby')).toBe('field-label');
+        expect(items(fixture).map(item => item.getAttribute('role'))).toEqual(['menuitemradio', 'menuitemradio']);
+        expect(items(fixture).map(item => item.getAttribute('aria-checked'))).toEqual(['false', 'false']);
+        expect(items(fixture).map(item => item.getAttribute('aria-disabled'))).toEqual(['false', 'false']);
+        expect(menu(fixture)!.querySelector('[role="menuitem"]')).toBeNull();
+
+        choose(fixture, 1);
+        expect(items(fixture).map(item => item.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+        expect(button.getAttribute('aria-labelledby')).toBe('field-label');
+        expect(button.getAttribute('aria-description')).toContain('Beta');
+        host.control.setValue('a');
+        settle(fixture);
+        expect(items(fixture).map(item => item.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+
+        menu(fixture)!.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        fixture.detectChanges();
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(button.hasAttribute('aria-controls')).toBeFalse();
+        open(fixture);
+        expect(button.getAttribute('aria-controls')).toBe(menu(fixture)!.id);
+        host.dropdown.closeDropdown();
+        fixture.detectChanges();
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+      }));
+    }
+
+    it('supports a changing explicit name, label precedence, and an empty-title fallback', fakeAsync(() => {
+      const fixture = TestBed.createComponent(ReactiveHostComponent);
+      const host = fixture.componentInstance;
+      host.settings = listSettings([]);
+      host.settings.multiSelectTexts.defaultTitle = '';
+      host.ariaLabel = 'Type';
+      settle(fixture);
+      expect(toggleButton(fixture).hasAttribute('aria-label')).toBeFalse();
+
+      host.labelledBy = undefined;
+      fixture.detectChanges();
+      expect(toggleButton(fixture).getAttribute('aria-label')).toBe('Type');
+      expect(toggleButton(fixture).hasAttribute('aria-labelledby')).toBeFalse();
+      host.ariaLabel = 'Category';
+      fixture.detectChanges();
+      expect(toggleButton(fixture).getAttribute('aria-label')).toBe('Category');
+      host.ariaLabel = ' ';
+      fixture.detectChanges();
+      expect(toggleButton(fixture).getAttribute('aria-label')).toBe('Choose an option');
+
+      const second = TestBed.createComponent(ReactiveHostComponent);
+      second.componentInstance.settings = listSettings([]);
+      settle(second);
+      open(fixture);
+      const firstMenuId = menu(fixture)!.id;
+      expect(menu(fixture)!.querySelector('a.empty')!.hasAttribute('href')).toBeFalse();
+      open(second);
+      expect(firstMenuId).not.toBe(menu(second)!.id);
+    }));
+
+    it('keeps filtered multi-select, bulk selection and visual checkboxes in sync', fakeAsync(() => {
+      const fixture = TestBed.createComponent(ReactiveHostComponent);
+      fixture.componentInstance.settings = listSettings(catalogue, {
+        multiSelectSettings: new DefaultMultiSelectSettings({
+          selectionLimit: 0, checkedStyle: 'checkboxes', showCheckAll: true, showUncheckAll: true
+        })
+      });
+      settle(fixture);
+      open(fixture);
+      expect(items(fixture).map(item => item.getAttribute('role'))).toEqual(['menuitemcheckbox', 'menuitemcheckbox']);
+      expect(menu(fixture)!.querySelector('input[type="checkbox"]')!.getAttribute('aria-hidden')).toBe('true');
+      element(fixture).querySelector<HTMLElement>('a.check-control-check')!.click();
+      fixture.detectChanges();
+      expect(items(fixture).map(item => item.getAttribute('aria-checked'))).toEqual(['true', 'true']);
+
+      const search = menu(fixture)!.querySelector<HTMLInputElement>('.search-container input')!;
+      search.value = 'Beta';
+      search.dispatchEvent(new Event('input', {bubbles: true}));
+      fixture.detectChanges();
+      expect(items(fixture).length).toBe(1);
+      expect(items(fixture)[0].getAttribute('aria-checked')).toBe('true');
+      expect(menu(fixture)!.querySelector('.search-container input')!.getAttribute('aria-label')).toBeTruthy();
+      expect(menu(fixture)!.querySelector('.search-container button')!.getAttribute('aria-label')).toBe('Clear search');
+      choose(fixture, 0);
+      expect(items(fixture)[0].getAttribute('aria-checked')).toBe('false');
+    }));
+
+    it('exposes disabled options and follows replaced asynchronous options', fakeAsync(() => {
+      const fixture = TestBed.createComponent(ReactiveHostComponent);
+      const source = new Subject<Item[]>();
+      fixture.componentInstance.settings = listSettings([], {loadLambda: () => source});
+      settle(fixture);
+      open(fixture);
+      source.next(catalogue);
+      fixture.detectChanges();
+      fixture.componentInstance.dropdown.options = [
+        {id: 'group', name: 'Group', isLabel: true},
+        {id: 0, name: 'Zero', disabled: true},
+        {id: false, name: 'No'}
+      ];
+      fixture.componentInstance.control.setValue(false);
+      settle(fixture);
+      expect(items(fixture)[0].getAttribute('role')).toBe('presentation');
+      expect(items(fixture)[0].hasAttribute('aria-checked')).toBeFalse();
+      expect(items(fixture)[1].getAttribute('aria-disabled')).toBe('true');
+      expect(items(fixture)[2].getAttribute('aria-checked')).toBe('true');
+    }));
+  });
 
   describe('value', () => {
     it('keeps an external setValue when the selected option resolves synchronously', fakeAsync(() => {

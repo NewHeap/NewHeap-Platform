@@ -45,8 +45,8 @@
         <button type="button" (click)="toggleControl()">Toggle disabled</button>
         <button type="button" (click)="demonstrateFormHelpers()">Server error and clear</button>
       </div>
-      <h4>Translated member multi-select</h4>
-      <nh-form-dropdown [formControl]="memberIds" [settings]="memberSettings"></nh-form-dropdown>
+      <h4 id="member-select-label">Translated member multi-select</h4>
+      <nh-form-dropdown labelledBy="member-select-label" [formControl]="memberIds" [settings]="memberSettings"></nh-form-dropdown>
       <small>Selected IDs: {{ memberIds.value.join(', ') || '-' }} | legacy <code>nh-form-dropdown</code>; new forms use the combobox and multiselect below.</small>
     </article>
 

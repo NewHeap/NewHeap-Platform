@@ -1390,6 +1390,14 @@ dropdown keeps one settings object, because every new settings object reloads
 the options. The custom project-code control in the platform playground shows
 the same pristine state after "Set from code" (SPM-148).
 
+The single, multiple and deferred fields bind `labelledBy` to their translated
+visible labels. Their toggle names remain tied to the field when empty or
+selected; the displayed value is an accessible description. Opening exposes a
+unique menu through `aria-controls` and updates `aria-expanded`. Single choices
+use `menuitemradio`, multiple choices use `menuitemcheckbox`, and `aria-checked`
+follows selection, search and changes from code. A field without a visible label
+can supply a translated `ariaLabel` instead.
+
 ## Sanitized rich text and relative times
 
 The utility playground shows pasted rich text next to its sanitized rendering
