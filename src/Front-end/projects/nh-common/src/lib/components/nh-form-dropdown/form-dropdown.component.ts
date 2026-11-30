@@ -1,4 +1,5 @@
 import {
+  AfterViewChecked,
   ChangeDetectorRef,
   Component,
   ElementRef,
@@ -29,6 +30,9 @@ import {
 import {AbstractValueAccessor, MakeProvider} from "../../accessors/abstract-value.accessor";
 import {CollectionHttpRequestOptions, CollectionHttpResponse} from '../../models/http.models';
 import {NhCommonModuleConfig} from '../../models/config.models';
+import {nhCommonText} from '../../i18n/nh-common-translations';
+
+let nextDropdownId = 0;
 
 export class DefaultMultiSelectSettings implements IMultiSelectSettings {
   pullRight = false;
@@ -111,7 +115,7 @@ export class NhFormDropDownSettings {
   providers: [MakeProvider(NhFormDropDownComponent)],
   standalone: false
 })
-export class NhFormDropDownComponent extends AbstractValueAccessor implements OnInit, OnDestroy {
+export class NhFormDropDownComponent extends AbstractValueAccessor implements OnInit, OnDestroy, AfterViewChecked {
   @ViewChild('lazyLoadComponent') lazyLoadComponent?: NgxDropdownMultiselectComponent;
   @ViewChild('noLazyLoadComponent') noLazyLoadComponent?: NgxDropdownMultiselectComponent;
   defaultTexts = new DefaultMultiSelectTexts();
@@ -135,6 +139,10 @@ export class NhFormDropDownComponent extends AbstractValueAccessor implements On
   lastLazyLoadEvent: any;
   hasFocus = false;
   @Input() disabled : boolean = false;
+  /** IDs of the visible field label(s). Takes precedence over ariaLabel. */
+  @Input() labelledBy?: string;
+  /** Translated field name when there is no visible label. */
+  @Input() ariaLabel?: string;
   @Output() onLazyLoadError = new EventEmitter();
   private _settings: NhFormDropDownSettings = new NhFormDropDownSettings();
   public readonly closed = output<void>();
@@ -196,6 +204,7 @@ export class NhFormDropDownComponent extends AbstractValueAccessor implements On
   private pendingOpenTimer?: ReturnType<typeof setTimeout>;
   private pointerEventInDispatch?: Event;
   private destroyed = false;
+  private readonly accessibilityId = `nh-dropdown-${++nextDropdownId}`;
   private readonly trackPointerEvent = (event: Event) => {
     this.pointerEventInDispatch = event;
   };
@@ -210,6 +219,91 @@ export class NhFormDropDownComponent extends AbstractValueAccessor implements On
   }
 
   ngOnInit() {
+  }
+
+  ngAfterViewChecked(): void {
+    const component = this.getDropdownComponent();
+    const button = this.hostElement?.querySelector<HTMLButtonElement>('button.dropdown-toggle');
+    if (!this.browser || !component || !button) {
+      return;
+    }
+
+    // ponytail: the dependency has no ARIA inputs or template outlet, so this scans the rendered
+    // options after each view check. Replace with template bindings when the dependency supports them.
+    const labelledBy = this.labelledBy?.trim() || null;
+    const ariaLabel = this.ariaLabel?.trim() || null;
+    this.setAriaAttribute(button, 'id', `${this.accessibilityId}-toggle`);
+    this.setAriaAttribute(button, 'aria-labelledby', labelledBy);
+    this.setAriaAttribute(button, 'aria-label', labelledBy ? null : ariaLabel ||
+      (button.labels?.length ? null : nhCommonText(this.translate, 'nh-common.form-dropdown.label')));
+    this.setAriaAttribute(button, 'aria-description', button.textContent?.trim() || null);
+    this.setAriaAttribute(button, 'aria-haspopup', 'menu');
+    this.setAriaAttribute(button, 'aria-expanded', String(component.isVisible));
+
+    const menu = this.hostElement?.querySelector<HTMLElement>('.dropdown-menu');
+    this.setAriaAttribute(button, 'aria-controls', menu ? `${this.accessibilityId}-menu` : null);
+    if (!menu) {
+      return;
+    }
+
+    this.setAriaAttribute(menu, 'id', `${this.accessibilityId}-menu`);
+    this.setAriaAttribute(menu, 'role', 'menu');
+    this.setAriaAttribute(menu, 'aria-labelledby', labelledBy || button.id);
+    const items = menu.querySelectorAll<HTMLElement>('a.dropdown-item:not(.empty):not(.check-control)');
+    items.forEach((item, index) => {
+      const option = component.renderFilteredOptions[index];
+      if (!option) {
+        return;
+      }
+
+      this.setAriaAttribute(item, 'role', option.isLabel ? 'presentation' :
+        component.settings.selectionLimit === 1 ? 'menuitemradio' : 'menuitemcheckbox');
+      this.setAriaAttribute(item, 'aria-checked', option.isLabel ? null : String(component.isSelected(option)));
+      this.setAriaAttribute(item, 'aria-disabled', option.isLabel ? null : String(!!component.isCheckboxDisabled(option)));
+      if (option.isLabel) {
+        this.setAriaAttribute(item, 'href', null);
+        this.setAriaAttribute(item, 'tabindex', null);
+      } else {
+        this.setAriaAttribute(item, 'href', 'javascript:;');
+        this.setAriaAttribute(item, 'tabindex', '-1');
+      }
+
+      // The anchor owns selection and keyboard handling; its visual checkbox is not a second control.
+      item.querySelectorAll<HTMLElement>('[role="menuitem"], input[type="checkbox"]').forEach(child => {
+        this.setAriaAttribute(child, 'role', null);
+        this.setAriaAttribute(child, 'tabindex', child.tagName === 'INPUT' ? '-1' : null);
+        if (child.tagName === 'INPUT') {
+          this.setAriaAttribute(child, 'aria-hidden', 'true');
+        }
+      });
+    });
+
+    menu.querySelectorAll<HTMLElement>('a.empty, a.divider').forEach(item => {
+      this.setAriaAttribute(item, 'href', null);
+      this.setAriaAttribute(item, 'tabindex', null);
+      this.setAriaAttribute(item, 'role', item.classList.contains('divider') ? 'separator' : 'status');
+    });
+    const search = menu.querySelector<HTMLInputElement>('.search-container input');
+    if (search) {
+      this.setAriaAttribute(search, 'aria-label', component.texts.searchPlaceholder ||
+        nhCommonText(this.translate, 'nh-common.form-dropdown.search'));
+    }
+    const clear = menu.querySelector<HTMLButtonElement>('.search-container button');
+    if (clear) {
+      this.setAriaAttribute(clear, 'aria-label', nhCommonText(this.translate, 'nh-common.form-dropdown.clear-search'));
+    }
+  }
+
+  private setAriaAttribute(element: HTMLElement, name: string, value: string | null): void {
+    if (element.getAttribute(name) === value) {
+      return;
+    }
+
+    if (value === null) {
+      element.removeAttribute(name);
+    } else {
+      element.setAttribute(name, value);
+    }
   }
 
   ngOnDestroy(): void {

@@ -57408,8 +57408,8 @@
     ]
   },
   "frontEnd": {
-    "hash": "11a34dbe0d4a174ca18db10fd28e5f5b5a434a0f7b92347ea03e16fb8bd6c52c",
-    "declarationCount": 951,
+    "hash": "712a90ae4c60b24908f1a7089280ff4a3af08d6ae2f8122e31a97b5e2ec98844",
+    "declarationCount": 953,
     "declarations": [
       {
         "path": "src/Front-end/projects/nh-common/sanitize/src/lib/nh-html-sanitizer-options.ts",
@@ -57717,11 +57717,19 @@
       },
       {
         "path": "src/Front-end/projects/nh-common/src/lib/components/nh-form-dropdown/form-dropdown.component.ts",
-        "declaration": "export class NhFormDropDownComponent extends AbstractValueAccessor implements OnInit, OnDestroy {"
+        "declaration": "export class NhFormDropDownComponent extends AbstractValueAccessor implements OnInit, OnDestroy, AfterViewChecked {"
       },
       {
         "path": "src/Front-end/projects/nh-common/src/lib/components/nh-form-dropdown/form-dropdown.component.ts",
         "declaration": "@Input() disabled : boolean = false;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-common/src/lib/components/nh-form-dropdown/form-dropdown.component.ts",
+        "declaration": "@Input() labelledBy?: string;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-common/src/lib/components/nh-form-dropdown/form-dropdown.component.ts",
+        "declaration": "@Input() ariaLabel?: string;"
       },
       {
         "path": "src/Front-end/projects/nh-common/src/lib/components/nh-form-dropdown/form-dropdown.component.ts",

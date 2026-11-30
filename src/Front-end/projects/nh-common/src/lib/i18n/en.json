@@ -1,5 +1,10 @@
 {
   "nh-common": {
+    "form-dropdown": {
+      "label": "Choose an option",
+      "search": "Find options",
+      "clear-search": "Clear search"
+    },
     "modal": {
       "close": "Close",
       "label": "Dialog"

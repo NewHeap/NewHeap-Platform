@@ -9,8 +9,8 @@
 
   <section class="enum-dropdown-samples">
     <header><span class="preferred-badge">{{ 'project.preferred-way' | translate }}</span><h3>{{ 'project.enum-dropdown-title' | translate }}</h3><p>{{ 'project.enum-dropdown-description' | translate }}</p></header>
-    <label><span>{{ 'project.single-status' | translate }}</span><nh-form-dropdown [formControl]="singleStatus" [settings]="singleStatusSettings" (opened)="logSingleStatusEvent('opened')" (closed)="logSingleStatusEvent('closed')"></nh-form-dropdown><small>{{ singleStatus.value ?? '-' }}</small></label>
-    <label><span>{{ 'project.multiple-statuses' | translate }}</span><nh-form-dropdown [formControl]="multipleStatuses" [settings]="multipleStatusSettings"></nh-form-dropdown><small>{{ multipleStatuses.value.join(', ') }}</small></label>
+    <label><span id="single-status-label">{{ 'project.single-status' | translate }}</span><nh-form-dropdown labelledBy="single-status-label" [formControl]="singleStatus" [settings]="singleStatusSettings" (opened)="logSingleStatusEvent('opened')" (closed)="logSingleStatusEvent('closed')"></nh-form-dropdown><small>{{ singleStatus.value ?? '-' }}</small></label>
+    <label><span id="multiple-statuses-label">{{ 'project.multiple-statuses' | translate }}</span><nh-form-dropdown labelledBy="multiple-statuses-label" [formControl]="multipleStatuses" [settings]="multipleStatusSettings"></nh-form-dropdown><small>{{ multipleStatuses.value.join(', ') }}</small></label>
     <div class="dropdown-contract">
       <div>
         <h4>{{ 'project.dropdown-form-contract-title' | translate }}</h4>
@@ -36,8 +36,8 @@
     </header>
     <div class="deferred-dropdown-field">
       <label>
-        <span>{{ 'project.projects' | translate }}</span>
-        <nh-form-dropdown #deferredDropdown [formControl]="deferredProjectIds" [settings]="deferredProjectSettings"></nh-form-dropdown>
+        <span id="deferred-projects-label">{{ 'project.projects' | translate }}</span>
+        <nh-form-dropdown #deferredDropdown labelledBy="deferred-projects-label" [formControl]="deferredProjectIds" [settings]="deferredProjectSettings"></nh-form-dropdown>
       </label>
       <div class="actions">
         <button type="button" (click)="selectProjectFromCode()">{{ 'project.select-project-from-code' | translate }}</button>

@@ -1,5 +1,10 @@
 {
   "nh-common": {
+    "form-dropdown": {
+      "label": "Kies een optie",
+      "search": "Opties zoeken",
+      "clear-search": "Zoekopdracht wissen"
+    },
     "modal": {
       "close": "Sluiten",
       "label": "Dialoogvenster"
