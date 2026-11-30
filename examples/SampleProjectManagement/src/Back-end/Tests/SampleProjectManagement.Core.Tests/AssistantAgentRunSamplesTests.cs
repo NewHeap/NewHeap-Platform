@@ -5817,13 +5817,38 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
             .RespondWithText("The project starter answered, but cannot propose anything now.")
             .RespondWithText("I cannot ask the project starter any more.");
         var assistantInstructions = ProjectAiAssets.ProjectAgentInstructions.Content.Split('\n')[0].Trim();
-        host.Model.Use(new RoutingChatClient(
+        var routing = new RoutingChatClient(
             new SampleAssistantChatClient(),
-            ((messages, options) => RoutingChatClient.Mentions(messages, options, "You are being consulted"), starterModel),
+            ((messages, options) => NhAiAgentInvocationScopes.Current is { AgentId: starter, IsRequestTurn: true } invocation
+                && (invocation.Subject.Subject.Id == now.ToString("D") || invocation.Subject.Subject.Id == later.ToString("D"))
+                && RoutingChatClient.Mentions(messages, options, "You are being consulted"), starterModel),
             // Only the person's chat with the project assistant: other agents about the new projects, such as
             // the intake reviewer once the outbox delivers their creation, read the same instructions.
             ((messages, options) => NhAiAgentInvocationScopes.Current is null
-                && RoutingChatClient.Mentions(messages, options, assistantInstructions), assistant)));
+                && RoutingChatClient.Mentions(messages, options, assistantInstructions)
+                && (RoutingChatClient.Mentions(messages, options, "STARTNOW")
+                    || RoutingChatClient.Mentions(messages, options, "STARTLATER")), assistant));
+
+        // Work left by another test must not consume either script, even with matching instructions.
+        using (NhAiAgentInvocationScopes.Begin(new NhAiAgentInvocationScope(
+            starter,
+            starter,
+            1,
+            new NhAiSubjectInfo(
+                new NhAiSubjectRef(ProjectSubjects.Type, Guid.NewGuid().ToString("D")),
+                NhAiSubjectInfo.CreateScopeKey(null, null)),
+            actor,
+            "earlier-consultation",
+            "project-assistance") { IsRequestTurn = true }))
+        {
+            await routing.GetResponseAsync([new ChatMessage(ChatRole.System, "You are being consulted")]);
+        }
+        await routing.GetResponseAsync(
+            [new ChatMessage(ChatRole.User, "An earlier person's chat.")],
+            new ChatOptions { Instructions = assistantInstructions });
+        Assert.Empty(starterModel.Requests);
+        Assert.Empty(assistant.Requests);
+        host.Model.Use(routing);
         var watched = new[] { askerId.ToString(), readerId.ToString(), colleagueId.ToString() };
         host.PrincipalWatch.Refuse(watched);
         try
