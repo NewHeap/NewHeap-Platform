@@ -22,6 +22,8 @@ internal sealed record NhBackgroundOperationAttemptClaim(
     string? ConcurrencyKey,
     Guid? OwnerUserId)
 {
+    internal Guid? DivisionId { get; init; }
+
     /// <summary>
     /// Coordinates this attempt's own writes with its heartbeat, so the heartbeat never waits for
     /// the operation lock behind them. Every write made with this claim enters it; copies made with
@@ -183,7 +185,10 @@ internal sealed partial class NhBackgroundOperationPersistence
             operation.PayloadJson,
             operation.Queue,
             operation.ConcurrencyKey,
-            operation.OwnerUserId);
+            operation.OwnerUserId)
+        {
+            DivisionId = operation.DivisionId
+        };
     }
 
     internal async Task<NhBackgroundOperationHeartbeatResult> HeartbeatAsync(

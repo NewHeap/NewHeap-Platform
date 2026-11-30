@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.13.137",
   "backEnd": {
-    "hash": "32790bed32b7553ed138ff38e3ce7b8c6d2bde8edeb6079a7e88c642596b33c4",
-    "declarationCount": 14345,
+    "hash": "65a1c59c4e11252e715cd6bc19c8579cd373f86dfc4bc4e1e8558be4392d4f19",
+    "declarationCount": 14350,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -46979,6 +46979,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/View/NhBackgroundOperationViewModels.cs",
+        "declaration": "[System.Text.Json.Serialization.JsonIgnore] [Newtonsoft.Json.JsonIgnore] public string? FailureDetails {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/View/NhBackgroundOperationViewModels.cs",
         "declaration": "public long Version {"
       },
       {
@@ -49083,7 +49087,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/BackgroundOperations/NhBackgroundOperationService.cs",
-        "declaration": "public NhBackgroundOperationService( IRepository<NhBackgroundOperation> repository, NhBackgroundOperationRegistry registry, NhBackgroundOperationsOptions options, INhHangfireQueueNameResolver queueNameResolver, INhBackgroundOperationScheduler scheduler, INhBackgroundOperationLiveUpdatePublisher liveUpdates, INhBackgroundOperationNotificationProjector notificationProjector, IMapper mapper, ILogger<NhBackgroundOperationService> logger, INhBackgroundOperationOwnerDirectory? ownerDirectory, IEnumerable<INhBackgroundOperationAccess> accessPolicies, TimeProvider timeProvider) {"
+        "declaration": "public NhBackgroundOperationService( IRepository<NhBackgroundOperation> repository, NhBackgroundOperationRegistry registry, NhBackgroundOperationsOptions options, INhHangfireQueueNameResolver queueNameResolver, INhBackgroundOperationScheduler scheduler, INhBackgroundOperationLiveUpdatePublisher liveUpdates, INhBackgroundOperationNotificationProjector notificationProjector, IMapper mapper, ILogger<NhBackgroundOperationService> logger, INhBackgroundOperationOwnerDirectory? ownerDirectory, IEnumerable<INhBackgroundOperationAccess> accessPolicies, TimeProvider timeProvider) : this(repository, registry, options, queueNameResolver, scheduler, liveUpdates, notificationProjector, mapper, logger, ownerDirectory, accessPolicies, timeProvider ?? throw new ArgumentNullException(nameof(timeProvider)), null) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/BackgroundOperations/NhBackgroundOperationService.cs",
+        "declaration": "public NhBackgroundOperationService( IRepository<NhBackgroundOperation> repository, NhBackgroundOperationRegistry registry, NhBackgroundOperationsOptions options, INhHangfireQueueNameResolver queueNameResolver, INhBackgroundOperationScheduler scheduler, INhBackgroundOperationLiveUpdatePublisher liveUpdates, INhBackgroundOperationNotificationProjector notificationProjector, IMapper mapper, ILogger<NhBackgroundOperationService> logger, INhBackgroundOperationOwnerDirectory? ownerDirectory, IEnumerable<INhBackgroundOperationAccess> accessPolicies, TimeProvider? timeProvider = null, INhDbLogService? dbLogService = null)"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/BackgroundOperations/NhBackgroundOperationService.cs",
@@ -49855,7 +49863,15 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/NhDbLogService.cs",
-        "declaration": "public virtual async Task LogAsync( string message, LogType type = LogType.Unknown, string? tag = null, string?[]? messageArguments = null, LogAction action = LogAction.Unknown, LogSource source = LogSource.Unknown, string? objectType = null, string? objectTypeFull = null, string? objectId = null, Guid? userId = null, (string name, Stream contentStream)[]? files = null, DateTimeOffset? overrideCreationDateTime = null, bool doSaveChanges = true, DbContext? dbContext = null, CancellationToken cancellationToken = default ) {"
+        "declaration": "public virtual Task<string?> GetLatestMessageAsync( string objectType, string objectId, Guid? divisionId, string? tag = null, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/NhDbLogService.cs",
+        "declaration": "public virtual Task LogAsync( string message, LogType type = LogType.Unknown, string? tag = null, string?[]? messageArguments = null, LogAction action = LogAction.Unknown, LogSource source = LogSource.Unknown, string? objectType = null, string? objectTypeFull = null, string? objectId = null, Guid? userId = null, (string name, Stream contentStream)[]? files = null, DateTimeOffset? overrideCreationDateTime = null, bool doSaveChanges = true, DbContext? dbContext = null, CancellationToken cancellationToken = default ) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/NhDbLogService.cs",
+        "declaration": "public virtual async Task LogAsync( Guid? divisionId, string message, LogType type = LogType.Unknown, string? tag = null, string?[]? messageArguments = null, LogAction action = LogAction.Unknown, LogSource source = LogSource.Unknown, string? objectType = null, string? objectTypeFull = null, string? objectId = null, Guid? userId = null, (string name, Stream contentStream)[]? files = null, DateTimeOffset? overrideCreationDateTime = null, bool doSaveChanges = true, DbContext? dbContext = null, CancellationToken cancellationToken = default)"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/NhDbLogService.cs",
@@ -50004,6 +50020,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/NhFieldSelectionService.cs",
         "declaration": "public bool Has<TAttribute>() where TAttribute : Attribute {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/NhNoOpDbLogService.cs",
+        "declaration": "public Task LogAsync( Guid? divisionId, string message, LogType type = LogType.Unknown, string? tag = null, string?[]? messageArguments = null, LogAction action = LogAction.Unknown, LogSource source = LogSource.Unknown, string? objectType = null, string? objectTypeFull = null, string? objectId = null, Guid? userId = null, (string name, Stream contentStream)[]? files = null, DateTimeOffset? overrideCreationDateTime = null, bool doSaveChanges = true, DbContext? dbContext = null, CancellationToken cancellationToken = default)"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/NhNoOpDbLogService.cs",
@@ -63399,6 +63419,10 @@
       "NhBackgroundOperationAccessAction",
       "NhBackgroundOperationAccessTarget",
       "NhBackgroundOperationAccessCodes",
+      "INhDbLogService",
+      "NhDbLogService",
+      "NhLog",
+      "NhBackgroundOperationViewModel",
       "INhNotificationDispatcher",
       "INhExpiringDeliveryData",
       "INhUserNotificationService",
