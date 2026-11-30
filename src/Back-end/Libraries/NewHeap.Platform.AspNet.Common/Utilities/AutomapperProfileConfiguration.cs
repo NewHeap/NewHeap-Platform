@@ -34,8 +34,10 @@ public class AutomapperProfileConfiguration : NewHeap.Platform.Mapping.Profile
         CreateMap<NhUserNotificationMutateModel, NhUserNotification>().MapOnlyIfChanged();
         CreateMap<NhUserNotification, NhUserNotificationMutateModel>().MapOnlyIfChanged();
 
-        CreateMap<NhBackgroundOperation, NhBackgroundOperationViewModel>();
+        CreateMap<NhBackgroundOperation, NhBackgroundOperationViewModel>()
+            .ForMember(x => x.FailureDetails, options => options.Ignore());
         CreateMap<NhBackgroundOperation, NhBackgroundOperationAdministrationViewModel>()
+            .ForMember(x => x.FailureDetails, options => options.Ignore())
             .ForMember(x => x.OwnerDisplayName, options => options.Ignore());
         CreateMap<NhBackgroundOperation, NhBackgroundOperationChildViewModel>();
         CreateMap<NhBackgroundOperationMutateModel, NhBackgroundOperation>().MapOnlyIfChanged();

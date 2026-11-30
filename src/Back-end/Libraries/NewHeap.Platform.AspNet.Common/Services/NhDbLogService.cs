@@ -37,7 +37,28 @@ public partial class NhDbLogService : NhDbLogService<
 
 public interface INhDbLogService
 {
+    /// <summary>
+    /// Returns the latest message for an object and optional tag in an explicit division.
+    /// Null means no retained match or no read support in the registered log service.
+    /// Callers authorize access before reading technical diagnostics.
+    /// </summary>
+    Task<string?> GetLatestMessageAsync(
+        string objectType,
+        string objectId,
+        Guid? divisionId,
+        string? tag = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<string?>(null);
+    }
+
     Task LogAsync(string message, LogType type = LogType.Unknown, string? tag = null, string?[]? messageArguments = null, LogAction action = LogAction.Unknown, LogSource source = LogSource.Unknown, string? objectType = null, string? objectTypeFull = null, string? objectId = null, Guid? userId = null, (string name, Stream contentStream)[]? files = null, DateTimeOffset? overrideCreationDateTime = null, bool doSaveChanges = true, DbContext? dbContext = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Writes with an explicit division, including <see langword="null"/> for a global log,
+    /// without using the current HTTP request. Background workers use the persisted operation scope.
+    /// </summary>
+    Task LogAsync(Guid? divisionId, string message, LogType type = LogType.Unknown, string? tag = null, string?[]? messageArguments = null, LogAction action = LogAction.Unknown, LogSource source = LogSource.Unknown, string? objectType = null, string? objectTypeFull = null, string? objectId = null, Guid? userId = null, (string name, Stream contentStream)[]? files = null, DateTimeOffset? overrideCreationDateTime = null, bool doSaveChanges = true, DbContext? dbContext = null, CancellationToken cancellationToken = default);
 }
 
 public abstract partial class NhDbLogService<
@@ -92,7 +113,31 @@ public abstract partial class NhDbLogService<
         return _logRepository.GetAll();
     }
 
-    public virtual async Task LogAsync(
+    /// <inheritdoc />
+    public virtual Task<string?> GetLatestMessageAsync(
+        string objectType,
+        string objectId,
+        Guid? divisionId,
+        string? tag = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(objectType);
+        ArgumentException.ThrowIfNullOrWhiteSpace(objectId);
+
+        var query = GetQueryable().AsNoTracking()
+            .Where(log => log.ObjectType == objectType && log.ObjectId == objectId && log.DivisionId == divisionId);
+        if (tag is not null)
+        {
+            query = query.Where(log => log.Tag == tag);
+        }
+
+        return query.OrderByDescending(log => log.CreationDateTime)
+            .ThenByDescending(log => log.Id)
+            .Select(log => (string?)log.Message)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public virtual Task LogAsync(
         string message,
         LogType type = LogType.Unknown,
         string? tag = null,
@@ -110,6 +155,33 @@ public abstract partial class NhDbLogService<
         CancellationToken cancellationToken = default
     )
     {
+        return LogAsync(
+            _httpContextAccessor?.HttpContext?.Request?.GetActiveDivisionId(),
+            message, type, tag, messageArguments, action, source, objectType, objectTypeFull,
+            objectId, userId, files, overrideCreationDateTime, doSaveChanges, dbContext, cancellationToken);
+    }
+
+    /// <summary>
+    /// Writes in the supplied division; null explicitly means global, even during an HTTP request.
+    /// </summary>
+    public virtual async Task LogAsync(
+        Guid? divisionId,
+        string message,
+        LogType type = LogType.Unknown,
+        string? tag = null,
+        string?[]? messageArguments = null,
+        LogAction action = LogAction.Unknown,
+        LogSource source = LogSource.Unknown,
+        string? objectType = null,
+        string? objectTypeFull = null,
+        string? objectId = null,
+        Guid? userId = null,
+        (string name, Stream contentStream)[]? files = null,
+        DateTimeOffset? overrideCreationDateTime = null,
+        bool doSaveChanges = true,
+        DbContext? dbContext = null,
+        CancellationToken cancellationToken = default)
+    {
         var targetDbContext = dbContext ?? _logRepository.Context;
 
         TLog log = new()
@@ -124,7 +196,7 @@ public abstract partial class NhDbLogService<
             Type = type,
             UserId = userId,
             Source = source,
-            DivisionId = _httpContextAccessor?.HttpContext?.Request?.GetActiveDivisionId(),
+            DivisionId = divisionId,
             MessageTranslateds = [],
             MessageArguments = [],
             Files = []

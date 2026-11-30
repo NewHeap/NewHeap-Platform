@@ -524,6 +524,7 @@ public sealed class NhBackgroundOperationRunner
             claim.OperationId,
             claim.AttemptId,
             diagnosticCorrelationId);
+        await LogUnexpectedFailureAsync(claim, exception, failureCode, diagnosticCorrelationId);
         var failedAttempts = await _persistence.GetFailedAttemptCountAsync(
             claim.OperationId,
             CancellationToken.None) + 1;
@@ -538,6 +539,46 @@ public sealed class NhBackgroundOperationRunner
             diagnosticCorrelationId,
             retryAt,
             CancellationToken.None);
+    }
+
+    private async Task LogUnexpectedFailureAsync(
+        NhBackgroundOperationAttemptClaim claim,
+        Exception exception,
+        string failureCode,
+        string diagnosticCorrelationId)
+    {
+        try
+        {
+            // A failed handler may leave tracked writes behind. The diagnostic owns a fresh scope.
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var dbLog = scope.ServiceProvider.GetService<INhDbLogService>();
+            if (dbLog is null)
+            {
+                return;
+            }
+
+            await dbLog.LogAsync(
+                divisionId: claim.DivisionId,
+                message: $"Background operation {claim.OperationId:D} attempt {claim.AttemptId:D} failed ({failureCode}). Diagnostic correlation {diagnosticCorrelationId}.{Environment.NewLine}{exception}",
+                type: LogType.Error,
+                tag: claim.AttemptId.ToString("D"),
+                source: LogSource.Internal,
+                objectType: nameof(NhBackgroundOperation),
+                objectTypeFull: typeof(NhBackgroundOperation).FullName,
+                objectId: claim.OperationId.ToString("D"),
+                userId: claim.OwnerUserId,
+                messageArguments: [],
+                cancellationToken: CancellationToken.None);
+        }
+        catch (Exception logException)
+        {
+            _logger.LogError(
+                logException,
+                "Could not persist the diagnostic for background operation {OperationId} attempt {AttemptId}. Diagnostic correlation {DiagnosticCorrelationId}.",
+                claim.OperationId,
+                claim.AttemptId,
+                diagnosticCorrelationId);
+        }
     }
 
     /// <summary>

@@ -4,9 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NewHeap.Platform.AspNet.Common;
+using NewHeap.Platform.AspNet.Common.DAL;
 using NewHeap.Platform.AspNet.Common.DAL.Entities;
 using NewHeap.Platform.AspNet.Common.PostgreSql;
+using NewHeap.Platform.AspNet.Common.Services;
 using NewHeap.Platform.AspNet.Common.Services.BackgroundOperations;
+using NewHeap.Platform.Common.Models;
 using SampleProjectManagement.Api.Jobs;
 using SampleProjectManagement.Api.Services;
 using SampleProjectManagement.DAL;
@@ -31,6 +34,71 @@ public sealed class BackgroundOperationCancellationSamplesTests(SamplePostgreSql
     /// A heartbeat a minute apart never sees the cancellation before the handler does.
     /// </summary>
     private static readonly TimeSpan SlowHeartbeat = TimeSpan.FromMinutes(1);
+
+    [Fact]
+    public async Task An_operator_can_query_the_exception_from_the_database_by_operation_and_attempt()
+    {
+        // SPM-083: the service includes the retained log message alongside status and failure code.
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var connectionString = await postgreSql.CreateMigratedDatabaseAsync("operation_diagnostics");
+        using var hangfireStorage = new InMemoryStorage();
+        using var host = BuildHost(connectionString, hangfireStorage, SlowHeartbeat);
+        await host.StartAsync(cancellationToken);
+        try
+        {
+            var ownerId = await CreateOwnerAsync(host.Services);
+            Guid operationId;
+            await using (var scope = host.Services.CreateAsyncScope())
+            {
+                var result = await scope.ServiceProvider.GetRequiredService<INhBackgroundOperationService>()
+                    .EnqueueAsync(new FailingArchiveRequest(),
+                        new NhBackgroundOperationEnqueueOptions { OwnerUserId = ownerId }, cancellationToken);
+                Assert.True(result.Success);
+                operationId = result.Data!.Id;
+            }
+
+            var operation = await WaitForAsync(host.Services, operationId, item => item.CompletedAt is not null);
+            Assert.Equal(NhBackgroundOperationStatus.Failed, operation.Status);
+            var attempt = Assert.Single(operation.Attempts);
+            await using var readScope = host.Services.CreateAsyncScope();
+            var db = readScope.ServiceProvider.GetRequiredService<SampleProjectManagementDbContext>();
+
+            // Lower-level verification: an operator screen authorizes access before this query.
+            // Omit the Tag filter to retrieve the diagnostics of every attempt of this operation.
+            var diagnostic = await db.Logs.AsNoTracking().SingleAsync(log =>
+                log.ObjectType == nameof(NhBackgroundOperation)
+                && log.ObjectId == operation.Id.ToString()
+                && log.Tag == attempt.Id.ToString()
+                && log.DivisionId == operation.DivisionId, cancellationToken);
+
+            Assert.Equal(LogType.Error, diagnostic.Type);
+            Assert.Contains("The project archive is unavailable.", diagnostic.Message);
+            Assert.Contains(nameof(IOException), diagnostic.Message);
+            Assert.Contains("The archive connection closed.", diagnostic.Message);
+            Assert.Contains(nameof(FailingArchiveOperation.ExecuteAsync), diagnostic.Message);
+            Assert.Contains(attempt.DiagnosticCorrelationId!, diagnostic.Message);
+            Assert.Equal("background-operation.failed", operation.FailureMessageKey);
+
+            // The preferred non-HTTP API loads the same message through the log service.
+            var detail = await readScope.ServiceProvider.GetRequiredService<INhBackgroundOperationService>()
+                .GetAsync(operationId, ownerId, cancellationToken: cancellationToken);
+            Assert.NotNull(detail);
+            Assert.Equal(operation.Status, detail.Status);
+            Assert.Equal(operation.FailureCode, detail.FailureCode);
+            Assert.Equal(diagnostic.Message, detail.FailureDetails);
+            Assert.DoesNotContain("The project archive is unavailable.",
+                System.Text.Json.JsonSerializer.Serialize(detail));
+
+            // A consumer endpoint authorizes diagnostic access, then explicitly maps this field.
+            var response = new { detail.Id, detail.Status, detail.FailureCode, detail.FailureDetails };
+            Assert.Contains("The project archive is unavailable.",
+                System.Text.Json.JsonSerializer.Serialize(response));
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
+    }
 
     [Fact]
     public async Task A_handler_that_checks_the_durable_cancellation_ends_cancelled_before_the_heartbeat()
@@ -164,6 +232,13 @@ public sealed class BackgroundOperationCancellationSamplesTests(SamplePostgreSql
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddDbContext<SampleProjectManagementDbContext>(options =>
             options.UseNewHeapPostgreSql(connectionString));
+        // This worker uses the sample's Identity-backed NhLog storage. Standalone modules without
+        // that storage intentionally register a no-op database logger.
+        builder.Services.AddLocalization();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<IRepository<NhLog>>(services => new Repository<NhLog>(
+            services.GetRequiredService<SampleProjectManagementDbContext>(), services));
+        builder.Services.AddScoped<INhDbLogService, NhDbLogService>();
         builder.Services.AddNewHeapHangfireProcessing(
             hangfire => hangfire.UseStorage(hangfireStorage),
             backgroundJobServerOptions: server =>
@@ -183,6 +258,8 @@ public sealed class BackgroundOperationCancellationSamplesTests(SamplePostgreSql
             operations.Options.CleanupEnabled = false;
             operations.Add<ProjectAnalysisChildRequest, ProjectAnalysisChildOperation>(
                 "sample-project-analysis-child");
+            operations.Add<FailingArchiveRequest, FailingArchiveOperation>(
+                "sample-failing-archive", operation => operation.WithRetry(0));
         });
         if (archive is not null)
         {
@@ -190,6 +267,18 @@ public sealed class BackgroundOperationCancellationSamplesTests(SamplePostgreSql
         }
 
         return builder.Build();
+    }
+
+    private sealed record FailingArchiveRequest;
+
+    private sealed class FailingArchiveOperation : INhBackgroundOperationHandler<FailingArchiveRequest>
+    {
+        public Task<TaskResult> ExecuteAsync(
+            FailingArchiveRequest request, INhBackgroundOperationContext context, CancellationToken cancellationToken)
+        {
+            throw new InvalidOperationException("The project archive is unavailable.",
+                new IOException("The archive connection closed."));
+        }
     }
 
     private static async Task<Guid> CreateOwnerAsync(IServiceProvider services)

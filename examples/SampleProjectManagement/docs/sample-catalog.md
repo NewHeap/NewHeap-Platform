@@ -1552,6 +1552,29 @@ non-owning scope; only the outer service can commit the real transaction.
 after both mutations and their events succeed. A failure in either step rolls
 back the complete setup.
 
+## Background operation database diagnostics
+
+SPM-083 records unexpected handler and heartbeat exceptions through the registered
+`INhDbLogService`. `NhLog.ObjectType` is `NhBackgroundOperation`, `ObjectId` is the
+operation GUID and `Tag` is the attempt GUID, both in `D` format. `Message` includes
+the exception type, message, inner exceptions, stack trace and diagnostic correlation.
+The log uses the operation's persisted division and owner, including a null division
+for global operations, and survives a successful retry. A failed diagnostic write
+does not replace the handler failure or stop its retry policy.
+
+`BackgroundOperationCancellationSamplesTests.An_operator_can_query_the_exception_from_the_database_by_operation_and_attempt`
+runs a throwing handler on the migrated sample database and reads `FailureDetails`
+beside `Status` and `FailureCode` through `INhBackgroundOperationService.GetAsync`.
+The service uses `INhDbLogService.GetLatestMessageAsync` to read the retained message
+for the latest attempt in the operation's division; a missing log or cleared failure
+returns null. The test also verifies the underlying `NhLog` through EF. The worker
+registers the actual database log service because standalone modules
+without Identity storage otherwise use a no-op. Consumer operator screens authorize
+the operation and division before querying these sensitive audit records and apply
+their audit-log retention policy. `FailureDetails` is available in C# but ignored by
+both standard JSON serializers. Consumers explicitly project it into their own
+authorized response; the built-in HTTP responses do not expose it.
+
 ## Background operation cancellation
 
 The project-analysis child of the portfolio analysis checks
