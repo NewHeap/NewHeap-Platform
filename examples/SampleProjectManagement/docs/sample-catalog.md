@@ -128,7 +128,8 @@ member's participant row goes and no live update or notification of the thread r
 (SPM-270). Concurrent member refreshes replace one whole snapshot under a database transaction lock
 on SQL Server and PostgreSQL; a lock timeout changes no rows. Deleting a person forgets their browsers,
 notification choice and conversation rows
-(SPM-264). A participant can also start the intake reviewer to
+(SPM-264). Push startup rejects VAPID keys from different pairs on Windows and Linux.
+A participant can also start the intake reviewer to
 request a review (`projects.request-review`, SPM-274), a call that may run only once:
 when it fails without a result, the proposal waits as `execution-unknown` until an
 approver resolves it. The status advisor (SPM-272, SPM-273) has no grants; a

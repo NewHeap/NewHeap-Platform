@@ -149,12 +149,22 @@ public static class NhAssistantWebPushKeys
         var key = ECDsa.Create();
         try
         {
-            key.ImportParameters(new ECParameters
+            var parameters = new ECParameters
             {
                 Curve = ECCurve.NamedCurves.nistP256,
                 Q = new ECPoint { X = point[1..33], Y = point[33..65] },
                 D = scalar
-            });
+            };
+            key.ImportParameters(parameters);
+
+            // OpenSSL accepts mismatched Q and D on import; verify the configured public key explicitly.
+            parameters.D = null;
+            using var verifier = ECDsa.Create(parameters);
+            var challenge = RandomNumberGenerator.GetBytes(32);
+            if (!verifier.VerifyData(challenge, key.SignData(challenge, HashAlgorithmName.SHA256), HashAlgorithmName.SHA256))
+            {
+                throw new CryptographicException("The configured VAPID keys do not match.");
+            }
         }
         catch (CryptographicException exception)
         {

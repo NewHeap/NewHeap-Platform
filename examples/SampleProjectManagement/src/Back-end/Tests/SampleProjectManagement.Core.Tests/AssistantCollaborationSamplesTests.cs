@@ -27,7 +27,7 @@ namespace SampleProjectManagement.Core.Tests;
 /// Development push keys, and the portfolio analysis that tells the conversation that started it
 /// when it finished.
 /// </summary>
-public sealed class AssistantCollaborationSamplesTests(AssistantCollaborationSampleHost host)
+public sealed class AssistantCollaborationSamplesTests(AssistantCollaborationSampleHost host, SamplePostgreSqlServer postgreSql)
     : IClassFixture<AssistantCollaborationSampleHost>
 {
     [Fact]
@@ -255,6 +255,29 @@ public sealed class AssistantCollaborationSamplesTests(AssistantCollaborationSam
             .Select(evt => (evt.ActorId, evt.ResultCode, evt.ApplicationMessageTrusted))
             .ToArray();
         Assert.Equal([("application", "notified", (bool?)false), ("application", "posted", (bool?)true)], recorded);
+    }
+
+    [Fact]
+    public async Task SPM_264_startup_rejects_push_keys_from_different_pairs()
+    {
+        await using var invalidHost = new MismatchedPushHost(postgreSql);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => invalidHost.InitializeAsync().AsTask());
+        Assert.Contains("do not form a P-256 key pair", exception.Message, StringComparison.Ordinal);
+    }
+
+    private sealed class MismatchedPushHost(SamplePostgreSqlServer postgreSql) : AssistantSampleHost(postgreSql)
+    {
+        protected override void ConfigureAssistant(IServiceCollection services)
+        {
+            var (publicKey, _) = NhAssistantWebPushKeys.Generate();
+            var (_, privateKey) = NhAssistantWebPushKeys.Generate();
+            services.AddNewHeapAssistant(assistant => assistant.ConfigurePush(push =>
+            {
+                push.PublicKey = publicKey;
+                push.PrivateKey = privateKey;
+                push.Subject = "mailto:assistant@sample.localhost";
+            }));
+        }
     }
 
     [Fact]

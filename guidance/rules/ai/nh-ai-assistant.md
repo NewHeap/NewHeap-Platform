@@ -732,7 +732,7 @@ is one; clients reload snapshots after every reconnect.
 
 Configure Web Push with `ConfigurePush` or `NewHeap:AI:Assistant:Push`: a VAPID key
 pair from `NhAssistantWebPushKeys.Generate()` kept as a secret and a `mailto:` or
-https `Subject`. Startup fails on invalid keys. Notifications are on by default and
+https `Subject`. Startup fails on invalid or mismatched keys on Windows and Linux. Notifications are on by default and
 every user can turn them off for all devices (`PUT notifications`). A browser
 subscribes with `PUT notifications/push-subscription`; the endpoint must be https on a
 host in `AllowedEndpointHosts` (the Chrome, Edge, Firefox and Safari push services by
