@@ -115,9 +115,19 @@ public sealed class AssistantHubAuthenticationRefreshTests(AssistantDatabaseFixt
         // The same person, signed in for another tenant: SignalR accepts the subject, the hub does not
         // keep the groups of tenant A for it.
         current = tokens.Issue("alice", TenantB, TimeSpan.FromMinutes(20));
-        await alice.Connection.RefreshAuthenticationAsync();
+        try
+        {
+            await alice.Connection.RefreshAuthenticationAsync();
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode is null
+            && exception.GetBaseException() is IOException { Message: "The client aborted the request." })
+        {
+            // Closing the hub can abort TestServer's refresh response before the client reads it.
+            // The required outcome is still a closed connection, checked below.
+        }
 
         await alice.Closed.WaitAsync(Patience);
+        Assert.Equal(HubConnectionState.Disconnected, alice.Connection.State);
     }
 
     [Fact]
