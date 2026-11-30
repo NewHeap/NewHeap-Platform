@@ -27,7 +27,7 @@
     "NewHeap.Platform.AI.Mcp": "40.0.0",
     "NewHeap.Platform.AI.Scripting": "40.0.0",
     "NewHeap.Platform.AI.Test": "40.0.0",
-    "NewHeap.Platform.AspNet.Caching": "1.0.0",
+    "NewHeap.Platform.AspNet.Caching": "1.1.0",
     "NewHeap.Platform.AspNet.Common": "40.0.0",
     "NewHeap.Platform.AspNet.Common.PostgreSql": "40.0.0",
     "NewHeap.Platform.AspNet.Common.SqlServer": "40.0.0",
