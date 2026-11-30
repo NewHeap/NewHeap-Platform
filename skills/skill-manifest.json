@@ -39,13 +39,13 @@
     "NewHeap.Platform.DatabaseRead.Tool": "40.0.0",
     "NewHeap.Platform.Events.Cap": "40.0.0",
     "NewHeap.Platform.Mapping": "40.0.0",
-    "NewHeap.Platform.Media": "7.1.0",
-    "NewHeap.Platform.Media.Core": "7.1.0",
-    "NewHeap.Platform.Media.FileStructureStorage.PostgreSql": "7.1.0",
-    "NewHeap.Platform.Media.FileStructureStorage.SqlServer": "7.1.0",
-    "NewHeap.Platform.Media.Http": "7.1.0",
-    "NewHeap.Platform.Media.MediaStorage.FileSystem": "7.1.0",
-    "NewHeap.Platform.Media.MediaStorage.S3Bucket": "7.1.0"
+    "NewHeap.Platform.Media": "7.2.0",
+    "NewHeap.Platform.Media.Core": "7.2.0",
+    "NewHeap.Platform.Media.FileStructureStorage.PostgreSql": "7.2.0",
+    "NewHeap.Platform.Media.FileStructureStorage.SqlServer": "7.2.0",
+    "NewHeap.Platform.Media.Http": "7.2.0",
+    "NewHeap.Platform.Media.MediaStorage.FileSystem": "7.2.0",
+    "NewHeap.Platform.Media.MediaStorage.S3Bucket": "7.2.0"
   },
   "skills": [
     {
