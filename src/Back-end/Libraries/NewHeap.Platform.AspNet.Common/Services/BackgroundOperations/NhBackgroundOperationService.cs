@@ -45,6 +45,7 @@ public sealed class NhBackgroundOperationService :
     private readonly INhBackgroundOperationOwnerDirectory? _ownerDirectory;
     private readonly IReadOnlyList<INhBackgroundOperationAccess> _accessPolicies;
     private readonly TimeProvider _dueClock;
+    private readonly INhDbLogService? _dbLogService;
 
     public NhBackgroundOperationService(
         IRepository<NhBackgroundOperation> repository,
@@ -143,8 +144,30 @@ public sealed class NhBackgroundOperationService :
         INhBackgroundOperationOwnerDirectory? ownerDirectory,
         IEnumerable<INhBackgroundOperationAccess> accessPolicies,
         TimeProvider timeProvider)
+        : this(repository, registry, options, queueNameResolver, scheduler, liveUpdates,
+            notificationProjector, mapper, logger, ownerDirectory, accessPolicies,
+            timeProvider ?? throw new ArgumentNullException(nameof(timeProvider)), null)
     {
-        ArgumentNullException.ThrowIfNull(timeProvider);
+    }
+
+    /// <summary>
+    /// Creates the service with optional database-log reads for the non-HTTP failure details.
+    /// </summary>
+    public NhBackgroundOperationService(
+        IRepository<NhBackgroundOperation> repository,
+        NhBackgroundOperationRegistry registry,
+        NhBackgroundOperationsOptions options,
+        INhHangfireQueueNameResolver queueNameResolver,
+        INhBackgroundOperationScheduler scheduler,
+        INhBackgroundOperationLiveUpdatePublisher liveUpdates,
+        INhBackgroundOperationNotificationProjector notificationProjector,
+        IMapper mapper,
+        ILogger<NhBackgroundOperationService> logger,
+        INhBackgroundOperationOwnerDirectory? ownerDirectory,
+        IEnumerable<INhBackgroundOperationAccess> accessPolicies,
+        TimeProvider? timeProvider = null,
+        INhDbLogService? dbLogService = null)
+    {
         _repository = repository;
         _registry = registry;
         _options = options;
@@ -156,7 +179,8 @@ public sealed class NhBackgroundOperationService :
         _logger = logger;
         _ownerDirectory = ownerDirectory;
         _accessPolicies = accessPolicies.ToArray();
-        _dueClock = timeProvider;
+        _dueClock = timeProvider ?? TimeProvider.System;
+        _dbLogService = dbLogService;
     }
 
     public async Task<TaskResult<NhBackgroundOperationViewModel>> EnqueueAsync<TRequest>(
@@ -972,6 +996,20 @@ public sealed class NhBackgroundOperationService :
             .ToListAsync(cancellationToken);
 
         var view = _mapper.Map<TView>(operation);
+        if (_dbLogService is not null && operation.DiagnosticCorrelationId is not null)
+        {
+            var failedAttempt = attempts.LastOrDefault();
+            if (failedAttempt is not null && failedAttempt.DiagnosticCorrelationId == operation.DiagnosticCorrelationId)
+            {
+                view.FailureDetails = await _dbLogService.GetLatestMessageAsync(
+                    nameof(NhBackgroundOperation),
+                    operation.Id.ToString("D"),
+                    operation.DivisionId,
+                    failedAttempt.Id.ToString("D"),
+                    cancellationToken);
+            }
+        }
+
         view.Attempts = _mapper.Map<List<NhBackgroundOperationAttemptViewModel>>(attempts);
         view.Events = _mapper.Map<List<NhBackgroundOperationEventViewModel>>(events);
         var stepViews = steps.ToDictionary(x => x.Id, x => _mapper.Map<NhBackgroundOperationStepViewModel>(x));

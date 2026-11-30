@@ -153,6 +153,17 @@ public class NhBackgroundOperationViewModel
     {
         get; set;
     }
+    /// <summary>
+    /// The retained NhLog message of the operation's current unexpected failure, including exception
+    /// details. Populated by service detail reads; null when no diagnostic is available. Excluded
+    /// from standard JSON responses: consumers explicitly project it into an authorized response.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    [Newtonsoft.Json.JsonIgnore]
+    public string? FailureDetails
+    {
+        get; set;
+    }
     public long Version
     {
         get; set;

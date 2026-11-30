@@ -1000,7 +1000,11 @@
       "../../src/Front-end/projects/nh-common/src/lib/services/nh-background-operation-live-update.service.spec.ts",
       "../../src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Authentication/NhHubSessions.cs",
       "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/NhBackgroundOperationHubSessionTests.cs",
-      "../../src/Front-end/projects/nh-common/src/lib/services/nh-background-operation-polling.spec.ts"
+      "../../src/Front-end/projects/nh-common/src/lib/services/nh-background-operation-polling.spec.ts",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Services/NhDbLogService.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/NhBackgroundOperationDbLogProviderTests.cs",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/BackgroundOperationCancellationSamplesTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/View/NhBackgroundOperationViewModels.cs"
     ],
     "SPM-084": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Events/ProjectEvents.cs",
