@@ -29,7 +29,7 @@
     "newheap-testing": "testing"
   },
   "compatiblePackages": {
-    "@newheap/nh-toastr": "0.1.0",
+    "@newheap/nh-toastr": "0.2.0",
     "@newheap/platform-ai-chat": "0.40.0",
     "@newheap/platform-common": "7.3.1",
     "NewHeap.Platform.AI.AgentFramework": "40.0.0",
