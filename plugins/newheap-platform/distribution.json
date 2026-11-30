@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "pluginVersion": "1.13.137",
   "guidanceVersion": "1.13.137",
-  "skillContentHash": "ef8b4c2f238d962d6ac24b6c6075d53d5aa1577eccaef0ed1fa5def91442f726",
+  "skillContentHash": "5b3e5b1ea0d07814efd2df411987f22772943a9aa20736c33c584737a0dbf522",
   "skills": [
     "newheap-platform-development"
   ],
@@ -93,7 +93,7 @@
       "@angular/router": "^20.3.28 || ^21.0.0 || ^22.0.0",
       "@microsoft/signalr": "^10.0.11 || ^11.0.0",
       "@msgpack/msgpack": "^2.8.0",
-      "@newheap/nh-toastr": "^0.0.7 || ^0.0.8 || ^0.1.0",
+      "@newheap/nh-toastr": "^0.0.7 || ^0.0.8 || ^0.1.0 || ^0.2.0",
       "@ngx-translate/core": "^17.0.0 || ^18.0.0",
       "@swimlane/ngx-datatable": "^23.0.1 || ^24.0.0 || ^25.0.0",
       "dompurify": "^3.4.0",

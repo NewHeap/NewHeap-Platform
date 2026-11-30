@@ -18,7 +18,7 @@ Call `provideNhToastr(...)` in root application composition and render one
 typed success, error, warning, or info methods. The package supports Angular
 20.3.28 through 22 and `@ngx-translate/core` 17 or 18.
 
-`@newheap/platform-common` accepts `@newheap/nh-toastr` 0.0.7 and 0.0.8.
+`@newheap/platform-common` accepts `@newheap/nh-toastr` 0.0.7, 0.0.8, 0.1.x and 0.2.x.
 Install a toast version within its peer range; do not bypass npm's peer checks
 with `--force` or `--legacy-peer-deps`.
 

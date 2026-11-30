@@ -12,7 +12,7 @@ when it:
 ## Toast package compatibility (SPM-218)
 
 Both application roots compose the same NewHeap toast provider and container.
-The common package accepts toast 0.0.7 and 0.0.8 without bypassing npm's peer checks.
+The common package accepts toast 0.0.7, 0.0.8, 0.1.x and 0.2.x without bypassing npm's peer checks.
 From the repository root, `npm --prefix src/Front-end run nh-common:test:compatibility`
 installs both locally packed artifacts and compiles the consumer on Angular 20, 21
 and 22, so a new toast package cannot be masked by an older pinned dependency.
