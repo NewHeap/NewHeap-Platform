@@ -111,6 +111,7 @@ public partial class HttpCollectionProcessingService : CollectionProcessingServi
         string? qOrderBy = request.Query["orderBy"];
         string? qSearch = request.Query["search"];
         string? qFilter = request.Query["filter"];
+        var qCountOnly = request.Query["countOnly"];
 
         if (!int.TryParse(qPage.FirstOrDefault(), out var page) || page < 1)
         {
@@ -125,6 +126,9 @@ public partial class HttpCollectionProcessingService : CollectionProcessingServi
         }
 
         qSearch = qSearch?.Trim();
+
+        // Only a valid "true" asks for the count alone; anything else reads the page as always.
+        bool.TryParse(qCountOnly.FirstOrDefault(), out var countOnly);
 
         List<OrderByCollectionRequestModel> orderBy = new List<OrderByCollectionRequestModel>();
         var filter = new List<FilterCollectionRequestModel>();
@@ -154,7 +158,8 @@ public partial class HttpCollectionProcessingService : CollectionProcessingServi
             ItemsPerPage = itemsPerPage,
             Search = qSearch,
             OrderBy = orderBy ?? [],
-            Filter = filter ?? []
+            Filter = filter ?? [],
+            CountOnly = countOnly
         };
     }
 

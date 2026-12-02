@@ -151,6 +151,15 @@ public partial class CollectionProcessingService
             defaultOrderBy,
             cancellationToken);
 
+        if (requestModel is ICountOnlyCollectionRequestModel { CountOnly: true })
+        {
+            return CreateCountOnlyResult<TViewModel>(
+                requestModel,
+                processedResult.totalCount,
+                processedResult.filterResult,
+                processedResult.orderByResult);
+        }
+
         queryable = processedResult.queryable;
 
         if (resultQueryableFunc != null)
@@ -178,6 +187,29 @@ public partial class CollectionProcessingService
             ResultCount = items.Count,
             Search = requestModel.Search,
             Items = items
+        };
+    }
+
+    /// <summary>
+    /// The envelope of a <see cref="ICountOnlyCollectionRequestModel.CountOnly"/> request: the count ran
+    /// with the search and filters, and the page is neither read nor mapped.
+    /// </summary>
+    private static CollectionResultModel<TViewModel> CreateCountOnlyResult<TViewModel>(
+        ICollectionRequestModel requestModel,
+        long totalCount,
+        List<FilterCollectionRequestModel> filterResult,
+        List<OrderByCollectionRequestModel> orderByResult)
+    {
+        return new CollectionResultModel<TViewModel>
+        {
+            Page = requestModel.Page,
+            ItemsPerPage = requestModel.ItemsPerPage,
+            OrderBy = orderByResult,
+            Filter = filterResult,
+            TotalCount = totalCount,
+            ResultCount = 0,
+            Search = requestModel.Search,
+            Items = []
         };
     }
 
@@ -263,12 +295,13 @@ public partial class CollectionProcessingService
         var parameterIndex = new StrongBox<int>();
         foreach (var filter in filterCollection)
         {
-            if (!IsFilterAllowed(filter, filterProperties, options))
+            var failure = FindInvalidFilter(filter, filterProperties, options);
+            if (failure != null)
             {
-                throw new InvalidFilterCollectionResultException($"Invalid filter field '{filter.Key}'");
+                throw failure;
             }
 
-            // IsFilterAllowed checked every node of the tree; configured selectors map to entity paths
+            // FindInvalidFilter checked every node of the tree; configured selectors map to entity paths
             // that the view-model attributes cannot describe, so the nodes are not checked again.
             var mappedFilter = MapFilterKeys(filter, options.FilterableSelectors);
             var filterLambda = GetFilterLambdaCore<TEntity>(mappedFilter, filterProperties, parameterIndex,
@@ -423,33 +456,47 @@ public partial class CollectionProcessingService
         return builder.Build();
     }
 
-    private static bool IsFilterAllowed<TEntity, TViewModel>(
-        FilterCollectionRequestModel filter,
+    /// <summary>
+    /// Checks every node of a filter tree on the options-based path: each node has a key and an
+    /// operator, the runtime knows the operator, and the key is a configured selector or, with the
+    /// attributes in use, a <see cref="FilterableAttribute"/> path. Returns the first failure, or
+    /// <see langword="null"/> when the whole tree is valid.
+    /// </summary>
+    private static InvalidFilterCollectionResultException? FindInvalidFilter<TEntity, TViewModel>(
+        FilterCollectionRequestModel? filter,
         IEnumerable<PropertyInfo> filterProperties,
         CollectionProcessingOptions<TEntity, TViewModel> options)
         where TEntity : class
         where TViewModel : class
     {
+        if (filter == null || string.IsNullOrWhiteSpace(filter.Key) || string.IsNullOrWhiteSpace(filter.Operator))
+        {
+            return InvalidFilterNode();
+        }
+
+        if (!NhCollectionContractMetadata.IsSupportedFilterOperator(filter.Operator))
+        {
+            return InvalidFilterOperator(filter.Operator);
+        }
+
         var isAllowed = TryGetConfiguredFilterPath(options.FilterableSelectors, filter.Key, out _)
-                        || options.UseFilterableAttributes && IsFilterKeyAllowed(filter, filterProperties);
+                        || options.UseFilterableAttributes && IsFilterPathAllowed(filter.Key, filterProperties);
 
         if (!isAllowed)
         {
-            return false;
+            return InvalidFilterField(filter.Key);
         }
 
-        return (filter.Ands ?? []).All(x => IsFilterAllowed(x, filterProperties, options))
-               && (filter.Ors ?? []).All(x => IsFilterAllowed(x, filterProperties, options));
-    }
-
-    private static bool IsFilterKeyAllowed(FilterCollectionRequestModel filter, IEnumerable<PropertyInfo> filterProperties)
-    {
-        if (string.IsNullOrWhiteSpace(filter.Key) || string.IsNullOrWhiteSpace(filter.Operator))
+        foreach (var child in (filter.Ands ?? []).Concat(filter.Ors ?? []))
         {
-            return false;
+            var failure = FindInvalidFilter(child, filterProperties, options);
+            if (failure != null)
+            {
+                return failure;
+            }
         }
 
-        return IsFilterPathAllowed(filter.Key, filterProperties);
+        return null;
     }
 
     private static FilterCollectionRequestModel MapFilterKeys<TEntity>(

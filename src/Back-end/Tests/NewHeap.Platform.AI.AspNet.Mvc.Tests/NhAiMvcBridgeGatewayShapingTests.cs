@@ -86,7 +86,7 @@ public sealed class NhAiMvcBridgeGatewayShapingTests
     }
 
     [Fact]
-    public async Task Count_only_returns_the_total_from_a_single_page_request_without_ordering()
+    public async Task Count_only_asks_the_canonical_contract_for_the_total_in_a_single_page_request_without_ordering()
     {
         using var factory = CreateFactory();
 
@@ -108,7 +108,9 @@ public sealed class NhAiMvcBridgeGatewayShapingTests
         Assert.Contains("page=1&itemsPerPage=1", request, StringComparison.Ordinal);
         Assert.Contains("\"key\":\"name\"", request, StringComparison.Ordinal);
         Assert.DoesNotContain("orderBy", request, StringComparison.Ordinal);
-        Assert.DoesNotContain("countOnly", request, StringComparison.Ordinal);
+        // The canonical NewHeap contract counts without reading the page; an action that does not
+        // read countOnly still answers with one item and the same totalCount.
+        Assert.Contains("countOnly=true", request, StringComparison.Ordinal);
     }
 
     [Fact]

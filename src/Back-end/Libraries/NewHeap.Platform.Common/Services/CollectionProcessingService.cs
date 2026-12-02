@@ -17,6 +17,7 @@ using NewHeap.Platform.Common.Exceptions;
 using NewHeap.Platform.Common.Models.Options;
 using Microsoft.Extensions.Options;
 using System.Diagnostics;
+using System.Text.Json;
 
 namespace NewHeap.Platform.Common.Services;
 internal record SearchClosure(string Value);
@@ -348,25 +349,65 @@ public partial class CollectionProcessingService : ICollectionProcessingService
 
     protected bool IsFilterValid(FilterCollectionRequestModel filter, IEnumerable<PropertyInfo> filterProperties, out string? error)
     {
-        error = null;
-        if (string.IsNullOrWhiteSpace(filter.Key) || string.IsNullOrWhiteSpace(filter.Operator))
+        var failure = ValidateFilterNode(filter, filterProperties);
+        error = failure?.Message;
+
+        return failure == null;
+    }
+
+    /// <summary>
+    /// Checks one filter node of the attribute-based path: it has a key and an operator, the runtime
+    /// knows the operator, and the key is a <see cref="FilterableAttribute"/> path. Returns the
+    /// failure to throw, or <see langword="null"/> for a valid node.
+    /// </summary>
+    private static InvalidFilterCollectionResultException? ValidateFilterNode(
+        FilterCollectionRequestModel? filter,
+        IEnumerable<PropertyInfo> filterProperties)
+    {
+        if (filter == null || string.IsNullOrWhiteSpace(filter.Key) || string.IsNullOrWhiteSpace(filter.Operator))
         {
-            return false;
+            return InvalidFilterNode();
         }
 
         if (!NhCollectionContractMetadata.IsSupportedFilterOperator(filter.Operator))
         {
-            error = $"Invalid operator '{filter.Operator}'";
-            return false;
+            return InvalidFilterOperator(filter.Operator);
         }
 
         if (!IsFilterPathAllowed(filter.Key, filterProperties))
         {
-            error = $"Invalid filter field '{filter.Key}'";
-            return false;
+            return InvalidFilterField(filter.Key);
         }
 
-        return true;
+        return null;
+    }
+
+    private static InvalidFilterCollectionResultException InvalidFilterNode()
+    {
+        return new InvalidFilterCollectionResultException(
+            NhCollectionFailureCodes.InvalidFilter,
+            "Invalid filter found");
+    }
+
+    private static InvalidFilterCollectionResultException InvalidFilterOperator(string? @operator)
+    {
+        return new InvalidFilterCollectionResultException(
+            NhCollectionFailureCodes.InvalidFilterOperator,
+            $"Invalid operator '{@operator}'");
+    }
+
+    private static InvalidFilterCollectionResultException InvalidFilterField(string? key)
+    {
+        return new InvalidFilterCollectionResultException(
+            NhCollectionFailureCodes.InvalidFilterField,
+            $"Invalid filter field '{key}'");
+    }
+
+    private static InvalidFilterCollectionResultException OperatorNotApplicable(FilterCollectionRequestModel filter)
+    {
+        return new InvalidFilterCollectionResultException(
+            NhCollectionFailureCodes.InvalidFilterOperator,
+            $"The operator '{filter.Operator?.Trim()}' does not apply to filter field '{filter.Key}'");
     }
 
     /// <summary>
@@ -568,6 +609,13 @@ public partial class CollectionProcessingService : ICollectionProcessingService
     {
         if (value == null)
         {
+            // A member that cannot be null cannot equal null either; the query would fail when EF
+            // reads the parameter.
+            if (type.IsValueType && Nullable.GetUnderlyingType(type) == null)
+            {
+                throw InvalidFilterValue(key, dateTime: false);
+            }
+
             return null;
         }
 
@@ -655,9 +703,49 @@ public partial class CollectionProcessingService : ICollectionProcessingService
     private static InvalidFilterCollectionResultException InvalidFilterValue(string? key, bool dateTime)
     {
         var message = key == null ? "Invalid filter value" : $"Invalid value for filter field '{key}'";
-        return new InvalidFilterCollectionResultException(dateTime
-            ? message + ": expected a date and time such as 2026-11-01T09:00:00Z"
-            : message);
+        return new InvalidFilterCollectionResultException(
+            NhCollectionFailureCodes.InvalidFilterValue,
+            dateTime
+                ? message + ": expected a date and time such as 2026-11-01T09:00:00Z"
+                : message);
+    }
+
+    /// <summary>
+    /// The values of an <c>IN</c> or <c>NOT IN</c> filter: a comma-separated text, a JSON array as
+    /// Newtonsoft.Json or System.Text.Json binds it, or another list. A single other value is a list
+    /// of one. A missing value is invalid; an empty array is an empty list.
+    /// </summary>
+    private static IReadOnlyList<string?> ReadListValues(FilterCollectionRequestModel filter)
+    {
+        switch (filter.Value)
+        {
+            case null:
+                throw InvalidFilterValue(filter.Key, dateTime: false);
+            case string text:
+                return text.Split(',');
+            case JsonElement { ValueKind: JsonValueKind.Array } array:
+                return array.EnumerateArray().Select(JsonListValueText).ToArray();
+            case JsonElement { ValueKind: JsonValueKind.String } element:
+                return element.GetString()!.Split(',');
+            case JsonElement { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined }:
+                throw InvalidFilterValue(filter.Key, dateTime: false);
+            case JsonElement element:
+                return [element.GetRawText()];
+            case IEnumerable values:
+                return values.Cast<object?>().Select(ListValueText).ToArray();
+            default:
+                return [ListValueText(filter.Value)];
+        }
+    }
+
+    private static string? JsonListValueText(JsonElement element)
+    {
+        return element.ValueKind switch
+        {
+            JsonValueKind.String => element.GetString(),
+            JsonValueKind.Null or JsonValueKind.Undefined => null,
+            _ => element.GetRawText()
+        };
     }
 
     protected Expression<Func<T, bool>>? GetFilterLambda<T>(FilterCollectionRequestModel filter,
@@ -674,9 +762,13 @@ public partial class CollectionProcessingService : ICollectionProcessingService
         IEnumerable<PropertyInfo> filterProperties, StrongBox<int> parameterIndex,
         ParameterExpression? parameter = null, bool skipValidation = false, bool skipNestedValidation = false)
     {
-        if (!skipValidation && !IsFilterValid(filter, filterProperties, out var err))
+        if (!skipValidation)
         {
-            throw new InvalidFilterCollectionResultException(err ?? "Invalid filter found");
+            var failure = ValidateFilterNode(filter, filterProperties);
+            if (failure != null)
+            {
+                throw failure;
+            }
         }
 
         // Number new parameters within this filter collection; EF includes their names in query-cache hashes.
@@ -794,108 +886,7 @@ public partial class CollectionProcessingService : ICollectionProcessingService
 
         if (!didCollectionHit)
         {
-            switch (filter.Operator?.Trim().ToUpper())
-            {
-                case "IS":
-                case "==":
-                    {
-                        var constant = GetFilterConstant(member.Type, filter.Value, filter.Key);
-                        body = Expression.Equal(member, constant);
-                        break;
-                    }
-                case "IS NOT":
-                case "!=":
-                    {
-                        var constant = GetFilterConstant(member.Type, filter.Value, filter.Key);
-                        body = Expression.NotEqual(member, constant);
-                        break;
-                    }
-                case ">":
-                    {
-                        var constant = GetFilterConstant(member.Type, filter.Value, filter.Key);
-                        body = Expression.GreaterThan(member, constant);
-                        break;
-                    }
-                case ">=":
-                    {
-                        var constant = GetFilterConstant(member.Type, filter.Value, filter.Key);
-                        body = Expression.GreaterThanOrEqual(member, constant);
-                        break;
-                    }
-                case "<":
-                    {
-                        var constant = GetFilterConstant(member.Type, filter.Value, filter.Key);
-                        body = Expression.LessThan(member, constant);
-                        break;
-                    }
-                case "<=":
-                    {
-                        var constant = GetFilterConstant(member.Type, filter.Value, filter.Key);
-                        body = Expression.LessThanOrEqual(member, constant);
-                        break;
-                    }
-                case "IN":
-                    {
-                        var valueSplit = filter.Value is string
-                            ? ((string)filter.Value).Split(',')
-                            : ((IEnumerable)filter.Value!).Cast<object>().Select(ListValueText).ToArray();
-
-                        if (!valueSplit.Any())
-                        {
-                            return null;
-                        }
-
-                        var constant = GetFilterConstant(member.Type, valueSplit[0]!.Trim(), filter.Key);
-                        body = Expression.Equal(member, constant);
-
-                        if (valueSplit.Length > 1)
-                        {
-                            for (var i = 1; i < valueSplit.Length; i++)
-                            {
-                                var value = valueSplit[i]!.Trim();
-                                var constant2 = GetFilterConstant(member.Type, value, filter.Key);
-                                var body2 = Expression.Equal(member, constant2);
-                                body = Expression.OrElse(body, body2);
-                            }
-                        }
-
-                        break;
-                    }
-                case "NOT IN":
-                    {
-                        var valueSplit = filter.Value is string
-                            ? ((string)filter.Value).Split(',')
-                            : ((IEnumerable)filter.Value!).Cast<object>().Select(ListValueText).ToArray();
-
-                        if (!valueSplit.Any())
-                        {
-                            return null;
-                        }
-
-                        var constant = GetFilterConstant(member.Type, valueSplit[0]!.Trim(), filter.Key);
-                        body = Expression.NotEqual(member, constant);
-
-                        if (valueSplit.Length > 1)
-                        {
-                            for (var i = 1; i < valueSplit.Length; i++)
-                            {
-                                var value = valueSplit[i]!.Trim();
-                                var constant2 = GetFilterConstant(member.Type, value, filter.Key);
-                                var body2 = Expression.NotEqual(member, constant2);
-                                body = Expression.AndAlso(body, body2);
-                            }
-                        }
-
-                        break;
-                    }
-                case "LIKE":
-                    {
-                        var constant = GetFilterConstant(member.Type, filter.Value, filter.Key);
-
-                        body = NhCollectionTextMatch.CreateLike(member, constant);
-                        break;
-                    }
-            }
+            body = CreateFilterBody(member, filter);
         }
 
         if (filter.Ands != null)
@@ -919,6 +910,120 @@ public partial class CollectionProcessingService : ICollectionProcessingService
         }
 
         return Expression.Lambda<Func<T, bool>>(body!, parameter);
+    }
+
+    /// <summary>
+    /// The predicate of one filter node on <paramref name="member"/>. An operator the runtime does not
+    /// know, or one that does not apply to the member's type, fails as an invalid filter instead of
+    /// leaving the predicate empty.
+    /// </summary>
+    private static Expression CreateFilterBody(Expression member, FilterCollectionRequestModel filter)
+    {
+        switch (filter.Operator?.Trim().ToUpperInvariant())
+        {
+            case "IS":
+            case "==":
+                return CreateComparison(Expression.Equal, member, filter);
+            case "IS NOT":
+            case "!=":
+                return CreateComparison(Expression.NotEqual, member, filter);
+            case ">":
+                return CreateComparison(Expression.GreaterThan, member, filter);
+            case ">=":
+                return CreateComparison(Expression.GreaterThanOrEqual, member, filter);
+            case "<":
+                return CreateComparison(Expression.LessThan, member, filter);
+            case "<=":
+                return CreateComparison(Expression.LessThanOrEqual, member, filter);
+            case "IN":
+                return CreateListMatch(member, filter, negate: false);
+            case "NOT IN":
+                return CreateListMatch(member, filter, negate: true);
+            case "LIKE":
+                return CreateTextMatch(member, filter, negate: false);
+            case "NOT LIKE":
+                return CreateTextMatch(member, filter, negate: true);
+            default:
+                throw InvalidFilterOperator(filter.Operator);
+        }
+    }
+
+    private static Expression CreateComparison(
+        Func<Expression, Expression, BinaryExpression> comparison,
+        Expression member,
+        FilterCollectionRequestModel filter)
+    {
+        var constant = GetFilterConstant(member.Type, filter.Value, filter.Key);
+
+        try
+        {
+            return comparison(member, constant);
+        }
+        catch (InvalidOperationException)
+        {
+            // The member's type has no such operator, such as > on text or on a Boolean.
+            throw OperatorNotApplicable(filter);
+        }
+    }
+
+    /// <summary>
+    /// <c>IN</c> matches a row whose member equals one of the values; <c>NOT IN</c> one whose member
+    /// equals none of them. An empty list matches no rows for <c>IN</c> and excludes none for
+    /// <c>NOT IN</c>, so an empty selection never widens an <c>IN</c> filter to every row.
+    /// </summary>
+    private static Expression CreateListMatch(Expression member, FilterCollectionRequestModel filter, bool negate)
+    {
+        var values = ReadListValues(filter);
+        if (values.Count == 0)
+        {
+            return Expression.Constant(negate);
+        }
+
+        Expression? body = null;
+        foreach (var value in values)
+        {
+            var constant = GetFilterConstant(member.Type, value?.Trim(), filter.Key);
+            var comparison = negate
+                ? Expression.NotEqual(member, constant)
+                : Expression.Equal(member, constant);
+
+            if (body == null)
+            {
+                body = comparison;
+            }
+            else
+            {
+                body = negate
+                    ? Expression.AndAlso(body, comparison)
+                    : Expression.OrElse(body, comparison);
+            }
+        }
+
+        return body!;
+    }
+
+    /// <summary>
+    /// <c>LIKE</c> matches text with the provider's <c>LIKE</c> through <see cref="NhCollectionTextMatch"/>.
+    /// <c>NOT LIKE</c> matches the rows that <c>LIKE</c> does not, rows without text included, as
+    /// <c>!=</c> includes them, on every provider.
+    /// </summary>
+    private static Expression CreateTextMatch(Expression member, FilterCollectionRequestModel filter, bool negate)
+    {
+        if (member.Type != typeof(string))
+        {
+            throw OperatorNotApplicable(filter);
+        }
+
+        var constant = GetFilterConstant(member.Type, filter.Value, filter.Key);
+        var like = NhCollectionTextMatch.CreateLike(member, constant);
+        if (!negate)
+        {
+            return like;
+        }
+
+        return Expression.OrElse(
+            Expression.Equal(member, Expression.Constant(null, typeof(string))),
+            Expression.Not(like));
     }
 
     protected List<OrderByCollectionRequestModel> _ProcessOrderBy<TEntity, TViewModel>(
@@ -1172,6 +1277,15 @@ public partial class CollectionProcessingService : ICollectionProcessingService
             defaultOrderBy,
             cancellationToken: cancellationToken
         );
+
+        if (requestModel is ICountOnlyCollectionRequestModel { CountOnly: true })
+        {
+            return CreateCountOnlyResult<TViewModel>(
+                requestModel,
+                processedResult.totalCount,
+                processedResult.filterResult,
+                processedResult.orderByResult);
+        }
 
         queryable = processedResult.queryable;
 

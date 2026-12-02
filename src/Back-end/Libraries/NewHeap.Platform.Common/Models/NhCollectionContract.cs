@@ -58,9 +58,13 @@ public sealed record NhCollectionContract(
 public static class NhCollectionContractMetadata
 {
     private static readonly string[] FilterOperators =
-        ["==", "!=", ">", ">=", "<", "<=", "IS", "IS NOT", "IN", "NOT IN", "LIKE"];
+        ["==", "!=", ">", ">=", "<", "<=", "IS", "IS NOT", "IN", "NOT IN", "LIKE", "NOT LIKE"];
 
-    /// <summary>The filter operators supported by the NewHeap collection runtime.</summary>
+    /// <summary>
+    /// The filter operators supported by the NewHeap collection runtime. Operators are matched
+    /// case-insensitively after trimming. <c>LIKE</c> and <c>NOT LIKE</c> apply to text members only;
+    /// an empty <c>IN</c> list matches no rows and an empty <c>NOT IN</c> list excludes none.
+    /// </summary>
     public static IReadOnlyList<string> SupportedFilterOperators => FilterOperators;
 
     /// <summary>Builds metadata for a collection item type.</summary>

@@ -70,6 +70,12 @@ public partial class JsonQueryModelBinder : IModelBinder
                 binderModel.OrderBy = requestModel.OrderBy ?? new List<OrderByCollectionRequestModel>();
                 binderModel.Filter = requestModel.Filter ?? new List<FilterCollectionRequestModel>();
             }
+
+            if (binderModel is ICountOnlyCollectionRequestModel countOnlyModel
+                && requestModel is ICountOnlyCollectionRequestModel parsedCountOnly)
+            {
+                countOnlyModel.CountOnly = parsedCountOnly.CountOnly;
+            }
         }
         finally
         {

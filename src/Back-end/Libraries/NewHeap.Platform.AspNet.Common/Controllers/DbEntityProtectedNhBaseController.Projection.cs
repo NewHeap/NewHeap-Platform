@@ -116,8 +116,7 @@ public abstract partial class DbEntityProtectedNhBaseController<
         }
         catch (InvalidFilterCollectionResultException ex)
         {
-            ModelState.AddModelError(string.Empty, ex.Message);
-            return BadRequest(ModelState);
+            return InvalidCollectionFilter(ex);
         }
     }
 

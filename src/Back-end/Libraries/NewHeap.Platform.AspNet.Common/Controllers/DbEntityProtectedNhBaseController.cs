@@ -153,8 +153,7 @@ public abstract partial class DbEntityProtectedNhBaseController<TDbEntity, TCrea
         }
         catch (InvalidFilterCollectionResultException ex)
         {
-            ModelState.AddModelError(string.Empty, ex.Message);
-            return BadRequest(ModelState);
+            return InvalidCollectionFilter(ex);
         }
     }
 

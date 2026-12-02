@@ -94,6 +94,27 @@ public sealed class NhAiNewHeapCollectionContractProvider : INhAiBridgeCollectio
         return true;
     }
 
+    /// <summary>
+    /// Adds <c>countOnly=true</c> to the single-page count request, so a NewHeap collection action
+    /// counts without reading the page. An action that does not read the value still answers with
+    /// one item and the same <c>totalCount</c>.
+    /// </summary>
+    public bool TryEncodeCountQuery(
+        NhAiBridgeActionInfo action,
+        NhAiBridgeHttpRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.Query.Any(pair => string.Equals(pair.Key, "countOnly", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        request.Query.Add(new KeyValuePair<string, string>("countOnly", "true"));
+        return true;
+    }
+
     private static string TypeName(NhCollectionFieldType fieldType)
     {
         return fieldType switch

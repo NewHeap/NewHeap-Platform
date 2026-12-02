@@ -8,10 +8,27 @@ public partial interface IBaseCollectionRequestModel
 }
 
 
-public abstract partial class BaseCollectionRequestModel : IBaseCollectionRequestModel
+/// <summary>
+/// A collection request that can ask for the count alone. Collection processing then searches,
+/// filters and counts as always, but reads no items: the result has an empty <c>items</c> list,
+/// a <c>resultCount</c> of zero and the full <c>totalCount</c>, in the same envelope.
+/// </summary>
+public interface ICountOnlyCollectionRequestModel
+{
+    /// <summary>
+    /// Whether only <c>totalCount</c> is wanted, from the query value <c>countOnly=true</c>.
+    /// <see langword="false"/> by default.
+    /// </summary>
+    bool CountOnly { get; set; }
+}
+
+public abstract partial class BaseCollectionRequestModel : IBaseCollectionRequestModel, ICountOnlyCollectionRequestModel
 {
     public int Page { get; set; } = 1;
     public int ItemsPerPage { get; set; } = 20;
+
+    /// <inheritdoc />
+    public bool CountOnly { get; set; }
 }
 
 public partial interface ISearchableBaseCollectionRequestModel : IBaseCollectionRequestModel

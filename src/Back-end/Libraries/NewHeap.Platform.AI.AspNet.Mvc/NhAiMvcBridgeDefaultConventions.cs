@@ -85,6 +85,9 @@ public interface INhAiBridgeConventions
 public class NhAiMvcBridgeDefaultConventions : INhAiBridgeConventions
 {
     private static readonly string[] CollectionPropertyNames = ["Page", "ItemsPerPage", "OrderBy", "Filter", "Search"];
+
+    // The gateway's countOnly query owns this value; it is not a tool input of the action.
+    private static readonly string[] CollectionOwnedPropertyNames = [.. CollectionPropertyNames, "CountOnly"];
     private readonly IReadOnlyList<INhAiBridgeCollectionContractProvider> _collectionContractProviders;
     private static readonly Regex RouteParameterPattern = new(
         @"\{\*{0,2}(?<name>[^}:=?]+)(?<rest>[^}]*)\}",
@@ -125,10 +128,13 @@ public class NhAiMvcBridgeDefaultConventions : INhAiBridgeConventions
         return CollectionPropertyNames.All(names.Contains);
     }
 
-    /// <summary>Returns <see langword="true"/> for one of the collection request properties.</summary>
+    /// <summary>
+    /// Returns <see langword="true"/> for one of the collection request properties, <c>CountOnly</c>
+    /// included: the gateway's <c>countOnly</c> query sets it, so it is no input of its own.
+    /// </summary>
     public static bool IsCollectionPropertyName(string name)
     {
-        return CollectionPropertyNames.Contains(name, StringComparer.OrdinalIgnoreCase);
+        return CollectionOwnedPropertyNames.Contains(name, StringComparer.OrdinalIgnoreCase);
     }
 
     public virtual string GetToolId(NhAiBridgeActionInfo action)

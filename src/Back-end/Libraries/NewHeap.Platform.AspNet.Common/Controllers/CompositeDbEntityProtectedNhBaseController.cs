@@ -138,8 +138,7 @@ public abstract partial class CompositeDbEntityProtectedNhBaseController<TDbEnti
         }
         catch (InvalidFilterCollectionResultException ex)
         {
-            ModelState.AddModelError(string.Empty, ex.Message);
-            return BadRequest(ModelState);
+            return InvalidCollectionFilter(ex);
         }
     }
 

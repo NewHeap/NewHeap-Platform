@@ -22,6 +22,7 @@ using NewHeap.Platform.AspNet.Common.Authentication;
 using NewHeap.Platform.AspNet.Common.Builders;
 using NewHeap.Platform.AspNet.Common.DAL;
 using NewHeap.Platform.AspNet.Common.DAL.Entities;
+using NewHeap.Platform.AspNet.Common.Filters;
 using NewHeap.Platform.AspNet.Common.Identity.Describers;
 using NewHeap.Platform.AspNet.Common.Models;
 using NewHeap.Platform.AspNet.Common.Models.Mutate;
@@ -161,6 +162,8 @@ public partial class NewHeapPlatformAspNetCommonConfigurator<
             {
                 options.EnableEndpointRouting = _options.UseEndpointRoutingOnly;
                 options.ValueProviderFactories.Insert(0, new InvariantFormValueProviderFactory());
+                // A client filter that collection processing rejects is a 400, also in a custom action.
+                options.Filters.Add<NhInvalidCollectionFilterExceptionFilter>();
                 _options.MvcOptionsAction?.Invoke(options);
             })
             .AddNewtonsoftJson( /* Options are configured by MvcNewtonsoftJsonOptionsWrapper */)

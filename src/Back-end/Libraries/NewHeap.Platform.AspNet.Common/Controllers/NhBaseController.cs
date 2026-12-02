@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using NewHeap.Platform.AspNet.Common.Models;
 using NewHeap.Platform.AspNet.Common.Services;
 using NewHeap.Platform.Common.Attributes;
+using NewHeap.Platform.Common.Exceptions;
 using NewHeap.Platform.Common.Identity.Claims;
 using NewHeap.Platform.Common.Models;
 using Newtonsoft.Json;
@@ -115,5 +116,21 @@ public abstract partial class NhBaseController : ControllerBase
     {
         result.ApplyToModelState(ModelState, _localizer);
         return BadRequest(ModelState);
+    }
+
+    /// <summary>
+    /// The <c>400</c> of a client filter that collection processing rejected: the failed
+    /// <see cref="InvalidFilterCollectionResultException.ToTaskResult()"/>, whose error has the
+    /// failure code as its name and the code's translation key as its message, for example
+    /// <c>{"collection-invalid-filter-operator": ["nh-common.collection.invalid-filter-operator"]}</c>.
+    /// The base controllers' collection actions return it; <see cref="Filters.NhInvalidCollectionFilterExceptionFilter"/>
+    /// returns the same for other actions.
+    /// </summary>
+    [NonAction]
+    protected virtual IActionResult InvalidCollectionFilter(InvalidFilterCollectionResultException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return BadRequest(exception.ToTaskResult());
     }
 }
