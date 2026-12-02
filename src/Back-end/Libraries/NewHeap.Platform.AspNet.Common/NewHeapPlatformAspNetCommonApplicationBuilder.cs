@@ -183,6 +183,13 @@ public class NewHeapPlatformAspNetCommonApplicationBuilder
             _applicationBuilder.UseMiddleware<ResponseHeaderDisallowNoFollowMiddleware>();
         }
 
+        // After authentication, so the switch knows the caller, and after CORS, so a browser can read
+        // the refusal; before the application's middleware, controllers and endpoints, which write.
+        if (NhReadOnlyModeExtensions.IsRegistered(_services))
+        {
+            _applicationBuilder.UseNewHeapReadOnlyMode();
+        }
+
         _options.AddMiddlewaresAction?.Invoke();
 
         if (!endpointRoutingOnly)
