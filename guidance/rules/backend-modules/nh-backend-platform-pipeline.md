@@ -4,8 +4,8 @@ title: "Compose the platform's ASP.NET pipeline"
 area: backend
 reference: backend-platform-pipeline
 summary: "Register the platform with AddNewHeapPlatformAspNetCommon and build its pipeline with UseNewHeapPlatformAspNetCommon; new applications route controllers with endpoint routing only."
-sample-cases: ["SPM-097"]
-public-symbols: ["AddNewHeapPlatformAspNetCommon", "UseNewHeapPlatformAspNetCommon", "NewHeapAspNetCommonOptionsBuilder", "UseEndpointRoutingOnly", "NewHeapPlatformAspNetCommonOptionsBuilder", "NewHeapPlatformAspNetCommonApplicationBuilderOptions"]
+sample-cases: ["SPM-097", "SPM-402"]
+public-symbols: ["AddNewHeapPlatformAspNetCommon", "UseNewHeapPlatformAspNetCommon", "NewHeapAspNetCommonOptionsBuilder", "UseEndpointRoutingOnly", "NewHeapPlatformAspNetCommonOptionsBuilder", "NewHeapPlatformAspNetCommonApplicationBuilderOptions", "AddNewHeapReadOnlyMode", "UseNewHeapReadOnlyMode", "AddNewHeapReadOnlyModeFile", "NhReadOnlyModeOptions", "NhReadOnlyMode"]
 skills: ["newheap-backend-development"]
 providers: ["provider-neutral"]
 risk: high
@@ -43,6 +43,38 @@ in, check the differences:
 - Middleware from `UseMiddlewares` runs after routing; rewrite URLs before
   `UseNewHeapPlatformAspNetCommon`.
 
+### Read-only switch for maintenance windows
+
+Register `AddNewHeapReadOnlyMode()` to keep a maintenance window read-only without stopping the
+application. `UseNewHeapPlatformAspNetCommon` places the switch after authentication, CORS and
+request localization and before the `UseMiddlewares` callback, MVC routing, authorization and the
+endpoints. A pipeline that the application builds itself calls `UseNewHeapReadOnlyMode()` at the
+same point. While `NewHeap:PlatformAspNetCommon:ReadOnlyMode:Enabled` is `true`, every request other
+than `GET`, `HEAD` and `OPTIONS` answers `423 Locked` with the failure code as the name of its only
+error, as a failed `TaskResult` answers `400`: `{"read-only": ["nh-common.read-only.active"]}`, or
+the configured `Message` (a translation key or a text, such as the end of the window). `423` is not
+retried by HTTP resilience handlers and does not count as a server failure in monitoring, unlike
+`503`. The response carries the platform's CORS headers, so a browser reads it.
+
+The platform's sign-in, refresh and sign-out paths, its passkey and second-factor sign-in steps and
+`/hub`, where SignalR negotiates with a `POST`, stay open (`NhReadOnlyMode.PlatformOpenPaths`; turn
+them off with `KeepPlatformPathsOpen = false`). Add the application's own paths with
+`AddNewHeapReadOnlyMode(options => options.OpenPaths.Add("/account/authorize"))`; a path opens
+itself and everything below it by whole segments, after the path base. Every other write, such as
+enrolling a second factor, a webhook or `/mcp`, waits until the window is over.
+
+The options are read through `IOptionsMonitor` on every request, so the switch follows its
+configuration without a restart when the source reloads. Keep the value outside the published
+folder with `builder.Configuration.AddNewHeapReadOnlyModeFile(absolutePath)`, an optional JSON file
+that reloads on change, so a deployment does not reset it. An environment variable works too, but
+only after the process restarts.
+
+The switch refuses HTTP writes only. Background work that writes checks
+`IOptionsMonitor<NhReadOnlyModeOptions>.CurrentValue.Enabled` when it runs and leaves its work for
+the next run, as SPM-402's project maintenance job does, or the application removes its recurring
+jobs when it starts with the switch on and registers them again with the same ids when it starts
+with the switch off. Announce the window before turning the switch on: a banner is itself a write.
+
 ## Avoid
 
 - Combining `UseEndpointRoutingOnly()` with `UseMvc(Action<IRouteBuilder>)`, or turning
@@ -51,6 +83,13 @@ in, check the differences:
   routing; without the opt-in that middleware never sees a controller endpoint.
 - Calling `UseRouting`, `UseAuthentication` or `UseAuthorization` again around
   `UseNewHeapPlatformAspNetCommon`.
+- Keeping the read-only switch in `appsettings.json` of the published folder, where a deployment
+  resets it, or turning it on with an environment variable and expecting it to apply without a
+  restart.
+- Opening a whole area such as `/api` for the read-only switch, or relying on it to stop background
+  jobs, message consumers or hosted services that write.
+- Refusing writes with `503` during a maintenance window; clients retry it and monitoring counts it as
+  an outage.
 
 ## Verification
 
@@ -61,3 +100,9 @@ requests for allowed origins only and adds its header to the response, and only 
 the opt-in refuses `UseMvc` routes and `EnableEndpointRouting` turned off at startup.
 `NhAiMvcBridgePlatformPipelineTests` shows a delegated gateway read in both modes. SPM-097 opts in
 in the sample API's `Program.cs`.
+
+Run `ReadOnlyModeTests`: the switch follows its file without a restart, refuses `POST`, `PUT`,
+`PATCH` and `DELETE` with `423`, the failure code and the CORS headers, lets `GET`, `HEAD` and
+`OPTIONS`, the platform's sign-in paths, `/hub` and configured open paths through by whole segments,
+and answers with a configured message. `ReadOnlyModeSamplesTests` shows SPM-402's maintenance job
+waiting for the end of the window on PostgreSQL.

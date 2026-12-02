@@ -4,8 +4,8 @@ title: "Fluent collections, filtering, and ordering"
 area: frontend
 reference: frontend-collection-query
 summary: "Use the fluent collection API by default and keep filtering, ordering, and paging server-side without losing falsy values or enum values."
-sample-cases: ["SPM-016", "SPM-017", "SPM-018", "SPM-019", "SPM-020", "SPM-021", "SPM-022", "SPM-023", "SPM-024", "SPM-025", "SPM-126", "SPM-127", "SPM-157"]
-public-symbols: ["CollectionHttpRequestOptions", "FilterRequestOptions", "NhCollectionTypeBaseComponent", "NhSearchInputComponent", "NhDebounceDirective", "NhPagerComponent", "NhSkeletonComponent", "NhEmptyStateComponent", "NH_COMMON_ICONS"]
+sample-cases: ["SPM-016", "SPM-017", "SPM-018", "SPM-019", "SPM-020", "SPM-021", "SPM-022", "SPM-023", "SPM-024", "SPM-025", "SPM-126", "SPM-127", "SPM-157", "SPM-401"]
+public-symbols: ["CollectionHttpRequestOptions", "SimpleCollectionHttpRequestOptions", "FilterRequestOptions", "NhCollectionTypeBaseComponent", "NhSearchInputComponent", "NhDebounceDirective", "NhPagerComponent", "NhSkeletonComponent", "NhEmptyStateComponent", "NH_COMMON_ICONS"]
 skills: ["newheap-frontend-development"]
 providers: ["provider-neutral"]
 risk: high
@@ -13,6 +13,8 @@ risk: high
 ## Preferred approach
 
 Build collection requests with fluent helpers such as `.equals()`, `.and()`, `.or()`, and fluent ordering. Combine free-text search, filters, sorting, and paging in one server-side request. Handle `false`, `0`, empty enum values, null, and empty text according to the chosen filter contract; do not use a truthy check that discards a valid value.
+
+Use `.notLike(key, pattern)` for text that must not match a `LIKE` pattern; it keeps rows without text, as `.notEquals()` does. `.isIn(key, [])` finds no rows and `.isNotIn(key, [])` hides none, so drop an empty selection from the request when it means "no filter". A rejected filter answers `400` with the code as the error's name and an `nh-common.collection.*` translation key as its message; translate it before showing it. Set `countOnly: true` on the request options of a badge or counter: the request sends `countOnly=true` and the response keeps its envelope with `totalCount` and no items. Without the option nothing extra is sent.
 
 Let a collection component perform its own initial load. Use `beforeLoad`, `onLoad`, and `afterLoad` around every request and provide useful loading, empty, and error states. Show raw filter construction only as a lower-level alternative.
 

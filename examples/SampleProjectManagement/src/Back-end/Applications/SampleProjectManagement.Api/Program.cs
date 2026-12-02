@@ -478,6 +478,17 @@ builder.Services.AddScoped<SampleAssistantMessagingChannel>();
 builder.Services.AddScoped<ObservabilitySampleService>();
 builder.Services.AddSingleton<NewHeap.Platform.AspNet.Common.Utilities.IStartupConfiguration, SampleStartupConfiguration>();
 builder.Services.AddScoped<ProjectMaintenanceJob>();
+
+// SPM-402: the read-only switch for maintenance windows. Its value lives in a file outside the published
+// folder, so it turns on and off without a restart and a deployment does not reset it. While it is on,
+// writes answer 423 and ProjectMaintenanceJob leaves its work for the next run.
+builder.Configuration.AddNewHeapReadOnlyModeFile(
+    builder.Configuration["SampleMaintenance:ReadOnlyModeFile"]
+    ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "SampleProjectManagement",
+        "read-only-mode.json"));
+builder.Services.AddNewHeapReadOnlyMode();
 builder.Services.AddNhApiClient<SampleProjectManagementApi>(
     builder.Configuration.GetSection("ApiClients:SampleProjectManagement"));
 builder.Services.AddScoped<

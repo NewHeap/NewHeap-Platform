@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NewHeap.Platform.AspNet.Common.DAL;
 using NewHeap.Platform.AspNet.Common.DAL.Entities;
+using NewHeap.Platform.Common.Exceptions;
 using NewHeap.Platform.Common.Models;
 using NewHeap.Platform.Common.Services;
 using NewHeap.Platform.Mapping;
@@ -93,8 +94,14 @@ public sealed class ProjectNestedFilterSamplesTests(SamplePostgreSqlServer postg
 
             Assert.False(rejected.Success);
             Assert.Null(rejected.Data);
-            Assert.Equal("filter", Assert.Single(rejected.GetResultItems()).Name);
+            var error = Assert.Single(rejected.GetResultItems());
+            Assert.Equal(NhCollectionFailureCodes.InvalidFilterField, error.Name);
+            Assert.Equal("nh-common.collection.invalid-filter-field", Assert.Single(error.ErrorMessages).ToString());
         }
+
+        // An operator the collection runtime does not know fails the same way instead of a 500.
+        var unknownOperator = await service.GetByNestedFiltersAsync(Request("ownerUser.email", "owner@example.test", "EQUALS"), cancellationToken);
+        Assert.Equal(NhCollectionFailureCodes.InvalidFilterOperator, Assert.Single(unknownOperator.GetResultItems()).Name);
     }
 
     /// <summary>
@@ -133,7 +140,7 @@ public sealed class ProjectNestedFilterSamplesTests(SamplePostgreSqlServer postg
         var rejected = await service.GetByNestedFiltersAsync(Request("deadline", "next week", ">="), cancellationToken);
 
         Assert.False(rejected.Success);
-        Assert.Equal("filter", Assert.Single(rejected.GetResultItems()).Name);
+        Assert.Equal(NhCollectionFailureCodes.InvalidFilterValue, Assert.Single(rejected.GetResultItems()).Name);
     }
 
     /// <summary>

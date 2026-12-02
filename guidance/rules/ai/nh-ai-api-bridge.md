@@ -156,7 +156,9 @@ large keeps as many whole items as fit, sets `truncated: true` and returns
 `bodyText`. `countOnly: true` returns only `{ totalCount }`: the conventions build
 the request through `INhAiBridgeConventions.BuildCountRequest` (the first page
 with one item and no ordering), and a collection contract provider maps it to its
-API through `TryEncodeCountQuery`, for example by adding `countOnly=true`.
+API through `TryEncodeCountQuery`, for example by adding `countOnly=true`. The canonical
+NewHeap provider adds `countOnly=true`, so a NewHeap collection action counts without
+reading the page, and keeps the request model's `CountOnly` out of the tool's inputs.
 Call `RedactResultFields("*email*", "*phoneNumber*")` on the gateway builder to
 remove matching fields (case-insensitive, `*` wildcard) at every depth of `query`
 and `get` results; redacted fields disappear from `describe-resource` and are

@@ -146,8 +146,10 @@ public sealed class ProjectCollectionSampleService
     /// SPM-034: filters and orders projects through the owner navigation and the task collection with
     /// the view-model attributes. Every segment of a filter key must be <c>[Filterable]</c> on
     /// <see cref="ProjectNestedFilterViewModel"/> or the nested view model it reaches, so a key that
-    /// names an entity member the views do not expose fails with a safe <c>filter</c> error instead
-    /// of becoming a predicate. Every segment of an order key must be <c>[Orderable]</c> the same way;
+    /// names an entity member the views do not expose fails instead of becoming a predicate, as does an
+    /// operator the collection runtime does not know or a value the member cannot hold. The failed
+    /// result names the safe code, such as <c>collection-invalid-filter-field</c>, with its translation
+    /// key as the message. Every segment of an order key must be <c>[Orderable]</c> the same way;
     /// any other order key, such as one that continues behind <c>creationDateTime</c>, is ignored and
     /// the projects keep the default order by name.
     /// </summary>
@@ -170,11 +172,9 @@ public sealed class ProjectCollectionSampleService
 
             return TaskResult<CollectionResultModel<ProjectNestedFilterViewModel>>.Succeeded(result);
         }
-        catch (InvalidFilterCollectionResultException)
+        catch (InvalidFilterCollectionResultException exception)
         {
-            return TaskResult<CollectionResultModel<ProjectNestedFilterViewModel>>.Failed(
-                "filter",
-                "The filter field or its value is not valid for this collection.");
+            return exception.ToTaskResult<CollectionResultModel<ProjectNestedFilterViewModel>>();
         }
     }
 }

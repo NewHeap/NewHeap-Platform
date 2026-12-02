@@ -152,6 +152,8 @@
     "operator-in": "Value in selection",
     "operator-not-in": "Value not in selection",
     "operator-like": "Text pattern",
+    "operator-not-like": "Does not match (NOT LIKE)",
+    "operator-count-only": "Count only",
     "operator-greater-than": "Greater than",
     "operator-greater-than-or-equal": "Greater than or equal",
     "operator-less-than": "Less than",

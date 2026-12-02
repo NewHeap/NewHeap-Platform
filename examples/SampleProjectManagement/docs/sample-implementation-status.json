@@ -386,7 +386,9 @@
     "SPM-397",
     "SPM-398",
     "SPM-399",
-    "SPM-400"
+    "SPM-400",
+    "SPM-401",
+    "SPM-402"
   ],
   "gaps": {
     "SPM-102": "OneOfSchemaTransformer currently clears properties but does not yet construct the two OpenAPI variants.",
@@ -518,7 +520,8 @@
       "src/Front-end/projects/management/src/app/collection-playground/collection-playground.component.ts",
       "src/Back-end/Tests/SampleProjectManagement.Core.Tests/ProjectSearchCaseSamplesTests.cs",
       "src/Back-end/Tests/SampleProjectManagement.Core.Tests/CollectionAndProjectionSamplesTests.cs",
-      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionTextMatchProviderTests.cs"
+      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionTextMatchProviderTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionFilterOperatorProviderTests.cs"
     ],
     "SPM-020": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/ProjectController.cs",
@@ -533,7 +536,9 @@
     "SPM-022": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/ProjectController.cs",
       "src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectCollectionSampleService.cs",
-      "src/Front-end/projects/management/src/app/collection-playground/collection-playground.component.ts"
+      "src/Front-end/projects/management/src/app/collection-playground/collection-playground.component.ts",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/ProjectListCountSamplesTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionFilterOperatorProviderTests.cs"
     ],
     "SPM-023": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/ProjectController.cs",
@@ -614,7 +619,10 @@
       "src/Back-end/Tests/SampleProjectManagement.Core.Tests/CollectionAndProjectionSamplesTests.cs",
       "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionFilterPathValidationTests.cs",
       "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionOrderPathValidationTests.cs",
-      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionDateTimeFilterProviderTests.cs"
+      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionDateTimeFilterProviderTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Filters/NhInvalidCollectionFilterExceptionFilter.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionFilterFailureTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionHttpContractTests.cs"
     ],
     "SPM-035": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/ProjectController.cs",
@@ -4711,6 +4719,22 @@
       "../../src/Front-end/projects/nh-ai-chat/client-tools/src/nh-assistant-modal-tool.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-client-navigate-tool.spec.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-client-modal-tool.spec.ts"
+    ],
+    "SPM-401": [
+      "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/ProjectController.cs",
+      "src/Front-end/projects/management/src/app/collection-playground/collection-playground.component.ts",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/ProjectListCountSamplesTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionFilterOperatorProviderTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionHttpContractTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.AspNet.Mvc.Tests/NhAiMvcBridgeGatewayShapingTests.cs",
+      "../../src/Front-end/projects/nh-common/src/lib/services/nh-api.service.spec.ts"
+    ],
+    "SPM-402": [
+      "src/Back-end/Applications/SampleProjectManagement.Api/Program.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Jobs/ProjectMaintenanceJob.cs",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/ReadOnlyModeSamplesTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/NewHeapPlatformAspNetCommonApplicationBuilder.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/ReadOnlyModeTests.cs"
     ]
   }
 }

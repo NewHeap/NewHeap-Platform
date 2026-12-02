@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 import {
   FilterRequestOptions,
   NhCommonModule,
@@ -19,6 +20,8 @@ import {
   projectStatusTranslationKey
 } from 'sample-project-management-common';
 
+type TextOperator = 'contains' | 'starts-with' | 'ends-with' | 'not-contains';
+
 @Component({
   selector: 'app-collection-playground',
   standalone: true,
@@ -31,7 +34,7 @@ export class CollectionPlaygroundComponent {
   private readonly translateService = inject(TranslateService);
 
   readonly search = signal('');
-  readonly textOperator = signal<'contains' | 'starts-with' | 'ends-with'>('contains');
+  readonly textOperator = signal<TextOperator>('contains');
   readonly statuses = signal<Set<ProjectStatus>>(new Set());
   readonly deadlineFrom = signal('');
   readonly deadlineTo = signal('');
@@ -60,6 +63,8 @@ export class CollectionPlaygroundComponent {
     { labelKey: 'operator-in', code: "options.isIn('status', selectedStatuses)" },
     { labelKey: 'operator-not-in', code: "options.isNotIn('status', hiddenStatuses)" },
     { labelKey: 'operator-like', code: "options.like('name', `%${search}%`)" },
+    { labelKey: 'operator-not-like', code: "options.notLike('code', '999999%')" },
+    { labelKey: 'operator-count-only', code: "new ProjectCollectionRequestOptions({ countOnly: true })" },
     { labelKey: 'operator-greater-than', code: "options.greaterThan('budget', 0)" },
     { labelKey: 'operator-greater-than-or-equal', code: "options.greaterThanOrEqual('deadline', from)" },
     { labelKey: 'operator-less-than', code: "options.lessThan('budget', maximum)" },
@@ -88,7 +93,12 @@ export class CollectionPlaygroundComponent {
         : this.textOperator() === 'ends-with'
           ? `%${searchValue}`
           : `%${searchValue}%`;
-      options.like('name', pattern, `text-${this.textOperator()}`);
+      // SPM-019: NOT LIKE keeps the projects whose name does not match, the opposite of LIKE.
+      if (this.textOperator() === 'not-contains') {
+        options.notLike('name', pattern, `text-${this.textOperator()}`);
+      } else {
+        options.like('name', pattern, `text-${this.textOperator()}`);
+      }
     }
 
     const statuses = [...this.statuses()];
@@ -149,7 +159,7 @@ export class CollectionPlaygroundComponent {
   }));
 
   updateTextOperator(event: Event): void {
-    this.textOperator.set((event.target as HTMLSelectElement).value as 'contains' | 'starts-with' | 'ends-with');
+    this.textOperator.set((event.target as HTMLSelectElement).value as TextOperator);
     this.page.set(1);
   }
 
@@ -196,9 +206,12 @@ export class CollectionPlaygroundComponent {
 
   validateAgainstApi(): void {
     this.apiResult.set('Request is running…');
-    this.projectApi.list(this.options()).subscribe({
-      next: response => this.apiResult.set(
-        `The API accepted the request: ${response.resultCount} results on this page.`
+    // SPM-401: the same request with countOnly returns the envelope with the total alone.
+    const countOnly = new ProjectCollectionRequestOptions({ ...this.options(), countOnly: true });
+    forkJoin({ page: this.projectApi.list(this.options()), count: this.projectApi.list(countOnly) }).subscribe({
+      next: ({ page, count }) => this.apiResult.set(
+        `The API accepted the request: ${page.resultCount} results on this page. ` +
+        `The countOnly request counted ${count.totalCount} projects and returned ${count.items.length} items.`
       ),
       error: error => this.apiResult.set(
         `The API rejected the request: ${error?.status ?? 'unknown status'}. ` +
@@ -261,7 +274,11 @@ export class CollectionPlaygroundComponent {
     const from = this.deadlineFrom() ? new Date(this.deadlineFrom()).getTime() : undefined;
     const to = this.deadlineTo() ? new Date(this.deadlineTo()).getTime() : undefined;
 
-    return (!term || `${project.key} ${project.name} ${project.description ?? ''}`.toLowerCase().includes(term)) &&
+    const textMatches = !term || (this.textOperator() === 'not-contains'
+      ? !name.includes(term)
+      : `${project.key} ${project.name} ${project.description ?? ''}`.toLowerCase().includes(term));
+
+    return textMatches &&
       (selectedStatuses.size === 0 || selectedStatuses.has(project.status)) &&
       (!this.activeOrCompleted() || project.status === ProjectStatus.Active || project.status === ProjectStatus.Completed) &&
       (this.withoutDeadline()

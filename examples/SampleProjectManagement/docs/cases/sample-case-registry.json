@@ -341,8 +341,8 @@
       "id": "SPM-019",
       "categoryId": "2",
       "title": "Text operators",
-      "surface": "fluent `.like()`",
-      "outcome": "The playground compares contains, starts-with, and ends-with behavior. A `LIKE` filter follows the same case rule as the free-text search of SPM-016: `%platform%` finds `Platform samples` and `PLATFORM migration` on SQL Server and on PostgreSQL configured with `UseNewHeapPostgreSql`, and only exact case after `UseNewHeapCaseSensitiveCollectionTextMatch`.",
+      "surface": "fluent `.like()` and `.notLike()`",
+      "outcome": "The playground compares contains, starts-with, and ends-with behavior. A `LIKE` filter follows the same case rule as the free-text search of SPM-016: `%platform%` finds `Platform samples` and `PLATFORM migration` on SQL Server and on PostgreSQL configured with `UseNewHeapPostgreSql`, and only exact case after `UseNewHeapCaseSensitiveCollectionTextMatch`. The playground's does-not-contain option sends `NOT LIKE` through `.notLike()`: it keeps every project whose name `LIKE` does not match, projects without text included as `!=` includes them, and follows the same case rule, also inside a collection's items with `{any}` and `{all}`.",
       "implementation": "implemented",
       "evidence": [
         "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/ProjectController.cs",
@@ -350,7 +350,8 @@
         "src/Front-end/projects/management/src/app/collection-playground/collection-playground.component.ts",
         "src/Back-end/Tests/SampleProjectManagement.Core.Tests/ProjectSearchCaseSamplesTests.cs",
         "src/Back-end/Tests/SampleProjectManagement.Core.Tests/CollectionAndProjectionSamplesTests.cs",
-        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionTextMatchProviderTests.cs"
+        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionTextMatchProviderTests.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionFilterOperatorProviderTests.cs"
       ]
     },
     {
@@ -383,13 +384,15 @@
       "id": "SPM-022",
       "categoryId": "2",
       "title": "Multiple-value filter",
-      "surface": "fluent `.isIn()`",
-      "outcome": "Multiple statuses can be combined.",
+      "surface": "fluent `.isIn()` and `.isNotIn()`",
+      "outcome": "Multiple statuses can be combined. An empty selection sent as `IN []` finds no projects on SQL Server and PostgreSQL, so an empty selection never widens the list to every row, and an empty `NOT IN []` hides none, also inside a collection's items and an OR group.",
       "implementation": "implemented",
       "evidence": [
         "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/ProjectController.cs",
         "src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectCollectionSampleService.cs",
-        "src/Front-end/projects/management/src/app/collection-playground/collection-playground.component.ts"
+        "src/Front-end/projects/management/src/app/collection-playground/collection-playground.component.ts",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/ProjectListCountSamplesTests.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionFilterOperatorProviderTests.cs"
       ]
     },
     {
@@ -554,8 +557,8 @@
       "id": "SPM-034",
       "categoryId": "2",
       "title": "Attribute protection",
-      "surface": "filter/search/order attributes, nested `[Filterable]` filter paths and `[Orderable]` order paths",
-      "outcome": "A disallowed field returns a safe error. A nested filter key runs only through navigations, collections and members that the view models mark `[Filterable]`: `ownerUser.email` and `tasks{any}.title` filter on SQL Server and PostgreSQL, while `tasks{any}.completedByUserId`, which the task view does not mark, is rejected although the entity has it. An order key is checked the same way against `[Orderable]`: `ownerUser.email` orders, while a key that continues behind `creationDateTime` is ignored and the projects keep the default order. A `deadline` filter reads its value as an instant in UTC: `Z`, an offset, a value without a zone and a date alone find the same project on PostgreSQL, and a value that is no date and time returns the safe filter error before the query runs.",
+      "surface": "filter/search/order attributes, nested `[Filterable]` filter paths and `[Orderable]` order paths, `InvalidFilterCollectionResultException.ToTaskResult` with `NhCollectionFailureCodes` and `NhInvalidCollectionFilterExceptionFilter`",
+      "outcome": "A disallowed field returns a safe error: a failed `TaskResult` whose error is named by the code, such as `collection-invalid-filter-field`, with its `nh-common.collection.*` translation key as the message, which the base controllers and the platform's MVC filter return as `400`, also for a custom action that does not catch it. An operator the runtime does not know, or one the member does not support, such as `LIKE` on a number, fails the same way with `collection-invalid-filter-operator` instead of a `500`. A nested filter key runs only through navigations, collections and members that the view models mark `[Filterable]`: `ownerUser.email` and `tasks{any}.title` filter on SQL Server and PostgreSQL, while `tasks{any}.completedByUserId`, which the task view does not mark, is rejected although the entity has it. An order key is checked the same way against `[Orderable]`: `ownerUser.email` orders, while a key that continues behind `creationDateTime` is ignored and the projects keep the default order. A `deadline` filter reads its value as an instant in UTC: `Z`, an offset, a value without a zone and a date alone find the same project on PostgreSQL, and a value that is no date and time returns the safe filter error before the query runs.",
       "implementation": "implemented",
       "evidence": [
         "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/ProjectController.cs",
@@ -566,7 +569,10 @@
         "src/Back-end/Tests/SampleProjectManagement.Core.Tests/CollectionAndProjectionSamplesTests.cs",
         "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionFilterPathValidationTests.cs",
         "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionOrderPathValidationTests.cs",
-        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionDateTimeFilterProviderTests.cs"
+        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionDateTimeFilterProviderTests.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Filters/NhInvalidCollectionFilterExceptionFilter.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionFilterFailureTests.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionHttpContractTests.cs"
       ]
     },
     {
@@ -7517,6 +7523,38 @@
         "../../src/Front-end/projects/nh-ai-chat/client-tools/src/nh-assistant-modal-tool.ts",
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-client-navigate-tool.spec.ts",
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-client-modal-tool.spec.ts"
+      ]
+    },
+    {
+      "id": "SPM-401",
+      "categoryId": "2",
+      "title": "Count-only collection request",
+      "surface": "`ICountOnlyCollectionRequestModel.CountOnly` on every collection request model (`countOnly=true`), `countOnly` on `SimpleCollectionHttpRequestOptions`, and the AI bridge's canonical count request",
+      "outcome": "The playground's API check sends the same project request with `countOnly: true`. The collection runtime searches, filters and counts as always but reads no page: the response keeps its envelope with the full `totalCount`, a `resultCount` of 0 and no items, from a bound request model and from the query string. A request without the option keeps its query string. The AI bridge gateway's `countOnly` query asks a NewHeap collection action for `countOnly=true` and keeps `CountOnly` out of the tool's inputs.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/ProjectController.cs",
+        "src/Front-end/projects/management/src/app/collection-playground/collection-playground.component.ts",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/ProjectListCountSamplesTests.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionFilterOperatorProviderTests.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/CollectionHttpContractTests.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.AspNet.Mvc.Tests/NhAiMvcBridgeGatewayShapingTests.cs",
+        "../../src/Front-end/projects/nh-common/src/lib/services/nh-api.service.spec.ts"
+      ]
+    },
+    {
+      "id": "SPM-402",
+      "categoryId": "7",
+      "title": "Read-only switch for a maintenance window",
+      "surface": "`AddNewHeapReadOnlyMode`, `NhReadOnlyModeOptions`, `NhReadOnlyMode`, `AddNewHeapReadOnlyModeFile` and `UseNewHeapReadOnlyMode` with `UseNewHeapPlatformAspNetCommon`",
+      "outcome": "The API reads the switch from a file outside its published folder, so an operator turns it on and off without a restart and a deployment does not reset it. While it is on, every write answers `423 Locked` with `{\"read-only\": [\"nh-common.read-only.active\"]}` or the configured message, with the CORS headers a browser needs, while `GET`, `HEAD` and `OPTIONS`, the platform's sign-in, refresh and sign-out paths, `/hub` and configured open paths pass, by whole segments. The switch sits after authentication, CORS and request localization and before the application's middleware and controllers. The project maintenance job checks the switch when it runs: a run in the window changes nothing and the next run after it puts the overdue project on hold.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Applications/SampleProjectManagement.Api/Program.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Jobs/ProjectMaintenanceJob.cs",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/ReadOnlyModeSamplesTests.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/NewHeapPlatformAspNetCommonApplicationBuilder.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/ReadOnlyModeTests.cs"
       ]
     }
   ]

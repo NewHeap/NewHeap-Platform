@@ -152,6 +152,8 @@
     "operator-in": "Waarde in selectie",
     "operator-not-in": "Waarde niet in selectie",
     "operator-like": "Tekstpatroon",
+    "operator-not-like": "Komt niet overeen (NOT LIKE)",
+    "operator-count-only": "Alleen tellen",
     "operator-greater-than": "Groter dan",
     "operator-greater-than-or-equal": "Groter dan of gelijk aan",
     "operator-less-than": "Kleiner dan",

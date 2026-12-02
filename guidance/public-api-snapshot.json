@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.0",
   "backEnd": {
-    "hash": "65a1c59c4e11252e715cd6bc19c8579cd373f86dfc4bc4e1e8558be4392d4f19",
-    "declarationCount": 14350,
+    "hash": "b40a4e0f03656784b0f4035c6e04163154cba3f4107cc30e2568556f005e42f9",
+    "declarationCount": 14382,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -1604,6 +1604,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AspNet.Mvc/NhAiBridgeCollectionContracts.cs",
         "declaration": "public bool TryDescribe( NhAiBridgeActionInfo action, out NhAiBridgeCollectionContract contract) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AspNet.Mvc/NhAiBridgeCollectionContracts.cs",
+        "declaration": "public bool TryEncodeCountQuery( NhAiBridgeActionInfo action, NhAiBridgeHttpRequest request) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AspNet.Mvc/NhAiBridgeResourcePresentation.cs",
@@ -43230,6 +43234,10 @@
         "declaration": "[NonAction] protected BadRequestObjectResult BadRequest(TaskResult result) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Controllers/NhBaseController.cs",
+        "declaration": "[NonAction] protected virtual IActionResult InvalidCollectionFilter(InvalidFilterCollectionResultException exception) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Controllers/NhBaseDivisionController.cs",
         "declaration": "public abstract class NhBaseDivisionController< TUser, TDivision, TDivisionUser, TDivisionRole, TDivisionUserRole, TDivisionRoleClaim, TDivisionMutateModel, TDivisionViewModel, TDivisionRoleViewModel > : DbEntityProtectedNhBaseController<TDivision, TDivisionMutateModel, TDivisionViewModel, NhDivisionService<TUser, TDivision, TDivisionUser, TDivisionRole, TDivisionUserRole, TDivisionRoleClaim, TDivisionMutateModel>, DivisionCollectionRequestModel> where TUser : NhUser<TDivision, TDivisionUser, TDivisionUserRole, TDivisionRole, TDivisionRoleClaim, TUser> where TDivision : NhDivision<TDivisionUser, TDivisionUserRole, TDivisionRole, TDivisionRoleClaim, TDivision, TUser> where TDivisionRole : NhDivisionRole<TDivisionUserRole, TDivisionRoleClaim, TDivisionUser, TDivisionRole, TDivision, TUser>, new() where TDivisionUser : NhDivisionUser<TDivisionUserRole, TDivisionUser, TDivisionRole, TDivisionRoleClaim, TDivision, TUser> where TDivisionUserRole : NhDivisionUserRole<TDivisionUser, TDivisionRole, TDivisionRoleClaim, TDivisionUserRole, TDivision, TUser> where TDivisionRoleClaim : NhDivisionRoleClaim where TDivisionMutateModel : NhDivisionMutateModel where TDivisionViewModel : NhDivisionViewModel where TDivisionRoleViewModel : NhDivisionRoleViewModel {"
       },
@@ -45942,6 +45950,22 @@
         "declaration": "public string ToJwksJson() {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Extensions/NhReadOnlyModeExtensions.cs",
+        "declaration": "public static class NhReadOnlyModeExtensions {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Extensions/NhReadOnlyModeExtensions.cs",
+        "declaration": "public static IServiceCollection AddNewHeapReadOnlyMode( this IServiceCollection services, Action<NhReadOnlyModeOptions>? configure = null)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Extensions/NhReadOnlyModeExtensions.cs",
+        "declaration": "public static IApplicationBuilder UseNewHeapReadOnlyMode(this IApplicationBuilder app) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Extensions/NhReadOnlyModeExtensions.cs",
+        "declaration": "public static IConfigurationBuilder AddNewHeapReadOnlyModeFile(this IConfigurationBuilder builder, string path) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Extensions/NhRefreshTokenKey.cs",
         "declaration": "public static class NhRefreshTokenKey {"
       },
@@ -45992,6 +46016,14 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Extensions/TokenValidationParameterExtensions.cs",
         "declaration": "public static void ConfigureNhJwtBearerValidationOptions(this TokenValidationParameters cfg, IConfiguration configuration) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Filters/NhInvalidCollectionFilterExceptionFilter.cs",
+        "declaration": "public sealed class NhInvalidCollectionFilterExceptionFilter : IExceptionFilter {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Filters/NhInvalidCollectionFilterExceptionFilter.cs",
+        "declaration": "public void OnException(ExceptionContext context) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/INewHeapPlatformAspNetCommonConfigurator.cs",
@@ -46096,6 +46128,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Identity/Describers/MultiLanguageIdentityErrorDescriber.cs",
         "declaration": "public override IdentityError PasswordRequiresUpper() {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Middlewares/NhReadOnlyModeMiddleware.cs",
+        "declaration": "public async Task InvokeAsync(HttpContext context) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Middlewares/ResponseHeaderDisallowNoFollowMiddleware.cs",
@@ -46704,6 +46740,46 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NewHeapAspNetCommonSettings.cs",
         "declaration": "public NewHeapAspNetCommonOptions Build() {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public sealed class NhReadOnlyModeOptions {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public const string SectionName = NewHeapAspNetCommonOptions.DefaultSettingsPrefix + \":ReadOnlyMode\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public bool Enabled { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public string? Message { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public List<string> OpenPaths { get; set; } = [];"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public bool KeepPlatformPathsOpen { get; set; } = true;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public static class NhReadOnlyMode {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public const string FailureCode = \"read-only\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public const string MessageKey = \"nh-common.read-only.active\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public static IReadOnlyList<string> PlatformOpenPaths { get; } ="
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/ResponseTypes/ModelStateResponseType.cs",
@@ -52587,7 +52663,51 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
-        "declaration": "public InvalidFilterCollectionResultException(string message) : base(message) {"
+        "declaration": "public InvalidFilterCollectionResultException(string message) : this(NhCollectionFailureCodes.InvalidFilter, message) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public InvalidFilterCollectionResultException(string code, string message) : base(message) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public string Code { get; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public string MessageKey => NhCollectionFailureCodes.MessageKey(Code);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public TaskResult ToTaskResult() {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public TaskResult<T> ToTaskResult<T>() {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public static class NhCollectionFailureCodes {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public const string InvalidFilter = \"collection-invalid-filter\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public const string InvalidFilterField = \"collection-invalid-filter-field\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public const string InvalidFilterOperator = \"collection-invalid-filter-operator\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public const string InvalidFilterValue = \"collection-invalid-filter-value\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/CollectionResultExceptions.cs",
+        "declaration": "public static string MessageKey(string failureCode) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Exceptions/TaskResultExceptions.cs",
@@ -53143,7 +53263,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Models/CollectionProcessingModels.cs",
-        "declaration": "public abstract partial class BaseCollectionRequestModel : IBaseCollectionRequestModel {"
+        "declaration": "public interface ICountOnlyCollectionRequestModel {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Models/CollectionProcessingModels.cs",
+        "declaration": "public abstract partial class BaseCollectionRequestModel : IBaseCollectionRequestModel, ICountOnlyCollectionRequestModel {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Models/CollectionProcessingModels.cs",
@@ -53152,6 +53276,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Models/CollectionProcessingModels.cs",
         "declaration": "public int ItemsPerPage { get; set; } = 20;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Models/CollectionProcessingModels.cs",
+        "declaration": "public bool CountOnly { get; set; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Models/CollectionProcessingModels.cs",
@@ -53787,7 +53915,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Models/NhCollectionContract.cs",
-        "declaration": "[\"==\", \"!=\", \">\", \">=\", \"<\", \"<=\", \"IS\", \"IS NOT\", \"IN\", \"NOT IN\", \"LIKE\"]; public static IReadOnlyList<string> SupportedFilterOperators => FilterOperators;"
+        "declaration": "[\"==\", \"!=\", \">\", \">=\", \"<\", \"<=\", \"IS\", \"IS NOT\", \"IN\", \"NOT IN\", \"LIKE\", \"NOT LIKE\"]; public static IReadOnlyList<string> SupportedFilterOperators => FilterOperators;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.Common/Models/NhCollectionContract.cs",
@@ -57408,8 +57536,8 @@
     ]
   },
   "frontEnd": {
-    "hash": "712a90ae4c60b24908f1a7089280ff4a3af08d6ae2f8122e31a97b5e2ec98844",
-    "declarationCount": 953,
+    "hash": "a366934601bb0257fd20482ebc54aef1eefb97ad9f377c7b3457f4436174c2a9",
+    "declarationCount": 955,
     "declarations": [
       {
         "path": "src/Front-end/projects/nh-common/sanitize/src/lib/nh-html-sanitizer-options.ts",
@@ -59001,6 +59129,10 @@
       },
       {
         "path": "src/Front-end/projects/nh-common/src/lib/models/http.models.ts",
+        "declaration": "public notLike(key: string, value: string, tag?: string): this {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-common/src/lib/models/http.models.ts",
         "declaration": "public order(key: string, direction: 'ASC' | 'DESC'): this {"
       },
       {
@@ -59082,6 +59214,10 @@
       {
         "path": "src/Front-end/projects/nh-common/src/lib/models/http.models.ts",
         "declaration": "public static like(key: string, value: string, tag?: string) {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-common/src/lib/models/http.models.ts",
+        "declaration": "public static notLike(key: string, value: string, tag?: string) {"
       },
       {
         "path": "src/Front-end/projects/nh-common/src/lib/models/http.models.ts",
@@ -62811,7 +62947,11 @@
       "NhSelectedCollectionMessagePack",
       "FilterableAttribute",
       "OrderableAttribute",
-      "InvalidFilterCollectionResultException"
+      "InvalidFilterCollectionResultException",
+      "NhCollectionFailureCodes",
+      "NhInvalidCollectionFilterExceptionFilter",
+      "ICountOnlyCollectionRequestModel",
+      "NhCollectionContractMetadata"
     ],
     "nh-backend-controller-contracts": [
       "ProtectedNhBaseController",
@@ -62857,7 +62997,12 @@
       "NewHeapAspNetCommonOptionsBuilder",
       "UseEndpointRoutingOnly",
       "NewHeapPlatformAspNetCommonOptionsBuilder",
-      "NewHeapPlatformAspNetCommonApplicationBuilderOptions"
+      "NewHeapPlatformAspNetCommonApplicationBuilderOptions",
+      "AddNewHeapReadOnlyMode",
+      "UseNewHeapReadOnlyMode",
+      "AddNewHeapReadOnlyModeFile",
+      "NhReadOnlyModeOptions",
+      "NhReadOnlyMode"
     ],
     "nh-backend-project-foundation": [
       "NewHeapPlatformCommonConfigurator",
@@ -62919,6 +63064,7 @@
     ],
     "nh-frontend-collection-query": [
       "CollectionHttpRequestOptions",
+      "SimpleCollectionHttpRequestOptions",
       "FilterRequestOptions",
       "NhCollectionTypeBaseComponent",
       "NhSearchInputComponent",

@@ -25,7 +25,7 @@
         <input type="search" [value]="search()" (input)="updateSearch($event)" placeholder="key, name or description">
       </label>
 
-      <label><span>Text operator</span><select [value]="textOperator()" (change)="updateTextOperator($event)"><option value="contains">contains (%term%)</option><option value="starts-with">starts with (term%)</option><option value="ends-with">ends with (%term)</option></select></label>
+      <label><span>Text operator</span><select [value]="textOperator()" (change)="updateTextOperator($event)"><option value="contains">contains (%term%)</option><option value="starts-with">starts with (term%)</option><option value="ends-with">ends with (%term)</option><option value="not-contains">does not contain (NOT LIKE %term%)</option></select></label>
 
       <fieldset>
         <legend>{{ 'project.multi-status' | translate }}</legend>
