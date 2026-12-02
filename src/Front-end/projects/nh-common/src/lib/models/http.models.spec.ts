@@ -33,6 +33,25 @@ describe('CollectionHttpRequestOptions fluent API', () => {
     ]);
   });
 
+  it('builds a NOT LIKE filter as a root condition and as a nested condition', () => {
+    const options = new CollectionHttpRequestOptions()
+      .notLike('code', '999999%')
+      .isNotIn('code', ['100000']);
+    const nested = FilterRequestOptions.equals('status', 'Active')
+      .and(FilterRequestOptions.notLike('name', '%draft%', 'no-drafts'));
+
+    expect(options.filter.map(filter => [filter.key, filter.operator, filter.value])).toEqual([
+      ['code', 'NOT LIKE', '999999%'],
+      ['code', 'NOT IN', ['100000']]
+    ]);
+    expect(nested.ands[0]).toEqual(jasmine.objectContaining({
+      key: 'name',
+      operator: 'NOT LIKE',
+      value: '%draft%',
+      tag: 'no-drafts'
+    }));
+  });
+
   it('handles an OR as the first or second fluent condition', () => {
     const first = FilterRequestOptions.equals('status', 'Active');
     const second = FilterRequestOptions.equals('status', 'Completed');

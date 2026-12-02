@@ -68,11 +68,17 @@ export class HttpDownloadRequestOptions implements IHttpDownloadRequestOptions {
 export interface ISimpleCollectionHttpRequestOptions extends IHttpRequestOptions {
   page: number;
   itemsPerPage: number;
+  /**
+   * Asks for the count alone: the response keeps its envelope with an empty `items` list, a
+   * `resultCount` of 0 and the full `totalCount`. Sent as `countOnly=true` only when `true`.
+   */
+  countOnly?: boolean;
 }
 
 export class SimpleCollectionHttpRequestOptions extends HttpRequestOptions implements ISimpleCollectionHttpRequestOptions {
   page: number = 1;
   itemsPerPage: number = 30;
+  countOnly?: boolean;
 
   public constructor(init?: Partial<SimpleCollectionHttpRequestOptions>) {
     super(init);
@@ -171,6 +177,12 @@ export class CollectionHttpRequestOptions extends SearchableCollectionHttpReques
 
   public like(key: string, value: string, tag?: string): this {
     this.and(FilterRequestOptions.like(key, value, tag));
+    return this;
+  }
+
+  /** Keeps the rows whose text does not match the `LIKE` pattern, rows without text included. */
+  public notLike(key: string, value: string, tag?: string): this {
+    this.and(FilterRequestOptions.notLike(key, value, tag));
     return this;
   }
 
@@ -317,6 +329,16 @@ export class FilterRequestOptions {
     return new FilterRequestOptions({
       key: key,
       operator: 'LIKE',
+      value: value,
+      tag: tag
+    });
+  }
+
+  /** Keeps the rows whose text does not match the `LIKE` pattern, rows without text included. */
+  public static notLike(key: string, value: string, tag?: string) {
+    return new FilterRequestOptions({
+      key: key,
+      operator: 'NOT LIKE',
       value: value,
       tag: tag
     });

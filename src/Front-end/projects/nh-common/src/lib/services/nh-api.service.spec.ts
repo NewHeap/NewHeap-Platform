@@ -13,7 +13,7 @@ import {encode} from '@msgpack/msgpack';
 
 import {NhAuthorization} from '../models/auth.models';
 import {NhCommonModuleConfig} from '../models/config.models';
-import {CollectionHttpRequestOptions, HttpRequestOptions} from '../models/http.models';
+import {CollectionHttpRequestOptions, HttpRequestOptions, SimpleCollectionHttpRequestOptions} from '../models/http.models';
 import {NhApiService} from './nh-api.service';
 import {NhAuthService} from './nh-auth.service';
 import {NhBaseApiService} from './nh-base-api.service';
@@ -81,6 +81,27 @@ describe('NhApiService PATCH requests', () => {
 
     const result = await resultPromise;
     expect(result.data).toEqual({id: 'project-id'});
+  });
+
+  it('sends countOnly only when a collection request asks for the count alone', () => {
+    const counted = new CollectionHttpRequestOptions({page: 1, itemsPerPage: 1, countOnly: true})
+      .isIn('status', []);
+    const notCounted = new CollectionHttpRequestOptions({page: 1, itemsPerPage: 30, countOnly: false});
+    const simple = new SimpleCollectionHttpRequestOptions({page: 1, itemsPerPage: 1, countOnly: true});
+
+    apiService.getCollection('/api/projects', counted).subscribe();
+    apiService.getCollection('/api/projects', notCounted).subscribe();
+    apiService.getSimpleCollection('/api/projects/public', simple).subscribe();
+
+    const requests = httpTesting.match(r => r.url.startsWith('/api/projects'));
+    expect(requests.length).toBe(3);
+    expect(requests[0].request.params.get('countOnly')).toBe('true');
+    expect(JSON.parse(requests[0].request.params.get('filter')!)).toEqual([
+      {key: 'status', operator: 'IN', value: [], ands: [], ors: []}
+    ]);
+    expect(requests[1].request.params.has('countOnly')).toBeFalse();
+    expect(requests[2].request.params.get('countOnly')).toBe('true');
+    requests.forEach(request => request.flush({page: 1, itemsPerPage: 1, totalCount: 0, resultCount: 0, items: []}));
   });
 
   it('decodes a MessagePack collection response with a decoder that loads on demand', async () => {

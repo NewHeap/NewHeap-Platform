@@ -42,6 +42,15 @@
       "announce-one": "1 achtergrondtaak actief",
       "announce-other": "{{count}} achtergrondtaken actief",
       "announce-none": "Geen achtergrondtaken actief"
+    },
+    "collection": {
+      "invalid-filter": "Het filter van deze lijst is ongeldig.",
+      "invalid-filter-field": "Op dit veld kan deze lijst niet worden gefilterd.",
+      "invalid-filter-operator": "Het filter van deze lijst gebruikt een vergelijking die dit veld niet ondersteunt.",
+      "invalid-filter-value": "Een waarde in het filter van deze lijst is ongeldig."
+    },
+    "read-only": {
+      "active": "De applicatie is tijdens onderhoud alleen-lezen. Je wijziging is niet opgeslagen; probeer het later opnieuw."
     }
   },
   "form": {

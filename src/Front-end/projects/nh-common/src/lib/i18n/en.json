@@ -42,6 +42,15 @@
       "announce-one": "1 background operation running",
       "announce-other": "{{count}} background operations running",
       "announce-none": "No background operations running"
+    },
+    "collection": {
+      "invalid-filter": "This list filter is not valid.",
+      "invalid-filter-field": "This list cannot be filtered on that field.",
+      "invalid-filter-operator": "This list filter uses a comparison that the field does not support.",
+      "invalid-filter-value": "A value in this list filter is not valid."
+    },
+    "read-only": {
+      "active": "The application is read-only during maintenance. Your change was not saved; try again later."
     }
   },
   "form": {

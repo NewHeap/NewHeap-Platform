@@ -46,7 +46,8 @@ export class NhApiService implements OnDestroy {
     'observe',
     'reportProgress',
     'responseType',
-    'withCredentials'
+    'withCredentials',
+    'countOnly'
   ];
 
   constructor(
@@ -72,6 +73,11 @@ export class NhApiService implements OnDestroy {
 
   public static taskResultFromResponse(response: any): TaskResult<any> {
     return NhApiUtil.taskResultFromResponse(response);
+  }
+
+  // Only an explicit true is sent, so requests without the option keep their query string.
+  private static setCountOnlyParam(httpParams: HttpParams, requestOptions: ISimpleCollectionHttpRequestOptions): HttpParams {
+    return requestOptions.countOnly === true ? httpParams.set('countOnly', 'true') : httpParams;
   }
 
   public prepareHeaders(httpHeaders?: HttpHeaders): HttpHeaders {
@@ -221,6 +227,8 @@ export class NhApiService implements OnDestroy {
       httpParams = httpParams.set('search', requestOptions.search ?? '');
     }
 
+    httpParams = NhApiService.setCountOnlyParam(httpParams, requestOptions);
+
     const customPropertyNames = Object.getOwnPropertyNames(requestOptions).filter(x => x);
     for (const propertyName of customPropertyNames) {
       if(NhApiService.skipObjectParamParseKeys.indexOf(propertyName) > -1) {
@@ -286,6 +294,7 @@ export class NhApiService implements OnDestroy {
     httpParams = this.setCultureHttpParam(httpParams);
     httpParams = httpParams.set('page', requestOptions.page);
     httpParams = httpParams.set('itemsPerPage', requestOptions.itemsPerPage);
+    httpParams = NhApiService.setCountOnlyParam(httpParams, requestOptions);
 
     return this.httpClient.get<TCollectionResult>(url, {
       headers: headers,
