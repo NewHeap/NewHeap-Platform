@@ -21,20 +21,21 @@ namespace NewHeap.Platform.AspNet.Common.Tests;
 
 /// <summary>
 /// The collection contract over HTTP in a host composed as a consumer composes it: a filter that
-/// collection processing rejects is a <c>400</c> with the failure code and its translation key, also
-/// in a custom action that does not catch it, and <c>countOnly=true</c> returns the envelope with the
-/// count alone, from a bound request model and from the query string.
+/// collection processing rejects is a <c>400</c> with the readable message under the empty
+/// model-state key, as the base controllers have always answered, also in a custom action that does
+/// not catch it and for an operator that used to fail as a <c>500</c>. <c>countOnly=true</c> returns
+/// the envelope with the count alone, from a bound request model and from the query string.
 /// </summary>
 public sealed class CollectionHttpContractTests(CollectionHttpContractTests.HostFixture host)
     : IClassFixture<CollectionHttpContractTests.HostFixture>
 {
     [Theory]
-    [InlineData("""[{"key":"name","operator":"EQUALS","value":"alpha"}]""", "collection-invalid-filter-operator")]
-    [InlineData("""[{"key":"rank","operator":"LIKE","value":"1%"}]""", "collection-invalid-filter-operator")]
-    [InlineData("""[{"key":"secret","operator":"==","value":"x"}]""", "collection-invalid-filter-field")]
-    [InlineData("""[{"key":"rank","operator":"==","value":"first"}]""", "collection-invalid-filter-value")]
-    [InlineData("""[{"key":"rank","operator":"","value":1}]""", "collection-invalid-filter")]
-    public async Task A_rejected_filter_is_a_400_with_its_code_and_translation_key(string filter, string code)
+    [InlineData("""[{"key":"name","operator":"EQUALS","value":"alpha"}]""", "Invalid operator 'EQUALS'")]
+    [InlineData("""[{"key":"rank","operator":"LIKE","value":"1%"}]""", "The operator 'LIKE' does not apply to filter field 'rank'")]
+    [InlineData("""[{"key":"secret","operator":"==","value":"x"}]""", "Invalid filter field 'secret'")]
+    [InlineData("""[{"key":"rank","operator":"==","value":"first"}]""", "Invalid value for filter field 'rank'")]
+    [InlineData("""[{"key":"rank","operator":"","value":1}]""", "Invalid filter field 'rank'")]
+    public async Task A_rejected_filter_is_a_400_with_the_readable_message(string filter, string message)
     {
         foreach (var path in new[] { "collection-contract", "collection-contract/query-string" })
         {
@@ -43,8 +44,8 @@ public sealed class CollectionHttpContractTests(CollectionHttpContractTests.Host
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string[]>>();
             var error = Assert.Single(body!);
-            Assert.Equal(code, error.Key);
-            Assert.Equal(["nh-common.collection." + code["collection-".Length..]], error.Value);
+            Assert.Equal("", error.Key);
+            Assert.Equal([message], error.Value);
         }
     }
 

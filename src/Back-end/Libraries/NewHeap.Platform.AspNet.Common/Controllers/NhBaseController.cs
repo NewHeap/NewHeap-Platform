@@ -119,18 +119,20 @@ public abstract partial class NhBaseController : ControllerBase
     }
 
     /// <summary>
-    /// The <c>400</c> of a client filter that collection processing rejected: the failed
-    /// <see cref="InvalidFilterCollectionResultException.ToTaskResult()"/>, whose error has the
-    /// failure code as its name and the code's translation key as its message, for example
-    /// <c>{"collection-invalid-filter-operator": ["nh-common.collection.invalid-filter-operator"]}</c>.
-    /// The base controllers' collection actions return it; <see cref="Filters.NhInvalidCollectionFilterExceptionFilter"/>
-    /// returns the same for other actions.
+    /// The <c>400</c> of a client filter that collection processing rejected: the exception's
+    /// message under the empty model-state key, as the base controllers have always answered, for
+    /// example <c>{"": ["Invalid filter field 'status'"]}</c>. The base controllers' collection
+    /// actions return it; <see cref="Filters.NhInvalidCollectionFilterExceptionFilter"/> returns the
+    /// same for other actions. Override it to answer with
+    /// <see cref="InvalidFilterCollectionResultException.ToTaskResult()"/>, the safe code and its
+    /// translation key, instead.
     /// </summary>
     [NonAction]
     protected virtual IActionResult InvalidCollectionFilter(InvalidFilterCollectionResultException exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        return BadRequest(exception.ToTaskResult());
+        ModelState.AddModelError(string.Empty, exception.Message);
+        return BadRequest(ModelState);
     }
 }

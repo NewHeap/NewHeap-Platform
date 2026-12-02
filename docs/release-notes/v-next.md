@@ -10,18 +10,18 @@ search and filters and returns the envelope with `totalCount` and no items, with
 page. The AI bridge gateway's count request asks NewHeap collection actions for `countOnly=true`.
 
 Every filter node is checked before the query runs, also on the options-based path and for
-configured keys. `InvalidFilterCollectionResultException` carries a safe `Code` from
+configured keys. The base controllers and the new `NhInvalidCollectionFilterExceptionFilter`,
+which `AddNewHeapPlatformAspNetCommon` adds to MVC, answer a rejected filter with `400` and the
+readable message under the empty key, as before, also for custom actions that do not catch the
+exception. `InvalidFilterCollectionResultException` also carries a safe `Code` from
 `NhCollectionFailureCodes` and a `MessageKey` (`nh-common.collection.*`); `ToTaskResult` turns it
-into a failed result named by the code. The base controllers and the new
-`NhInvalidCollectionFilterExceptionFilter`, which `AddNewHeapPlatformAspNetCommon` adds to MVC,
-return that result as `400`, also for custom actions that do not catch the exception.
+into a failed result named by the code for service code.
 
 | Breaking change | Required action |
 | --- | --- |
-| A rejected filter answers `400` `{"collection-invalid-filter-field": ["nh-common.collection.invalid-filter-field"]}` (or another code) instead of `{"": ["Invalid filter field 'x'"]}`. | Translate the message key or match the code in clients; to keep another body, override `InvalidCollectionFilter` and remove `NhInvalidCollectionFilterExceptionFilter` in `ConfigureMvc`. |
-| A custom action that lets `InvalidFilterCollectionResultException` escape answers `400` instead of `500`. | Remove try/catch blocks that only turned it into a `400`; return `ToTaskResult` from service code. |
+| A custom action that lets `InvalidFilterCollectionResultException` escape answers `400` with the message under the empty key instead of `500`. | Remove try/catch blocks that only turned it into a `400`; to map it yourself, remove `NhInvalidCollectionFilterExceptionFilter` in `ConfigureMvc`. |
 | An empty `IN` list matches no rows instead of every row. | Leave an `IN` filter out of the request when its empty selection means "no filter". |
-| An unknown operator, an operator the member does not support (`LIKE` on a number, `>` on text or a Boolean) and `null` for a member that cannot be null fail as invalid filters (`400`) instead of `500`. | Correct the client's filter; the code names the kind of error. |
+| An unknown operator, an operator the member does not support (`LIKE` on a number, `>` on text or a Boolean) and `null` for a member that cannot be null fail as invalid filters (`400`) instead of `500`. | Correct the client's filter; the message names the key, operator or value. |
 | `NhCollectionContractMetadata.SupportedFilterOperators`, and so the AI bridge's filter fields, include `NOT LIKE`; the canonical count request adds `countOnly=true`. | Refresh stored AI tool catalogs or snapshots that list operators or count requests. |
 | `BaseCollectionRequestModel` has `CountOnly`, which a request model's own `CountOnly` property hides. | Remove the own property and use the platform's. |
 
@@ -41,4 +41,4 @@ pipeline the application builds itself. Nothing changes until an application reg
 `FilterRequestOptions.notLike` and `CollectionHttpRequestOptions.notLike` send `NOT LIKE`.
 `countOnly: true` on collection request options sends `countOnly=true` from `getCollection` and
 `getSimpleCollection`; without it nothing extra is sent. The `nh-common` translations bring English
-and Dutch texts for the `nh-common.collection.*` failure keys and `nh-common.read-only.active`.
+and Dutch texts for the `nh-common.collection.*` keys of `ToTaskResult` and for `nh-common.read-only.active`.

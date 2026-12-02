@@ -382,11 +382,12 @@ public partial class CollectionProcessingService : ICollectionProcessingService
         return null;
     }
 
-    private static InvalidFilterCollectionResultException InvalidFilterNode()
+    // The messages are the ones each path has always answered with, so the 400 body stays the same.
+    private static InvalidFilterCollectionResultException InvalidFilterNode(string message = "Invalid filter found")
     {
         return new InvalidFilterCollectionResultException(
             NhCollectionFailureCodes.InvalidFilter,
-            "Invalid filter found");
+            message);
     }
 
     private static InvalidFilterCollectionResultException InvalidFilterOperator(string? @operator)

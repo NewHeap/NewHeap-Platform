@@ -9,10 +9,11 @@ namespace NewHeap.Platform.Common.Exceptions;
 /// the member, or a value the member cannot hold. Collection processing fails before the query runs.
 /// </summary>
 /// <remarks>
-/// <see cref="Code"/> and <see cref="MessageKey"/> are safe to show a client; <see cref="Exception.Message"/>
-/// names the offending key, operator or value for operational logging. The base controllers and the
-/// platform's MVC filter return <see cref="ToTaskResult"/> as <c>400</c>; service code that returns
-/// <see cref="TaskResult"/> converts the exception the same way.
+/// The base controllers and the platform's MVC filter return <see cref="Exception.Message"/>, which
+/// names the offending key, operator or value, as <c>400</c> under the empty model-state key, as they
+/// always have. <see cref="Code"/> and <see cref="MessageKey"/> name the kind of failure for code that
+/// handles it: service code that returns <see cref="TaskResult"/> converts the exception with
+/// <see cref="ToTaskResult"/>.
 /// </remarks>
 public class InvalidFilterCollectionResultException : Exception
 {

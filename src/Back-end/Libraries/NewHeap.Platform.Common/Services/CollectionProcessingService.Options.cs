@@ -471,7 +471,7 @@ public partial class CollectionProcessingService
     {
         if (filter == null || string.IsNullOrWhiteSpace(filter.Key) || string.IsNullOrWhiteSpace(filter.Operator))
         {
-            return InvalidFilterNode();
+            return InvalidFilterNode($"Invalid filter field '{filter?.Key}'");
         }
 
         if (!NhCollectionContractMetadata.IsSupportedFilterOperator(filter.Operator))
