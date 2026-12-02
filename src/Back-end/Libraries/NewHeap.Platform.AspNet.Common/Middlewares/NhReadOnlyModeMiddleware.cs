@@ -7,9 +7,9 @@ namespace NewHeap.Platform.AspNet.Common.Middlewares;
 
 /// <summary>
 /// Refuses writes while <see cref="NhReadOnlyModeOptions.Enabled"/> is on: <c>GET</c>, <c>HEAD</c>,
-/// <c>OPTIONS</c> and the open paths pass, every other request answers <c>423 Locked</c> with the
-/// failure code as the name of its only error, as a failed <c>TaskResult</c> answers <c>400</c>.
-/// The options are read per request, so the switch follows its configuration without a restart.
+/// <c>OPTIONS</c> and the open paths pass, every other request answers <c>423 Locked</c> with
+/// <c>{"code": "read-only", "message": "..."}</c>. The options are read per request, so the switch
+/// follows its configuration without a restart.
 /// </summary>
 internal sealed class NhReadOnlyModeMiddleware(
     RequestDelegate next,
@@ -30,15 +30,13 @@ internal sealed class NhReadOnlyModeMiddleware(
         logger.LogDebug("Refused {Method} {Path}: the application is read-only.", request.Method, request.Path);
 
         var message = string.IsNullOrWhiteSpace(current.Message)
-            ? NhReadOnlyMode.MessageKey
+            ? NhReadOnlyMode.DefaultMessage
             : current.Message.Trim();
 
         context.Response.StatusCode = StatusCodes.Status423Locked;
         context.Response.Headers.CacheControl = "no-store";
-        await context.Response.WriteAsJsonAsync(new Dictionary<string, string[]>
-        {
-            [NhReadOnlyMode.FailureCode] = [message]
-        });
+        // Lower-case names, so the body stays the same under any JSON naming policy of the host.
+        await context.Response.WriteAsJsonAsync(new { code = NhReadOnlyMode.FailureCode, message });
     }
 
     private static bool IsReading(string method)

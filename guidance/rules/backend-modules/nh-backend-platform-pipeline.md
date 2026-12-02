@@ -50,9 +50,10 @@ application. `UseNewHeapPlatformAspNetCommon` places the switch after authentica
 request localization and before the `UseMiddlewares` callback, MVC routing, authorization and the
 endpoints. A pipeline that the application builds itself calls `UseNewHeapReadOnlyMode()` at the
 same point. While `NewHeap:PlatformAspNetCommon:ReadOnlyMode:Enabled` is `true`, every request other
-than `GET`, `HEAD` and `OPTIONS` answers `423 Locked` with the failure code as the name of its only
-error, as a failed `TaskResult` answers `400`: `{"read-only": ["nh-common.read-only.active"]}`, or
-the configured `Message` (a translation key or a text, such as the end of the window). `423` is not
+than `GET`, `HEAD` and `OPTIONS` answers `423 Locked` with
+`{"code": "read-only", "message": "..."}`: the configured `Message`, such as the end of the window,
+or `NhReadOnlyMode.DefaultMessage`. A client recognizes the refusal by `code`; one that shows it in
+its own language uses the `nh-common.read-only.active` translation (`NhReadOnlyMode.MessageKey`). `423` is not
 retried by HTTP resilience handlers and does not count as a server failure in monitoring, unlike
 `503`. The response carries the platform's CORS headers, so a browser reads it.
 
@@ -102,7 +103,7 @@ the opt-in refuses `UseMvc` routes and `EnableEndpointRouting` turned off at sta
 in the sample API's `Program.cs`.
 
 Run `ReadOnlyModeTests`: the switch follows its file without a restart, refuses `POST`, `PUT`,
-`PATCH` and `DELETE` with `423`, the failure code and the CORS headers, lets `GET`, `HEAD` and
+`PATCH` and `DELETE` with `423`, `code` and `message` and the CORS headers, lets `GET`, `HEAD` and
 `OPTIONS`, the platform's sign-in paths, `/hub` and configured open paths through by whole segments,
 and answers with a configured message. `ReadOnlyModeSamplesTests` shows SPM-402's maintenance job
 waiting for the end of the window on PostgreSQL.

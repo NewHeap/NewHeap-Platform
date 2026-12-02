@@ -63,10 +63,12 @@ public sealed class ReadOnlyModeTests(ReadOnlyModeTests.HostFixture host) : ICla
             Assert.Equal(HttpStatusCode.Locked, response.StatusCode);
             Assert.Equal(AllowedOrigin, response.Headers.GetValues("Access-Control-Allow-Origin").Single());
             Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
-            var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string[]>>();
-            var error = Assert.Single(body!);
-            Assert.Equal("read-only", error.Key);
-            Assert.Equal(["nh-common.read-only.active"], error.Value);
+            var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+            Assert.Equal(new Dictionary<string, string>
+            {
+                ["code"] = "read-only",
+                ["message"] = "The application is read-only during maintenance. Your change was not saved; try again later."
+            }, body);
         }
 
         foreach (var method in new[] { HttpMethod.Get, HttpMethod.Head, HttpMethod.Options })
@@ -91,8 +93,9 @@ public sealed class ReadOnlyModeTests(ReadOnlyModeTests.HostFixture host) : ICla
         {
             using var response = await SendAsync(HttpMethod.Post, closed);
             Assert.Equal(HttpStatusCode.Locked, response.StatusCode);
-            var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string[]>>();
-            Assert.Equal(["Maintenance until 22:00"], body!["read-only"]);
+            var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+            Assert.Equal("read-only", body!["code"]);
+            Assert.Equal("Maintenance until 22:00", body["message"]);
         }
     }
 

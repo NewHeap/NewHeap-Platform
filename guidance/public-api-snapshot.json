@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.0",
   "backEnd": {
-    "hash": "b40a4e0f03656784b0f4035c6e04163154cba3f4107cc30e2568556f005e42f9",
-    "declarationCount": 14382,
+    "hash": "e5b8f183b06bced94c65b7fa348497aff474501db617a3406c41fdd771ce509c",
+    "declarationCount": 14383,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -46772,6 +46772,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
         "declaration": "public const string FailureCode = \"read-only\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",
+        "declaration": "public const string DefaultMessage ="
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/Models/Options/NhReadOnlyModeOptions.cs",

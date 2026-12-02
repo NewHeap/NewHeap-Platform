@@ -4,8 +4,8 @@ namespace NewHeap.Platform.AspNet.Common.Models.Options;
 /// The read-only switch for a maintenance window, bound from <see cref="SectionName"/> and read again
 /// on every request, so it turns on and off without a restart when its configuration source reloads.
 /// While <see cref="Enabled"/> is on, every request that is not <c>GET</c>, <c>HEAD</c> or
-/// <c>OPTIONS</c> answers <c>423 Locked</c> with
-/// <c>{"read-only": ["nh-common.read-only.active"]}</c>, unless its path is open.
+/// <c>OPTIONS</c> answers <c>423 Locked</c> with <c>{"code": "read-only", "message": "..."}</c>,
+/// unless its path is open.
 /// </summary>
 /// <remarks>
 /// Register the switch with <c>AddNewHeapReadOnlyMode</c>; <c>UseNewHeapPlatformAspNetCommon</c> then
@@ -23,8 +23,8 @@ public sealed class NhReadOnlyModeOptions
     public bool Enabled { get; set; }
 
     /// <summary>
-    /// The message of the refusal: a translation key or a text, for example the end of the window.
-    /// Empty uses <see cref="NhReadOnlyMode.MessageKey"/>.
+    /// The <c>message</c> of the refusal, for example with the end of the window. Empty uses
+    /// <see cref="NhReadOnlyMode.DefaultMessage"/>.
     /// </summary>
     public string? Message { get; set; }
 
@@ -46,10 +46,17 @@ public sealed class NhReadOnlyModeOptions
 /// <summary>The fixed parts of the read-only switch's answer and its open paths.</summary>
 public static class NhReadOnlyMode
 {
-    /// <summary>The safe failure code: the name of the refusal's only error.</summary>
+    /// <summary>The <c>code</c> of the refusal, by which a client recognizes it.</summary>
     public const string FailureCode = "read-only";
 
-    /// <summary>The translation key of the refusal when <see cref="NhReadOnlyModeOptions.Message"/> is empty.</summary>
+    /// <summary>The <c>message</c> of the refusal when <see cref="NhReadOnlyModeOptions.Message"/> is empty.</summary>
+    public const string DefaultMessage =
+        "The application is read-only during maintenance. Your change was not saved; try again later.";
+
+    /// <summary>
+    /// The translation key for a client that shows the refusal in its own language when it recognizes
+    /// <see cref="FailureCode"/>; the <c>nh-common</c> translations have English and Dutch texts.
+    /// </summary>
     public const string MessageKey = "nh-common.read-only.active";
 
     /// <summary>

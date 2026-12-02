@@ -30,8 +30,8 @@ into a failed result named by the code for service code.
 `AddNewHeapReadOnlyMode` registers a switch that `UseNewHeapPlatformAspNetCommon` places after
 authentication, CORS and request localization. While
 `NewHeap:PlatformAspNetCommon:ReadOnlyMode:Enabled` is on, every request other than `GET`, `HEAD`
-and `OPTIONS` answers `423 Locked` with `{"read-only": ["nh-common.read-only.active"]}` or the
-configured `Message`; the platform's sign-in, refresh and sign-out paths, `/hub` and `OpenPaths`
+and `OPTIONS` answers `423 Locked` with `{"code": "read-only", "message": "..."}`, the message being
+the configured `Message` or `NhReadOnlyMode.DefaultMessage`; the platform's sign-in, refresh and sign-out paths, `/hub` and `OpenPaths`
 stay open. `AddNewHeapReadOnlyModeFile` keeps the value in a reloading file outside the published
 folder, so the switch turns on and off without a restart. `UseNewHeapReadOnlyMode` places it in a
 pipeline the application builds itself. Nothing changes until an application registers it.
@@ -41,4 +41,5 @@ pipeline the application builds itself. Nothing changes until an application reg
 `FilterRequestOptions.notLike` and `CollectionHttpRequestOptions.notLike` send `NOT LIKE`.
 `countOnly: true` on collection request options sends `countOnly=true` from `getCollection` and
 `getSimpleCollection`; without it nothing extra is sent. The `nh-common` translations bring English
-and Dutch texts for the `nh-common.collection.*` keys of `ToTaskResult` and for `nh-common.read-only.active`.
+and Dutch texts for the `nh-common.collection.*` keys of `ToTaskResult` and for `nh-common.read-only.active`,
+which a client can show when a write is refused with the code `read-only`.
