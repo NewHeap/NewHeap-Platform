@@ -673,7 +673,19 @@ public enum NhAssistantAuditEventKind
     /// declined without asking anyone because no person can answer or the chat cannot show it. Never the
     /// answer.
     /// </summary>
-    McpElicitationClosed = 161
+    McpElicitationClosed = 161,
+
+    /// <summary>
+    /// A person rated an assistant message in a chat, or changed their rating. <c>ObjectId</c> is the
+    /// message and <c>ResultCode</c> the rating, followed by <c>:</c> and the category when the person
+    /// chose one, such as <c>up</c> or <c>down:incorrect</c>. Never the text.
+    /// </summary>
+    MessageFeedbackGiven = 170,
+
+    /// <summary>
+    /// A person withdrew their rating of an assistant message. <c>ObjectId</c> is the message.
+    /// </summary>
+    MessageFeedbackWithdrawn = 171
 }
 
 /// <summary>
@@ -1184,6 +1196,44 @@ public sealed record NhAssistantProposalFeedback(
 public interface INhAssistantProposalFeedbackSink
 {
     ValueTask RecordAsync(NhAssistantProposalFeedback feedback, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// One person's rating of an assistant message in a chat, as <see cref="INhAssistantMessageFeedbackSink"/>
+/// receives it. Unlike audit events it carries the person's text, because the sink exists to analyse
+/// it; it never carries the message or the question it answered.
+/// </summary>
+/// <param name="TurnId">The turn that wrote the message, or <see langword="null"/> when it is unknown.</param>
+/// <param name="TenantId">The tenant of the conversation, or <see langword="null"/> without tenancy.</param>
+/// <param name="AgentVersion">The agent row version of the conversation when the rating was given.</param>
+/// <param name="Rating">One of <see cref="NhAssistantMessageFeedbackRatings"/>.</param>
+/// <param name="Category">One of <see cref="NhAssistantMessageFeedbackCategories"/>, or <see langword="null"/>.</param>
+/// <param name="Withdrawn">The person took the rating back; the record no longer exists.</param>
+public sealed record NhAssistantMessageFeedback(
+    Guid Id,
+    Guid MessageId,
+    Guid ConversationId,
+    Guid? TurnId,
+    string? TenantId,
+    string AgentId,
+    int AgentVersion,
+    string Rating,
+    string? Category,
+    string? Text,
+    string AuthorActorId,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    bool Withdrawn = false);
+
+/// <summary>
+/// Consumer hook that receives every message rating after it was stored or withdrawn, for example to
+/// forward it to the application's own analytics. Register it with
+/// <c>NhAssistantBuilder.AddMessageFeedbackSink</c>. A failing sink is logged and never undoes the
+/// rating.
+/// </summary>
+public interface INhAssistantMessageFeedbackSink
+{
+    ValueTask RecordAsync(NhAssistantMessageFeedback feedback, CancellationToken cancellationToken);
 }
 
 /// <summary>

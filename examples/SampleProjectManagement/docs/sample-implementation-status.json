@@ -388,7 +388,8 @@
     "SPM-399",
     "SPM-400",
     "SPM-401",
-    "SPM-402"
+    "SPM-402",
+    "SPM-403"
   ],
   "gaps": {
     "SPM-102": "OneOfSchemaTransformer currently clears properties but does not yet construct the two OpenAPI variants.",
@@ -4735,6 +4736,21 @@
       "src/Back-end/Tests/SampleProjectManagement.Core.Tests/ReadOnlyModeSamplesTests.cs",
       "../../src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/NewHeapPlatformAspNetCommonApplicationBuilder.cs",
       "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/ReadOnlyModeTests.cs"
+    ],
+    "SPM-403": [
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantComposition.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleMessageFeedbackLog.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantMessageFeedbackSamplesTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Collaboration/NhAssistantMessageFeedbackService.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantMessageFeedbackStore.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantMessageFeedbackEndpoints.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261203201321_MessageFeedback.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261203201327_MessageFeedback.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantMessageFeedbackTests.cs",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/message-feedback/nh-assistant-message-feedback.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/message-feedback/nh-assistant-message-feedback.component.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.ts"
     ]
   }
 }

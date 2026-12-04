@@ -143,6 +143,47 @@ public sealed class AssistantMessage
 }
 
 /// <summary>
+/// One person's rating of an assistant message in a chat: helpful or not, with an optional category
+/// and text. It carries the agent and its version at the time of the rating, so operators can compare
+/// versions. Deleting the message or its conversation deletes the rating.
+/// </summary>
+public sealed class AssistantMessageFeedback
+{
+    public Guid Id { get; set; }
+
+    public Guid MessageId { get; set; }
+
+    public Guid ConversationId { get; set; }
+
+    public Guid? TurnId { get; set; }
+
+    public string? TenantId { get; set; }
+
+    public string AgentId { get; set; } = string.Empty;
+
+    public int AgentVersion { get; set; }
+
+    /// <summary>
+    /// One of the values in <see cref="NhAssistantMessageFeedbackRatings"/>.
+    /// </summary>
+    public string Rating { get; set; } = string.Empty;
+
+    /// <summary>
+    /// One of the values in <see cref="NhAssistantMessageFeedbackCategories"/>, or
+    /// <see langword="null"/> when the person chose none. Only a <c>down</c> rating has a category.
+    /// </summary>
+    public string? Category { get; set; }
+
+    public string? Text { get; set; }
+
+    public string AuthorActorId { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>
 /// One governed tool call made during an assistant turn.
 /// </summary>
 public sealed class AssistantToolInvocation

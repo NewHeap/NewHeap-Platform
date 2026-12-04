@@ -286,6 +286,9 @@ public static class SampleAssistantComposition
                 .AllowScripts())
             .AddBusinessAuditSink<SampleAssistantAuditSink>()
             .AddBusinessAuditSink<SampleAgentRunFactsSink>()
+            // SPM-403: with NewHeap:AI:Assistant:MessageFeedback on, people rate the assistant's answers
+            // with a thumb up or down; the sink forwards each rating to the application's analytics.
+            .AddMessageFeedbackSink<SampleMessageFeedbackLog>()
             // Owners share conversations through an invitation link or invite colleagues of
             // their division directly; colleagues continue with their own permissions.
             .UseParticipantDirectory<SampleAssistantParticipantDirectory>()

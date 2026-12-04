@@ -110,6 +110,14 @@ one storage package: `NewHeap.Platform.AI.Chat.SqlServer` or
   `AssistantProposalFeedback`. The next run on the subject starts from its recent
   rejections and their feedback (`MaxRejectionsInContext`, `RejectionContextWindow`).
   `AddProposalFeedbackSink` forwards each feedback to the application's analytics.
+- **Message feedback** — with `NhAssistantOptions.MessageFeedback`
+  (`NewHeap:AI:Assistant:MessageFeedback`, off by default) the owner and the participants of a chat
+  rate the assistant's finished answers: `up` or `down` from `NhAssistantMessageFeedbackRatings`,
+  with `down` optionally a reason from `NhAssistantMessageFeedbackCategories`, and an optional
+  text, stored in `AssistantMessageFeedback` with the agent version. Each person keeps one rating
+  per message, changes it or takes it back, and reads only their own. `AddMessageFeedbackSink`
+  forwards each rating and withdrawal to the application's analytics; the audit sink receives the
+  rating and the reason, never the text.
 - **Application messages** — `INhAssistantConversationMessages.PostAsync` posts the
   application's own message into a chat conversation or an agent thread, for example when an
   export a person started has finished: Markdown text (people's data in it through
@@ -129,7 +137,7 @@ The library owns the `nhai` schema: `AssistantConversation`, `AssistantMessage`,
 `AssistantToolInvocation`, `AssistantApproval`, `AssistantBudgetLedger`,
 `AssistantIdempotencyLease`, `AssistantAgent`, `AssistantAgentMcpServer`,
 `AssistantApplicationContext`, `AssistantMcpServer`, `AssistantMcpTool`,
-`AssistantUserPreference`, and for agent runs `AssistantThread`, `AssistantRun`,
+`AssistantUserPreference`, `AssistantMessageFeedback`, and for agent runs `AssistantThread`, `AssistantRun`,
 `AssistantQueuedInput` and `AssistantSubjectMember`. Conversations have a kind: `chat`
 for a person's conversations and `thread` for agent threads, which never appear in a
 person's conversation list. User messages keep their bounded page context in

@@ -24,6 +24,9 @@ import {
   DecideApprovalRequest,
   DirectoryEntry,
   FileReference,
+  MessageFeedback,
+  MessageFeedbackCategory,
+  MessageFeedbackRating,
   NotificationSettings,
   PushSubscriptionRequest,
   ResolveApprovalRequest,
@@ -117,6 +120,31 @@ export class NhAssistantApiService {
 
   deleteConversation(conversationId: string): Observable<void> {
     return this.transport.json<void>('DELETE', `conversations/${encodeURIComponent(conversationId)}`);
+  }
+
+  /**
+   * Stores or replaces the caller's rating of an assistant message of a chat
+   * (`PUT conversations/{id}/messages/{messageId}/feedback`): `up` or `down`, with `down` optionally a
+   * reason, and an optional text of at most `NH_ASSISTANT_MAX_MESSAGE_FEEDBACK_TEXT` characters.
+   */
+  giveMessageFeedback(
+    conversationId: string,
+    messageId: string,
+    rating: MessageFeedbackRating,
+    category: MessageFeedbackCategory | null = null,
+    text: string | null = null
+  ): Observable<MessageFeedback> {
+    return this.transport.json<MessageFeedback>(
+      'PUT',
+      `conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/feedback`,
+      { rating, category, text });
+  }
+
+  /** Takes the caller's rating of a message back; succeeds when there was none. */
+  withdrawMessageFeedback(conversationId: string, messageId: string): Observable<void> {
+    return this.transport.json<void>(
+      'DELETE',
+      `conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/feedback`);
   }
 
   sendMessage(conversationId: string, request: SendMessageRequest): Observable<NhAssistantMessageEvent> {

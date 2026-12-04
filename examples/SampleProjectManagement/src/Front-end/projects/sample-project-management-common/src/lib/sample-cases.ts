@@ -7495,5 +7495,28 @@ export const SAMPLE_CASES: readonly SampleCase[] = [
       "../../src/Back-end/Libraries/NewHeap.Platform.AspNet.Common/NewHeapPlatformAspNetCommonApplicationBuilder.cs",
       "../../src/Back-end/Tests/NewHeap.Platform.AspNet.Common.Tests/ReadOnlyModeTests.cs"
     ]
+  },
+  {
+    "id": "SPM-403",
+    "title": "People rate the assistant's answers with a thumb up or down",
+    "category": "AI tools and generated catalogs",
+    "surface": "NhAssistantOptions.MessageFeedback (NewHeap:AI:Assistant:MessageFeedback) and NhAssistantStatusDto.MessageFeedback; PUT conversations/{id}/messages/{messageId}/feedback and DELETE conversations/{id}/messages/{messageId}/feedback with NhAssistantMessageFeedbackRequest and NhAssistantMessageFeedbackDto; NhAssistantMessageDto.CanGiveFeedback and Feedback; NhAssistantMessageFeedbackRatings and NhAssistantMessageFeedbackCategories; INhAssistantMessageFeedbackSink, NhAssistantMessageFeedback and NhAssistantBuilder.AddMessageFeedbackSink; NhAssistantAuditEventKind.MessageFeedbackGiven and MessageFeedbackWithdrawn; the assistant-message-not-found and assistant-message-feedback-not-accepted codes; the MessageFeedback migrations for SQL Server and PostgreSQL (AssistantMessageFeedback); NhAssistantMessageFeedbackComponent (nh-assistant-message-feedback) with MessageFeedback, MessageFeedbackRating, MessageFeedbackCategory, NH_ASSISTANT_MESSAGE_FEEDBACK_CATEGORIES and NH_ASSISTANT_MAX_MESSAGE_FEEDBACK_TEXT, NhAssistantApiService.giveMessageFeedback and withdrawMessageFeedback, AssistantStatus.messageFeedback, NhAssistantStore.messageFeedback and the messageFeedback input of NhAssistantThreadComponent",
+    "outcome": "The sample turns message feedback on with one setting. Under every finished answer of the assistant in a chat, the panel shows a thumb up and a thumb down. One click stores the rating; after a thumb down the person may add a reason such as incomplete and a short text, or skip that question, and selecting the chosen thumb again takes the rating back. The owner and the participants of a conversation each keep one rating per answer and see only their own; someone who cannot read the conversation gets the answer of an unknown conversation. Messages of people and of the application, the answer of a turn that still runs and the messages of agent threads take no rating, and a host that leaves the setting off takes none at all and shows no thumbs. The application's audit log receives the rating and the reason without the text, and the sample forwards each rating and each withdrawal to its analytics through a sink that logs the agent, its version and the rating without the text. Ratings carry the agent version, so a later change to instructions or tools can be compared, and they leave with their conversation.",
+    "implementation": "implemented",
+    "evidence": [
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantComposition.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleMessageFeedbackLog.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantMessageFeedbackSamplesTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Collaboration/NhAssistantMessageFeedbackService.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantMessageFeedbackStore.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantMessageFeedbackEndpoints.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261203201321_MessageFeedback.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261203201327_MessageFeedback.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantMessageFeedbackTests.cs",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/message-feedback/nh-assistant-message-feedback.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/message-feedback/nh-assistant-message-feedback.component.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.ts"
+    ]
   }
 ] as const;

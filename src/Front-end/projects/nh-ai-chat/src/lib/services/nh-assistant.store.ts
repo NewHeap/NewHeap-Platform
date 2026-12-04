@@ -409,6 +409,12 @@ export class NhAssistantStore {
   readonly statusLoading = this.statusLoadingState.asReadonly();
   readonly limits = computed(() => this.statusState()?.limits ?? null);
   /**
+   * Whether people rate the assistant's answers in the open conversation: the server takes ratings
+   * (`AssistantStatus.messageFeedback`) and the conversation is a chat, not an agent thread.
+   */
+  readonly messageFeedback = computed(() =>
+    this.enabled() && this.statusState()?.messageFeedback === true && this.activeConversation()?.kind !== 'thread');
+  /**
    * The agents the caller may chat with: those of the status, and the agents offered only for chats about
    * a subject that the store met for the next new chat's subject or in an open chat about one.
    */

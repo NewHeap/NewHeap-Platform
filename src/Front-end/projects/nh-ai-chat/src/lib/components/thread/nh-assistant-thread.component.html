@@ -158,6 +158,14 @@
         <nh-assistant-artifacts class="part" [conversationId]="id" [items]="files" [compact]="true" />
       }
     }
+    @if (canRate(message) && conversationId(); as id) {
+      <nh-assistant-message-feedback
+        class="part"
+        [conversationId]="id"
+        [messageId]="message.id"
+        [initial]="ratingOf(message)"
+        (changed)="onRated(message, $event)" />
+    }
     @if (isApplication(message) && message.application?.link; as link) {
       <nh-assistant-message-link
         class="application-link"

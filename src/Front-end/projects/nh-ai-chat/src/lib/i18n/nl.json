@@ -385,6 +385,35 @@
       "thanks": "Bedankt voor je feedback",
       "partial": "Opgeslagen voor {{stored}} van {{total}} voorstellen; de andere zijn intussen gewijzigd."
     },
+    "message-feedback": {
+      "label": "Beoordeel dit antwoord",
+      "up": "Nuttig",
+      "down": "Niet nuttig",
+      "withdraw-up": "Nuttig, gekozen. Kies opnieuw om je beoordeling in te trekken.",
+      "withdraw-down": "Niet nuttig, gekozen. Kies opnieuw om je beoordeling in te trekken.",
+      "legend": "Wat klopte er niet? (optioneel)",
+      "categories": {
+        "incorrect": "Onjuist",
+        "incomplete": "Onvolledig",
+        "not-what-i-asked": "Niet wat ik vroeg",
+        "wrong-action": "Verkeerde actie",
+        "other": "Anders"
+      },
+      "hints": {
+        "incorrect": "Het antwoord klopt inhoudelijk niet.",
+        "incomplete": "In het antwoord ontbreekt waar ik om vroeg.",
+        "not-what-i-asked": "Het antwoord gaat over iets anders.",
+        "wrong-action": "De assistent deed of stelde het verkeerde voor.",
+        "other": "Licht het toe in de tekst hieronder."
+      },
+      "text-label": "Nog iets toe te voegen? (optioneel)",
+      "text-hint": "De beheerders van de assistent lezen dit om hem te verbeteren.",
+      "characters": "{{count}}/{{max}}",
+      "send": "Versturen",
+      "sending": "Versturen…",
+      "skip": "Overslaan",
+      "thanks": "Bedankt voor je feedback"
+    },
     "result-codes": {
       "api-bridge-validation": "Het verzoek was niet geldig.",
       "api-bridge-unauthenticated": "Je bent niet ingelogd.",
@@ -576,6 +605,8 @@
       "assistant-artifact-not-found": "Het bestand is niet gevonden.",
       "assistant-feedback-invalid": "Kies een van de genoemde redenen en houd de toelichting onder de 1.000 tekens.",
       "assistant-feedback-not-accepted": "Feedback kan pas nadat een voorstel is afgewezen of gesloten.",
+      "assistant-message-not-found": "Dit bericht bestaat niet meer.",
+      "assistant-message-feedback-not-accepted": "Dit antwoord kan niet worden beoordeeld: de beurt loopt nog, of beoordelingen staan uit.",
       "assistant-consult-subject-unavailable": "Het onderwerp bestaat niet of je mag de agent er niet over raadplegen.",
       "assistant-consult-agent-unavailable": "De agent kan nu niet worden geraadpleegd.",
       "assistant-consult-depth-exceeded": "Deze raadpleging zou agents in een kring of te diep laten vragen.",

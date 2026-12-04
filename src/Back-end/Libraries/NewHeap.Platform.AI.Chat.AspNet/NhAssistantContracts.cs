@@ -24,6 +24,13 @@ public sealed record NhAssistantStatusDto(
     /// its own, takes work or is consulted, and while the assistant is disabled.
     /// </summary>
     public bool AgentWork { get; init; }
+
+    /// <summary>
+    /// Whether people rate the assistant's messages in their chats
+    /// (<see cref="NhAssistantOptions.MessageFeedback"/>); <see langword="false"/> while it is off and
+    /// while the assistant is disabled.
+    /// </summary>
+    public bool MessageFeedback { get; init; }
 }
 
 /// <param name="Directory">Owners can invite colleagues directly through the application's directory.</param>
@@ -344,7 +351,42 @@ public sealed record NhAssistantMessageDto(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SkillId { get; init; }
+
+    /// <summary>
+    /// Whether the caller may rate the message with <c>PUT conversations/{id}/messages/{messageId}/feedback</c>:
+    /// an assistant message of a chat whose turn has ended. Left out where it does not apply, such
+    /// as in the events of a running turn.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? CanGiveFeedback { get; init; }
+
+    /// <summary>
+    /// The caller's own rating of the message; left out when they gave none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NhAssistantMessageFeedbackDto? Feedback { get; init; }
 }
+
+/// <param name="Rating"><c>up</c> or <c>down</c>.</param>
+/// <param name="Category">Only with <c>down</c>, and optional: one of <c>incorrect</c>, <c>incomplete</c>, <c>not-what-i-asked</c>, <c>wrong-action</c> or <c>other</c>.</param>
+/// <param name="Text">Optional explanation of at most 1,000 characters.</param>
+public sealed record NhAssistantMessageFeedbackRequest(
+    string? Rating,
+    string? Category,
+    string? Text);
+
+/// <summary>
+/// One person's rating of an assistant message.
+/// </summary>
+/// <param name="Rating"><c>up</c> or <c>down</c>.</param>
+/// <param name="Category">The reason the person chose for a <c>down</c> rating, or <see langword="null"/>.</param>
+public sealed record NhAssistantMessageFeedbackDto(
+    Guid MessageId,
+    string Rating,
+    string? Category,
+    string? Text,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
 
 /// <summary>
 /// What the application said about a message it posted, besides its text.
@@ -1315,6 +1357,8 @@ public sealed record NhAssistantTurnCompletedDto(
 [JsonSerializable(typeof(NhAssistantConnectionRequiredDto))]
 [JsonSerializable(typeof(NhAiFileReference))]
 [JsonSerializable(typeof(NhAssistantCompositionStatusDto))]
+[JsonSerializable(typeof(NhAssistantMessageFeedbackRequest))]
+[JsonSerializable(typeof(NhAssistantMessageFeedbackDto))]
 public sealed partial class NhAssistantJsonSerializerContext : JsonSerializerContext;
 
 public sealed record NhAssistantPreferencesDto(

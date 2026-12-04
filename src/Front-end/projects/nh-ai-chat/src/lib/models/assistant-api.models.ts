@@ -26,6 +26,11 @@ export interface AssistantStatus {
    * assistant is disabled. Missing on older servers, where agents work while the assistant is enabled.
    */
   agentWork?: boolean;
+  /**
+   * Whether people rate the assistant's messages in their chats
+   * (`NewHeap:AI:Assistant:MessageFeedback`). Missing on older servers, which take no ratings.
+   */
+  messageFeedback?: boolean;
 }
 
 export interface AssistantCollaboration {
@@ -248,6 +253,42 @@ export interface Message {
    * server); missing for a message without a skill.
    */
   skillId?: string | null;
+  /**
+   * Whether the caller may rate the message: an assistant message of a chat whose turn has ended, on
+   * a server with message feedback on. Missing on the messages of a running turn and on older servers.
+   */
+  canGiveFeedback?: boolean;
+  /** The caller's own rating of the message; missing when they gave none. */
+  feedback?: MessageFeedback | null;
+}
+
+/** How a person rated an assistant message. */
+export type MessageFeedbackRating = 'up' | 'down';
+
+/** Why an assistant message did not help; a person may add one to a `down` rating. */
+export type MessageFeedbackCategory = 'incorrect' | 'incomplete' | 'not-what-i-asked' | 'wrong-action' | 'other';
+
+/** The reasons of a `down` rating in the order people choose them. */
+export const NH_ASSISTANT_MESSAGE_FEEDBACK_CATEGORIES: readonly MessageFeedbackCategory[] = [
+  'incorrect',
+  'incomplete',
+  'not-what-i-asked',
+  'wrong-action',
+  'other'
+];
+
+/** Maximum length of the text of a message rating. */
+export const NH_ASSISTANT_MAX_MESSAGE_FEEDBACK_TEXT = 1000;
+
+/** One person's rating of an assistant message in a chat. Each person keeps one per message. */
+export interface MessageFeedback {
+  messageId: string;
+  rating: MessageFeedbackRating;
+  /** The reason the person chose for a `down` rating; `null` when they chose none. */
+  category: MessageFeedbackCategory | null;
+  text: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /**

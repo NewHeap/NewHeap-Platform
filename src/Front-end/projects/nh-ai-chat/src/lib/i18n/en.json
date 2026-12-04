@@ -385,6 +385,35 @@
       "thanks": "Thanks for your feedback",
       "partial": "Saved for {{stored}} of {{total}} proposals; the others changed in the meantime."
     },
+    "message-feedback": {
+      "label": "Rate this answer",
+      "up": "Helpful",
+      "down": "Not helpful",
+      "withdraw-up": "Helpful, selected. Select again to take your rating back.",
+      "withdraw-down": "Not helpful, selected. Select again to take your rating back.",
+      "legend": "What was wrong? (optional)",
+      "categories": {
+        "incorrect": "Incorrect",
+        "incomplete": "Incomplete",
+        "not-what-i-asked": "Not what I asked",
+        "wrong-action": "Wrong action",
+        "other": "Other"
+      },
+      "hints": {
+        "incorrect": "The answer is factually wrong.",
+        "incomplete": "The answer leaves out what I asked for.",
+        "not-what-i-asked": "The answer is about something else.",
+        "wrong-action": "The assistant did or proposed the wrong thing.",
+        "other": "Explain it in the text below."
+      },
+      "text-label": "Anything to add? (optional)",
+      "text-hint": "The assistant's administrators read this to improve it.",
+      "characters": "{{count}}/{{max}}",
+      "send": "Send",
+      "sending": "Sending…",
+      "skip": "Skip",
+      "thanks": "Thanks for your feedback"
+    },
     "result-codes": {
       "api-bridge-validation": "The request was not valid.",
       "api-bridge-unauthenticated": "You are not signed in.",
@@ -576,6 +605,8 @@
       "assistant-artifact-not-found": "The file was not found.",
       "assistant-feedback-invalid": "Choose one of the listed reasons and keep the explanation under 1,000 characters.",
       "assistant-feedback-not-accepted": "Feedback is possible only after a proposal was rejected or closed.",
+      "assistant-message-not-found": "This message no longer exists.",
+      "assistant-message-feedback-not-accepted": "This answer cannot be rated: its turn is still running, or ratings are off.",
       "assistant-consult-subject-unavailable": "The subject does not exist or you may not consult the agent about it.",
       "assistant-consult-agent-unavailable": "The agent cannot be consulted right now.",
       "assistant-consult-depth-exceeded": "This consultation would ask agents in a loop or nest too deeply.",

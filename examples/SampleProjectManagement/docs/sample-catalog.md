@@ -305,6 +305,13 @@ continued once the cache time has passed and ignored again once its link is revo
 tool of an administrator-connected server linked there receives the assistant context until its link
 is revoked (SPM-266). NewHeap checks every stored link as it checks the same registration in code and
 leaves out one it would refuse.
+People rate the assistant's answers in their chats (SPM-403): the sample turns
+`NewHeap:AI:Assistant:MessageFeedback` on, so every finished answer shows a thumb up and a thumb
+down. One click stores the rating; after a thumb down the person may add a reason and a short
+text, and selecting the chosen thumb again takes the rating back. Each person sees only their own
+rating, the audit log receives the rating without the text, and `SampleMessageFeedbackLog`
+forwards each rating with the agent version to the application's analytics.
+
 After rejecting a proposal, an approver may say what was wrong (SPM-279): a category such
 as `not-now` and a short text, never required and never asked before the decision. The
 next run of the reviewer on that project starts from the rejection and the approver's

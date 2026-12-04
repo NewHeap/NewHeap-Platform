@@ -287,6 +287,8 @@ public class AssistantSampleHost(SamplePostgreSqlServer postgreSql) : IAsyncLife
             ["Database:ConnectionStringName"] = "DefaultConnection",
             ["ConnectionStrings:DefaultConnection"] = ConnectionString,
             ["NewHeap:AI:Assistant:Enabled"] = "true",
+            // SPM-403: as in appsettings.Development.json, people rate the assistant's answers.
+            ["NewHeap:AI:Assistant:MessageFeedback"] = "true",
             // SPM-299: as in appsettings.Development.json; the tests play the browser themselves.
             ["NewHeap:AI:Assistant:Mcp:OAuth:RedirectUri"] = OAuthRedirectUri
         };

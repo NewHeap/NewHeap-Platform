@@ -599,6 +599,30 @@ tools or policy helped. `NhAssistantAdminApiService.getAgentFeedbackSummary`,
 `getAgentFeedback` and `exportAgentFeedback` are the typed client; the server requires the
 admin policy, reports only the caller's scopes and audits the export, which holds subject data.
 
+## Message feedback
+
+On a server with `NewHeap:AI:Assistant:MessageFeedback` on, people say whether an answer of the
+assistant helped. `GET status` reports it as `messageFeedback`, and the panel then shows
+`nh-assistant-message-feedback` under every finished answer with text in a chat:
+
+- A thumb up and a thumb down, each stored with one click
+  (`NhAssistantApiService.giveMessageFeedback`, `PUT conversations/{id}/messages/{messageId}/feedback`).
+- After a thumb down, an optional reason from `NH_ASSISTANT_MESSAGE_FEEDBACK_CATEGORIES`
+  (`incorrect`, `incomplete`, `not-what-i-asked`, `wrong-action`, `other`) and an optional text of
+  at most 1,000 characters. Skip closes the question and keeps the rating.
+- Selecting the chosen thumb again takes the rating back (`withdrawMessageFeedback`).
+
+Each person keeps one rating per answer and sees only their own (`Message.feedback`). The answer
+that still streams, messages that ask for an approval or an answer, and agent threads show no
+thumbs. A custom layout passes `[messageFeedback]="store.messageFeedback()"` to
+`nh-assistant-thread`, or uses the component directly:
+
+```html
+<nh-assistant-message-feedback [conversationId]="conversationId" [messageId]="message.id" [initial]="message.feedback ?? null" (changed)="onRated($event)" />
+```
+
+Older servers and servers with the setting off report no `messageFeedback`, and nothing changes.
+
 ## Theme
 
 The components define light and dark defaults and follow `prefers-color-scheme`.

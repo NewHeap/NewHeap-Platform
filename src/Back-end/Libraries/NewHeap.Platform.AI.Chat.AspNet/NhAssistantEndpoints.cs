@@ -107,6 +107,7 @@ public static class NhAssistantEndpointRouteBuilderExtensions
             .Produces<NhAssistantErrorDto>(StatusCodes.Status404NotFound)
             .Produces<NhAssistantErrorDto>(StatusCodes.Status409Conflict);
         NhAssistantUploadEndpoints.Map(enabled);
+        NhAssistantMessageFeedbackEndpoints.Map(enabled);
         enabled.MapPost("conversations/{id:guid}/approvals/{approvalId:guid}/decide", DecideAsync)
             .WithName("NhAssistantDecideApproval")
             .WithSummary("Decide an approval")
@@ -246,7 +247,8 @@ public static class NhAssistantEndpointRouteBuilderExtensions
                 canAdminister,
                 collaboration)
             {
-                AgentWork = NhAssistantAgentWorkGate.IsOn(current)
+                AgentWork = NhAssistantAgentWorkGate.IsOn(current),
+                MessageFeedback = current.MessageFeedback
             },
             NhAssistantJsonSerializerContext.Default.NhAssistantStatusDto);
     }
@@ -385,15 +387,17 @@ public static class NhAssistantEndpointRouteBuilderExtensions
         Guid id,
         HttpContext httpContext,
         NhAssistantConversationReader reader,
-        NhAssistantCollaboration collaboration)
+        NhAssistantCollaboration collaboration,
+        NhAssistantMessageFeedbackService messageFeedback)
     {
         var resolved = await ResolveAccessAsync(httpContext, id);
         if (resolved.Error is not null)
         {
             return resolved.Error;
         }
+        var conversation = await CreateConversationDtoAsync(resolved.Access!, reader, collaboration, httpContext.RequestAborted, httpContext);
         return Json(
-            await CreateConversationDtoAsync(resolved.Access!, reader, collaboration, httpContext.RequestAborted, httpContext),
+            await NhAssistantMessageFeedbackEndpoints.WithFeedbackAsync(conversation, resolved.Access!, messageFeedback, httpContext.RequestAborted),
             NhAssistantJsonSerializerContext.Default.NhAssistantConversationDto);
     }
 

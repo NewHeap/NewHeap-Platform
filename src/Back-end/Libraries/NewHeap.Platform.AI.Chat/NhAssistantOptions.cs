@@ -22,6 +22,17 @@ public sealed class NhAssistantOptions
     public bool SharingEnabled { get; set; } = true;
 
     /// <summary>
+    /// Whether people rate the assistant's messages in their chats
+    /// (<c>NewHeap:AI:Assistant:MessageFeedback</c>), false by default so that existing hosts do not
+    /// change when they upgrade. When true, the owner and the participants of a chat say whether an
+    /// answer helped, with an optional reason and text, change that rating or take it back;
+    /// <c>INhAssistantMessageFeedbackSink</c> receives each one. When false, the rating endpoint is
+    /// refused with <c>assistant-message-feedback-not-accepted</c> and conversations report no
+    /// ratings; stored ratings stay. <c>GET status</c> reports it as <c>messageFeedback</c>.
+    /// </summary>
+    public bool MessageFeedback { get; set; }
+
+    /// <summary>
     /// Whether agents work on this host (<c>NewHeap:AI:Assistant:AgentWork</c>), true by default; it
     /// counts only while <see cref="Enabled"/> is on. Read for every piece of work, so a reloaded
     /// configuration applies from the next one. When false, the endpoints and the administration keep

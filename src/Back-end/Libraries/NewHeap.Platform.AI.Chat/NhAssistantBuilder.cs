@@ -1191,6 +1191,17 @@ public sealed class NhAssistantBuilder
     }
 
     /// <summary>
+    /// Adds a sink that receives every rating people give an assistant message in a chat, and its
+    /// withdrawal, for example to forward it to the application's analytics. Several sinks may be added.
+    /// </summary>
+    public NhAssistantBuilder AddMessageFeedbackSink<TSink>()
+        where TSink : class, INhAssistantMessageFeedbackSink
+    {
+        Services.TryAddEnumerable(ServiceDescriptor.Scoped<INhAssistantMessageFeedbackSink, TSink>());
+        return this;
+    }
+
+    /// <summary>
     /// Converts stored working memory when an agent's memory schema version changes. Without a
     /// migrator, memory that no longer fits the new schema is cleared.
     /// </summary>

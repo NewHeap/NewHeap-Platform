@@ -999,6 +999,41 @@ notified again. The person's actor id is the user id as `NhActorRef.ForUser` wri
 with other actor ids removes those rows through its own retention. Conversations the person owns
 and their personal MCP connections follow their own retention.
 
+## Ratings of the assistant's answers (SPM-403)
+
+Turn on `NewHeap:AI:Assistant:MessageFeedback` (`NhAssistantOptions.MessageFeedback`, off by
+default so that an upgrade changes nothing) to let people say whether an answer helped.
+`MapNewHeapAssistant` then takes `PUT conversations/{id}/messages/{messageId}/feedback` with
+`NhAssistantMessageFeedbackRequest`: a `rating` from `NhAssistantMessageFeedbackRatings` (`up` or
+`down`), with `down` optionally a `category` from `NhAssistantMessageFeedbackCategories`
+(`incorrect`, `incomplete`, `not-what-i-asked`, `wrong-action`, `other`), and an optional `text` of
+at most `NhAssistantLimits.MaxFeedbackCharacters`. `DELETE` on the same path takes the rating back.
+The owner and the participants of a chat rate with the same live access checks as reading it; each
+person keeps one rating per message, which a second `PUT` replaces. Only an assistant message of a
+chat whose turn has ended takes one: a message of a person or the application, the answer of a
+running or waiting turn and every message of an agent thread answer
+`assistant-message-feedback-not-accepted`, as does every message while the setting is off.
+`GET status` reports the setting as `messageFeedback`, and `GET conversations/{id}` gives each
+assistant message `canGiveFeedback` and the caller's own `feedback`, never a colleague's.
+
+```csharp
+services.AddNewHeapAssistant(assistant => assistant
+    .AddMessageFeedbackSink<SampleMessageFeedbackLog>());
+```
+
+Register an `INhAssistantMessageFeedbackSink` with `AddMessageFeedbackSink` to forward each rating
+to the application's analytics. It receives an `NhAssistantMessageFeedback` with the message,
+conversation, turn, tenant, agent and agent version, the rating, category and text, and
+`Withdrawn` when the person took it back; it never receives the message or the question. A failing
+sink is logged and never undoes the rating. The business audit sink receives
+`NhAssistantAuditEventKind.MessageFeedbackGiven` with `ObjectId` the message and `ResultCode` the
+rating and category, such as `down:incomplete`, and `MessageFeedbackWithdrawn`; never the text.
+Ratings are stored in `AssistantMessageFeedback` (the `MessageFeedback` migrations of both
+providers) with the agent version, so a change to instructions or tools can be compared, and they
+are deleted with their message and conversation. Do not feed a rating or its text back into a model
+turn unreviewed: it is a person's free text, and one person's rating would then steer every
+conversation. Agent proposals keep their own feedback (`nh-ai-agent-runs`, SPM-279).
+
 ## Structured questions
 
 When an agent needs a decision or a missing fact that a person can give and the possible
@@ -2676,3 +2711,8 @@ opt-in no imported tool is listed (SPM-399).
   - [src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectService.cs](../../examples/SampleProjectManagement/src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectService.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantAgentRunSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantAgentRunSamplesTests.cs)
+- SPM-403 — People rate the assistant's answers with a thumb up or down
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleMessageFeedbackLog.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleMessageFeedbackLog.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantMessageFeedbackSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantMessageFeedbackSamplesTests.cs)

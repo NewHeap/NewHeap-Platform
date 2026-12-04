@@ -20,8 +20,12 @@ import {
   LiveConversationRead,
   LiveConversationRemoved,
   Message,
+  MessageFeedback,
+  MessageFeedbackCategory,
   MessagePart,
   NH_ASSISTANT_CONFIG,
+  NH_ASSISTANT_MAX_MESSAGE_FEEDBACK_TEXT,
+  NH_ASSISTANT_MESSAGE_FEEDBACK_CATEGORIES,
   NhAssistantSseEvent,
   NhAssistantUploadRequest,
   NotificationAlertKind,
@@ -122,6 +126,7 @@ export class NhAssistantMockBackend {
   /** Page context of the latest message per conversation, as the server stores it. */
   private readonly pageContexts = new Map<string, ClientContext | null>();
   private readonly enabledState = signal(this.scenario.enabled ?? true);
+  private messageFeedbackState = false;
   private readonly admin = new NhAssistantMockAdmin(this.scenario, () => new Date().toISOString());
   private readonly currentUser = this.scenario.collaboration?.currentUser ?? defaultUser;
   private readonly proposals = new NhAssistantMockProposals(
@@ -319,6 +324,15 @@ export class NhAssistantMockBackend {
     this.enabledState.set(enabled);
   }
 
+  /**
+   * Switches the simulated `NewHeap:AI:Assistant:MessageFeedback` flag, off at the start as on the
+   * server: while it is on, `GET status` reports `messageFeedback` and people rate the assistant's
+   * finished answers in a chat.
+   */
+  setMessageFeedback(messageFeedback: boolean): void {
+    this.messageFeedbackState = messageFeedback;
+  }
+
   /** Switches the simulated `NewHeap:AI:Assistant:AgentWork` flag; people keep chatting either way. */
   setAgentWork(agentWork: boolean): void {
     this.admin.setAgentWork(agentWork);
@@ -451,8 +465,16 @@ export class NhAssistantMockBackend {
         maxParticipants: this.maxParticipants()
       };
       return this.json(200, this.enabledState()
-        ? { enabled: true, agents: this.admin.chatAgents(), limits, canAdminister: this.admin.administers, collaboration, agentWork: this.admin.agentWork }
-        : { enabled: false, agents: [], limits, canAdminister: false, agentWork: false });
+        ? {
+            enabled: true,
+            agents: this.admin.chatAgents(),
+            limits,
+            canAdminister: this.admin.administers,
+            collaboration,
+            agentWork: this.admin.agentWork,
+            messageFeedback: this.messageFeedbackState
+          }
+        : { enabled: false, agents: [], limits, canAdminister: false, agentWork: false, messageFeedback: false });
     }
     if (!this.enabledState()) {
       return this.empty(404);
@@ -598,6 +620,15 @@ export class NhAssistantMockBackend {
     }
     if (method === 'POST' && segments.length === 3 && segments[2] === 'cancel') {
       return this.cancel(conversation);
+    }
+    if (segments.length === 5 && segments[2] === 'messages' && segments[4] === 'feedback') {
+      if (method === 'PUT') {
+        return this.rate(conversation, segments[3], body as { rating?: string; category?: string | null; text?: string | null } | undefined);
+      }
+      if (method === 'DELETE') {
+        return this.withdrawRating(conversation, segments[3]);
+      }
+      return this.empty(405);
     }
     if (method === 'POST' && segments.length === 5 && segments[2] === 'approvals' && segments[4] === 'decide') {
       return this.decide(conversation, segments[3], body as DecideApprovalRequest);
@@ -1350,6 +1381,68 @@ export class NhAssistantMockBackend {
   }
 
   /** A contract error with the one status the server gives its code. */
+  /**
+   * `PUT conversations/{id}/messages/{messageId}/feedback`: stores or replaces the current user's
+   * rating of a finished answer of the assistant, under the rules of the server.
+   */
+  private rate(
+    conversation: Conversation,
+    messageId: string,
+    request: { rating?: string; category?: string | null; text?: string | null } | undefined
+  ): Response {
+    const rating = request?.rating;
+    const category = request?.category || null;
+    const text = request?.text?.trim() || null;
+    const known = rating === 'up' || rating === 'down';
+    const categoryFits = category === null
+      || (rating === 'down' && (NH_ASSISTANT_MESSAGE_FEEDBACK_CATEGORIES as readonly string[]).includes(category));
+    if (!known || !categoryFits || (text?.length ?? 0) > NH_ASSISTANT_MAX_MESSAGE_FEEDBACK_TEXT) {
+      return this.error('assistant-feedback-invalid');
+    }
+
+    const message = conversation.messages.find(item => item.id === messageId);
+    if (!message) {
+      return this.error('assistant-message-not-found');
+    }
+    const open = conversation.status === 'running' || conversation.status === 'waiting-for-approval';
+    if (!this.messageFeedbackState
+      || conversation.kind === 'thread'
+      || message.role !== 'assistant'
+      || (open && message === conversation.messages.at(-1))) {
+      return this.error('assistant-message-feedback-not-accepted');
+    }
+
+    const now = new Date().toISOString();
+    const feedback: MessageFeedback = {
+      messageId,
+      rating,
+      category: category as MessageFeedbackCategory | null,
+      text,
+      createdAt: message.feedback?.createdAt ?? now,
+      updatedAt: now
+    };
+    this.replaceMessage(conversation, { ...message, feedback });
+    return this.json(200, feedback);
+  }
+
+  /** `DELETE conversations/{id}/messages/{messageId}/feedback`: takes the current user's rating back. */
+  private withdrawRating(conversation: Conversation, messageId: string): Response {
+    const message = conversation.messages.find(item => item.id === messageId);
+    if (!message) {
+      return this.error('assistant-message-not-found');
+    }
+
+    this.replaceMessage(conversation, { ...message, feedback: null });
+    return this.empty(204);
+  }
+
+  private replaceMessage(conversation: Conversation, message: Message): void {
+    this.conversations.set(conversation.id, {
+      ...conversation,
+      messages: conversation.messages.map(item => item.id === message.id ? message : item)
+    });
+  }
+
   private error(code: string): Response {
     return this.result(mockFailure(code));
   }

@@ -51,6 +51,7 @@ export * from './lib/components/question-card/nh-assistant-question-card.compone
 export * from './lib/components/elicitation-card/nh-assistant-elicitation-card.component';
 export * from './lib/components/plan/nh-assistant-plan.component';
 export * from './lib/components/proposal-feedback/nh-assistant-proposal-feedback.component';
+export * from './lib/components/message-feedback/nh-assistant-message-feedback.component';
 export * from './lib/components/agent-picker/nh-assistant-agent-picker.component';
 export * from './lib/components/preferences/nh-assistant-preferences.component';
 export * from './lib/components/preferences/nh-assistant-mcp-connections.component';
