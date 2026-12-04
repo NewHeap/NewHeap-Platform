@@ -179,6 +179,8 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   // Feedback on proposals
   'assistant-feedback-invalid',
   'assistant-feedback-not-accepted',
+  'assistant-message-not-found',
+  'assistant-message-feedback-not-accepted',
   // Questions an agent asks with ask_question in a person's chat
   'assistant-question-invalid',
   'assistant-plan-invalid',

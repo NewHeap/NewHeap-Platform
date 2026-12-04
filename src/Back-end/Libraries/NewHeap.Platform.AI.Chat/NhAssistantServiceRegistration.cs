@@ -175,6 +175,8 @@ internal static class NhAssistantServiceRegistration
         services.TryAddScoped<NhAssistantRunResultCultures>();
         services.TryAddScoped<NhAssistantArtifactStore>();
         services.TryAddScoped<NhAssistantProposalFeedbackStore>();
+        services.TryAddScoped<NhAssistantMessageFeedbackStore>();
+        services.TryAddScoped<Collaboration.NhAssistantMessageFeedbackService>();
         services.TryAddScoped<NhAssistantDecisionNumbersStore>();
         services.TryAddScoped<NhAssistantBoardStore>();
         services.TryAddScoped<NhAssistantDecisionBatchStore>();

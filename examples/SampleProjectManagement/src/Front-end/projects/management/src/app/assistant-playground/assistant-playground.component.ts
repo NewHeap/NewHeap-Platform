@@ -86,6 +86,8 @@ export class AssistantPlaygroundComponent {
   });
 
   constructor() {
+    // SPM-403: the lab's host switches message feedback on, so every finished answer shows the thumbs.
+    this.backend.setMessageFeedback(true);
     // Leaving the page closes the simulated project page, as a real page would on destroy.
     inject(DestroyRef).onDestroy(() => this.pageContext.clear());
   }

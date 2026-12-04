@@ -17,7 +17,7 @@ import {
   viewChild
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ApprovalDecision, ApprovalPart, ApprovalResolution, ConversationMember, ElicitationPart, FilePart, Message, QuestionPart } from '../../models/assistant-api.models';
+import { ApprovalDecision, ApprovalPart, ApprovalResolution, ConversationMember, ElicitationPart, FilePart, Message, MessageFeedback, QuestionPart } from '../../models/assistant-api.models';
 import { nhAssistantPrefetchCardViews } from '../../internal/nh-assistant-card-views';
 import { nhAssistantFileTypeLabel, nhAssistantFormatFileSize } from '../../internal/nh-assistant-files';
 import { NhAssistantIconComponent } from '../../internal/nh-assistant-icon.component';
@@ -27,6 +27,7 @@ import { NhAssistantPartGroupsPipe, nhAssistantSupersededPlans } from '../../int
 import { NhAssistantApprovalCardComponent } from '../approval-card/nh-assistant-approval-card.component';
 import { NhAssistantConnectionRequiredComponent } from '../connection-required/nh-assistant-connection-required.component';
 import { NhAssistantElicitationAnswer, NhAssistantElicitationCardComponent } from '../elicitation-card/nh-assistant-elicitation-card.component';
+import { NhAssistantMessageFeedbackComponent } from '../message-feedback/nh-assistant-message-feedback.component';
 import { NhAssistantPlanComponent } from '../plan/nh-assistant-plan.component';
 import { NhAssistantQuestionCardComponent } from '../question-card/nh-assistant-question-card.component';
 import { NhAssistantToolCallGroupComponent } from '../tool-call-group/nh-assistant-tool-call-group.component';
@@ -99,6 +100,7 @@ const stickToBottomDistance = 120;
     NhAssistantQuestionCardComponent,
     NhAssistantToolResultComponent,
     NhAssistantElicitationCardComponent,
+    NhAssistantMessageFeedbackComponent,
     NhAssistantPlanComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -162,6 +164,43 @@ export class NhAssistantThreadComponent {
    * shows at the end of the thread.
    */
   readonly writingMessageId = input<string | null>(null);
+  /**
+   * Whether people rate the assistant's answers here: the server takes ratings
+   * (`AssistantStatus.messageFeedback`) and the conversation is a chat, not an agent thread. Each
+   * finished answer with text then shows a thumb up and a thumb down; `conversationId` is required.
+   */
+  readonly messageFeedback = input(false);
+  /** The ratings given or taken back in this thread since the messages were loaded, by message. */
+  private readonly ratings = signal<ReadonlyMap<string, MessageFeedback | null>>(new Map());
+
+  /**
+   * Whether the message shows the rating: a finished answer of the assistant with text. An answer
+   * that still streams, the summary of an agent's rules and a message that asks for an approval, an
+   * answer or input are no answers to rate.
+   */
+  canRate(message: Message): boolean {
+    if (!this.messageFeedback() || message.role !== 'assistant' || message.authorKind === 'rule' || message.canGiveFeedback === false) {
+      return false;
+    }
+
+    if (this.streaming() && (message.id === this.writingMessageId() || message.id === this.messages().at(-1)?.id)) {
+      return false;
+    }
+
+    return message.parts.some(part => part.type === 'text' && part.text.trim().length > 0)
+      && !message.parts.some(part => part.type === 'approval' || part.type === 'question' || part.type === 'elicitation');
+  }
+
+  /** The caller's rating of the message: what they did in this thread, otherwise what the server reported. */
+  ratingOf(message: Message): MessageFeedback | null {
+    const ratings = this.ratings();
+    return ratings.has(message.id) ? ratings.get(message.id) ?? null : message.feedback ?? null;
+  }
+
+  onRated(message: Message, feedback: MessageFeedback | null): void {
+    this.ratings.update(ratings => new Map(ratings).set(message.id, feedback));
+  }
+
   /** The decision about an approval card, without the approval it belongs to. */
   readonly approvalDecision = output<ApprovalDecision>();
   /** The decision about an approval card together with its approval id. */

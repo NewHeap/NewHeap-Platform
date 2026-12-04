@@ -631,6 +631,21 @@ messages itself shows it too. The mock API posts one with
 and `[writingMessageId]="store.writingMessageId()"` to `nh-assistant-thread` and handles `(approvalChoice)` with
 `store.decide(choice.decision, reason, choice.approvalId)`.
 
+On a server with `NewHeap:AI:Assistant:MessageFeedback` on (`AssistantStatus.messageFeedback`),
+people rate the assistant's answers in their chats (SPM-403). The panel passes
+`[messageFeedback]="store.messageFeedback()"` to `nh-assistant-thread`, which shows
+`nh-assistant-message-feedback` under every finished answer with text: a thumb up and a thumb
+down as toggle buttons with their own names. One click stores the rating with
+`NhAssistantApiService.giveMessageFeedback`; after a thumb down the component asks for a reason
+from `NH_ASSISTANT_MESSAGE_FEEDBACK_CATEGORIES` and a text, both optional and skipped with one
+action while the rating stays, and selecting the chosen thumb again takes the rating back with
+`withdrawMessageFeedback`. `Message.feedback` shows the caller's own rating after a reload and
+`Message.canGiveFeedback: false` hides the thumbs. The answer that still streams, a message that
+asks for an approval, an answer or input, the summary of an agent's rules and every message of an
+agent thread show none. A custom layout passes the same input, or uses the component directly with
+`conversationId`, `messageId` and `initial`. Never require a reason, and never show one person's
+rating to another.
+
 Rejecting an agent proposal stays one click, or the one key `r` in a compact list; only afterwards
 may the person say what was wrong. `nh-assistant-proposal-feedback` asks for a category from
 `NH_ASSISTANT_FEEDBACK_CATEGORIES` and an optional text, sends one proposal with

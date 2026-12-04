@@ -93,6 +93,8 @@ public sealed class NhAssistantDbContext : DbContext
 
     public DbSet<AssistantProposalFeedback> ProposalFeedback => Set<AssistantProposalFeedback>();
 
+    public DbSet<AssistantMessageFeedback> MessageFeedback => Set<AssistantMessageFeedback>();
+
     public DbSet<AssistantApprovalKey> ApprovalKeys => Set<AssistantApprovalKey>();
 
     public DbSet<AssistantAgentSkillDefinition> AgentSkillDefinitions => Set<AssistantAgentSkillDefinition>();
@@ -185,6 +187,28 @@ public sealed class NhAssistantDbContext : DbContext
             message.Property(item => item.ClientMessageId).HasMaxLength(128);
             message.Property(item => item.ClientContextJson).HasMaxLength(4000);
             message.HasIndex(item => new { item.ConversationId, item.CreatedAt });
+        });
+
+        modelBuilder.Entity<AssistantMessageFeedback>(feedback =>
+        {
+            feedback.ToTable("AssistantMessageFeedback");
+            feedback.HasKey(item => item.Id);
+            feedback.Property(item => item.Id).ValueGeneratedNever();
+            feedback.Property(item => item.TenantId).HasMaxLength(256);
+            feedback.Property(item => item.AgentId).HasMaxLength(128).IsRequired();
+            feedback.Property(item => item.Rating).HasMaxLength(16).IsRequired();
+            feedback.Property(item => item.Category).HasMaxLength(32);
+            feedback.Property(item => item.Text).HasMaxLength(NhAssistantLimits.MaxFeedbackCharacters);
+            feedback.Property(item => item.AuthorActorId).HasMaxLength(256).IsRequired();
+            // One record per person and message; the conversation reads the caller's own ratings.
+            feedback.HasIndex(item => new { item.MessageId, item.AuthorActorId }).IsUnique();
+            feedback.HasIndex(item => new { item.ConversationId, item.AuthorActorId });
+            feedback.HasIndex(item => new { item.AgentId, item.CreatedAt });
+            // The message cascades from its conversation, so the rating leaves with both.
+            feedback.HasOne<AssistantMessage>()
+                .WithMany()
+                .HasForeignKey(item => item.MessageId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AssistantConversationParticipant>(participant =>

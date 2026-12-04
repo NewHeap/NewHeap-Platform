@@ -159,6 +159,7 @@
             [canDecide]="store.canDecide()"
             [decisionOwner]="activeMemberName()"
             [approvalRights]="store.approvalRights()"
+            [messageFeedback]="store.messageFeedback()"
             [writingMessageId]="store.writingMessageId()"
             [answeringElicitationId]="store.answeringElicitationId()"
             (approvalChoice)="decideApproval($event)"

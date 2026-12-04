@@ -25,7 +25,7 @@ public sealed class NhAssistantLimits
     public const int MaxStoredToolSelectorCharacters = 8_000;
 
     /// <summary>
-    /// Maximum characters of the text of one proposal feedback.
+    /// Maximum characters of the text of one proposal feedback or message feedback.
     /// </summary>
     public const int MaxFeedbackCharacters = 1_000;
 

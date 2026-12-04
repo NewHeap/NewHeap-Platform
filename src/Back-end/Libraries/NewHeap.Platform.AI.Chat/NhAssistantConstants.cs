@@ -672,6 +672,79 @@ public static class NhAssistantFeedbackTargetKinds
 }
 
 /// <summary>
+/// How a person rated an assistant message in a chat.
+/// </summary>
+public static class NhAssistantMessageFeedbackRatings
+{
+    /// <summary>
+    /// The answer helped.
+    /// </summary>
+    public const string Up = "up";
+
+    /// <summary>
+    /// The answer did not help.
+    /// </summary>
+    public const string Down = "down";
+
+    public static IReadOnlyList<string> All { get; } =
+    [
+        Up,
+        Down
+    ];
+
+    public static bool IsKnown(string? rating)
+    {
+        return rating is not null && All.Contains(rating, StringComparer.Ordinal);
+    }
+}
+
+/// <summary>
+/// Why an assistant message did not help. A person may add one to a
+/// <see cref="NhAssistantMessageFeedbackRatings.Down"/> rating.
+/// </summary>
+public static class NhAssistantMessageFeedbackCategories
+{
+    /// <summary>
+    /// The answer is factually wrong.
+    /// </summary>
+    public const string Incorrect = "incorrect";
+
+    /// <summary>
+    /// The answer leaves out what was asked for.
+    /// </summary>
+    public const string Incomplete = "incomplete";
+
+    /// <summary>
+    /// The answer is about something else than the question.
+    /// </summary>
+    public const string NotWhatIAsked = "not-what-i-asked";
+
+    /// <summary>
+    /// The assistant did, or proposed, the wrong thing in the application.
+    /// </summary>
+    public const string WrongAction = "wrong-action";
+
+    /// <summary>
+    /// Only the text explains.
+    /// </summary>
+    public const string Other = "other";
+
+    public static IReadOnlyList<string> All { get; } =
+    [
+        Incorrect,
+        Incomplete,
+        NotWhatIAsked,
+        WrongAction,
+        Other
+    ];
+
+    public static bool IsKnown(string? category)
+    {
+        return category is not null && All.Contains(category, StringComparer.Ordinal);
+    }
+}
+
+/// <summary>
 /// Why a person turned down an agent proposal. Each category belongs to one
 /// <see cref="NhAssistantProposalFeedbackGroups">group</see>; only the <c>wrong</c> group says the
 /// agent was wrong.
@@ -1657,6 +1730,18 @@ public static class NhAssistantErrorCodes
     /// The proposal takes no feedback in its status: it is still pending, or it was approved.
     /// </summary>
     public const string FeedbackNotAccepted = "assistant-feedback-not-accepted";
+
+    /// <summary>
+    /// The conversation has no such message for the caller.
+    /// </summary>
+    public const string MessageNotFound = "assistant-message-not-found";
+
+    /// <summary>
+    /// The message takes no rating: the host has message feedback off
+    /// (<see cref="NhAssistantOptions.MessageFeedback"/>), it is not an assistant message of a chat, or
+    /// its turn still runs.
+    /// </summary>
+    public const string MessageFeedbackNotAccepted = "assistant-message-feedback-not-accepted";
 
     /// <summary>
     /// The agent's <c>ask_question</c> call broke the bounds of <see cref="NhAssistantQuestionLimits"/>,

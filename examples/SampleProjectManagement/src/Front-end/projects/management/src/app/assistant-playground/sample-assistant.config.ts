@@ -66,7 +66,10 @@ export const SAMPLE_ASSISTANT_ICONS: Record<NhAssistantIconName, string> = {
   attach: 'ph ph-paperclip',
   file: 'ph ph-file',
   // The parts of an agent that an agent package locks show read-only with a lock.
-  lock: 'ph ph-lock-simple'
+  lock: 'ph ph-lock-simple',
+  // SPM-403: the thumbs below a finished answer of the assistant.
+  'thumb-up': 'ph ph-thumbs-up',
+  'thumb-down': 'ph ph-thumbs-down'
 };
 
 /** The bearer token of the NewHeap session; runs in the assistant's injection context. */
