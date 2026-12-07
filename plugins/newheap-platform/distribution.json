@@ -32,7 +32,7 @@
     "@newheap/nh-toastr": "0.2.0",
     "@newheap/platform-ai-chat": "0.40.0",
     "@newheap/platform-common": "7.4.0",
-    "@newheap/platform-media-editor": "0.1.0",
+    "@newheap/platform-media-editor": "0.1.1",
     "NewHeap.Platform.AI.AgentFramework": "41.0.0",
     "NewHeap.Platform.AI.AspNet.Common": "41.0.0",
     "NewHeap.Platform.AI.AspNet.Mvc": "41.0.0",

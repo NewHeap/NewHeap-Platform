@@ -214,7 +214,7 @@
     "npm-media-editor": {
       "displayName": "@newheap/platform-media-editor",
       "kind": "npm",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "tagPrefix": "npm-media-editor-v",
       "packageName": "@newheap/platform-media-editor",
       "packageJson": "src/Front-end/projects/nh-editors/package.json",
