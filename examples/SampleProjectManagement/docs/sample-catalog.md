@@ -69,6 +69,7 @@ SignalR server.
 | Notification playground | polling, badge, mark-as-read, and archive | abstract notification component, service, and controller |
 | Platform playground | text, binary, download, modal, multi-select, combobox and multiselect, custom control, context menu, head, and JSON-LD | HTTP options, modal, form, `@newheap/platform-common/select`, context menu, head, and configuration services |
 | Utility playground | strings, arrays, encoding, mutex, cookies, sanitized pasted rich text, safe, date and relative time pipes | concrete utilities, the HTML sanitizer and components |
+| Media editor | image/video crop, rotate, filters, annotations, project restore and edited-copy upload | independent `NhMediaEditorComponent`, Rust/Wasm engine, existing media HTTP service |
 | EF Core chunks | ordered project query in bounded asynchronous batches | `IQueryable.ChunkAsync` with cancellation |
 | Project members | members with reader, participant and approver roles that decide access to the project's agent threads | `ProjectMemberController`, `ProjectSubjectAccessResolver`, `INhAiSubjectAccess.RefreshAsync` |
 | Intake reviews | proposals waiting for the signed-in person, and one project's proposals, runs, working memory and files | `@newheap/platform-ai-chat/agent-runs`, `NhAssistantAgentRunApiService` |
@@ -1054,6 +1055,18 @@ stored reference with the content type `NhMediaContentTypes` lists for its exten
 `MediaLibrarySamplesTests` uploads an HTML page and a PNG: the page comes back as an
 `application/octet-stream` attachment and the image inline as `image/png`, both with
 `X-Content-Type-Options: nosniff`, so a browser saves the page instead of rendering it.
+
+SPM-183 also demonstrates the standalone image/video editor at `/management/media`.
+The sample build now also compiles the editor's Rust/Wasm engine; install the
+[editor build prerequisites](../../../src/Front-end/projects/nh-editors/README.md#build)
+before running the frontend build or local package synchronization.
+Open a local JPEG/PNG/WebP/MP4/WebM or choose **Edit media** on a stored file, make
+edits, then download or save a new copy. Save project JSON separately to resume
+against the same original file. Rust owns transforms, adjustments, validation and
+history; browser video export runs in real time with approximate trim and audio
+volume. A native render worker, multi-clip editing and frame-accurate export remain
+unimplemented. Run `npm run test:editors` from the frontend while management runs
+on port 4210; this browser test mocks HTTP and does not replace provider evidence.
 
 Proxy case SPM-238 is exercised by `ProxyContractBoundarySamplesTests`,
 `ProxyLiteralRedirectSamplesTests`, `ProxyAdministrationSamplesTests` and the
@@ -2094,3 +2107,5 @@ write a description and save version one; edit and save again to see its history
 `nh-assistant-admin-ui.spec.ts` exercises the missing-context HTTP contract, first save,
 blank-text rejection, concurrent first creation and unrelated 404/403/500 failures.
 The live sample API still seeds its application context once and preserves later edits.
+
+The SPM-183 editor workspace now includes a draggable crop frame, eight resize handles, a composition grid, aspect locks, keyboard crop adjustments, wheel/pinch zoom and panning. Gesture cancellation preserves the previous edit, and one completed gesture is one undo step. Default preview zoom leaves the crop unchanged; explicit Frame image mode changes it under a fixed frame. Straighten, extended color adjustments, direct annotation editing, freehand drawing, blur/pixelation and thumbnail trim controls use the shared editor. User-scoped local drafts restore when reopening the same source. The browser evidence checks these interactions on desktop and narrow layouts.

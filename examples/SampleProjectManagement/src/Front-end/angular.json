@@ -15,7 +15,9 @@
             "outputPath": "dist/management",
             "index": "projects/management/src/index.html",
             "browser": "projects/management/src/main.ts",
-            "polyfills": ["zone.js"],
+            "polyfills": [
+              "zone.js"
+            ],
             "tsConfig": "projects/management/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
@@ -27,6 +29,11 @@
                 "glob": "nh-assistant-push-worker.js",
                 "input": "node_modules/@newheap/platform-ai-chat/push",
                 "output": "nh-assistant"
+              },
+              {
+                "glob": "*.wasm",
+                "input": "node_modules/@newheap/platform-editors/wasm",
+                "output": "nh-editors"
               }
             ],
             "styles": [
@@ -80,7 +87,9 @@
             "outputPath": "dist/workspace",
             "index": "projects/workspace/src/index.html",
             "browser": "projects/workspace/src/main.ts",
-            "polyfills": ["zone.js"],
+            "polyfills": [
+              "zone.js"
+            ],
             "tsConfig": "projects/workspace/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [

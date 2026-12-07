@@ -43,11 +43,12 @@ const frontEndProject = resolve(repositoryRoot, 'src', 'Front-end', 'projects', 
 const frontEndRoots = [
   resolve(frontEndProject, 'src'),
   resolve(frontEndProject, 'two-factor', 'src'),
-  resolve(frontEndProject, 'sanitize', 'src')
+  resolve(frontEndProject, 'sanitize', 'src'),
+  resolve(repositoryRoot, 'src', 'Front-end', 'projects', 'nh-editors', 'src')
 ];
 const frontEndEntries = [];
 for (const path of (await Promise.all(frontEndRoots.map(root => walk(root)))).flat()
-  .filter(path => extname(path) === '.ts' && !path.endsWith('.spec.ts'))
+  .filter(path => extname(path) === '.ts' && !path.endsWith('.spec.ts') && !normalizedPath(path).includes('/generated/'))
   .sort()) {
   for (const declaration of frontEndDeclarations(await readFile(path, 'utf8'))) {
     frontEndEntries.push({ path: normalizedPath(path), declaration });

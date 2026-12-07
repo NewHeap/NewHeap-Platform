@@ -1,0 +1,14 @@
+{
+  "name": "@newheap/platform-editors",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NewHeap image and video editors with a shared Rust WebAssembly engine.",
+  "license": "Apache-2.0",
+  "sideEffects": false,
+  "peerDependencies": {
+    "@angular/common": "^20.3.28",
+    "@angular/core": "^20.3.28",
+    "@angular/forms": "^20.3.28"
+  },
+  "dependencies": { "tslib": "^2.3.0" }
+}

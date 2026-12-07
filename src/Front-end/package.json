@@ -3,8 +3,8 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "build": "npm run nh-ai-chat:build",
-    "build:production": "npm run nh-ai-chat:build:production",
+    "build": "npm run nh-ai-chat:build && npm run editors:build",
+    "build:production": "npm run nh-ai-chat:build:production && npm run editors:build",
     "test": "ng test nh-common --watch=false",
     "nh-common:analyze": "ng build nh-common --stats-json",
     "nh-common:build": "npm run nh-toastr:build && ng build nh-common --configuration=development",
@@ -18,7 +18,10 @@
     "nh-ai-chat:test": "ng test nh-ai-chat --watch=false",
     "nh-toastr:test:compatibility": "node ../../tools/release/verify-nh-toastr-angular-compatibility.mjs",
     "nh-common:test:compatibility": "node ../../tools/release/verify-nh-common-angular-compatibility.mjs",
-    "nh-ai-chat:test:compatibility": "node ../../tools/release/verify-nh-common-angular-compatibility.mjs --ai-chat"
+    "nh-ai-chat:test:compatibility": "node ../../tools/release/verify-nh-common-angular-compatibility.mjs --ai-chat",
+    "editors:wasm": "node ../../tools/editors/build-wasm.mjs",
+    "editors:build": "npm run editors:wasm && ng build nh-editors",
+    "editors:test": "cargo test --locked --manifest-path ../Editors/Cargo.toml && node --test ../../tools/editors/editor-geometry.test.mjs"
   },
   "private": true,
   "dependencies": {

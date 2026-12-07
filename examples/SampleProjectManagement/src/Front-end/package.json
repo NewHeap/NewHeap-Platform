@@ -13,7 +13,8 @@
     "prepare:build": "npm run sync:nh-common && npm run generate:samples && npm run verify:samples",
     "generate:samples": "node scripts/generate-sample-cases.mjs",
     "verify:samples": "node scripts/verify-sample-evidence.mjs && node scripts/verify-frontend-integrity.mjs",
-    "sync:nh-common": "node scripts/sync-nh-common.mjs"
+    "sync:nh-common": "node scripts/sync-nh-common.mjs",
+    "test:editors": "node scripts/test-media-editor.mjs"
   },
   "dependencies": {
     "@angular/animations": "20.3.35",
@@ -44,13 +45,15 @@
     "ngx-cookie-service": "^20.1.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
-    "zone.js": "~0.15.0"
+    "zone.js": "~0.15.0",
+    "@newheap/platform-editors": "file:../../../../src/Front-end/projects/nh-editors"
   },
   "devDependencies": {
     "@angular/build": "^20.3.42",
     "@angular/cli": "^22.2.6",
     "@angular/compiler-cli": "20.3.35",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "@playwright/test": "^1.65.1"
   },
   "overrides": {
     "@modelcontextprotocol/sdk": "1.32.0",

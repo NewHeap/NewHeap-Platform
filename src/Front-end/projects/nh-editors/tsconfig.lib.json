@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../out-tsc/editors",
+    "declaration": true,
+    "declarationMap": true,
+    "inlineSources": true,
+    "allowJs": true,
+    "types": []
+  },
+  "exclude": ["**/*.spec.ts"],
+  "angularCompilerOptions": { "compilationMode": "partial" }
+}

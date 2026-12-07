@@ -2692,8 +2692,8 @@
       "id": "SPM-183",
       "categoryId": "13",
       "title": "File upload and download",
-      "surface": "media service + HTTP, `OpenDownloadAsync`, `NhMediaContentTypes`",
-      "outcome": "File content and the stored download name remain intact. The stored name chooses the content type from the library's fixed list, `application/octet-stream` for any other name; raster images are served inline, every other file as an attachment, always with `X-Content-Type-Options: nosniff`, so an uploaded page is saved instead of rendered.",
+      "surface": "media service + HTTP, `OpenDownloadAsync`, `NhMediaContentTypes`, `NhMediaEditorComponent`",
+      "outcome": "File content and the stored download name remain intact. The stored name chooses the content type from the library's fixed list, `application/octet-stream` for any other name; raster images are served inline, every other file as an attachment, always with `X-Content-Type-Options: nosniff`, so an uploaded page is saved instead of rendered. The independent Rust/Wasm image and video editor crops, rotates, adjusts and annotates local or stored assets, exports rendered copies and restores versioned projects against the original fingerprint. The visual crop workspace provides handles, composition guides, locked ratios, keyboard editing, wheel/pinch zoom, panning and single-step gesture undo. Browser video export supports approximate realtime trim and audio volume; native/frame-accurate rendering is not implemented. Explicit fixed-frame crop zoom/pan, free straighten, extended color controls, direct annotation transforms and text editing, freehand strokes, blur/pixelate regions, scoped local draft recovery and thumbnail trim handles share the preview/export model.",
       "implementation": "implemented",
       "evidence": [
         "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/MediaSamplesController.cs",
@@ -2702,7 +2702,14 @@
         "src/Front-end/projects/management/src/app/media-playground/media-playground.component.ts",
         "src/Back-end/Tests/SampleProjectManagement.Core.Tests/MediaLibrarySamplesTests.cs",
         "../../src/Back-end/Libraries/NewHeap.Platform.Media.Core/NhMediaContentTypes.cs",
-        "../../src/Back-end/Tests/NewHeap.Platform.Media.Tests/MediaDownloadEndpointTests.cs"
+        "../../src/Back-end/Tests/NewHeap.Platform.Media.Tests/MediaDownloadEndpointTests.cs",
+        "src/Front-end/projects/management/src/app/media-playground/media-playground.component.html",
+        "src/Front-end/scripts/test-media-editor.mjs",
+        "../../src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "../../src/Editors/crates/nh-editor-core/src/lib.rs",
+        "../../src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "../../src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "../../src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts"
       ]
     },
     {

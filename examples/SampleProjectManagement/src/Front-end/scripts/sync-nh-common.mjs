@@ -10,7 +10,7 @@ const angularCli = resolve(libraryRoot, "node_modules/@angular/cli/bin/ng.js");
 const lockFile = resolve(sampleRoot, ".nh-common-sync.lock");
 const npmCli = process.env.npm_execpath;
 // In build order: nh-common needs nh-toastr, and nh-ai-chat uses the select entry point of nh-common.
-const libraries = ["nh-toastr", "nh-common", "nh-ai-chat"];
+const libraries = ["nh-toastr", "nh-common", "nh-ai-chat", "nh-editors"];
 
 if (!npmCli) {
   throw new Error("npm_execpath is required to synchronize the local NH package.");
@@ -69,9 +69,10 @@ const packedPackagePaths = [];
 let failure;
 
 try {
+  runNpm(["run", "editors:wasm"], { cwd: libraryRoot });
   for (const library of libraries) {
     const libraryPackageDirectory = resolve(libraryRoot, `dist/${library}`);
-    runAngularCli(["build", library, "--configuration=development"]);
+    runAngularCli(library === "nh-editors" ? ["build", library] : ["build", library, "--configuration=development"]);
     await removePackedPackages(libraryPackageDirectory);
 
     const packedPackage = JSON.parse(
