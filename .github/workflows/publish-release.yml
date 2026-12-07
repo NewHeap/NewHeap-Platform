@@ -119,6 +119,13 @@ jobs:
             --tool-path "$RUNNER_TEMP/dotnet-tools" \
             --configfile "$RUNNER_TEMP/nuget.public.config"
           echo "$RUNNER_TEMP/dotnet-tools" >> "$GITHUB_PATH"
+      - name: Set up Rust and the WebAssembly bridge for the media editor
+        # The media editor's build compiles its Rust engine to WebAssembly (tools/editors/build-wasm.mjs).
+        if: inputs.component == 'all' || inputs.component == 'npm-media-editor'
+        shell: bash
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
       - name: Pack immutable release artifacts
         env:
           SELECTED_COMPONENT: ${{ inputs.component }}

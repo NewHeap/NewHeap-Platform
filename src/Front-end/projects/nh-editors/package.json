@@ -1,9 +1,17 @@
 {
   "name": "@newheap/platform-media-editor",
   "version": "0.1.0",
-  "private": true,
   "description": "NewHeap media editor for images and video, with a Rust WebAssembly engine.",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NewHeap/NewHeap-Platform.git",
+    "directory": "src/Front-end/projects/nh-editors"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "sideEffects": false,
   "peerDependencies": {
     "@angular/common": "^20.3.28",

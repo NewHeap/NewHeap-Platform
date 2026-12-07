@@ -32,6 +32,7 @@
     "@newheap/nh-toastr": "0.2.0",
     "@newheap/platform-ai-chat": "0.40.0",
     "@newheap/platform-common": "7.4.0",
+    "@newheap/platform-media-editor": "0.1.0",
     "NewHeap.Platform.AI.AgentFramework": "41.0.0",
     "NewHeap.Platform.AI.AspNet.Common": "41.0.0",
     "NewHeap.Platform.AI.AspNet.Mvc": "41.0.0",
@@ -102,6 +103,11 @@
       "ngx-bootstrap-multiselect": "^4.0.0",
       "ngx-cookie-service": "^20.1.1 || ^21.0.0 || ^22.0.0",
       "rxjs": "~7.8.0"
+    },
+    "@newheap/platform-media-editor": {
+      "@angular/common": "^20.3.28",
+      "@angular/core": "^20.3.28",
+      "@angular/forms": "^20.3.28"
     }
   },
   "evidence": {

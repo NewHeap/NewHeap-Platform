@@ -211,6 +211,17 @@
       "buildScript": "nh-ai-chat:build:production",
       "distDirectory": "src/Front-end/dist/nh-ai-chat"
     },
+    "npm-media-editor": {
+      "displayName": "@newheap/platform-media-editor",
+      "kind": "npm",
+      "version": "0.1.0",
+      "tagPrefix": "npm-media-editor-v",
+      "packageName": "@newheap/platform-media-editor",
+      "packageJson": "src/Front-end/projects/nh-editors/package.json",
+      "workspace": "src/Front-end",
+      "buildScript": "editors:build",
+      "distDirectory": "src/Front-end/dist/nh-editors"
+    },
     "newheap-platform-plugin": {
       "displayName": "NewHeap Platform AI plugin",
       "kind": "plugin",

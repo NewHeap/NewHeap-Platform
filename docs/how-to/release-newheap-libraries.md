@@ -21,9 +21,12 @@ The release pipeline publishes NuGet packages to nuget.org, scoped npm packages 
 | `npm-platform-common` | `@newheap/platform-common` | `npm-platform-common-v<version>` |
 | `npm-nh-toastr` | `@newheap/nh-toastr` | `npm-nh-toastr-v<version>` |
 | `npm-ai-chat` | `@newheap/platform-ai-chat` | `npm-ai-chat-v<version>` |
+| `npm-media-editor` | `@newheap/platform-media-editor` | `npm-media-editor-v<version>` |
 | `newheap-platform-plugin` | Installable NewHeap Platform plugin and consumer skill suite | `newheap-platform-plugin-v<version>` |
 
 The `nuget-common` release also carries the idempotent SQL scripts of the assistant schema, `newheap-assistant-schema-sqlserver-<version>.sql` and `newheap-assistant-schema-postgresql-<version>.sql`, for applications that apply migrations themselves. `package-release.mjs` writes them after packing with `dotnet ef migrations script --idempotent`, from the Release build and the design-time factory of each provider project (`tools/release/sql-scripts.mjs` lists them), and the artifact validation requires both, without a schema placeholder, before `SHA256SUMS` is written. The publishing workflows install `dotnet-ef` at the repository's EF Core version (`node tools/release/sql-scripts.mjs --tool-version`) for that step.
+
+The `npm-media-editor` build compiles the editor's Rust engine to WebAssembly, so the publisher installs Rust's `wasm32-unknown-unknown` target and `wasm-bindgen-cli` 0.2.130 for that unit. Its first version, 0.1.0, is published once by the temporary `bootstrap-npm-media-editor.yml` workflow (see [Add a new package name](#add-a-new-package-name)); **Prepare release** publishes every later version.
 
 Versions remain independent. The `all` option applies the selected SemVer bump to every unit but preserves separate versions, tags, artifacts, and GitHub Releases. In an all-unit release, Common is packed first and exposed as a temporary local NuGet source for dependent Media packages.
 

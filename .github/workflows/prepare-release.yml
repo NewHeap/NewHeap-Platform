@@ -16,6 +16,7 @@ on:
           - npm-platform-common
           - npm-nh-toastr
           - npm-ai-chat
+          - npm-media-editor
           - newheap-platform-plugin
       bump:
         description: Semantic version increment

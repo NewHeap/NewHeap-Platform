@@ -1,0 +1,92 @@
+name: Bootstrap npm media editor package
+
+# Temporary: publishes the first version of @newheap/platform-media-editor, because npm trusted publishing can only be
+# configured for a package that exists. Remove this workflow and its secret once the trusted publisher is configured
+# (docs/how-to/release-newheap-libraries.md, "Add a new package name").
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bootstrap-npm-media-editor
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref_name == 'main'
+    environment: public-package-bootstrap
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out dispatched main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Verify immutable main source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]] || [[ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]]; then
+            echo "Bootstrap publication must use the current main commit." >&2
+            exit 1
+          fi
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+          scope: '@newheap'
+      - name: Verify unused target and pinned bootstrap version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(node tools/release/release-info.mjs --component npm-media-editor --field version)" != "0.1.0" ]]; then
+            echo "The temporary bootstrap workflow is pinned to npm-media-editor 0.1.0." >&2
+            exit 1
+          fi
+          node tools/release/verify-public-release-targets.mjs \
+            --component npm-media-editor \
+            --version 0.1.0 \
+            --require-missing
+      - name: Set up Rust and the WebAssembly bridge
+        shell: bash
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - name: Install Angular workspace dependencies
+        run: npm ci
+        working-directory: src/Front-end
+      - name: Audit npm runtime dependencies
+        run: |
+          npm audit --audit-level=critical
+          npm audit --omit=dev --audit-level=high
+        working-directory: src/Front-end
+      - name: Validate release contract
+        run: |
+          npm run release:test
+          npm run skills:validate
+      - name: Test the editor engine and crop geometry
+        run: npm run editors:test
+        working-directory: src/Front-end
+      - name: Pack verified bootstrap artifact
+        run: |
+          node tools/release/package-release.mjs \
+            --component npm-media-editor \
+            --version 0.1.0 \
+            --output release-artifacts/npm-media-editor \
+            --repository-url "https://github.com/${{ github.repository }}" \
+            --commit "$GITHUB_SHA"
+      - name: Publish first public package version
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
+        run: npm publish release-artifacts/npm-media-editor/*.tgz --access public --registry https://registry.npmjs.org
+      - name: Verify anonymous public availability
+        run: |
+          node tools/release/verify-public-release-targets.mjs \
+            --component npm-media-editor \
+            --version 0.1.0
