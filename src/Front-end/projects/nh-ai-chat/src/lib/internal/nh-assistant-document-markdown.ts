@@ -285,6 +285,11 @@ export class NhAssistantDocumentMarkdownRenderer {
       ALLOW_DATA_ATTR: false,
       RETURN_DOM_FRAGMENT: true
     });
+    // DOMPurify 3.5 declares that a fragment can be missing; then there is no diagram to show.
+    if (!fragment) {
+      return null;
+    }
+
     const elements = Array.from(fragment.children);
     const root = elements[0];
     if (elements.length !== 1 || root.namespaceURI !== 'http://www.w3.org/2000/svg' || root.localName !== 'svg') {
