@@ -17,7 +17,6 @@ import {
 const manifest = await loadReleaseManifest();
 const failures = [];
 const workflowPaths = [
-  '.github/workflows/bootstrap-npm-media-editor.yml',
   '.github/workflows/release-contract.yml',
   '.github/workflows/prepare-release.yml',
   '.github/workflows/publish-preview.yml',
