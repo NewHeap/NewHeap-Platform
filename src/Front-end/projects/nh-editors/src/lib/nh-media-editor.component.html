@@ -1,0 +1,198 @@
+<section class="editor" [attr.aria-busy]="busy" [attr.aria-label]="label('title')">
+  <header>
+    <div class="heading"><h2>{{ label('title') }}</h2><p>{{ file?.name || label('description') }}</p></div>
+    <div class="header-actions">
+    <button type="button" class="icon-button" [attr.aria-label]="label('expand')" [title]="label('expand')" (click)="expand()"><i class="ph ph-corners-out" aria-hidden="true"></i></button>
+    @if (allowOpen) {
+    <label class="file-button" [class.disabled]="busy">
+      <i class="ph ph-folder-open" aria-hidden="true"></i>{{ label('open') }}
+      <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" [disabled]="busy" (change)="choose($event)">
+    </label>
+    }
+    <button class="primary" type="button" [disabled]="busy || !edit" (click)="selectTab('export')">{{ label('finish') }}<i class="ph ph-check" aria-hidden="true"></i></button>
+    </div>
+  </header>
+  <div class="history">
+    <button type="button" [disabled]="busy || !canUndo" (click)="history('undo')"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>{{ label('undo') }}</button>
+    <button type="button" [disabled]="busy || !canRedo" (click)="history('redo')"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>{{ label('redo') }}</button>
+    <button type="button" [disabled]="busy || !edit" (click)="history('reset')">{{ label('reset') }}</button>
+    <button type="button" [disabled]="busy || !edit" [attr.aria-pressed]="compare" (click)="toggleCompare()"><i class="ph ph-intersect" aria-hidden="true"></i>{{ label('compare') }}</button>
+    @if (edit) { <span class="image-meta">{{ outputSize }} px</span> }
+    <button type="button" [attr.aria-expanded]="panelOpen" (click)="panelOpen = !panelOpen">{{ label('controls') }}</button>
+  </div>
+  <div class="workspace" [class.panel-closed]="!panelOpen">
+    <nav class="tool-rail" [attr.aria-label]="label('title')">
+      @for (item of tabs; track item) {
+        <button type="button" [attr.aria-pressed]="tab === item" [disabled]="busy" (click)="selectTab(item)"><i [class]="'ph ph-' + tabIcons[item]" aria-hidden="true"></i>{{ label(item) }}</button>
+      }
+    </nav>
+    <div class="stage-area">
+      <nh-editor-viewport [width]="viewSize[0]" [height]="viewSize[1]" [crop]="visualCrop" [cropping]="cropping"
+        [ready]="!!edit" [disabled]="busy" [ratio]="aspectRatio" [labels]="labels" (cropChanged)="applyVisualCrop($event)" (interactionChanged)="frameInteraction($event)">
+        <canvas #preview [hidden]="!edit" [class.draggable]="tab === 'annotate' && annotation" role="img"
+          [attr.aria-label]="file?.name || label('title')"
+          ></canvas>
+        @if (edit && tab === 'annotate' && !compare) {
+          <nh-editor-overlay editor-overlay [edit]="edit" [(selected)]="selectedAnnotation" [tool]="overlayTool"
+            [color]="annotationColor" [disabled]="busy" [labels]="labels" [style.pointer-events]="viewportPan ? 'none' : 'auto'"
+            (preview)="previewOverlay($event)" (committed)="commit($event)"></nh-editor-overlay>
+        }
+        @if (!edit) {
+          <div class="empty"><i class="ph ph-image" aria-hidden="true"></i><p>{{ label('empty') }}</p><small>{{ label('limits') }}</small></div>
+        }
+      </nh-editor-viewport>
+      @if (isVideo && edit) {
+        <nh-editor-timeline [url]="url" [duration]="duration" [start]="edit.trimStart" [endTime]="edit.trimEnd"
+          [position]="position" [disabled]="busy" [labels]="labels" (trimmed)="trim($event)"></nh-editor-timeline>
+        <div class="playback">
+          <button type="button" [disabled]="busy" (click)="play()"><i class="ph ph-play-pause" aria-hidden="true"></i>{{ label('play') }}</button>
+          <input type="range" [attr.aria-label]="label('seek')" min="0" [max]="duration" step="0.01" [value]="position"
+            [disabled]="busy" (change)="seek(+$any($event.target).value)">
+          <span>{{ position | number:'1.1-1' }} / {{ duration | number:'1.1-1' }}s</span>
+        </div>
+      }
+    </div>
+    <aside [hidden]="!panelOpen">
+      @if (edit; as e) {
+        <fieldset [disabled]="busy">
+          @if (tab === 'transform') {
+            <h3>{{ label('transform') }}</h3>
+            <p>{{ label('crop-description') }}</p>
+            <div class="button-row">
+              <button type="button" (click)="change('rotation', (e.rotation + 90) % 360)"><i class="ph ph-arrow-clockwise" aria-hidden="true"></i>{{ label('rotate') }}</button>
+              <button type="button" class="icon-button" [title]="label('flip-x')" [attr.aria-label]="label('flip-x')" [attr.aria-pressed]="e.flipX" (click)="change('flipX', !e.flipX)"><i class="ph ph-flip-horizontal" aria-hidden="true"></i></button>
+              <button type="button" class="icon-button" [title]="label('flip-y')" [attr.aria-label]="label('flip-y')" [attr.aria-pressed]="e.flipY" (click)="change('flipY', !e.flipY)"><i class="ph ph-flip-vertical" aria-hidden="true"></i></button>
+            </div>
+            <label>{{ label('straighten') }} <output>{{ e.straighten || 0 | number:'1.1-1' }}°</output>
+              <input class="degree-ruler" type="range" min="-45" max="45" step="0.1" [attr.aria-label]="label('straighten')"
+                [ngModel]="e.straighten || 0" (ngModelChange)="previewAdjustment('straighten', $event)" (change)="finishAdjustment()">
+            </label>
+            <div class="ruler-labels" aria-hidden="true"><span>−45°</span><span>0°</span><span>45°</span></div>
+            <span class="control-heading">{{ label('aspect-ratio') }}</span>
+            <div class="button-row presets">
+              <button type="button" [attr.aria-pressed]="aspectRatio === 0" (click)="aspectRatio = 0">{{ label('unconstrained') }}</button>
+              <button type="button" [attr.aria-pressed]="aspectRatio === 1" (click)="aspect(1)"><span class="ratio-icon square" aria-hidden="true"></span>{{ label('square') }}</button>
+              <button type="button" [attr.aria-pressed]="aspectRatio === 16/9" (click)="aspect(16/9)"><span class="ratio-icon landscape" aria-hidden="true"></span>{{ label('landscape') }}</button>
+              <button type="button" [attr.aria-pressed]="aspectRatio === 4/5" (click)="aspect(4/5)"><span class="ratio-icon portrait" aria-hidden="true"></span>{{ label('portrait') }}</button>
+              <button type="button" (click)="aspect(0)">{{ label('free') }}</button>
+            </div>
+            <details><summary>{{ label('precise-crop') }}</summary>
+            <div class="fields">
+              @for (key of cropLabels; track key; let index = $index) {
+                <label>{{ label(key) }}<input type="number" min="0" max="100" step="1" [ngModel]="e.crop[index] * 100" (ngModelChange)="crop(index, $event)"></label>
+              }
+            </div>
+            <p>{{ label('precise-help') }}</p></details>
+            @if (isVideo) {
+              <h3>{{ label('trim') }}</h3>
+              <div class="fields">
+                <label>{{ label('start') }}<input type="number" min="0" [max]="e.trimEnd" step="0.1" [ngModel]="e.trimStart" (ngModelChange)="change('trimStart', $event)"></label>
+                <label>{{ label('end') }}<input type="number" [min]="e.trimStart" [max]="duration" step="0.1" [ngModel]="e.trimEnd" (ngModelChange)="change('trimEnd', $event)"></label>
+              </div>
+              <label>{{ label('volume') }}<input type="range" min="0" max="1" step="0.05" [ngModel]="e.volume" (ngModelChange)="change('volume', $event)"></label>
+            }
+          }
+          @if (tab === 'adjust') {
+            <h3>{{ label('adjust') }}</h3>
+            <div class="filter-presets">
+              @for (name of ['original', 'mono', 'warm', 'vivid']; track name) {
+                <button type="button" (click)="preset(name)"><img [src]="filterPreviews[name]" alt="">{{ label(name) }}</button>
+              }
+            </div>
+            @for (key of adjustments; track key) {
+              <label>{{ label(key) }} <span class="adjustment-value" aria-hidden="true">{{ e[key] | number:'1.2-2' }}</span>
+                <input type="range" [attr.aria-label]="label(key)" min="0" [max]="key === 'sepia' || key === 'vignette' ? 1 : 2" step="0.05"
+                  [ngModel]="e[key]" (ngModelChange)="previewAdjustment(key, $event)" (change)="finishAdjustment()">
+              </label>
+            }
+          }
+          @if (tab === 'adjust') {
+            <details><summary>{{ label('advanced-color') }}</summary>
+              @for (key of advancedAdjustments; track key) {
+                <label>{{ label(key) }} <span>{{ e[key] | number:'1.2-2' }}</span>
+                  <input type="range" [attr.aria-label]="label(key)" [min]="key === 'gamma' ? .2 : key === 'exposure' ? -2 : -1"
+                    [max]="key === 'gamma' ? 3 : key === 'exposure' ? 2 : 1" step="0.05"
+                    [ngModel]="e[key]" (ngModelChange)="previewAdjustment(key, $event)" (change)="finishAdjustment()">
+                </label>
+              }
+            </details>
+          }
+          @if (tab === 'annotate') {
+            <h3>{{ label('annotate') }}</h3>
+            <div class="button-row">
+              @for (tool of overlayTools; track tool) {
+                <button type="button" [attr.aria-pressed]="overlayTool === tool" (click)="overlayTool = tool">{{ label(tool) }}</button>
+              }
+            </div>
+            @if (overlayTool !== 'select') { <p>{{ label('draw-help') }}</p> }
+            @for (region of e.regions || []; track $index) {
+              <label>{{ label(region.kind) }} {{ $index + 1 }}
+                <input type="range" min=".005" max=".1" step=".005" [value]="region.strength" (change)="regionStrength($index, +$any($event.target).value)">
+              </label>
+              <button type="button" (click)="removeRegion($index)">{{ label('remove') }} {{ label(region.kind) }}</button>
+            }
+            @if (overlayTool === 'select') {
+            <label>{{ label('annotate') }}<select [(ngModel)]="annotationKind">
+              @for (kind of ['text', 'rectangle', 'ellipse', 'line']; track kind) { <option [value]="kind">{{ label(kind) }}</option> }
+            </select></label>
+            <label>{{ label('text') }}<input type="text" maxlength="500" [placeholder]="label('default-text')" [(ngModel)]="annotationText"></label>
+            <button type="button" (click)="addAnnotation()" [disabled]="e.annotations.length >= 100">{{ label('add') }}</button>
+            }
+            <label>{{ label('color') }}<input type="color" [(ngModel)]="annotationColor"></label>
+            <div class="annotation-list">
+              @for (item of e.annotations; track $index) {
+                <button type="button" [attr.aria-pressed]="selectedAnnotation === $index" (click)="selectedAnnotation = $index">{{ $index + 1 }}. {{ item.kind === 'text' ? item.text : label(item.kind) }}</button>
+              }
+            </div>
+            @if (overlayTool === 'select' && annotation; as a) {
+              <p>{{ label('annotation-help') }}</p>
+              <div class="button-row">
+                <button type="button" (click)="duplicateAnnotation()" [disabled]="e.annotations.length >= 100">{{ label('duplicate') }}</button>
+                <button type="button" (click)="reorderAnnotation(-1)" [disabled]="selectedAnnotation <= 0">{{ label('backward') }}</button>
+                <button type="button" (click)="reorderAnnotation(1)" [disabled]="selectedAnnotation >= e.annotations.length - 1">{{ label('forward') }}</button>
+              </div>
+              <label>{{ label('angle') }}<input type="range" min="-180" max="180" step="1" [value]="a.angle || 0" (change)="updateAnnotation('angle', +$any($event.target).value)"></label>
+              @if (a.kind === 'text') { <label>{{ label('text') }}<input maxlength="500" [ngModel]="a.text" (ngModelChange)="updateAnnotation('text', $event)"></label> }
+              <div class="fields">
+                <label>{{ label('position-x') }}<input type="number" min="0" max="100" [ngModel]="a.x * 100" (ngModelChange)="updateAnnotation('x', $event / 100)"></label>
+                <label>{{ label('position-y') }}<input type="number" min="0" max="100" [ngModel]="a.y * 100" (ngModelChange)="updateAnnotation('y', $event / 100)"></label>
+                <label>{{ label('crop-w') }}<input type="number" min="1" max="100" [ngModel]="a.width * 100" (ngModelChange)="updateAnnotation('width', $event / 100)"></label>
+                <label>{{ label('crop-h') }}<input type="number" min="1" max="100" [ngModel]="a.height * 100" (ngModelChange)="updateAnnotation('height', $event / 100)"></label>
+              </div>
+              <label>{{ label('size') }}<input type="range" min="0.5" max="20" step="0.5" [ngModel]="a.size * 100" (ngModelChange)="updateAnnotation('size', $event / 100)"></label>
+              <label>{{ label('color') }}<input type="color" [ngModel]="a.color" (ngModelChange)="updateAnnotation('color', $event)"></label>
+              <button type="button" (click)="removeAnnotation()">{{ label('remove') }}</button>
+            }
+          }
+          @if (tab === 'export') {
+            <h3>{{ label('export') }}</h3>
+            <p class="export-dimensions">{{ outputSize }} <small>px</small></p>
+            <label>{{ label('width') }}<input type="number" min="1" [max]="isVideo ? 1920 : 4096" [ngModel]="e.outputWidth" (ngModelChange)="change('outputWidth', $event)"></label>
+            @if (!isVideo) {
+              <label>{{ label('format') }}<select [(ngModel)]="format"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option></select></label>
+              <label>{{ label('quality') }}<input type="range" min="0.1" max="1" step="0.05" [(ngModel)]="quality" [disabled]="format === 'image/png'"></label>
+            } @else {
+              <p>{{ label('video-help') }}</p>
+              @if (!videoSupported) { <p role="status">{{ label('unsupported') }}</p> }
+            }
+            <button class="primary" type="button" [disabled]="isVideo && !videoSupported" (click)="exportMedia(false)">{{ label('download') }}</button>
+            @if (saveEnabled) {
+              <button type="button" [disabled]="isVideo && !videoSupported" (click)="exportMedia(true)">{{ label('save') }}</button>
+            }
+            <hr>
+            <p>{{ label('project-help') }}</p>
+            <button type="button" (click)="saveProject()">{{ label('project-save') }}</button>
+            <label class="file-button">{{ label('project-open') }}<input type="file" accept=".json" (change)="restoreProject($event)"></label>
+          }
+        </fieldset>
+      }
+    </aside>
+  </div>
+  <footer aria-live="polite">
+    @if (error) { <p class="error" role="alert">{{ label(error) }}</p> }
+    @if (busy) { <p>{{ label(exporting ? 'exporting' : 'loading') }} @if (exporting && isVideo) { {{ progress }}% }</p> }
+    @if (exporting) { <progress max="100" [value]="progress"></progress><button type="button" (click)="cancel()">{{ label('cancel') }}</button> }
+    @if (message) { <p>{{ label(message) }}</p> }
+    @if (draftStatus) { <p>{{ label(draftStatus) }}</p> }
+  </footer>
+</section>

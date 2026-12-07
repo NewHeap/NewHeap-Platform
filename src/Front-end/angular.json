@@ -107,6 +107,21 @@
           }
         }
       }
+    },
+    "nh-editors": {
+      "projectType": "library",
+      "root": "projects/nh-editors",
+      "sourceRoot": "projects/nh-editors/src",
+      "prefix": "nh",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:ng-packagr",
+          "options": {
+            "project": "projects/nh-editors/ng-package.json",
+            "tsConfig": "projects/nh-editors/tsconfig.lib.json"
+          }
+        }
+      }
     }
   },
   "cli": {

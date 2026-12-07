@@ -36,6 +36,41 @@ Keep relational media pages deterministic. Unsorted folder and search results us
 
 Configure the media schema through `FileStructureDbContextOptions.Scheme` for either relational provider. Both providers apply it to the model, migration history and every historical migration operation, whether the startup migration (`RunMigrations`), a direct `MigrateAsync` or a generated migration script runs through the registered `FileStructureDbContext`; the PostgreSQL provider also applies it to its lookup-hash backfills. Each configured schema gets its own EF model. Upgrade existing media databases with the provider migrations before serving media requests; retain file and folder records and let the PostgreSQL migration recompute lookup hashes from their original paths and names.
 
+The standalone `NhMediaEditorComponent` from `@newheap/platform-media-editor` accepts
+local or downloaded `File` inputs and emits `NhEditorExport` for the host to save.
+Copy its Wasm asset to the configured `wasmUrl`. Keep storage authorization in
+the API; the editor does not grant access. Save rendered copies under new names
+and preserve the original. Store the versioned project separately when editable
+history must survive a session; restoring requires the original file fingerprint.
+The sample downloads project JSON separately from saving rendered media. Opt in
+to local drafts with a user/resource-scoped `draftKey`; an empty key disables
+persistence. Drafts contain edit state, not source bytes. Pass `initialProject`
+with the original `File` to reopen a saved copy. The host must validate the source
+fingerprint and enforce access before saving an immutable original/project link.
+The crop workspace exposes direct resize/move handles, keyboard alternatives,
+ratio locks and a composition grid. Default zoom and pan affect only the view.
+In explicit **Frame image** mode they move the image under a fixed frame and
+commit the actual crop. Crop geometry is mapped through rotation and reflection
+back to source coordinates; keep versioned project coordinates stable. Commit a
+completed crop gesture or slider drag as one undo step, and discard cancelled
+gestures. Preserve both the visual controls and the precise numeric alternative.
+Straighten zooms to cover before crop/orientation. Added v1 project fields default
+to neutral values in older files. Rust owns extended color adjustments and bounded
+blur/pixelate regions; annotations include rotated text/shapes and freehand strokes.
+Keep preview and export on the same render path. Thumbnail timelines expose
+pointer and keyboard trim controls.
+Video export is browser-dependent and realtime, not frame-accurate or a native
+background job. Handle unsupported codecs, cancellation and export failure
+explicitly, and never publish partial output as a successful edit.
+
+## Editor boundaries
+
+Keep the Rust engine and Angular editor in their own packages. Do not add codec
+or editor dependencies to Common or provider-neutral media storage. The current
+Rust engine owns transforms, color adjustments, validation and undo/redo; the
+browser owns decoding, recording, input and text/shape drawing. Document and
+page-layout editing are separate future engines, not promised by this component.
+
 ## Avoid
 
 - Storage-provider choices in controllers or frontend code.

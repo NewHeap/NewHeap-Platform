@@ -1,0 +1,70 @@
+name: Editor contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/editor-contract.yml'
+      - 'src/Editors/**'
+      - 'src/Front-end/**'
+      - 'tools/editors/**'
+      - 'examples/SampleProjectManagement/src/Front-end/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/editor-contract.yml'
+      - 'src/Editors/**'
+      - 'src/Front-end/**'
+      - 'tools/editors/**'
+      - 'examples/SampleProjectManagement/src/Front-end/**'
+
+permissions:
+  contents: read
+
+jobs:
+  editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Set up Rust and the WebAssembly bridge
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - name: Install frontend dependencies
+        run: |
+          npm --prefix src/Front-end ci
+          npm --prefix examples/SampleProjectManagement/src/Front-end ci
+      - name: Test the Rust engine and crop geometry
+        run: npm --prefix src/Front-end run editors:test
+      - name: Build libraries and both sample applications
+        run: npm --prefix examples/SampleProjectManagement/src/Front-end run build
+      - name: Install browser
+        working-directory: examples/SampleProjectManagement/src/Front-end
+        run: npx playwright install --with-deps chrome
+      - name: Verify editor interactions and export
+        working-directory: examples/SampleProjectManagement/src/Front-end
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx ng serve management --host 127.0.0.1 --port 4210 > /tmp/newheap-editor-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true' EXIT
+          for attempt in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:4210/auth/login > /dev/null; then
+              npm run test:editors
+              exit 0
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          cat /tmp/newheap-editor-server.log
+          exit 1

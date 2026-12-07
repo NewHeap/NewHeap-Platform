@@ -2,9 +2,11 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NhHttpUtil } from '@newheap/platform-common';
-import { TranslateModule } from '@ngx-translate/core';
+import { NhEditorExport, NhMediaEditorComponent } from '@newheap/platform-media-editor';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   ProjectMediaApiService,
+  SampleAuthService,
   ProjectMediaDiagnostics,
   ProjectMediaFileReference,
   ProjectMediaFolderReference
@@ -13,12 +15,31 @@ import {
 @Component({
   selector: 'app-media-playground',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, NhMediaEditorComponent],
   templateUrl: './media-playground.component.html',
   styleUrl: './media-playground.component.scss'
 })
 export class MediaPlaygroundComponent implements OnInit {
   private readonly mediaApi = inject(ProjectMediaApiService);
+  readonly translate = inject(TranslateService);
+  readonly editorSource = signal<File | null>(null);
+  readonly editorStatus = signal('');
+  /** The stored file the editor was given; empty until Edit is chosen on one. */
+  private readonly editorFileId = signal<string | null>(null);
+  private readonly auth = inject(SampleAuthService);
+
+  /**
+   * Drafts belong to the signed-in user and the media item, as the editor package asks. A file opened from this device has no media id;
+   * its draft stays the user's, and the editor adds the file's fingerprint to every key. Signed out, no draft is kept.
+   */
+  get editorDraftKey(): string {
+    const userId = this.auth.getAuthorization()?.user?.id;
+    if (!userId) {
+      return '';
+    }
+
+    return `sample-media:${userId}:${this.editorFileId() ?? 'local'}`;
+  }
 
   readonly scopeRoot = this.mediaApi.scopeRoot;
   readonly currentPath = signal(this.scopeRoot);
@@ -117,6 +138,47 @@ export class MediaPlaygroundComponent implements OnInit {
 
   selectUpload(event: Event): void {
     this.selectedFile.set((event.target as HTMLInputElement).files?.[0] ?? null);
+  }
+
+  editFile(file: ProjectMediaFileReference): void {
+    this.loading.set(true);
+    this.editorStatus.set('');
+    this.mediaApi.download(file).subscribe({
+      next: response => {
+        this.loading.set(false);
+        if (!response.body) {
+          this.editorStatus.set(this.translate.instant('project.editor-load-failed'));
+          return;
+        }
+        this.editorFileId.set(file.id);
+        this.editorSource.set(new File([response.body], file.name, { type: response.body.type }));
+      },
+      error: error => {
+        console.error('Media editor load failed', error);
+        this.loading.set(false);
+        this.editorStatus.set(this.translate.instant('project.editor-load-failed'));
+      }
+    });
+  }
+
+  saveEdited(result: NhEditorExport): void {
+    this.loading.set(true);
+    this.editorStatus.set(this.translate.instant('project.editor-saving'));
+    // Save a new copy; editing never replaces the source asset.
+    const name = result.file.name.replace(/(\.[^.]+)$/, `-${crypto.randomUUID()}$1`);
+    const file = new File([result.file], name, { type: result.file.type });
+    this.mediaApi.upload(file, this.currentPath(), ['edited']).subscribe({
+      next: reference => {
+        this.editorStatus.set(this.translate.instant('project.editor-saved', { name: reference.name }));
+        this.selectedReference.set(reference);
+        this.loadFolder();
+      },
+      error: error => {
+        console.error('Media editor save failed', error);
+        this.loading.set(false);
+        this.editorStatus.set(this.translate.instant('project.editor-save-failed'));
+      }
+    });
   }
 
   upload(): void {
@@ -261,7 +323,9 @@ export class MediaPlaygroundComponent implements OnInit {
 
   private fail(error: any): void {
     this.loading.set(false);
-    const details = error?.error ? JSON.stringify(error.error) : error?.message;
-    this.result.set(`Media action failed (${error?.status ?? 'offline'}): ${details ?? 'start the API through Aspire'}`);
+    console.error('Sample media action failed', error);
+    // The status stays visible as evidence (a 403 outside the active division); the server's body stays in the console.
+    const status = error?.status ? String(error.status) : 'offline';
+    this.result.set(this.translate.instant('project.media-action-failed', { status }));
   }
 }

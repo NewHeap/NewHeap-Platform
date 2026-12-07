@@ -3,3 +3,4 @@
 /.angular
 .DS_Store
 npm-debug.log
+/test-results/

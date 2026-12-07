@@ -430,6 +430,11 @@ npm run build:management
 npm run build:workspace
 ```
 
+The sample builds include the image/video editor, whose engine is Rust compiled
+to WebAssembly. Its first build, and every change under `src/Editors`, needs Rust
+with the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` 0.2.130; see
+`src/Front-end/projects/nh-editors/README.md`. Later builds reuse the engine.
+
 For database behavior, also run real SQL Server and PostgreSQL integration tests;
 `npm run test:affected` selects both providers for such changes on its own.
 If local infrastructure prevents one provider run, do not silently replace it

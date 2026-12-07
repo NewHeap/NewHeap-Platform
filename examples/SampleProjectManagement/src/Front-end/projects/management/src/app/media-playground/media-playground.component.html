@@ -7,6 +7,11 @@
     <span class="scope-badge"><i class="ph ph-buildings" aria-hidden="true"></i> Division scoped</span>
   </header>
 
+  <nh-media-editor [source]="editorSource()" [labels]="translate.instant('media-editor')"
+    [draftKey]="editorDraftKey"
+    [saveEnabled]="!loading()" (saveRequested)="saveEdited($event)" />
+  <p role="status">{{ editorStatus() }}</p>
+
   <div class="media-toolbar">
     <button type="button" (click)="goToScopeRoot()">Project root</button>
     <code>{{ currentPath() }}</code>
@@ -39,7 +44,7 @@
     <article>
       <h3>Upload and metadata</h3>
       <p>Multipart upload stores bytes in the temporary file-system store and file, tag, and localization metadata in the library schema.</p>
-      <label>File<input type="file" (change)="selectUpload($event)" accept=".pdf,.txt,.png,.jpg,.jpeg"></label>
+      <label>File<input type="file" (change)="selectUpload($event)" accept=".pdf,.txt,.png,.jpg,.jpeg,.webp,.mp4,.webm"></label>
       <label>Tags<input [value]="tagsText()" (input)="updateTagsText($event)" placeholder="project,document"></label>
       <label>Translated title<input [value]="localizationText()" (input)="updateLocalizationText($event)"></label>
       <button type="button" (click)="upload()">Upload to current folder</button>
@@ -62,6 +67,9 @@
               <small>{{ file.folder.fullPath }}</small>
             </div>
             <div class="file-actions">
+              @if (file.name.toLowerCase().match('\.(png|jpe?g|webp|mp4|webm)$')) {
+                <button type="button" [disabled]="loading()" (click)="editFile(file)">{{ 'project.editor-edit' | translate }}</button>
+              }
               <button type="button" (click)="download(file)">Download</button>
               <button type="button" (click)="updateTags(file)">Tags</button>
               <button type="button" (click)="localize(file)">Translate title</button>

@@ -1,0 +1,48 @@
+<div #stage class="stage" tabindex="0" role="group" [attr.aria-label]="label('canvas-help')"
+  [class.panning]="panMode || space" [class.interacting]="interacting"
+  (wheel)="wheel($event)" (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)"
+  (pointerup)="pointerUp($event)" (pointercancel)="pointerUp($event)" (lostpointercapture)="pointerUp($event)"
+  (keydown)="keyDown($event)" (keyup.space)="space = false" (blur)="space = false">
+  <div class="image-plane" [hidden]="!ready" [style.width.px]="imageWidth" [style.height.px]="imageHeight"
+    [style.left.px]="imageLeft" [style.top.px]="imageTop">
+    <ng-content select="canvas"></ng-content>
+    <ng-content select="[editor-overlay]"></ng-content>
+    @if (cropping) {
+      <div class="crop-box" [style.left.%]="selection[0] * 100" [style.top.%]="selection[1] * 100"
+        [style.width.%]="selection[2] * 100" [style.height.%]="selection[3] * 100">
+        <button type="button" class="crop-move" data-handle="move" [disabled]="disabled" [attr.aria-label]="label('crop-move')" [title]="label('crop-keyboard')"></button>
+        @if (grid || interacting) {
+          <div class="grid" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        }
+        @for (handle of frame ? [] : handles; track handle) {
+          <button type="button" class="handle" [class]="'handle handle-' + handle" [attr.data-handle]="handle" [disabled]="disabled"
+            [attr.aria-label]="label('crop-handle-' + handle)" [title]="label('crop-keyboard')"><span aria-hidden="true"></span></button>
+        }
+        <output class="crop-size" aria-hidden="true">{{ selectionSize }} px</output>
+      </div>
+    }
+  </div>
+  @if (!ready) { <div class="empty"><ng-content></ng-content></div> }
+  @if (ready) {
+    <div class="stage-hint" aria-hidden="true">{{ label(frame ? 'frame-help' : panMode || space ? 'pan-help' : cropping ? 'crop-help' : 'zoom-help') }}</div>
+  }
+</div>
+@if (ready) {
+  <div class="view-tools" role="group" [attr.aria-label]="label('view-controls')">
+    <div class="view-group">
+    <button type="button" [disabled]="disabled" [attr.aria-pressed]="panMode" [attr.aria-label]="label('pan')" [title]="label('pan')" (click)="panMode = !panMode"><i class="ph ph-hand" aria-hidden="true"></i></button>
+    <span class="divider"></span>
+    <button type="button" [disabled]="disabled || zoom <= 1" [attr.aria-label]="label('zoom-out')" [title]="label('zoom-out')" (click)="setZoom(zoom / 1.25)"><i class="ph ph-minus" aria-hidden="true"></i></button>
+    <input type="range" min="1" max="8" step="0.05" [value]="zoom" [disabled]="disabled" [attr.aria-label]="label('zoom')" (input)="setZoom(+$any($event.target).value)">
+    <button type="button" [disabled]="disabled || zoom >= 8" [attr.aria-label]="label('zoom-in')" [title]="label('zoom-in')" (click)="setZoom(zoom * 1.25)"><i class="ph ph-plus" aria-hidden="true"></i></button>
+    <output>{{ zoom * 100 | number:'1.0-0' }}%</output>
+    </div><div class="view-group">
+    <button type="button" [disabled]="disabled" (click)="fit()">{{ label('fit') }}</button>
+    @if (cropping) {
+      <button type="button" [disabled]="disabled" [attr.aria-pressed]="!!frame" [title]="label('frame-help')" (click)="toggleFrame()">{{ label('fixed-frame') }}</button>
+      <button type="button" [disabled]="disabled" [title]="label('fit-crop')" [attr.aria-label]="label('fit-crop')" (click)="fitSelection()"><i class="ph ph-frame-corners" aria-hidden="true"></i></button>
+      <button type="button" [disabled]="disabled" [attr.aria-pressed]="grid" [title]="label('grid')" [attr.aria-label]="label('grid')" (click)="grid = !grid"><i class="ph ph-grid-nine" aria-hidden="true"></i></button>
+    }
+    </div>
+  </div>
+}

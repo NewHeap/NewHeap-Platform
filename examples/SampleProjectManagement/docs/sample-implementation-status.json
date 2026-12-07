@@ -1555,7 +1555,14 @@
       "src/Front-end/projects/management/src/app/media-playground/media-playground.component.ts",
       "src/Back-end/Tests/SampleProjectManagement.Core.Tests/MediaLibrarySamplesTests.cs",
       "../../src/Back-end/Libraries/NewHeap.Platform.Media.Core/NhMediaContentTypes.cs",
-      "../../src/Back-end/Tests/NewHeap.Platform.Media.Tests/MediaDownloadEndpointTests.cs"
+      "../../src/Back-end/Tests/NewHeap.Platform.Media.Tests/MediaDownloadEndpointTests.cs",
+      "src/Front-end/projects/management/src/app/media-playground/media-playground.component.html",
+      "src/Front-end/scripts/test-media-editor.mjs",
+      "../../src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+      "../../src/Editors/crates/nh-editor-core/src/lib.rs",
+      "../../src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+      "../../src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+      "../../src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts"
     ],
     "SPM-184": [
       "src/Front-end/projects/sample-project-management-common/src/lib/project-media-api.service.ts",

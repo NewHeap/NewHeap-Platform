@@ -57772,8 +57772,8 @@
     ]
   },
   "frontEnd": {
-    "hash": "a366934601bb0257fd20482ebc54aef1eefb97ad9f377c7b3457f4436174c2a9",
-    "declarationCount": 955,
+    "hash": "6a61c81709d1ffb633f5c1b189512c7f86349b44035c2d1688ed730f5c9409a7",
+    "declarationCount": 1021,
     "declarations": [
       {
         "path": "src/Front-end/projects/nh-common/sanitize/src/lib/nh-html-sanitizer-options.ts",
@@ -61594,6 +61594,270 @@
       {
         "path": "src/Front-end/projects/nh-common/two-factor/src/public-api.ts",
         "declaration": "export * from './lib/provide-nh-two-factor';"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-browser.ts",
+        "declaration": "export function drawAnnotations(context: CanvasRenderingContext2D, annotations: NhEditorAnnotation[]): void {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-browser.ts",
+        "declaration": "export function videoMimeType(): string | undefined {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-browser.ts",
+        "declaration": "export function waitForMedia(media: HTMLMediaElement, event: string, signal?: AbortSignal): Promise<void> {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-browser.ts",
+        "declaration": "export async function seekVideo(video: HTMLVideoElement, time: number, signal?: AbortSignal): Promise<void> {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-browser.ts",
+        "declaration": "export async function recordVideo(options: {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
+        "declaration": "export type CropRect = [number, number, number, number];"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
+        "declaration": "export type CropHandle = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
+        "declaration": "export const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
+        "declaration": "export function orientedCrop(edit: NhEditorEdit): CropRect {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
+        "declaration": "export function sourceCrop(crop: CropRect, edit: NhEditorEdit): CropRect {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
+        "declaration": "export function orientedCropWidth(edit: NhEditorEdit, rotation: number, sourceWidth: number, sourceHeight: number): number {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
+        "declaration": "export function rotatedOutputWidth(edit: NhEditorEdit, rotation: number, sourceWidth: number, sourceHeight: number, limit = 4096): number {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
+        "declaration": "export function moveCrop(rect: CropRect, handle: CropHandle, dx: number, dy: number, ratio = 0): CropRect {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "@Component({"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "export class EditorOverlayComponent {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "@Input({ required: true }) edit!: NhEditorEdit;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "@Input() selected = -1;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "@Input() tool: 'select' | 'freehand' | 'blur' | 'pixelate' = 'select';"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "@Input() color = '#ffffff';"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "@Input() disabled = false;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "@Input() labels: NhEditorLabels = {};"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "@Output() readonly selectedChange = new EventEmitter<number>();"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "@Output() readonly preview = new EventEmitter<NhEditorEdit>();"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-overlay.component.ts",
+        "declaration": "@Output() readonly committed = new EventEmitter<NhEditorEdit>();"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts",
+        "declaration": "@Component({"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts",
+        "declaration": "export class EditorTimelineComponent implements OnChanges, OnDestroy {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts",
+        "declaration": "@Input() url = '';"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts",
+        "declaration": "@Input() duration = 1;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts",
+        "declaration": "@Input() start = 0;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts",
+        "declaration": "@Input() endTime = 1;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts",
+        "declaration": "@Input() position = 0;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts",
+        "declaration": "@Input() disabled = false;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts",
+        "declaration": "@Input() labels: NhEditorLabels = {};"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-timeline.component.ts",
+        "declaration": "@Output() readonly trimmed = new EventEmitter<[number, number]>();"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Component({"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "export class EditorViewportComponent implements AfterViewInit, OnChanges, OnDestroy {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Input() width = 1;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Input() height = 1;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Input() crop: CropRect = [0, 0, 1, 1];"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Input() cropping = false;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Input() ready = false;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Input() disabled = false;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Input() ratio = 0;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Input() labels: NhEditorLabels = {};"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Output() readonly cropChanged = new EventEmitter<CropRect>();"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-viewport.component.ts",
+        "declaration": "@Output() readonly interactionChanged = new EventEmitter<boolean>();"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor.labels.ts",
+        "declaration": "export const editorLabels: NhEditorLabels = {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor.models.ts",
+        "declaration": "export interface NhEditorAnnotation {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor.models.ts",
+        "declaration": "export interface NhEditorRegion {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor.models.ts",
+        "declaration": "export interface NhEditorEdit {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor.models.ts",
+        "declaration": "export interface NhEditorProject {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor.models.ts",
+        "declaration": "export interface NhEditorExport {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor.models.ts",
+        "declaration": "export type NhEditorLabels = Record<string, string>;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "@Component({"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "export class NhMediaEditorComponent implements OnChanges, OnDestroy {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "@Input() source: File | null = null;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "@Input() wasmUrl = '/nh-editors/nh_editor_core_bg.wasm';"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "@Input() labels: NhEditorLabels = {};"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "@Input() saveEnabled = false;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "@Input() allowOpen = true;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "@Input() draftKey = '';"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "@Input() initialProject: NhEditorProject | null = null;"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "@Output() readonly saveRequested = new EventEmitter<NhEditorExport>();"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/nh-media-editor.component.ts",
+        "declaration": "@Output() readonly exported = new EventEmitter<NhEditorExport>();"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/public-api.ts",
+        "declaration": "export * from './lib/editor.models';"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/public-api.ts",
+        "declaration": "export * from './lib/nh-media-editor.component';"
       }
     ]
   },
@@ -63787,7 +64051,9 @@
       "IFileStructureStorage",
       "NhMediaErrorCodes",
       "NhMediaContentTypes",
-      "MediaFileDownload"
+      "MediaFileDownload",
+      "NhMediaEditorComponent",
+      "NhEditorExport"
     ],
     "nh-observability-logging": [
       "AddNewHeapObservability",
