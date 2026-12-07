@@ -1,4 +1,4 @@
-# NewHeap editors
+# NewHeap media editor
 
 An independent, locally packaged Angular image/video editor with a Rust engine.
 The package is private until it is enrolled in the protected release workflow.
@@ -28,9 +28,9 @@ audio routing and annotation text/shape drawing.
 
 ## Consume
 
-Import `NhMediaEditorComponent` from `@newheap/platform-editors` into a standalone
+Import `NhMediaEditorComponent` from `@newheap/platform-media-editor` into a standalone
 component. Configure an Angular asset copy from
-`node_modules/@newheap/platform-editors/wasm` to `nh-editors`. The default
+`node_modules/@newheap/platform-media-editor/wasm` to `nh-editors`. The default
 `wasmUrl` is `/nh-editors/nh_editor_core_bg.wasm`; override it for subpath hosting.
 Serve Wasm with `application/wasm` and allow same-origin WebAssembly in the CSP.
 

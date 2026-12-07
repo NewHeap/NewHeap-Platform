@@ -46,7 +46,7 @@
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0",
-    "@newheap/platform-editors": "file:../../../../src/Front-end/projects/nh-editors"
+    "@newheap/platform-media-editor": "file:../../../../src/Front-end/projects/nh-editors"
   },
   "devDependencies": {
     "@angular/build": "^20.3.42",

@@ -1,8 +1,8 @@
 {
-  "name": "@newheap/platform-editors",
+  "name": "@newheap/platform-media-editor",
   "version": "0.1.0",
   "private": true,
-  "description": "NewHeap image and video editors with a shared Rust WebAssembly engine.",
+  "description": "NewHeap media editor for images and video, with a Rust WebAssembly engine.",
   "license": "Apache-2.0",
   "sideEffects": false,
   "peerDependencies": {

@@ -32,7 +32,7 @@
               },
               {
                 "glob": "*.wasm",
-                "input": "node_modules/@newheap/platform-editors/wasm",
+                "input": "node_modules/@newheap/platform-media-editor/wasm",
                 "output": "nh-editors"
               }
             ],

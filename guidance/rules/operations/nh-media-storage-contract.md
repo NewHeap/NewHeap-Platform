@@ -34,7 +34,7 @@ Keep relational media pages deterministic. Unsorted folder and search results us
 
 Configure the media schema through `FileStructureDbContextOptions.Scheme` for either relational provider. Both providers apply it to the model, migration history and every historical migration operation, whether the startup migration (`RunMigrations`), a direct `MigrateAsync` or a generated migration script runs through the registered `FileStructureDbContext`; the PostgreSQL provider also applies it to its lookup-hash backfills. Each configured schema gets its own EF model. Upgrade existing media databases with the provider migrations before serving media requests; retain file and folder records and let the PostgreSQL migration recompute lookup hashes from their original paths and names.
 
-The standalone `NhMediaEditorComponent` from `@newheap/platform-editors` accepts
+The standalone `NhMediaEditorComponent` from `@newheap/platform-media-editor` accepts
 local or downloaded `File` inputs and emits `NhEditorExport` for the host to save.
 Copy its Wasm asset to the configured `wasmUrl`. Keep storage authorization in
 the API; the editor does not grant access. Save rendered copies under new names

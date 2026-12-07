@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NhHttpUtil } from '@newheap/platform-common';
-import { NhEditorExport, NhMediaEditorComponent } from '@newheap/platform-editors';
+import { NhEditorExport, NhMediaEditorComponent } from '@newheap/platform-media-editor';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   ProjectMediaApiService,
