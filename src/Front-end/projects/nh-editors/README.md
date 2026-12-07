@@ -17,7 +17,11 @@ npm run editors:test
 ```
 
 `src/Editors/Cargo.lock` locks the Rust dependencies. The build generates the
-bridge and Wasm artifact; generated files are not source-controlled. Both the
+bridge and Wasm artifact; generated files are not source-controlled. Building
+the sample front end runs the same step: it skips the engine while the outputs
+are newer than the Rust sources, so only the first build and engine changes need
+the toolchain. A missing or different `wasm-bindgen` stops the build with these
+prerequisites. Pass `--force` to `tools/editors/build-wasm.mjs` to rebuild. Both the
 native Rust tests and the browser use the same crop, transform, adjustment,
 validation and history implementation. Browser APIs handle decoding, encoding,
 audio routing and annotation text/shape drawing.

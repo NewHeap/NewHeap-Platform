@@ -108,8 +108,12 @@ export class EditorOverlayComponent {
     this.guideX = false;
     this.guideY = false;
     if (g.action === 'blur' || g.action === 'pixelate') {
-      draft.regions = [...(draft.regions ?? []), { kind: g.action,
-        rect: [Math.min(p[0], g.start[0]), Math.min(p[1], g.start[1]), Math.max(.001, Math.abs(dx)), Math.max(.001, Math.abs(dy))], strength: .025 }];
+      const width = Math.max(.001, Math.abs(dx));
+      const height = Math.max(.001, Math.abs(dy));
+      // The minimum size must not push a region that starts at the right or bottom edge past it: the engine refuses that region.
+      const x = Math.min(Math.min(p[0], g.start[0]), 1 - width);
+      const y = Math.min(Math.min(p[1], g.start[1]), 1 - height);
+      draft.regions = [...(draft.regions ?? []), { kind: g.action, rect: [x, y, width, height], strength: .025 }];
     } else if (g.action === 'freehand') {
       const budget = Math.min(1024, 2000 - g.edit.annotations.reduce((n, a) => n + (a.points?.length ?? 0), 0));
       if (g.points.length < budget && Math.hypot(p[0] - g.points.at(-1)![0], p[1] - g.points.at(-1)![1]) > .002) {

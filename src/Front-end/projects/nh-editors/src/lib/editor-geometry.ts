@@ -27,6 +27,25 @@ export function sourceCrop(crop: CropRect, edit: NhEditorEdit): CropRect {
   return [clamp(x, 0, 1 - w), clamp(y, 0, 1 - h), w, h];
 }
 
+/** The width of the cropped source in pixels as the export orients it: a quarter turn makes the crop's height its width. */
+export function orientedCropWidth(edit: NhEditorEdit, rotation: number, sourceWidth: number, sourceHeight: number): number {
+  if (rotation % 180) {
+    return sourceHeight * edit.crop[3];
+  }
+
+  return sourceWidth * edit.crop[2];
+}
+
+/**
+ * The output width for a new rotation at the export scale the edit has now. Without it, a portrait source turned on its side keeps the
+ * width it had upright and exports at a fraction of its pixels. The result stays between one pixel and the engine's limit.
+ */
+export function rotatedOutputWidth(edit: NhEditorEdit, rotation: number, sourceWidth: number, sourceHeight: number, limit = 4096): number {
+  const scale = Math.min(1, edit.outputWidth / orientedCropWidth(edit, edit.rotation, sourceWidth, sourceHeight));
+
+  return clamp(Math.round(scale * orientedCropWidth(edit, rotation, sourceWidth, sourceHeight)), 1, limit);
+}
+
 /** Resize about the opposite edge/corner; ratio is expressed in normalized image coordinates. */
 export function moveCrop(rect: CropRect, handle: CropHandle, dx: number, dy: number, ratio = 0): CropRect {
   const [x, y, w, h] = rect;

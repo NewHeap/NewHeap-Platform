@@ -135,7 +135,7 @@
             <label>{{ label('annotate') }}<select [(ngModel)]="annotationKind">
               @for (kind of ['text', 'rectangle', 'ellipse', 'line']; track kind) { <option [value]="kind">{{ label(kind) }}</option> }
             </select></label>
-            <label>{{ label('text') }}<input type="text" maxlength="500" [(ngModel)]="annotationText"></label>
+            <label>{{ label('text') }}<input type="text" maxlength="500" [placeholder]="label('default-text')" [(ngModel)]="annotationText"></label>
             <button type="button" (click)="addAnnotation()" [disabled]="e.annotations.length >= 100">{{ label('add') }}</button>
             }
             <label>{{ label('color') }}<input type="color" [(ngModel)]="annotationColor"></label>

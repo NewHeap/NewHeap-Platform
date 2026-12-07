@@ -24,10 +24,21 @@ export class MediaPlaygroundComponent implements OnInit {
   readonly translate = inject(TranslateService);
   readonly editorSource = signal<File | null>(null);
   readonly editorStatus = signal('');
+  /** The stored file the editor was given; empty until Edit is chosen on one. */
+  private readonly editorFileId = signal<string | null>(null);
   private readonly auth = inject(SampleAuthService);
+
+  /**
+   * Drafts belong to the signed-in user and the media item, as the editor package asks. A file opened from this device has no media id;
+   * its draft stays the user's, and the editor adds the file's fingerprint to every key. Signed out, no draft is kept.
+   */
   get editorDraftKey(): string {
     const userId = this.auth.getAuthorization()?.user?.id;
-    return userId ? `sample-media:${userId}:${this.currentPath()}` : '';
+    if (!userId) {
+      return '';
+    }
+
+    return `sample-media:${userId}:${this.editorFileId() ?? 'local'}`;
   }
 
   readonly scopeRoot = this.mediaApi.scopeRoot;
@@ -139,9 +150,14 @@ export class MediaPlaygroundComponent implements OnInit {
           this.editorStatus.set(this.translate.instant('project.editor-load-failed'));
           return;
         }
+        this.editorFileId.set(file.id);
         this.editorSource.set(new File([response.body], file.name, { type: response.body.type }));
       },
-      error: error => this.fail(error)
+      error: error => {
+        console.error('Media editor load failed', error);
+        this.loading.set(false);
+        this.editorStatus.set(this.translate.instant('project.editor-load-failed'));
+      }
     });
   }
 
@@ -308,6 +324,8 @@ export class MediaPlaygroundComponent implements OnInit {
   private fail(error: any): void {
     this.loading.set(false);
     console.error('Sample media action failed', error);
-    this.result.set(this.translate.instant('project.editor-load-failed'));
+    // The status stays visible as evidence (a 403 outside the active division); the server's body stays in the console.
+    const status = error?.status ? String(error.status) : 'offline';
+    this.result.set(this.translate.instant('project.media-action-failed', { status }));
   }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { moveCrop, orientedCrop, sourceCrop } from '../../src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts';
+import { moveCrop, orientedCrop, rotatedOutputWidth, sourceCrop } from '../../src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts';
 
 function close(actual, expected) {
   actual.forEach((value, index) => assert.ok(Math.abs(value - expected[index]) < 1e-9, `${actual} != ${expected}`));
@@ -25,6 +25,20 @@ test('moving a crop preserves size and clamps at image edges', () => {
 test('corners keep the opposite anchor while edges resize around their perpendicular center', () => {
   close(moveCrop([0.2, 0.2, 0.4, 0.4], 'nw', 0.1, 0.1), [0.3, 0.3, 0.3, 0.3]);
   close(moveCrop([0.2, 0.2, 0.4, 0.4], 'e', 0.2, 0, 1), [0.2, 0.1, 0.6, 0.6]);
+});
+
+test('a quarter turn keeps the export scale instead of the upright width', () => {
+  const portrait = { crop: [0, 0, 1, 1], rotation: 0, outputWidth: 1000 };
+  assert.equal(rotatedOutputWidth(portrait, 90, 1000, 3000), 3000);
+  assert.equal(rotatedOutputWidth({ ...portrait, rotation: 90, outputWidth: 3000 }, 180, 1000, 3000), 1000);
+
+  const halfSize = { crop: [0, 0, 1, 1], rotation: 0, outputWidth: 500 };
+  assert.equal(rotatedOutputWidth(halfSize, 270, 1000, 3000), 1500);
+
+  const cropped = { crop: [0.25, 0, 0.5, 0.5], rotation: 0, outputWidth: 1000 };
+  assert.equal(rotatedOutputWidth(cropped, 90, 1000, 3000), 1500);
+
+  assert.equal(rotatedOutputWidth({ crop: [0, 0, 1, 1], rotation: 0, outputWidth: 1080 }, 90, 1080, 1920, 1000), 1000);
 });
 
 test('all resize handles stay bounded with free and locked aspect ratios', () => {

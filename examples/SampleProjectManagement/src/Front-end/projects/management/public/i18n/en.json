@@ -531,7 +531,8 @@
     "editor-saving": "Saving edited copy…",
     "editor-saved": "Saved {{name}}. Download the project from the editor to retain editable settings.",
     "editor-save-failed": "Could not save. Check your connection and permissions, then retry. Your edits are still available.",
-    "editor-load-failed": "Could not load media. Check your connection and permissions, then retry."
+    "editor-load-failed": "Could not load media. Check your connection and permissions, then retry.",
+    "media-action-failed": "The media action failed ({{status}}). Check that the API runs and that you have access, then retry."
   },
   "nh-background-operations": {
     "operation": "Background operation",
@@ -982,6 +983,7 @@
     "warm": "Warm",
     "vivid": "Vivid",
     "text": "Text",
+    "default-text": "Your text",
     "rectangle": "Rectangle",
     "ellipse": "Ellipse",
     "line": "Line",

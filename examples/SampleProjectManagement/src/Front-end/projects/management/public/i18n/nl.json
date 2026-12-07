@@ -531,7 +531,8 @@
     "editor-saving": "Saving edited copy…",
     "editor-saved": "Saved {{name}}. Download the project from the editor to retain editable settings.",
     "editor-save-failed": "Could not save. Check your connection and permissions, then retry. Your edits are still available.",
-    "editor-load-failed": "Could not load media. Check your connection and permissions, then retry."
+    "editor-load-failed": "Could not load media. Check your connection and permissions, then retry.",
+    "media-action-failed": "De media-actie is mislukt ({{status}}). Controleer of de API draait en of je toegang hebt, en probeer het opnieuw."
   },
   "nh-background-operations": {
     "operation": "Achtergrondtaak",
@@ -982,6 +983,7 @@
     "warm": "Warm",
     "vivid": "Vivid",
     "text": "Text",
+    "default-text": "Je tekst",
     "rectangle": "Rectangle",
     "ellipse": "Ellipse",
     "line": "Line",

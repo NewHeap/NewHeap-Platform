@@ -8,7 +8,7 @@ import { NhEditorAnnotation, NhEditorEdit, NhEditorExport, NhEditorLabels, NhEdi
 import { EditorViewportComponent } from './editor-viewport.component';
 import { EditorOverlayComponent } from './editor-overlay.component';
 import { EditorTimelineComponent } from './editor-timeline.component';
-import { CropRect, orientedCrop, sourceCrop } from './editor-geometry';
+import { CropRect, orientedCrop, rotatedOutputWidth, sourceCrop } from './editor-geometry';
 
 let engineReady: Promise<unknown> | undefined;
 
@@ -21,6 +21,10 @@ let engineReady: Promise<unknown> | undefined;
 })
 export class NhMediaEditorComponent implements OnChanges, OnDestroy {
   @Input() source: File | null = null;
+  /**
+   * Where the engine is loaded from. A page has one engine: the first editor that opens a file loads it, and later editors use that
+   * engine whatever their own `wasmUrl` says. Set the same address for every editor of an application.
+   */
   @Input() wasmUrl = '/nh-editors/nh_editor_core_bg.wasm';
   @Input() labels: NhEditorLabels = {};
   @Input() saveEnabled = false;
@@ -47,6 +51,8 @@ export class NhMediaEditorComponent implements OnChanges, OnDestroy {
   private destroyed = false;
   private animation = 0;
   private operation?: AbortController;
+  /** The last file chosen while a load or an export was running: it opens when that ends, so the editor never keeps an older file. */
+  private pendingFile?: File;
   private fingerprint = '';
   private sourceCanvas?: HTMLCanvasElement;
   private exportCanvas?: HTMLCanvasElement;
@@ -63,7 +69,8 @@ export class NhMediaEditorComponent implements OnChanges, OnDestroy {
   compare = false;
   selectedAnnotation = -1;
   annotationKind: NhEditorAnnotation['kind'] = 'text';
-  annotationText = 'Your text';
+  /** Empty until someone types: a new text annotation then starts with the translated `default-text` label. */
+  annotationText = '';
   annotationColor = '#ffffff';
   format = 'image/png';
   quality = 0.9;
@@ -117,6 +124,7 @@ export class NhMediaEditorComponent implements OnChanges, OnDestroy {
 
   async open(file: File): Promise<void> {
     if (this.busy) {
+      this.pendingFile = file;
       return;
     }
     const current = ++this.epoch;
@@ -213,15 +221,28 @@ export class NhMediaEditorComponent implements OnChanges, OnDestroy {
       }
       if (current === this.epoch) {
         this.busy = false;
+        this.openPending();
       }
     }
   }
 
   change(key: keyof NhEditorEdit, value: unknown): void {
-    if (this.edit && !this.busy) {
-      if (key === 'rotation' && this.aspectRatio > 0) { this.aspectRatio = 1 / this.aspectRatio; }
-      this.commit({ ...this.edit, [key]: value });
+    if (!this.edit || this.busy) {
+      return;
     }
+
+    if (key !== 'rotation') {
+      this.commit({ ...this.edit, [key]: value });
+      return;
+    }
+
+    if (this.aspectRatio > 0) {
+      this.aspectRatio = 1 / this.aspectRatio;
+    }
+    // A quarter turn swaps the output's width and height: keep the export scale, not the upright width.
+    const rotation = value as number;
+    const [sourceW, sourceH] = this.sourceSize();
+    this.commit({ ...this.edit, rotation, outputWidth: rotatedOutputWidth(this.edit, rotation, sourceW, sourceH) });
   }
 
   crop(index: number, value: number): void {
@@ -386,7 +407,8 @@ export class NhMediaEditorComponent implements OnChanges, OnDestroy {
   addAnnotation(): void {
     if (!this.edit) { return; }
     this.overlayTool = 'select';
-    const annotation: NhEditorAnnotation = { kind: this.annotationKind, text: this.annotationText,
+    const text = this.annotationText.trim() ? this.annotationText : this.label('default-text');
+    const annotation: NhEditorAnnotation = { kind: this.annotationKind, text,
       color: this.annotationColor, x: 0.1, y: 0.1, width: 0.3, height: 0.2, size: 0.05, fitText: true };
     this.commit({ ...this.edit, annotations: [...this.edit.annotations, annotation] });
     this.selectedAnnotation = this.edit.annotations.length - 1;
@@ -630,7 +652,9 @@ export class NhMediaEditorComponent implements OnChanges, OnDestroy {
       if (this.destroyed) { return; }
       const extension = blob.type.startsWith('video/mp4') ? 'mp4' : blob.type.startsWith('video/') ? 'webm'
         : blob.type === 'image/jpeg' ? 'jpg' : blob.type === 'image/webp' ? 'webp' : 'png';
-      const file = new File([blob], `${this.file.name.replace(/\.[^.]+$/, '')}-edited.${extension}`, { type: blob.type });
+      // A recorder reports its codecs (`video/webm;codecs=vp9,opus`); the file carries the plain media type a server checks.
+      const type = blob.type.split(';')[0].trim();
+      const file = new File([blob], `${this.file.name.replace(/\.[^.]+$/, '')}-edited.${extension}`, { type });
       const result: NhEditorExport = { file, project: this.project() };
       this.exported.emit(result);
       if (save) {
@@ -650,10 +674,20 @@ export class NhMediaEditorComponent implements OnChanges, OnDestroy {
       this.busy = false;
       this.exporting = false;
       this.operation = undefined;
+      this.openPending();
     }
   }
 
   cancel(): void { this.operation?.abort(); }
+
+  /** Opens a file that was chosen while the editor was busy, unless it is the one already open. */
+  private openPending(): void {
+    const file = this.pendingFile;
+    this.pendingFile = undefined;
+    if (file && file !== this.file && !this.destroyed) {
+      void this.open(file);
+    }
+  }
 
   private download(blob: Blob, name: string): void {
     const url = URL.createObjectURL(blob);

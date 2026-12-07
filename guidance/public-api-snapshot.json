@@ -57772,8 +57772,8 @@
     ]
   },
   "frontEnd": {
-    "hash": "0806de92599f8d309a80d627f76e9b1b783aa6889ab29d849a66a5f25a458b19",
-    "declarationCount": 1019,
+    "hash": "6a61c81709d1ffb633f5c1b189512c7f86349b44035c2d1688ed730f5c9409a7",
+    "declarationCount": 1021,
     "declarations": [
       {
         "path": "src/Front-end/projects/nh-common/sanitize/src/lib/nh-html-sanitizer-options.ts",
@@ -61634,6 +61634,14 @@
       {
         "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
         "declaration": "export function sourceCrop(crop: CropRect, edit: NhEditorEdit): CropRect {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
+        "declaration": "export function orientedCropWidth(edit: NhEditorEdit, rotation: number, sourceWidth: number, sourceHeight: number): number {"
+      },
+      {
+        "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",
+        "declaration": "export function rotatedOutputWidth(edit: NhEditorEdit, rotation: number, sourceWidth: number, sourceHeight: number, limit = 4096): number {"
       },
       {
         "path": "src/Front-end/projects/nh-editors/src/lib/editor-geometry.ts",

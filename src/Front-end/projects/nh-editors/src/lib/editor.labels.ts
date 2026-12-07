@@ -33,7 +33,7 @@ export const editorLabels: NhEditorLabels = {
   'free': 'Full image', 'square': 'Square', 'landscape': 'Landscape 16:9', 'portrait': 'Portrait 4:5',
   'brightness': 'Brightness', 'contrast': 'Contrast', 'saturation': 'Saturation',
   'sepia': 'Sepia', 'vignette': 'Vignette', 'original': 'Original', 'mono': 'Mono', 'warm': 'Warm', 'vivid': 'Vivid',
-  'text': 'Text', 'rectangle': 'Rectangle', 'ellipse': 'Ellipse', 'line': 'Line',
+  'text': 'Text', 'default-text': 'Your text', 'rectangle': 'Rectangle', 'ellipse': 'Ellipse', 'line': 'Line',
   'add': 'Add annotation', 'remove': 'Remove', 'color': 'Color', 'size': 'Size (%)',
   'position-x': 'Horizontal position (%)', 'position-y': 'Vertical position (%)',
   'annotation-help': 'Drag an annotation on the preview or adjust its position below.',
