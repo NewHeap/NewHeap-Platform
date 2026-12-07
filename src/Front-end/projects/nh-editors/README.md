@@ -1,7 +1,19 @@
 # NewHeap media editor
 
-An independent, locally packaged Angular image/video editor with a Rust engine.
-The package is private until it is enrolled in the protected release workflow.
+An independent Angular image/video editor with a Rust engine.
+
+Install the package:
+
+```bash
+npm install @newheap/platform-media-editor
+```
+
+View available versions on [npmjs.org](https://www.npmjs.com/package/@newheap/platform-media-editor).
+For NuGet, npm and AI-plugin installation, see
+[Consume public packages](../../../../docs/how-to/consume-public-packages.md).
+
+Peer dependencies: Angular `^20.3.28` (`@angular/core`, `@angular/common`,
+`@angular/forms`).
 
 ## Build
 
