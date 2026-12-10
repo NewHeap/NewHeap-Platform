@@ -7607,6 +7607,29 @@
         "../../src/Front-end/projects/nh-ai-chat/src/lib/components/preferences/nh-assistant-preferences.component.spec.ts",
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-mock-admin.spec.ts"
       ]
+    },
+    {
+      "id": "SPM-405",
+      "categoryId": "18",
+      "title": "Application default preferences for the assistant",
+      "surface": "`NhAssistantBuilder.UseDefaultPreferences` with `NhAssistantDefaultPreferences`; `GET/PUT admin/default-preferences` with `NhAssistantDefaultPreferencesDto` and `NhAssistantUpdateDefaultPreferencesRequest` (`expectedVersion`, `409 assistant-version-conflict`); `NhAssistantPreferencesDto.Chosen`, `LanguageLevelChosen` and `ApplicationDefaults` (`NhAssistantPreferenceDefaultsDto`) of `GET preferences`; `NhAssistantApplicationPreferences.DefaultId`, the entity `AssistantDefaultPreference` and the `DefaultPreferences` migrations for SQL Server and PostgreSQL; `NhAssistantAuditEventKind.AdminDefaultPreferencesUpdated`; `NhAssistantAdminDefaultPreferencesComponent` (`nh-assistant-admin-default-preferences`) in `nh-assistant-admin`, `NhAssistantAdminApiService.getDefaultPreferences` and `updateDefaultPreferences` with `ApplicationDefaultPreferences` and `UpdateApplicationDefaultPreferencesRequest`, `AssistantPreferences.chosen`, `languageLevelChosen` and `applicationDefaults` (`AssistantPreferenceDefaults`), the application default marks of `nh-assistant-preferences`, and `admin.defaultPreferences` of the mock API's scenario",
+      "outcome": "The sample sets its default preferences in code: people who saved no preferences of their own get answers in the terms of their own field. Such a person reads the defaults as their preferences, sees in the preferences which choices are the application's default, and their turns carry the default's lines. An administrator opens the administration, where the default preferences stand below the application context, changes the default level and the answer length and saves with the version that was read; a second save from the old version is refused as a conflict and keeps the administrator's choices. The next turn of a person who chose nothing follows the new defaults. Once a person saves preferences, theirs replace the defaults as a whole; the language level they did not choose keeps following the application until they pick one themselves. The audit log names who changed the defaults, never the values, and a host can tell from `chosen` that a person has not chosen yet.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantComposition.cs",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantDefaultPreferencesSamplesTests.cs",
+        "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts",
+        "src/Front-end/projects/management/src/app/assistant-playground/assistant-admin-page.component.ts",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantDefaultPreferences.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantPrompt.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAdminStore.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantAdminEndpoints.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantPersonalizationTests.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantAdminEndpointTests.cs",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/context/nh-assistant-admin-default-preferences.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-admin-default-preferences.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/components/preferences/nh-assistant-preferences.component.spec.ts"
+      ]
     }
   ]
 }

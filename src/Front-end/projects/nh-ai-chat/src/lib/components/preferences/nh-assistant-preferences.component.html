@@ -25,6 +25,9 @@
       <nh-assistant-mcp-connections />
 
       <p class="description">{{ 'nh-assistant.preferences.description' | translate }}</p>
+      @if (applicationDefaults()) {
+        <p class="description" data-application-defaults>{{ 'nh-assistant.preferences.application-defaults-hint' | translate }}</p>
+      }
 
       <fieldset>
         <legend>{{ 'nh-assistant.preferences.style-label' | translate }}</legend>
@@ -34,6 +37,9 @@
               <input type="radio" [name]="id + '-style'" [value]="option" [checked]="style() === option" (change)="choose(style, option)" />
               <span>
                 <strong>{{ 'nh-assistant.preferences.style.' + option | translate }}</strong>
+                @if (applicationDefaults()?.style === option) {
+                  <em class="default-tag">{{ 'nh-assistant.preferences.application-default' | translate }}</em>
+                }
                 <small>{{ 'nh-assistant.preferences.style.' + option + '-description' | translate }}</small>
               </span>
             </label>
@@ -47,9 +53,12 @@
         <div class="options levels">
           @for (option of languageLevels; track option) {
             <label class="option" [class.selected]="languageLevel() === option">
-              <input type="radio" [name]="id + '-level'" [value]="option" [checked]="languageLevel() === option" (change)="choose(languageLevel, option)" />
+              <input type="radio" [name]="id + '-level'" [value]="option" [checked]="languageLevel() === option" (change)="chooseLanguageLevel(option)" />
               <span>
                 <strong>{{ 'nh-assistant.preferences.language-level.' + option | translate }}</strong>
+                @if (applicationDefaults()?.languageLevel === option) {
+                  <em class="default-tag">{{ 'nh-assistant.preferences.application-default' | translate }}</em>
+                }
                 <small>{{ 'nh-assistant.preferences.language-level.' + option + '-description' | translate }}</small>
                 <small class="example">{{ 'nh-assistant.preferences.language-level.' + option + '-example' | translate }}</small>
               </span>
@@ -64,7 +73,12 @@
           @for (option of addressForms; track option) {
             <label class="option" [class.selected]="addressForm() === option">
               <input type="radio" [name]="id + '-address'" [value]="option" [checked]="addressForm() === option" (change)="choose(addressForm, option)" />
-              <span><strong>{{ 'nh-assistant.preferences.address-form.' + option | translate }}</strong></span>
+              <span>
+                <strong>{{ 'nh-assistant.preferences.address-form.' + option | translate }}</strong>
+                @if (applicationDefaults()?.addressForm === option) {
+                  <em class="default-tag">{{ 'nh-assistant.preferences.application-default' | translate }}</em>
+                }
+              </span>
             </label>
           }
         </div>
@@ -76,7 +90,12 @@
           @for (option of responseLengths; track option) {
             <label class="option" [class.selected]="responseLength() === option">
               <input type="radio" [name]="id + '-length'" [value]="option" [checked]="responseLength() === option" (change)="choose(responseLength, option)" />
-              <span><strong>{{ 'nh-assistant.preferences.response-length.' + option | translate }}</strong></span>
+              <span>
+                <strong>{{ 'nh-assistant.preferences.response-length.' + option | translate }}</strong>
+                @if (applicationDefaults()?.responseLength === option) {
+                  <em class="default-tag">{{ 'nh-assistant.preferences.application-default' | translate }}</em>
+                }
+              </span>
             </label>
           }
         </div>

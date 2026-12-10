@@ -1909,6 +1909,15 @@ public static class NhAssistantApplicationContexts
     public const int MaxTextLength = 20_000;
 }
 
+/// <summary>
+/// The application's default preferences: what a person who saved no preferences of their own gets.
+/// </summary>
+public static class NhAssistantApplicationPreferences
+{
+    /// <summary>The id of the one set of default preferences an application has.</summary>
+    public const string DefaultId = "default";
+}
+
 public static class NhAssistantMcpAuthModes
 {
     public const string None = "none";

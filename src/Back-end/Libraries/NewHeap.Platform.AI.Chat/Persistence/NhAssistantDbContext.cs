@@ -65,6 +65,8 @@ public sealed class NhAssistantDbContext : DbContext
 
     public DbSet<AssistantUserPreference> UserPreferences => Set<AssistantUserPreference>();
 
+    public DbSet<AssistantDefaultPreference> DefaultPreferences => Set<AssistantDefaultPreference>();
+
     public DbSet<AssistantConversationParticipant> Participants => Set<AssistantConversationParticipant>();
 
     public DbSet<AssistantPushSubscription> PushSubscriptions => Set<AssistantPushSubscription>();
@@ -1288,6 +1290,20 @@ public sealed class NhAssistantDbContext : DbContext
             preference.Property(item => item.ResponseLength).HasMaxLength(16).IsRequired();
             preference.Property(item => item.LanguageLevel).HasMaxLength(16);
             preference.Property(item => item.CustomInstructions).HasMaxLength(1_000);
+        });
+
+        modelBuilder.Entity<AssistantDefaultPreference>(preference =>
+        {
+            preference.ToTable("AssistantDefaultPreference");
+            preference.HasKey(item => item.Id);
+            preference.Property(item => item.Id).HasMaxLength(64);
+            // Two administrators who save from the same version: the second one gets a conflict.
+            preference.Property(item => item.Version).IsConcurrencyToken();
+            preference.Property(item => item.Style).HasMaxLength(16).IsRequired();
+            preference.Property(item => item.AddressForm).HasMaxLength(16).IsRequired();
+            preference.Property(item => item.ResponseLength).HasMaxLength(16).IsRequired();
+            preference.Property(item => item.LanguageLevel).HasMaxLength(16);
+            preference.Property(item => item.UpdatedBy).HasMaxLength(256);
         });
     }
 }

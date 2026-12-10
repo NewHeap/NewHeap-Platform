@@ -22,6 +22,7 @@ import {
   Alert,
   AlertStatus,
   AssistantDataClassification,
+  AssistantPreferenceDefaults,
   AssistantPreferences,
   AssistantStatus,
   ClientContext,
@@ -461,6 +462,11 @@ export interface NhAssistantMockAdminScenario {
   /** Default `true`. Without it `admin/*` answers `403`. */
   canAdminister?: boolean;
   context?: string;
+  /**
+   * The application's default preferences, stored as version 1 as `UseDefaultPreferences` seeds them.
+   * Without it the application has none until an administrator saves them (`admin/default-preferences`).
+   */
+  defaultPreferences?: AssistantPreferenceDefaults;
   /** Tool catalog for the selector picker. Enabled MCP tools are added automatically. */
   tools?: ToolCatalogEntry[];
   agents?: NhAssistantMockAdminAgent[];
@@ -864,7 +870,11 @@ export interface NhAssistantMockScenario {
   /** Tried in order; the first matching turn answers. */
   turns: NhAssistantMockTurn[];
   timing?: NhAssistantMockTiming;
-  /** Stored preferences of the caller. Default: default style, informal, normal length. */
+  /**
+   * Stored preferences of the caller. Without it the caller chose nothing yet: `GET preferences`
+   * then answers the application's defaults (`admin.defaultPreferences`), or default style, informal
+   * and normal length.
+   */
   preferences?: AssistantPreferences;
   admin?: NhAssistantMockAdminScenario;
   collaboration?: NhAssistantMockCollaboration;

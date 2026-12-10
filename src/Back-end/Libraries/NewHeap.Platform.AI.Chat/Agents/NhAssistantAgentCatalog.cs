@@ -467,6 +467,18 @@ internal sealed class NhAssistantSeeder(
                     NhAssistantAgentCatalog.ComputeHash(seed.Content),
                     cancellationToken);
             }
+            if (state.DefaultPreferences is { } defaultPreferences)
+            {
+                await store.SeedDefaultPreferenceAsync(
+                    new AssistantDefaultPreference
+                    {
+                        Style = defaultPreferences.Style,
+                        AddressForm = defaultPreferences.AddressForm,
+                        ResponseLength = defaultPreferences.ResponseLength,
+                        LanguageLevel = defaultPreferences.LanguageLevel
+                    },
+                    cancellationToken);
+            }
             // Values stored before their entry declared IndexByEach, or before its selector changed,
             // get the searchable values it computes now (LS25).
             await new NhAssistantAgentMetadataStore(contextFactory).ReindexEachAsync(

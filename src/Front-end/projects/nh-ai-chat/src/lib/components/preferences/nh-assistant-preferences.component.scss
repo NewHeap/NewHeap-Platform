@@ -130,6 +130,21 @@ h3 {
     font-size: 12px;
   }
 
+  // Marks the choice the application set as its default, in words rather than by colour alone.
+  .default-tag {
+    justify-self: start;
+    align-self: flex-start;
+    border: 1px solid var(--nha-border);
+    border-radius: 999px;
+    padding: 0 8px;
+    color: var(--nha-text-muted);
+    background: var(--nha-background);
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 650;
+    line-height: 18px;
+  }
+
   // The example answer of a language level reads as a quotation of the assistant.
   .example {
     margin-top: 4px;

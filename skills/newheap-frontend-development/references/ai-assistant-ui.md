@@ -209,7 +209,25 @@ a one-line description and an example answer to the same question, so people cho
 instead of by label, and selects none until there is a level. `AssistantPreferences.languageLevel`
 is optional in both directions: the server leaves it out while there is none, and
 `updatePreferences` without it stores none, so a host that builds the request itself keeps
-compiling and keeps its behaviour. When an administrator allows an MCP server that forwards the user's token
+compiling and keeps its behaviour.
+
+An application can set default preferences, in code or in the administration (SPM-405).
+`getPreferences()` returns the values that apply to the caller and says whose they are:
+`chosen` is `false` until the caller saved preferences of their own, `languageLevelChosen` says
+whether the level is their own, and `applicationDefaults` (`AssistantPreferenceDefaults`) holds
+the application's defaults and is left out while it has none. `nh-assistant-preferences` shows the
+defaults until the person chooses, marks every choice that is the application's default in words,
+and keeps a level the person did not pick as the application's when they save another preference.
+A host that wants a first-use choice opens the preferences, or its own chooser, while `chosen` is
+`false`. Administrators edit the defaults in `nh-assistant-admin-default-preferences`
+(`NhAssistantAdminDefaultPreferencesComponent`), which `nh-assistant-admin` shows below the
+application context: the language level, with "No default level", the style, the form of address
+and the answer length, saved with `NhAssistantAdminApiService.updateDefaultPreferences` and the
+version that was read (`ApplicationDefaultPreferences.version`, 0 while none are stored). A stale
+version shows a conflict, keeps the administrator's choices and offers the latest version. The
+mock API takes `admin.defaultPreferences` in its scenario and answers both endpoints.
+
+When an administrator allows an MCP server that forwards the user's token
 in background runs (`headlessUse: 'personal'`), the preferences also show
 `nh-assistant-mcp-connections`: one switch per server of an agent the user may use,
 which allows or withdraws background use with the user's own account at once

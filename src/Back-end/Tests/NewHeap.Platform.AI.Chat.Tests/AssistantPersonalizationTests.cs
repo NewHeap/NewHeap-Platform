@@ -248,28 +248,181 @@ public sealed class AssistantPersonalizationTests(AssistantDatabaseFixture datab
         Assert.False(NhAssistantLanguageLevels.IsValid("Plain"));
     }
 
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task The_default_preferences_are_seeded_once_edited_with_their_version_and_audited_without_values(
+        AssistantTestProvider provider)
+    {
+        var first = new NhAssistantRegistrationState
+        {
+            DefaultPreferences = new NhAssistantDefaultPreferences
+            {
+                ResponseLength = NhAssistantResponseLengths.Short,
+                LanguageLevel = NhAssistantLanguageLevels.Plain
+            }
+        };
+        await using var services = await database.CreateStorageAsync(provider, configure: collection =>
+        {
+            collection.AddSingleton(first);
+            collection.AddSingleton<NhAssistantSeeder>();
+            collection.AddScoped<NhAssistantAdminStore>();
+            collection.AddScoped<NhAssistantPersonalization>();
+            collection.AddSingleton<CapturedBusinessAuditSink>();
+            collection.AddScoped<INhAssistantBusinessAuditSink, CapturedBusinessAuditSinkAdapter>();
+        });
+        await using var scope = services.CreateAsyncScope();
+        var personalization = scope.ServiceProvider.GetRequiredService<NhAssistantPersonalization>();
+        var factory = services.GetRequiredService<NhAssistantDbContextFactory>();
+        var technical = new NhAssistantDefaultPreferences
+        {
+            Style = NhAssistantStyles.Direct,
+            AddressForm = NhAssistantAddressForms.Formal,
+            ResponseLength = NhAssistantResponseLengths.Long,
+            LanguageLevel = NhAssistantLanguageLevels.Technical
+        };
+
+        var seeded = await personalization.GetDefaultPreferencesAsync(CancellationToken.None);
+        var invalid = await personalization.UpdateDefaultPreferencesAsync(
+            new NhAssistantDefaultPreferences { Style = "loud", LanguageLevel = "simple" },
+            1,
+            "admin-1",
+            CancellationToken.None);
+        var edited = await personalization.UpdateDefaultPreferencesAsync(technical, 1, "admin-1", CancellationToken.None);
+        var conflict = await personalization.UpdateDefaultPreferencesAsync(new NhAssistantDefaultPreferences(), 1, "admin-2", CancellationToken.None);
+        await new NhAssistantSeeder(
+            factory,
+            new NhAssistantRegistrationState { DefaultPreferences = new NhAssistantDefaultPreferences() })
+            .EnsureSeededAsync(CancellationToken.None);
+        var current = await personalization.GetDefaultPreferencesAsync(CancellationToken.None);
+
+        Assert.Equal(1, seeded!.Version);
+        Assert.Equal(
+            (NhAssistantStyles.Default, NhAssistantAddressForms.Informal, NhAssistantResponseLengths.Short, NhAssistantLanguageLevels.Plain),
+            (seeded.Style, seeded.AddressForm, seeded.ResponseLength, seeded.LanguageLevel));
+        Assert.Null(seeded.UpdatedBy);
+        Assert.False(invalid.Success);
+        Assert.Equal(
+            [NhAssistantValidationErrors.FieldPrefix + "languageLevel", NhAssistantValidationErrors.FieldPrefix + "style"],
+            invalid.GetResultItems()
+                .Select(item => item.Name)
+                .Where(name => name.StartsWith(NhAssistantValidationErrors.FieldPrefix, StringComparison.Ordinal))
+                .Order(StringComparer.Ordinal));
+        Assert.True(edited.Success);
+        Assert.Equal(2, edited.Data!.Version);
+        Assert.Equal(NhAssistantAdminErrorCodes.VersionConflict, conflict.GetResultItems()[0].Name);
+        // A changed seed never replaces defaults an administrator edited.
+        Assert.Equal(2, current!.Version);
+        Assert.Equal(
+            (NhAssistantStyles.Direct, NhAssistantAddressForms.Formal, NhAssistantResponseLengths.Long, NhAssistantLanguageLevels.Technical),
+            (current.Style, current.AddressForm, current.ResponseLength, current.LanguageLevel));
+        Assert.Equal("admin-1", current.UpdatedBy);
+        var audit = Assert.Single(services.GetRequiredService<CapturedBusinessAuditSink>().Events);
+        Assert.Equal(NhAssistantAuditEventKind.AdminDefaultPreferencesUpdated, audit.Kind);
+        Assert.Equal(NhAssistantApplicationPreferences.DefaultId, audit.ObjectId);
+        Assert.Equal("admin-1", audit.ActorId);
+        Assert.DoesNotContain("technical", JsonSerializer.Serialize(audit));
+    }
+
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task A_person_gets_their_own_preferences_then_the_application_defaults_then_the_library_defaults(
+        AssistantTestProvider provider)
+    {
+        var model = new NhAiScriptedChatClient()
+            .RespondWithText("Done.")
+            .RespondWithText("Done.")
+            .RespondWithText("Done.");
+        await using var host = await CreateHostAsync(
+            model,
+            "Context.",
+            provider,
+            builder => builder.UseDefaultPreferences(preferences =>
+            {
+                preferences.ResponseLength = NhAssistantResponseLengths.Short;
+                preferences.LanguageLevel = NhAssistantLanguageLevels.Plain;
+            }));
+        await using var scope = host.Services.CreateAsyncScope();
+        var personalization = scope.ServiceProvider.GetRequiredService<NhAssistantPersonalization>();
+        var conversation = await host.CreateConversationAsync();
+
+        // Nothing saved: the application's defaults apply, and none of it is the person's own choice.
+        var initial = await personalization.GetPreferenceStateAsync(AssistantTestHost.UserId, CancellationToken.None);
+        await host.SendAsync(conversation.Id, "Which projects exist?");
+
+        // Saved preferences replace the defaults as a whole; the level they leave out follows the default.
+        var own = NhAssistantPreferences.Default with { Style = NhAssistantStyles.Detailed, ResponseLength = NhAssistantResponseLengths.Long };
+        Assert.True((await personalization.SavePreferencesAsync(AssistantTestHost.UserId, own, CancellationToken.None)).Success);
+        var saved = await personalization.GetPreferenceStateAsync(AssistantTestHost.UserId, CancellationToken.None);
+        var changed = await personalization.UpdateDefaultPreferencesAsync(
+            new NhAssistantDefaultPreferences { LanguageLevel = NhAssistantLanguageLevels.Technical },
+            1,
+            "admin-1",
+            CancellationToken.None);
+        await host.SendAsync(conversation.Id, "And which are archived?");
+
+        // A level of the person's own no longer follows the application.
+        Assert.True((await personalization.SavePreferencesAsync(
+            AssistantTestHost.UserId,
+            own with { LanguageLevel = NhAssistantLanguageLevels.Professional },
+            CancellationToken.None)).Success);
+        var chosen = await personalization.GetPreferenceStateAsync(AssistantTestHost.UserId, CancellationToken.None);
+        await host.SendAsync(conversation.Id, "And which are on hold?");
+        var colleague = await personalization.GetPreferenceStateAsync("user-2", CancellationToken.None);
+
+        Assert.False(initial.Chosen);
+        Assert.False(initial.LanguageLevelChosen);
+        Assert.Equal(
+            NhAssistantPreferences.Default with { ResponseLength = NhAssistantResponseLengths.Short, LanguageLevel = NhAssistantLanguageLevels.Plain },
+            initial.Effective);
+        Assert.Equal(1, initial.ApplicationDefaults!.Version);
+        Assert.Contains("- Response length: short.\n- Language level: plain.", model.Requests[0].Options!.Instructions!);
+
+        Assert.True(saved.Chosen);
+        Assert.False(saved.LanguageLevelChosen);
+        Assert.Equal(own with { LanguageLevel = NhAssistantLanguageLevels.Plain }, saved.Effective);
+        Assert.True(changed.Success);
+        Assert.Contains("- Style: detailed.", model.Requests[1].Options!.Instructions!);
+        Assert.Contains("- Response length: long.\n- Language level: technical.", model.Requests[1].Options!.Instructions!);
+
+        Assert.True(chosen.LanguageLevelChosen);
+        Assert.Equal(NhAssistantLanguageLevels.Professional, chosen.Effective.LanguageLevel);
+        Assert.Contains("- Language level: professional.", model.Requests[2].Options!.Instructions!);
+        Assert.False(colleague.Chosen);
+        Assert.Equal(
+            NhAssistantPreferences.Default with { LanguageLevel = NhAssistantLanguageLevels.Technical },
+            colleague.Effective);
+        Assert.Equal(2, colleague.ApplicationDefaults!.Version);
+    }
+
     private Task<AssistantTestHost> CreateHostAsync(
         NhAiScriptedChatClient model,
         string context,
-        AssistantTestProvider provider = AssistantTestProvider.PostgreSql)
+        AssistantTestProvider provider = AssistantTestProvider.PostgreSql,
+        Action<NhAssistantBuilder>? configure = null)
     {
         return AssistantTestHost.CreateAsync(
             database,
             provider,
             model,
-            assistantBuilder: builder => builder.UseDefaultApplicationContext(NhAiTextAssetFactory.Create(
-                "application-context",
-                1,
-                context,
-                "test",
-                NhAiAssetRole.SystemInstructions,
-                NhAiContextTrust.TrustedApplication,
-                NhAiModelCapability.Chat,
-                [],
-                "default",
-                NhAiDataClassification.Internal,
-                NhAiRetentionCategory.Operational,
-                "application-context-v1")));
+            assistantBuilder: builder =>
+            {
+                builder.UseDefaultApplicationContext(NhAiTextAssetFactory.Create(
+                    "application-context",
+                    1,
+                    context,
+                    "test",
+                    NhAiAssetRole.SystemInstructions,
+                    NhAiContextTrust.TrustedApplication,
+                    NhAiModelCapability.Chat,
+                    [],
+                    "default",
+                    NhAiDataClassification.Internal,
+                    NhAiRetentionCategory.Operational,
+                    "application-context-v1"));
+                configure?.Invoke(builder);
+            });
     }
 
     private static async Task SavePreferencesAsync(AssistantTestHost host, NhAssistantPreferences preferences)

@@ -757,6 +757,8 @@
         "informal": "Informal",
         "formal": "Formal"
       },
+      "application-default": "Application default",
+      "application-defaults-hint": "Until you save preferences of your own, the assistant uses the choices your organisation set as the application's default.",
       "language-level-label": "Language level",
       "language-level-hint": "Choose by example: each level answers the question “Why can't I save this order?”",
       "language-level": {

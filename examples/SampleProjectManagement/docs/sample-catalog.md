@@ -320,6 +320,14 @@ with `PUT preferences` as `languageLevel`, and the next turn carries the fixed l
 in the language of the request, below the library's rules, the application context and the agent's
 instructions. Without a choice the prompt stays the one of before the level existed.
 
+The application sets default preferences (SPM-405): `UseDefaultPreferences` gives people who saved
+no preferences of their own answers in the terms of their own field. Their preferences show the
+defaults, marked as the application's, and `GET preferences` says with `chosen` that they have not
+chosen yet. An administrator edits the defaults below the application context in the
+administration, with the version that was read; a stale version is a conflict. A person's own
+preferences replace the defaults, and the language level they did not choose keeps following the
+application until they pick one.
+
 After rejecting a proposal, an approver may say what was wrong (SPM-279): a category such
 as `not-now` and a short text, never required and never asked before the decision. The
 next run of the reviewer on that project starts from the rejection and the approver's

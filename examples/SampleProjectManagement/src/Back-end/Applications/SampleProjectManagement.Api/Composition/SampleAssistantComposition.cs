@@ -159,6 +159,10 @@ public static class SampleAssistantComposition
             .UseAccessPolicy(AccessPolicy)
             .UseAdminPolicy(AdminPolicy)
             .UseDefaultApplicationContext(DefaultApplicationContext)
+            // SPM-405: the application's default preferences. People who saved no preferences of their
+            // own get answers in the terms of their own field; an administrator changes the defaults in
+            // the administration, and a person's own choice always wins.
+            .UseDefaultPreferences(preferences => preferences.LanguageLevel = NhAssistantLanguageLevels.Professional)
             // SPM-247: the application's budget manager also reserves the calls of assistant turns
             // and reads whose work they are: a person's chat, an agent's run, a consultation or a
             // proposal that executes, with the agent, skill and run.

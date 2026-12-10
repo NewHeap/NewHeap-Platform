@@ -24,12 +24,12 @@ internal static class NhAssistantAdminEndpoints
         enabled.MapGet("preferences", GetPreferencesAsync)
             .WithName("NhAssistantGetPreferences")
             .WithSummary("Get my assistant preferences")
-            .WithDescription("Returns the caller's style preferences, or the defaults. languageLevel (plain, professional or technical) is left out while the caller has none.")
+            .WithDescription("Returns the preferences that apply to the caller: their own once they saved any (chosen), otherwise the application's defaults, otherwise the library's. languageLevel (plain, professional or technical) is left out while there is none, and languageLevelChosen says whether it is the caller's own or the application's default. applicationDefaults holds the application's defaults and is left out while it has none.")
             .Produces<NhAssistantPreferencesDto>();
         enabled.MapPut("preferences", PutPreferencesAsync)
             .WithName("NhAssistantUpdatePreferences")
             .WithSummary("Update my assistant preferences")
-            .WithDescription("Stores the caller's style preferences. Custom instructions are limited to 1,000 characters. languageLevel is optional: plain, professional or technical, and without it or with null the caller keeps no level of their own; another value answers 400 with languageLevel: invalid.")
+            .WithDescription("Stores the caller's style preferences, which from then on replace the application's defaults for the caller. Custom instructions are limited to 1,000 characters. languageLevel is optional: plain, professional or technical, and without it or with null the caller keeps no level of their own and follows the application's default level; another value answers 400 with languageLevel: invalid. chosen, languageLevelChosen and applicationDefaults are ignored.")
             .Produces<NhAssistantPreferencesDto>()
             .Produces<NhAssistantErrorDto>(StatusCodes.Status400BadRequest);
 
@@ -63,6 +63,18 @@ internal static class NhAssistantAdminEndpoints
             .WithSummary("List application context versions")
             .WithDescription("Returns the version history without texts.")
             .Produces<NhAssistantApplicationContextVersionDto[]>();
+        admin.MapGet("default-preferences", GetDefaultPreferencesAsync)
+            .WithName("NhAssistantAdminGetDefaultPreferences")
+            .WithSummary("Get the application's default preferences")
+            .WithDescription("Returns the preferences of people who saved none of their own. Version 0 means none are stored: the values are then the library's defaults, without a language level.")
+            .Produces<NhAssistantDefaultPreferencesDto>();
+        admin.MapPut("default-preferences", PutDefaultPreferencesAsync)
+            .WithName("NhAssistantAdminUpdateDefaultPreferences")
+            .WithSummary("Update the application's default preferences")
+            .WithDescription("Stores the next version when expectedVersion is current (0 while none are stored); otherwise 409 assistant-version-conflict. style, addressForm and responseLength are required and languageLevel is optional; another value answers 400 with the field as invalid. Audited as AdminDefaultPreferencesUpdated without the values.")
+            .Produces<NhAssistantDefaultPreferencesDto>()
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status400BadRequest)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status409Conflict);
         admin.MapGet("tools", GetToolsAsync)
             .WithName("NhAssistantAdminGetTools")
             .WithSummary("List tools for agents")
@@ -341,7 +353,7 @@ internal static class NhAssistantAdminEndpoints
         {
             return ContextUnavailable();
         }
-        return Json(ToDto(await personalization.GetPreferencesAsync(actor, httpContext.RequestAborted)), Context.NhAssistantPreferencesDto);
+        return Json(ToDto(await personalization.GetPreferenceStateAsync(actor, httpContext.RequestAborted)), Context.NhAssistantPreferencesDto);
     }
 
     private static async Task<IResult> PutPreferencesAsync(HttpContext httpContext, NhAssistantPersonalization personalization)
@@ -367,7 +379,53 @@ internal static class NhAssistantAdminEndpoints
                 LanguageLevel = body.LanguageLevel
             },
             httpContext.RequestAborted);
-        return saved.Success ? Json(ToDto(saved.Data!), Context.NhAssistantPreferencesDto) : Failure(saved);
+        if (!saved.Success)
+        {
+            return Failure(saved);
+        }
+
+        // What applies now: the caller's own values, with the application's default level while they chose none.
+        return Json(ToDto(await personalization.GetPreferenceStateAsync(actor, httpContext.RequestAborted)), Context.NhAssistantPreferencesDto);
+    }
+
+    // ----- Application default preferences -----
+
+    private static async Task<IResult> GetDefaultPreferencesAsync(HttpContext httpContext, NhAssistantPersonalization personalization)
+    {
+        return Json(ToDto(await personalization.GetDefaultPreferencesAsync(httpContext.RequestAborted)), Context.NhAssistantDefaultPreferencesDto);
+    }
+
+    private static async Task<IResult> PutDefaultPreferencesAsync(HttpContext httpContext, NhAssistantPersonalization personalization)
+    {
+        var actor = await ActorAsync(httpContext);
+        if (actor is null)
+        {
+            return ContextUnavailable();
+        }
+        var body = await ReadAsync(httpContext, Context.NhAssistantUpdateDefaultPreferencesRequest);
+        if (body is null)
+        {
+            return Validation();
+        }
+        if (body.ExpectedVersion is not { } expectedVersion)
+        {
+            return MissingField("expectedVersion");
+        }
+
+        var saved = await personalization.UpdateDefaultPreferencesAsync(
+            new NhAssistantDefaultPreferences
+            {
+                Style = body.Style ?? string.Empty,
+                AddressForm = body.AddressForm ?? string.Empty,
+                ResponseLength = body.ResponseLength ?? string.Empty,
+                LanguageLevel = body.LanguageLevel
+            },
+            expectedVersion,
+            actor,
+            httpContext.RequestAborted);
+        return saved.Success
+            ? Json(ToDto(saved.Data), Context.NhAssistantDefaultPreferencesDto)
+            : Failure(saved);
     }
 
     // ----- Application context -----
@@ -1266,11 +1324,46 @@ internal static class NhAssistantAdminEndpoints
         }, errors);
     }
 
-    private static NhAssistantPreferencesDto ToDto(NhAssistantPreferences preferences)
+    private static NhAssistantPreferencesDto ToDto(NhAssistantPreferenceState state)
     {
+        var preferences = state.Effective;
         return new NhAssistantPreferencesDto(preferences.Style, preferences.AddressForm, preferences.ResponseLength, preferences.CustomInstructions)
         {
-            LanguageLevel = preferences.LanguageLevel
+            LanguageLevel = preferences.LanguageLevel,
+            Chosen = state.Chosen,
+            LanguageLevelChosen = state.LanguageLevelChosen,
+            ApplicationDefaults = state.ApplicationDefaults is { } defaults
+                ? new NhAssistantPreferenceDefaultsDto(defaults.Style, defaults.AddressForm, defaults.ResponseLength)
+                {
+                    LanguageLevel = defaults.LanguageLevel
+                }
+                : null
+        };
+    }
+
+    /// <summary>The stored defaults, or the library's as version 0 while none are stored.</summary>
+    private static NhAssistantDefaultPreferencesDto ToDto(AssistantDefaultPreference? defaults)
+    {
+        if (defaults is null)
+        {
+            return new NhAssistantDefaultPreferencesDto(
+                NhAssistantStyles.Default,
+                NhAssistantAddressForms.Informal,
+                NhAssistantResponseLengths.Normal,
+                0,
+                null,
+                null);
+        }
+
+        return new NhAssistantDefaultPreferencesDto(
+            defaults.Style,
+            defaults.AddressForm,
+            defaults.ResponseLength,
+            defaults.Version,
+            defaults.UpdatedAt,
+            defaults.UpdatedBy)
+        {
+            LanguageLevel = defaults.LanguageLevel
         };
     }
 

@@ -30,7 +30,9 @@ let nextId = 0;
  * instructions. Notifications and background use apply immediately; the other
  * preferences steer style only and are saved together, below the application context and
  * agent instructions. The language level is optional: each level shows a description and an example
- * answer, and none is selected until the person, or the application's default, chose one.
+ * answer, and none is selected until the person, or the application's default, chose one. Until the
+ * person saves preferences of their own, the form shows the application's defaults, and every choice
+ * that is the application's default says so.
  */
 @Component({
   selector: 'nh-assistant-preferences',
@@ -72,6 +74,10 @@ export class NhAssistantPreferencesComponent {
   readonly languageLevel = signal<AssistantLanguageLevel | null>(null);
   readonly customInstructions = signal('');
   private readonly stored = signal<AssistantPreferences | null>(null);
+  /** The person picked a language level in this form, also when it is the one already shown. */
+  private readonly languageLevelPicked = signal(false);
+  /** The application's default preferences, which the choices mark; `null` while it has none. */
+  readonly applicationDefaults = computed(() => this.stored()?.applicationDefaults ?? null);
 
   readonly instructionsLength = computed(() => this.customInstructions().length);
   readonly tooLong = computed(() => this.instructionsLength() > this.maxInstructions);
@@ -79,6 +85,8 @@ export class NhAssistantPreferencesComponent {
     const stored = this.stored();
     return !stored || stored.style !== this.style() || stored.addressForm !== this.addressForm() ||
       stored.responseLength !== this.responseLength() || (stored.languageLevel ?? null) !== this.languageLevel() ||
+      // Picking the level the application's default shows makes it the person's own.
+      (this.languageLevelPicked() && stored.languageLevelChosen === false) ||
       (stored.customInstructions ?? '') !== this.customInstructions();
   });
   readonly canSave = computed(() => !this.loading() && !this.saving() && !this.tooLong() && this.dirty());
@@ -134,13 +142,21 @@ export class NhAssistantPreferencesComponent {
     this.savedMessage.set(false);
   }
 
+  /** Picks a language level; from then on it is the person's own, not the application's default. */
+  chooseLanguageLevel(level: AssistantLanguageLevel): void {
+    this.languageLevelPicked.set(true);
+    this.choose(this.languageLevel, level);
+  }
+
   save(): void {
     if (!this.canSave()) {
       return;
     }
 
     const instructions = this.customInstructions().trim();
-    const languageLevel = this.languageLevel();
+    // A level the person did not pick, shown because it is the application's default, stays the
+    // application's: saving another preference does not pin it.
+    const languageLevel = this.languageLevelPicked() || this.stored()?.languageLevelChosen !== false ? this.languageLevel() : null;
     const preferences: AssistantPreferences = {
       style: this.style(),
       addressForm: this.addressForm(),
@@ -174,6 +190,7 @@ export class NhAssistantPreferencesComponent {
     this.addressForm.set(preferences.addressForm);
     this.responseLength.set(preferences.responseLength);
     this.languageLevel.set(preferences.languageLevel ?? null);
+    this.languageLevelPicked.set(false);
     this.customInstructions.set(preferences.customInstructions ?? '');
   }
 }

@@ -336,7 +336,9 @@ and optional own instructions of at most 1,000 characters. The component loads a
 saves through `NhAssistantApiService.getPreferences()` and `updatePreferences()`.
 Preferences steer the style only; the server keeps them below the application
 context and the agent instructions and never lets them change approvals or tool
-access.
+access. Until a person saves preferences of their own, the form shows the
+application's defaults and marks them; `getPreferences()` reports `chosen: false`
+until then, so a host can offer a first choice.
 
 The header bell turns desktop notifications on or off when the server, host and browser
 support Web Push. Its tooltip explains the current browser state; an off bell has a slash
@@ -369,7 +371,10 @@ uses `translations: 'host'`. Route to it lazily behind the host's admin permissi
 `canAdminister`, and has three tabs:
 
 - **Context**: the application context with its version and hash, the version
-  history and a conflict message instead of overwriting a newer version.
+  history and a conflict message instead of overwriting a newer version. Below it,
+  `nh-assistant-admin-default-preferences` edits the application's default preferences:
+  the language level, style, form of address and answer length of people who saved no
+  preferences of their own, saved with the version that was read.
 - **Agents**: code agents (override, disable, reset) and agents created by
   administrators (edit, disable, delete). The editor chooses tool selectors from the
   tool catalog or as patterns and assigns MCP servers.

@@ -474,6 +474,9 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
     }
   ],
   admin: {
+    // SPM-405: the application's default preferences, as UseDefaultPreferences seeds them. The lab's
+    // preferences mark them, and the administration edits them below the application context.
+    defaultPreferences: { style: 'default', addressForm: 'informal', responseLength: 'normal', languageLevel: 'professional' },
     alertKinds: PLAYGROUND_ALERT_KINDS,
     // SPM-392 (FB87-9): the kind the deadline reviewer's model may raise, as its Rollout lists it.
     alertModel: {

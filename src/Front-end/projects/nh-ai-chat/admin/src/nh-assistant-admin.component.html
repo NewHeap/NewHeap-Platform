@@ -42,6 +42,8 @@
       @switch (selected()) {
         @case ('context') {
           <nh-assistant-admin-context />
+          <!-- What the application sets for everyone belongs together: its context and its default preferences. -->
+          <nh-assistant-admin-default-preferences class="next-section" />
         }
         @case ('agents') {
           <nh-assistant-admin-agents [agentId]="agentId()" [agentTab]="agentTab()" (navigated)="onAgentsNavigated($event)" (openMcpServers)="showMcpServers()" />

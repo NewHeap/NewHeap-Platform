@@ -63,7 +63,13 @@ public sealed class AssistantAdminEndpointTests(AssistantDatabaseFixture databas
         }));
         var otherDefaults = await ReadJsonAsync(await other.GetAsync("/api/assistant/preferences"));
 
-        AssertNames(defaults, "style", "addressForm", "responseLength", "customInstructions");
+        // Without a choice and without application defaults: the library's defaults, as before, and the
+        // two flags that tell a host that the caller chose nothing yet.
+        AssertNames(defaults, "style", "addressForm", "responseLength", "customInstructions", "chosen", "languageLevelChosen");
+        Assert.False(defaults.GetProperty("chosen").GetBoolean());
+        Assert.False(defaults.GetProperty("languageLevelChosen").GetBoolean());
+        Assert.True(stored.GetProperty("chosen").GetBoolean());
+        Assert.True(stored.GetProperty("languageLevelChosen").GetBoolean());
         Assert.Equal(HttpStatusCode.OK, levelled.StatusCode);
         Assert.Equal("plain", (await ReadJsonAsync(levelled)).GetProperty("languageLevel").GetString());
         Assert.Equal("plain", stored.GetProperty("languageLevel").GetString());
@@ -83,6 +89,83 @@ public sealed class AssistantAdminEndpointTests(AssistantDatabaseFixture databas
         AssertNames(invalidBody.GetProperty("errors"), "style");
         Assert.Equal("invalid", invalidBody.GetProperty("errors").GetProperty("style")[0].GetString());
         Assert.Equal("default", otherDefaults.GetProperty("style").GetString());
+    }
+
+    [Fact]
+    public async Task Default_preferences_are_edited_by_administrators_and_reach_people_who_chose_nothing()
+    {
+        await using var app = await StartAsync();
+        using var admin = app.CreateClient(admin: true);
+        using var user = app.CreateClient("user-1");
+        using var chooser = app.CreateClient("user-2");
+
+        var none = await ReadJsonAsync(await admin.GetAsync("/api/assistant/admin/default-preferences"));
+        using var forbidden = await user.PutAsync("/api/assistant/admin/default-preferences", Json(new
+        {
+            style = "default", addressForm = "informal", responseLength = "normal", expectedVersion = 0
+        }));
+        using var unversioned = await admin.PutAsync("/api/assistant/admin/default-preferences", Json(new
+        {
+            style = "default", addressForm = "informal", responseLength = "normal"
+        }));
+        using var invalid = await admin.PutAsync("/api/assistant/admin/default-preferences", Json(new
+        {
+            style = "default", addressForm = "casual", responseLength = "normal", languageLevel = "simple", expectedVersion = 0
+        }));
+        using var saved = await admin.PutAsync("/api/assistant/admin/default-preferences", Json(new
+        {
+            style = "default", addressForm = "formal", responseLength = "short", languageLevel = "plain", expectedVersion = 0
+        }));
+        using var stale = await admin.PutAsync("/api/assistant/admin/default-preferences", Json(new
+        {
+            style = "default", addressForm = "informal", responseLength = "normal", expectedVersion = 0
+        }));
+        var followed = await ReadJsonAsync(await user.GetAsync("/api/assistant/preferences"));
+        using var own = await chooser.PutAsync("/api/assistant/preferences", Json(new
+        {
+            style = "direct", addressForm = "informal", responseLength = "long", customInstructions = (string?)null
+        }));
+
+        // No defaults stored: version 0 with the library's defaults and no language level.
+        AssertNames(none, "style", "addressForm", "responseLength", "version", "updatedAt", "updatedBy");
+        Assert.Equal(0, none.GetProperty("version").GetInt32());
+        Assert.Equal("normal", none.GetProperty("responseLength").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, unversioned.StatusCode);
+        AssertNames((await ReadJsonAsync(unversioned)).GetProperty("errors"), "expectedVersion");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        AssertNames((await ReadJsonAsync(invalid)).GetProperty("errors"), "addressForm", "languageLevel");
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var savedBody = await ReadJsonAsync(saved);
+        Assert.Equal(1, savedBody.GetProperty("version").GetInt32());
+        Assert.Equal("plain", savedBody.GetProperty("languageLevel").GetString());
+        Assert.False(string.IsNullOrEmpty(savedBody.GetProperty("updatedBy").GetString()));
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Equal("assistant-version-conflict", (await ReadJsonAsync(stale)).GetProperty("code").GetString());
+
+        // A person who chose nothing gets the defaults and sees that they are the application's.
+        AssertNames(followed, "style", "addressForm", "responseLength", "customInstructions", "languageLevel", "chosen", "languageLevelChosen", "applicationDefaults");
+        Assert.False(followed.GetProperty("chosen").GetBoolean());
+        Assert.Equal("formal", followed.GetProperty("addressForm").GetString());
+        Assert.Equal("short", followed.GetProperty("responseLength").GetString());
+        Assert.Equal("plain", followed.GetProperty("languageLevel").GetString());
+        AssertNames(followed.GetProperty("applicationDefaults"), "style", "addressForm", "responseLength", "languageLevel");
+
+        // Saved preferences replace the defaults; the level the request leaves out keeps following them.
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+        var ownBody = await ReadJsonAsync(own);
+        Assert.True(ownBody.GetProperty("chosen").GetBoolean());
+        Assert.Equal("informal", ownBody.GetProperty("addressForm").GetString());
+        Assert.Equal("long", ownBody.GetProperty("responseLength").GetString());
+        Assert.Equal("plain", ownBody.GetProperty("languageLevel").GetString());
+        Assert.False(ownBody.GetProperty("languageLevelChosen").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Default_preferences_in_code_must_use_the_library_values()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => StartAsync(
+            assistantBuilder: builder => builder.UseDefaultPreferences(preferences => preferences.LanguageLevel = "simple")));
     }
 
     [Fact]

@@ -26,9 +26,19 @@ person without a level keeps the prompt, the preferences hash and the prompt ver
 a request without `languageLevel` stores none. Another value answers `400 assistant-validation`
 with `languageLevel: invalid`.
 
+An application sets default preferences with `UseDefaultPreferences`, and administrators edit them
+with `GET` and `PUT admin/default-preferences` and `expectedVersion`. A person gets their own
+preferences once they saved any, otherwise the application's defaults, otherwise the library's; a
+person who saved preferences without a language level follows the default level. `GET preferences`
+returns the values that apply and adds `chosen`, `languageLevelChosen` and `applicationDefaults`.
+An application without defaults keeps its prompts.
+
 | Breaking change | Required action |
 | --- | --- |
 | The `PreferenceLanguageLevel` migrations add the nullable column `LanguageLevel` to `AssistantUserPreference` on SQL Server and PostgreSQL. | Apply the assistant migrations before the new version starts (`RunMigrations`, or your deployment's migration step). |
+| The `DefaultPreferences` migrations add the table `AssistantDefaultPreference` on SQL Server and PostgreSQL. | Apply the assistant migrations before the new version starts. |
+| `NhAssistantAuditEventKind` has the value `AdminDefaultPreferencesUpdated`. | Handle or ignore it in an `INhAssistantBusinessAuditSink` that switches over every kind. |
+| `GET` and `PUT preferences` answer with the extra fields `chosen` and `languageLevelChosen`, and `applicationDefaults` once the application has defaults. | Ignore unknown fields in a client that validates the response strictly. |
 
 ## @newheap/platform-ai-chat: thumbs under the assistant's answers
 
@@ -48,4 +58,15 @@ down, and after a thumb down an optional reason and text. `NhAssistantApiService
 description and an example answer, and none selected until the person chooses.
 `AssistantPreferences` has the optional `languageLevel` (`AssistantLanguageLevel`, listed in
 `NH_ASSISTANT_LANGUAGE_LEVELS`); a request without it stores none, as before. The mock API stores
-and validates it. No action is required.
+and validates it.
+
+Administrators edit the application's default preferences in
+`nh-assistant-admin-default-preferences`, which `nh-assistant-admin` shows below the application
+context (`NhAssistantAdminApiService.getDefaultPreferences` and `updateDefaultPreferences`).
+`nh-assistant-preferences` shows the defaults until the person chooses and marks the choices that
+are the application's default; `AssistantPreferences` has the optional `chosen`,
+`languageLevelChosen` and `applicationDefaults`. The mock API takes `admin.defaultPreferences`.
+
+| Breaking change | Required action |
+| --- | --- |
+| The mock API's `GET preferences` answers with `chosen` and `languageLevelChosen`, as the server does. | Use `jasmine.objectContaining` or add the two fields in a spec that compares the whole answer. |

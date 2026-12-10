@@ -94,6 +94,9 @@ describe('NhAssistantAdminApiService', () => {
       [() => firstValueFrom(admin.getMcpTools('files')), 'GET', 'admin/mcp-servers/files/tools'],
       [() => firstValueFrom(admin.updateMcpTool('files', 'read/file', { isEnabled: true, effect: 'read-only', descriptionOverride: null })),
         'PUT', 'admin/mcp-servers/files/tools/read%2Ffile'],
+      [() => firstValueFrom(admin.getDefaultPreferences()), 'GET', 'admin/default-preferences'],
+      [() => firstValueFrom(admin.updateDefaultPreferences({ style: 'default', addressForm: 'formal', responseLength: 'short', languageLevel: 'plain', expectedVersion: 0 })),
+        'PUT', 'admin/default-preferences'],
       [() => firstValueFrom(api.getPreferences()), 'GET', 'preferences'],
       [() => firstValueFrom(api.updatePreferences({ style: 'direct', addressForm: 'formal', responseLength: 'short', customInstructions: null })),
         'PUT', 'preferences']

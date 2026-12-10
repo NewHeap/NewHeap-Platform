@@ -757,6 +757,8 @@
         "informal": "Je",
         "formal": "U"
       },
+      "application-default": "Standaard van de applicatie",
+      "application-defaults-hint": "Tot je eigen voorkeuren opslaat, gebruikt de assistent de keuzes die je organisatie als standaard van de applicatie heeft ingesteld.",
       "language-level-label": "Taalniveau",
       "language-level-hint": "Kies aan de hand van het voorbeeld: elk niveau beantwoordt de vraag ‘Waarom kan ik deze order niet opslaan?’",
       "language-level": {

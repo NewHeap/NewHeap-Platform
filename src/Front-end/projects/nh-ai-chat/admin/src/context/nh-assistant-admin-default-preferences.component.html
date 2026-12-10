@@ -1,0 +1,120 @@
+<section class="section" [attr.aria-labelledby]="id + '-title'" [attr.aria-busy]="loading() || saving()">
+  <header class="section-header">
+    <div>
+      <h3 [id]="id + '-title'">{{ 'nh-assistant.admin.default-preferences.title' | translate }}</h3>
+      <p class="muted">{{ 'nh-assistant.admin.default-preferences.description' | translate }}</p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <p class="state" role="status">{{ 'nh-assistant.admin.loading' | translate }}</p>
+  } @else if (loadFailed()) {
+    <div class="state" role="alert">
+      <p>{{ 'nh-assistant.admin.load-failed' | translate }}</p>
+      <button class="secondary" type="button" (click)="load(false)">{{ 'nh-assistant.admin.retry' | translate }}</button>
+    </div>
+  } @else {
+    <nh-assistant-account-names-error [names]="accountNames" />
+    <form class="stack" (submit)="$event.preventDefault(); save()">
+      @if (stored(); as current) {
+        @if (current.version > 0 && current.updatedAt) {
+          <div class="meta">
+            <span class="badge">{{ 'nh-assistant.admin.context.version' | translate: { version: current.version } }}</span>
+            <span [attr.title]="accountTitle(current.updatedBy)">
+              @if (current.updatedBy) {
+                {{ 'nh-assistant.admin.context.updated' | translate: { date: (current.updatedAt | date: 'medium'), user: nameOf(current.updatedBy) } }}
+              } @else {
+                {{ 'nh-assistant.admin.default-preferences.from-code' | translate: { date: (current.updatedAt | date: 'medium') } }}
+              }
+            </span>
+          </div>
+        } @else {
+          <p class="muted" data-not-configured>{{ 'nh-assistant.admin.default-preferences.not-configured' | translate }}</p>
+        }
+      }
+
+      <fieldset class="subsection">
+        <legend>{{ 'nh-assistant.preferences.language-level-label' | translate }}</legend>
+        <div class="uses">
+          <label class="use" [class.selected]="languageLevel() === null">
+            <input type="radio" [name]="id + '-level'" value="" [checked]="languageLevel() === null" (change)="choose(languageLevel, null)" />
+            <span>
+              <strong>{{ 'nh-assistant.admin.default-preferences.no-level' | translate }}</strong>
+              <span class="muted">{{ 'nh-assistant.admin.default-preferences.no-level-hint' | translate }}</span>
+            </span>
+          </label>
+          @for (option of languageLevels; track option) {
+            <label class="use" [class.selected]="languageLevel() === option">
+              <input type="radio" [name]="id + '-level'" [value]="option" [checked]="languageLevel() === option" (change)="choose(languageLevel, option)" />
+              <span>
+                <strong>{{ 'nh-assistant.preferences.language-level.' + option | translate }}</strong>
+                <span class="muted">{{ 'nh-assistant.preferences.language-level.' + option + '-description' | translate }}</span>
+              </span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="subsection">
+        <legend>{{ 'nh-assistant.preferences.style-label' | translate }}</legend>
+        <div class="uses">
+          @for (option of styles; track option) {
+            <label class="use" [class.selected]="style() === option">
+              <input type="radio" [name]="id + '-style'" [value]="option" [checked]="style() === option" (change)="choose(style, option)" />
+              <span>
+                <strong>{{ 'nh-assistant.preferences.style.' + option | translate }}</strong>
+                <span class="muted">{{ 'nh-assistant.preferences.style.' + option + '-description' | translate }}</span>
+              </span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="subsection">
+        <legend>{{ 'nh-assistant.preferences.address-form-label' | translate }}</legend>
+        <div class="uses">
+          @for (option of addressForms; track option) {
+            <label class="use" [class.selected]="addressForm() === option">
+              <input type="radio" [name]="id + '-address'" [value]="option" [checked]="addressForm() === option" (change)="choose(addressForm, option)" />
+              <span><strong>{{ 'nh-assistant.preferences.address-form.' + option | translate }}</strong></span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="subsection">
+        <legend>{{ 'nh-assistant.preferences.response-length-label' | translate }}</legend>
+        <div class="uses">
+          @for (option of responseLengths; track option) {
+            <label class="use" [class.selected]="responseLength() === option">
+              <input type="radio" [name]="id + '-length'" [value]="option" [checked]="responseLength() === option" (change)="choose(responseLength, option)" />
+              <span><strong>{{ 'nh-assistant.preferences.response-length.' + option | translate }}</strong></span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      @if (conflict()) {
+        <div class="message warning" role="alert">
+          <nh-assistant-icon name="warning" />
+          <span class="grow">{{ 'nh-assistant.admin.default-preferences.conflict' | translate }}</span>
+          <button class="secondary" type="button" (click)="load(true)">
+            <nh-assistant-icon name="refresh" />{{ 'nh-assistant.admin.context.reload' | translate }}
+          </button>
+        </div>
+      }
+      @if (error(); as failure) {
+        <p class="message error" role="alert"><nh-assistant-icon name="warning" />{{ errorKeys() | nhAssistantTranslate: failure.code }}</p>
+      }
+      @if (saved()) {
+        <p class="message success" role="status"><nh-assistant-icon name="check" />{{ 'nh-assistant.admin.saved' | translate }}</p>
+      }
+
+      <div class="actions">
+        <button class="primary" type="submit" [disabled]="!canSave()">
+          {{ (saving() ? 'nh-assistant.admin.saving' : 'nh-assistant.admin.save') | translate }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

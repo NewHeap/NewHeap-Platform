@@ -53,6 +53,20 @@ internal sealed record NhAssistantPreferences(
 }
 
 /// <summary>
+/// What <c>GET preferences</c> tells about one actor: the preferences that apply, whether they are the
+/// actor's own, and the application's defaults.
+/// </summary>
+/// <param name="Effective">The preferences a turn of the actor composes its prompt with.</param>
+/// <param name="Chosen">Whether the actor saved preferences of their own.</param>
+/// <param name="LanguageLevelChosen">Whether the language level is the actor's own choice.</param>
+/// <param name="ApplicationDefaults">The application's default preferences; <see langword="null"/> without them.</param>
+internal sealed record NhAssistantPreferenceState(
+    NhAssistantPreferences Effective,
+    bool Chosen,
+    bool LanguageLevelChosen,
+    AssistantDefaultPreference? ApplicationDefaults);
+
+/// <summary>
 /// The instructions of one turn and their content-free identity.
 /// </summary>
 internal sealed record NhAssistantComposedPrompt(
@@ -421,14 +435,111 @@ internal sealed class NhAssistantPersonalization(
         return TaskResult<AssistantApplicationContext>.Succeeded(saved.Value!);
     }
 
+    /// <summary>
+    /// The preferences that apply to the actor: their own once they saved any, otherwise the
+    /// application's defaults, otherwise the library's. The language level is the one preference a person
+    /// can leave unchosen: saved preferences without one take the level of the application's defaults.
+    /// </summary>
     public async Task<NhAssistantPreferences> GetPreferencesAsync(string actorId, CancellationToken cancellationToken)
     {
         var stored = await store.FindPreferenceAsync(actorId, cancellationToken);
-        return stored is null
-            ? NhAssistantPreferences.Default
-            : new NhAssistantPreferences(stored.Style, stored.AddressForm, stored.ResponseLength, stored.CustomInstructions)
+        if (stored?.LanguageLevel is not null)
+        {
+            // Everything is the actor's own: the application's defaults have nothing to add.
+            return Effective(stored, null);
+        }
+
+        return Effective(stored, await GetDefaultPreferencesAsync(cancellationToken));
+    }
+
+    /// <summary>
+    /// The preferences that apply to the actor, with what is their own and what the application set.
+    /// </summary>
+    public async Task<NhAssistantPreferenceState> GetPreferenceStateAsync(string actorId, CancellationToken cancellationToken)
+    {
+        var stored = await store.FindPreferenceAsync(actorId, cancellationToken);
+        var defaults = await GetDefaultPreferencesAsync(cancellationToken);
+        return new NhAssistantPreferenceState(
+            Effective(stored, defaults),
+            stored is not null,
+            stored?.LanguageLevel is not null,
+            defaults);
+    }
+
+    public async Task<AssistantDefaultPreference?> GetDefaultPreferencesAsync(CancellationToken cancellationToken)
+    {
+        await seeder.EnsureSeededAsync(cancellationToken);
+        return await store.GetDefaultPreferenceAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Saves the application's default preferences as the next version. Only the current values are
+    /// stored, with their version: the audit event names who changed them and when, never the values.
+    /// </summary>
+    public async Task<TaskResult<AssistantDefaultPreference>> UpdateDefaultPreferencesAsync(
+        NhAssistantDefaultPreferences preferences,
+        int expectedVersion,
+        string actorId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        var errors = new NhAssistantValidationErrors()
+            .Require(NhAssistantStyles.IsValid(preferences.Style), "style", NhAssistantFieldErrors.Invalid)
+            .Require(NhAssistantAddressForms.IsValid(preferences.AddressForm), "addressForm", NhAssistantFieldErrors.Invalid)
+            .Require(NhAssistantResponseLengths.IsValid(preferences.ResponseLength), "responseLength", NhAssistantFieldErrors.Invalid)
+            .Require(
+                preferences.LanguageLevel is null || NhAssistantLanguageLevels.IsValid(preferences.LanguageLevel),
+                "languageLevel",
+                NhAssistantFieldErrors.Invalid)
+            .Require(expectedVersion >= 0, "expectedVersion", NhAssistantFieldErrors.Invalid);
+        if (!errors.IsEmpty)
+        {
+            return TaskResult<AssistantDefaultPreference>.Failed(errors.ToResult());
+        }
+
+        await seeder.EnsureSeededAsync(cancellationToken);
+        var saved = await store.SaveDefaultPreferenceAsync(
+            expectedVersion,
+            new AssistantDefaultPreference
             {
-                LanguageLevel = stored.LanguageLevel
+                Style = preferences.Style,
+                AddressForm = preferences.AddressForm,
+                ResponseLength = preferences.ResponseLength,
+                LanguageLevel = preferences.LanguageLevel
+            },
+            actorId,
+            cancellationToken);
+        if (!saved.Succeeded)
+        {
+            return TaskResult<AssistantDefaultPreference>.Failed(
+                NhAssistantAdminErrorCodes.VersionConflict,
+                "The default preferences were changed by someone else.");
+        }
+
+        await NhAssistantAdminAudit.RecordAsync(
+            _auditSinks,
+            NhAssistantAuditEventKind.AdminDefaultPreferencesUpdated,
+            NhAssistantApplicationPreferences.DefaultId,
+            actorId,
+            cancellationToken);
+        return TaskResult<AssistantDefaultPreference>.Succeeded(saved.Value!);
+    }
+
+    private static NhAssistantPreferences Effective(AssistantUserPreference? stored, AssistantDefaultPreference? defaults)
+    {
+        if (stored is not null)
+        {
+            return new NhAssistantPreferences(stored.Style, stored.AddressForm, stored.ResponseLength, stored.CustomInstructions)
+            {
+                LanguageLevel = stored.LanguageLevel ?? defaults?.LanguageLevel
+            };
+        }
+
+        return defaults is null
+            ? NhAssistantPreferences.Default
+            : new NhAssistantPreferences(defaults.Style, defaults.AddressForm, defaults.ResponseLength, null)
+            {
+                LanguageLevel = defaults.LanguageLevel
             };
     }
 

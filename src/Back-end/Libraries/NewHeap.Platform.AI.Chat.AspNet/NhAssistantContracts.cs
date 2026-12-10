@@ -1326,6 +1326,8 @@ public sealed record NhAssistantTurnCompletedDto(
 [JsonSerializable(typeof(NhAssistantLiveAgentWorkDto))]
 [JsonSerializable(typeof(NhAssistantLiveEventDto))]
 [JsonSerializable(typeof(NhAssistantPreferencesDto))]
+[JsonSerializable(typeof(NhAssistantDefaultPreferencesDto))]
+[JsonSerializable(typeof(NhAssistantUpdateDefaultPreferencesRequest))]
 [JsonSerializable(typeof(NhAssistantApplicationContextDto))]
 [JsonSerializable(typeof(NhAssistantApplicationContextVersionDto[]))]
 [JsonSerializable(typeof(NhAssistantUpdateContextRequest))]
@@ -1378,7 +1380,70 @@ public sealed record NhAssistantPreferencesDto(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LanguageLevel { get; init; }
+
+    /// <summary>
+    /// Whether the caller saved preferences of their own. While <see langword="false"/> the values are
+    /// the application's defaults, or the library's without them: a host may then offer a first choice.
+    /// Ignored in a request.
+    /// </summary>
+    public bool Chosen { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="LanguageLevel"/> is the caller's own choice; <see langword="false"/> while it is
+    /// the level of the application's defaults or there is none. Ignored in a request.
+    /// </summary>
+    public bool LanguageLevelChosen { get; init; }
+
+    /// <summary>
+    /// The application's default preferences, so a client can mark them; left out while the application
+    /// has none. Ignored in a request.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NhAssistantPreferenceDefaultsDto? ApplicationDefaults { get; init; }
 }
+
+/// <summary>
+/// The application's default preferences as a person's <c>GET preferences</c> reports them.
+/// </summary>
+public sealed record NhAssistantPreferenceDefaultsDto(
+    string Style,
+    string AddressForm,
+    string ResponseLength)
+{
+    /// <summary>The default language level; left out without one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LanguageLevel { get; init; }
+}
+
+/// <summary>
+/// The application's default preferences as <c>GET</c> and <c>PUT admin/default-preferences</c> return them.
+/// </summary>
+/// <param name="Version">0 while none are stored: the values are then the library's defaults.</param>
+/// <param name="UpdatedAt">When this version was saved or seeded; <see langword="null"/> for version 0.</param>
+/// <param name="UpdatedBy">The administrator who saved it; <see langword="null"/> for the seed and for version 0.</param>
+public sealed record NhAssistantDefaultPreferencesDto(
+    string Style,
+    string AddressForm,
+    string ResponseLength,
+    int Version,
+    DateTimeOffset? UpdatedAt,
+    string? UpdatedBy)
+{
+    /// <summary>The default language level; left out without one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LanguageLevel { get; init; }
+}
+
+/// <summary>
+/// Body of <c>PUT admin/default-preferences</c>. <c>LanguageLevel</c> is optional; without it the
+/// application has no default level.
+/// </summary>
+public sealed record NhAssistantUpdateDefaultPreferencesRequest(
+    string? Style,
+    string? AddressForm,
+    string? ResponseLength,
+    string? LanguageLevel,
+    int? ExpectedVersion);
 
 public sealed record NhAssistantApplicationContextDto(
     string Text,

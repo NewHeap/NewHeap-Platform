@@ -1285,4 +1285,87 @@ internal sealed class NhAssistantAdminStore(NhAssistantDbContextFactory contextF
         }
         throw new InvalidOperationException("The assistant preferences could not be saved.");
     }
+
+    // ----- Application default preferences -----
+
+    public async Task<AssistantDefaultPreference?> GetDefaultPreferenceAsync(CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        return await context.DefaultPreferences
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == NhAssistantApplicationPreferences.DefaultId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Stores the defaults as version 1 when none exist yet. Existing defaults are never replaced.
+    /// </summary>
+    public async Task SeedDefaultPreferenceAsync(AssistantDefaultPreference seed, CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        if (await context.DefaultPreferences.AnyAsync(
+            item => item.Id == NhAssistantApplicationPreferences.DefaultId,
+            cancellationToken))
+        {
+            return;
+        }
+
+        seed.Id = NhAssistantApplicationPreferences.DefaultId;
+        seed.Version = 1;
+        seed.UpdatedAt = DateTimeOffset.UtcNow;
+        seed.UpdatedBy = null;
+        context.DefaultPreferences.Add(seed);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Another host seeded first.
+        }
+    }
+
+    /// <summary>
+    /// Saves the defaults as the next version when the current version equals
+    /// <paramref name="expectedVersion"/> (0 when none exist).
+    /// </summary>
+    public async Task<NhAssistantStoreResult<AssistantDefaultPreference>> SaveDefaultPreferenceAsync(
+        int expectedVersion,
+        AssistantDefaultPreference values,
+        string? updatedBy,
+        CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        var stored = await context.DefaultPreferences.SingleOrDefaultAsync(
+            item => item.Id == NhAssistantApplicationPreferences.DefaultId,
+            cancellationToken);
+        if ((stored?.Version ?? 0) != expectedVersion)
+        {
+            return NhAssistantStoreResult<AssistantDefaultPreference>.Failed(NhAssistantStoreOutcome.Conflict);
+        }
+
+        if (stored is null)
+        {
+            stored = new AssistantDefaultPreference { Id = NhAssistantApplicationPreferences.DefaultId };
+            context.DefaultPreferences.Add(stored);
+        }
+
+        stored.Version = expectedVersion + 1;
+        stored.Style = values.Style;
+        stored.AddressForm = values.AddressForm;
+        stored.ResponseLength = values.ResponseLength;
+        stored.LanguageLevel = values.LanguageLevel;
+        stored.UpdatedAt = DateTimeOffset.UtcNow;
+        stored.UpdatedBy = updatedBy;
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // The version is a concurrency token and the id is the key: a concurrent writer saved first.
+            return NhAssistantStoreResult<AssistantDefaultPreference>.Failed(NhAssistantStoreOutcome.Conflict);
+        }
+
+        return NhAssistantStoreResult<AssistantDefaultPreference>.Ok(stored);
+    }
 }
