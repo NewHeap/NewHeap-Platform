@@ -37,9 +37,42 @@ public sealed class AssistantAdminEndpointTests(AssistantDatabaseFixture databas
             responseLength = "short",
             customInstructions = (string?)null
         }));
+        using var levelled = await user.PutAsync("/api/assistant/preferences", Json(new
+        {
+            style = "direct",
+            addressForm = "formal",
+            responseLength = "short",
+            customInstructions = (string?)null,
+            languageLevel = "plain"
+        }));
+        var stored = await ReadJsonAsync(await user.GetAsync("/api/assistant/preferences"));
+        using var invalidLevel = await user.PutAsync("/api/assistant/preferences", Json(new
+        {
+            style = "direct",
+            addressForm = "formal",
+            responseLength = "short",
+            languageLevel = "simple"
+        }));
+        // A client that does not know the language level sends none: the caller then keeps none.
+        using var withoutLevel = await user.PutAsync("/api/assistant/preferences", Json(new
+        {
+            style = "direct",
+            addressForm = "formal",
+            responseLength = "short",
+            customInstructions = (string?)null
+        }));
         var otherDefaults = await ReadJsonAsync(await other.GetAsync("/api/assistant/preferences"));
 
         AssertNames(defaults, "style", "addressForm", "responseLength", "customInstructions");
+        Assert.Equal(HttpStatusCode.OK, levelled.StatusCode);
+        Assert.Equal("plain", (await ReadJsonAsync(levelled)).GetProperty("languageLevel").GetString());
+        Assert.Equal("plain", stored.GetProperty("languageLevel").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, invalidLevel.StatusCode);
+        var invalidLevelBody = await ReadJsonAsync(invalidLevel);
+        AssertNames(invalidLevelBody.GetProperty("errors"), "languageLevel");
+        Assert.Equal("invalid", invalidLevelBody.GetProperty("errors").GetProperty("languageLevel")[0].GetString());
+        Assert.Equal(HttpStatusCode.OK, withoutLevel.StatusCode);
+        Assert.False((await ReadJsonAsync(withoutLevel)).TryGetProperty("languageLevel", out _));
         Assert.Equal("default", defaults.GetProperty("style").GetString());
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         Assert.Equal("Use bullet points.", (await ReadJsonAsync(saved)).GetProperty("customInstructions").GetString());

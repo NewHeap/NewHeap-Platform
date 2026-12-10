@@ -58,14 +58,17 @@ internal sealed class NhAssistantInstructionBudgets(
     ILogger<NhAssistantInstructionBudgets> logger) : INhAssistantInstructionBudgets
 {
     /// <summary>
-    /// The preferences that compose the longest text: the longest style, address form and response
-    /// length, with style wishes as long as a person may save them.
+    /// The preferences that compose the longest text: the longest style, address form, response
+    /// length and language level, with style wishes as long as a person may save them.
     /// </summary>
     private static readonly NhAssistantPreferences LongestPreferences = new(
         NhAssistantStyles.Direct,
         NhAssistantAddressForms.Informal,
         NhAssistantResponseLengths.Long,
-        new string('x', NhAssistantPreferences.MaxCustomInstructionsLength));
+        new string('x', NhAssistantPreferences.MaxCustomInstructionsLength))
+    {
+        LanguageLevel = NhAssistantLanguageLevels.Plain
+    };
 
     private static readonly string[] Languages = ["en", "nl"];
 

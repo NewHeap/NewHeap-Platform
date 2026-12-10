@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.2",
   "backEnd": {
-    "hash": "26ca7fe63c95e25b6035f86e6bcd7d7769e860830a2690427eca7a182d74c7e2",
-    "declarationCount": 14441,
+    "hash": "c9b397445aa2a959f83584e9d159542d6f5bb371e13fc21d674f49ba691fa932",
+    "declarationCount": 14457,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -10055,7 +10055,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantContracts.cs",
-        "declaration": "public sealed record NhAssistantPreferencesDto( string? Style, string? AddressForm, string? ResponseLength, string? CustomInstructions);"
+        "declaration": "public sealed record NhAssistantPreferencesDto( string? Style, string? AddressForm, string? ResponseLength, string? CustomInstructions) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantContracts.cs",
+        "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LanguageLevel { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantContracts.cs",
@@ -12546,6 +12550,22 @@
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261210122723_PreferenceLanguageLevel.Designer.cs",
+        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261210122723_PreferenceLanguageLevel.cs",
+        "declaration": "public partial class PreferenceLanguageLevel : Migration {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261210122723_PreferenceLanguageLevel.cs",
+        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261210122723_PreferenceLanguageLevel.cs",
+        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/NhAssistantDbContextModelSnapshot.cs",
         "declaration": "protected override void BuildModel(ModelBuilder modelBuilder) {"
       },
@@ -13683,6 +13703,22 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261203201321_MessageFeedback.cs",
+        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261210122718_PreferenceLanguageLevel.Designer.cs",
+        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261210122718_PreferenceLanguageLevel.cs",
+        "declaration": "public partial class PreferenceLanguageLevel : Migration {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261210122718_PreferenceLanguageLevel.cs",
+        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261210122718_PreferenceLanguageLevel.cs",
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
@@ -19927,6 +19963,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
+        "declaration": "public string? LanguageLevel { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
         "declaration": "public string? CustomInstructions { get; set; }"
       },
       {
@@ -25939,6 +25979,26 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public static class NhAssistantLanguageLevels {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string Plain = \"plain\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string Professional = \"professional\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string Technical = \"technical\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public static bool IsValid(string? value) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public static class NhAssistantAdminErrorCodes {"
       },
       {
@@ -30627,6 +30687,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantPrompt.cs",
+        "declaration": "public string? LanguageLevel { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantPrompt.cs",
         "declaration": "public static NhAssistantPreferences Default { get; } = new( NhAssistantStyles.Default, NhAssistantAddressForms.Informal, NhAssistantResponseLengths.Normal, null);"
       },
       {
@@ -30635,7 +30699,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantPrompt.cs",
-        "declaration": "public string Hash => NhAssistantAgentCatalog.ComputeHash( string.Join('\\n', Style, AddressForm, ResponseLength, CustomInstructions ?? string.Empty));"
+        "declaration": "public string Hash {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantPrompt.cs",
@@ -63011,7 +63075,8 @@
       "NhAssistantMessageFeedbackRequest",
       "NhAssistantMessageFeedbackDto",
       "MessageFeedbackGiven",
-      "MessageFeedbackWithdrawn"
+      "MessageFeedbackWithdrawn",
+      "NhAssistantLanguageLevels"
     ],
     "nh-ai-context-retrieval": [
       "INhAiContextAuthorizationPolicy",
@@ -64023,7 +64088,9 @@
       "NH_ASSISTANT_MESSAGE_FEEDBACK_CATEGORIES",
       "NH_ASSISTANT_MAX_MESSAGE_FEEDBACK_TEXT",
       "giveMessageFeedback",
-      "withdrawMessageFeedback"
+      "withdrawMessageFeedback",
+      "AssistantLanguageLevel",
+      "NH_ASSISTANT_LANGUAGE_LEVELS"
     ],
     "nh-background-operation-suspension": [
       "INhBackgroundOperationSuspensionContext",

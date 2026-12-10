@@ -2172,6 +2172,39 @@ public static class NhAssistantResponseLengths
 }
 
 /// <summary>
+/// The language level a person, or the application's default preferences, may choose for the
+/// assistant's answers. The choice is optional: without one the prompt carries no language-level line.
+/// </summary>
+public static class NhAssistantLanguageLevels
+{
+    /// <summary>
+    /// Everyday words, without jargon, internal names, identifiers, codes or tool names unless the
+    /// person asks for them or must pass them on; steps as the person sees them on screen; technical
+    /// details that cannot be left out last and short, under the heading "Technical details".
+    /// </summary>
+    public const string Plain = "plain";
+
+    /// <summary>
+    /// The terms of the person's own field are fine; technical matters are explained briefly.
+    /// </summary>
+    public const string Professional = "professional";
+
+    /// <summary>
+    /// Exact names, codes, settings and log lines, without simplification.
+    /// </summary>
+    public const string Technical = "technical";
+
+    /// <summary>
+    /// Whether <paramref name="value"/> is one of the three levels. <see langword="null"/> is not a
+    /// level: it means that no level was chosen.
+    /// </summary>
+    public static bool IsValid(string? value)
+    {
+        return value is Plain or Professional or Technical;
+    }
+}
+
+/// <summary>
 /// Stable, content-free failure codes of the administration and MCP surface.
 /// </summary>
 public static class NhAssistantAdminErrorCodes

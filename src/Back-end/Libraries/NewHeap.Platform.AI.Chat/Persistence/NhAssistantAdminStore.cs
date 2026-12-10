@@ -1269,6 +1269,7 @@ internal sealed class NhAssistantAdminStore(NhAssistantDbContextFactory contextF
                 stored.Style = preference.Style;
                 stored.AddressForm = preference.AddressForm;
                 stored.ResponseLength = preference.ResponseLength;
+                stored.LanguageLevel = preference.LanguageLevel;
                 stored.CustomInstructions = preference.CustomInstructions;
                 stored.UpdatedAt = preference.UpdatedAt;
             }

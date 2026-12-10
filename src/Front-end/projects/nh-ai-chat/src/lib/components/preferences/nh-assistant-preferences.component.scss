@@ -71,6 +71,17 @@ h3 {
   grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
 }
 
+// One level per row: each carries an example answer to choose by.
+.levels {
+  grid-template-columns: 1fr;
+}
+
+.legend-hint {
+  margin: 0 0 8px;
+  color: var(--nha-text-muted);
+  font-size: 12px;
+}
+
 .option {
   position: relative;
   display: flex;
@@ -117,5 +128,14 @@ h3 {
   small {
     color: var(--nha-text-muted);
     font-size: 12px;
+  }
+
+  // The example answer of a language level reads as a quotation of the assistant.
+  .example {
+    margin-top: 4px;
+    border-left: 2px solid var(--nha-border);
+    padding-left: 8px;
+    color: var(--nha-text);
+    overflow-wrap: anywhere;
   }
 }

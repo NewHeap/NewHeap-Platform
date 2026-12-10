@@ -41,6 +41,23 @@
         </div>
       </fieldset>
 
+      <fieldset [attr.aria-describedby]="id + '-level-hint'">
+        <legend>{{ 'nh-assistant.preferences.language-level-label' | translate }}</legend>
+        <p class="legend-hint" [id]="id + '-level-hint'">{{ 'nh-assistant.preferences.language-level-hint' | translate }}</p>
+        <div class="options levels">
+          @for (option of languageLevels; track option) {
+            <label class="option" [class.selected]="languageLevel() === option">
+              <input type="radio" [name]="id + '-level'" [value]="option" [checked]="languageLevel() === option" (change)="choose(languageLevel, option)" />
+              <span>
+                <strong>{{ 'nh-assistant.preferences.language-level.' + option | translate }}</strong>
+                <small>{{ 'nh-assistant.preferences.language-level.' + option + '-description' | translate }}</small>
+                <small class="example">{{ 'nh-assistant.preferences.language-level.' + option + '-example' | translate }}</small>
+              </span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
       <fieldset>
         <legend>{{ 'nh-assistant.preferences.address-form-label' | translate }}</legend>
         <div class="options segmented">

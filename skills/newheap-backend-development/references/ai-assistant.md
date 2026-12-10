@@ -471,7 +471,8 @@ assistant does not know answers `NhAssistantHttpStatuses.UnknownCodeStatus` (`40
   `expectedVersion`, and the history is kept.
 - **Instructions.** Each turn composes, in order of authority, the fixed library
   rules, the application context, the agent instructions and the user's style
-  preferences. Preferences (`style`, `addressForm`, `responseLength`) become fixed
+  preferences. Preferences (`style`, `addressForm`, `responseLength` and the optional
+  `languageLevel`, SPM-404) become fixed
   English or Dutch lines chosen from `Accept-Language`; custom instructions are
   bounded, neutralized and treated as style wishes only. The identity
   (`default@<version>+<asset>@<version>+preferences@<hash>`) and the SHA-256 of the
@@ -1025,6 +1026,34 @@ providers) with the agent version, so a change to instructions or tools can be c
 are deleted with their message and conversation. Do not feed a rating or its text back into a model
 turn unreviewed: it is a person's free text, and one person's rating would then steer every
 conversation. Agent proposals keep their own feedback (`nh-ai-agent-runs`, SPM-279).
+
+## Answers at the person's own language level (SPM-404)
+
+A person chooses how the assistant words its answers with the optional preference `languageLevel`
+of `GET` and `PUT preferences`, one of `NhAssistantLanguageLevels`:
+
+- `plain`: everyday words; no jargon, internal names, identifiers, codes or tool names unless the
+  person asks for them or has to pass them on; steps described as what the person sees on the
+  screen; technical details that cannot be left out last and short, under the heading
+  "Technical details" (Dutch: "Technische details").
+- `professional`: the terms of the person's own field; technical matters explained briefly.
+- `technical`: exact names, codes, settings and log lines, without simplification.
+
+The level becomes one fixed English or Dutch line in the user's preferences, after the response
+length, with the lowest authority like the other preferences: it shapes wording and never changes
+tools, permissions or approvals. There is no library default. A person without a choice gets no
+language-level line at all, and their preferences keep the hash they had before the level
+existed, so an application that does nothing sees the same prompt, the same prompt version and
+the same pending approvals after the upgrade. `PUT preferences` takes `languageLevel` as optional:
+a request that leaves it out or sends `null` stores no level, and another value answers `400
+assistant-validation` with `languageLevel: invalid`. `GET preferences` leaves the field out while
+the person has none. The `PreferenceLanguageLevel` migrations of both providers add the nullable
+column `AssistantUserPreference.LanguageLevel`. `INhAssistantInstructionBudgets` counts the
+longest line, the plain one, in the instructions a person can compose.
+
+Keep a domain rule that must hold for everyone, such as "always name the project key", in the
+agent's instructions or the application context: a preference never overrides them, so the plain
+level leaves out codes only where the higher sections do not ask for them.
 
 ## Structured questions
 

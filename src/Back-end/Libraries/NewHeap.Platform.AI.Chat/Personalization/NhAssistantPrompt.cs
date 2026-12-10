@@ -17,6 +17,12 @@ internal sealed record NhAssistantPreferences(
 {
     public const int MaxCustomInstructionsLength = 1_000;
 
+    /// <summary>
+    /// One of <see cref="NhAssistantLanguageLevels"/>, or <see langword="null"/> without a choice: the
+    /// prompt then carries no language-level line.
+    /// </summary>
+    public string? LanguageLevel { get; init; }
+
     public static NhAssistantPreferences Default { get; } = new(
         NhAssistantStyles.Default,
         NhAssistantAddressForms.Informal,
@@ -26,10 +32,24 @@ internal sealed record NhAssistantPreferences(
     public bool IsValid => NhAssistantStyles.IsValid(Style)
         && NhAssistantAddressForms.IsValid(AddressForm)
         && NhAssistantResponseLengths.IsValid(ResponseLength)
+        && (LanguageLevel is null || NhAssistantLanguageLevels.IsValid(LanguageLevel))
         && CustomInstructions is null or { Length: <= MaxCustomInstructionsLength };
 
-    public string Hash => NhAssistantAgentCatalog.ComputeHash(
-        string.Join('\n', Style, AddressForm, ResponseLength, CustomInstructions ?? string.Empty));
+    /// <summary>
+    /// The content-free identity of the preferences in a prompt version. Preferences without a language
+    /// level keep the hash they had before the level existed, so stored preferences keep their prompt
+    /// version. A level is written in front of the other values: they start with a style, never with
+    /// this prefix, so no text of the person's own wishes can stand for a level.
+    /// </summary>
+    public string Hash
+    {
+        get
+        {
+            var identity = string.Join('\n', Style, AddressForm, ResponseLength, CustomInstructions ?? string.Empty);
+            return NhAssistantAgentCatalog.ComputeHash(
+                LanguageLevel is null ? identity : $"language-level:{LanguageLevel}\n{identity}");
+        }
+    }
 }
 
 /// <summary>
@@ -310,7 +330,34 @@ internal static class NhAssistantPromptComposer
             NhAssistantResponseLengths.Long => dutch ? "Antwoordlengte: uitgebreid." : "Response length: long.",
             _ => dutch ? "Antwoordlengte: normaal." : "Response length: normal."
         };
+        if (LanguageLevelLine(preferences.LanguageLevel, dutch) is { } languageLevel)
+        {
+            yield return languageLevel;
+        }
+
         yield return dutch ? "Antwoord in het Nederlands." : "Answer in English.";
+    }
+
+    /// <summary>
+    /// The fixed line of a language level, or <see langword="null"/> without a level: a person who chose
+    /// none, in an application without a default level, gets the prompt they had before levels existed.
+    /// The heading the plain level names is the one the thread shows as a closed "Technical details".
+    /// </summary>
+    private static string? LanguageLevelLine(string? languageLevel, bool dutch)
+    {
+        return languageLevel switch
+        {
+            NhAssistantLanguageLevels.Plain => dutch
+                ? "Taalniveau: eenvoudig. Gebruik alledaagse woorden. Laat vakjargon, interne namen, id's, codes en toolnamen weg, tenzij de gebruiker erom vraagt of ze moet doorgeven. Beschrijf stappen als wat de gebruiker op het scherm ziet. Zet technische details die niet weg kunnen als laatste en houd ze kort, onder het kopje \"Technische details\"."
+                : "Language level: plain. Use everyday words. Leave out jargon, internal names, identifiers, codes and tool names, unless the user asks for them or has to pass them on. Describe steps as what the user sees on the screen. Put technical details that cannot be left out last and keep them short, under the heading \"Technical details\".",
+            NhAssistantLanguageLevels.Professional => dutch
+                ? "Taalniveau: vaktaal. Gebruik de termen van het eigen vakgebied van de gebruiker en leg technische zaken kort uit."
+                : "Language level: professional. Use the terms of the user's own field and explain technical matters briefly.",
+            NhAssistantLanguageLevels.Technical => dutch
+                ? "Taalniveau: technisch. Gebruik exacte namen, codes, instellingen en logregels. Vereenvoudig niets."
+                : "Language level: technical. Use exact names, codes, settings and log lines. Do not simplify.",
+            _ => null
+        };
     }
 }
 
@@ -379,7 +426,10 @@ internal sealed class NhAssistantPersonalization(
         var stored = await store.FindPreferenceAsync(actorId, cancellationToken);
         return stored is null
             ? NhAssistantPreferences.Default
-            : new NhAssistantPreferences(stored.Style, stored.AddressForm, stored.ResponseLength, stored.CustomInstructions);
+            : new NhAssistantPreferences(stored.Style, stored.AddressForm, stored.ResponseLength, stored.CustomInstructions)
+            {
+                LanguageLevel = stored.LanguageLevel
+            };
     }
 
     public async Task<TaskResult<NhAssistantPreferences>> SavePreferencesAsync(
@@ -396,6 +446,10 @@ internal sealed class NhAssistantPersonalization(
             .Require(NhAssistantAddressForms.IsValid(normalized.AddressForm), "addressForm", NhAssistantFieldErrors.Invalid)
             .Require(NhAssistantResponseLengths.IsValid(normalized.ResponseLength), "responseLength", NhAssistantFieldErrors.Invalid)
             .Require(
+                normalized.LanguageLevel is null || NhAssistantLanguageLevels.IsValid(normalized.LanguageLevel),
+                "languageLevel",
+                NhAssistantFieldErrors.Invalid)
+            .Require(
                 normalized.CustomInstructions is not { Length: > NhAssistantPreferences.MaxCustomInstructionsLength },
                 "customInstructions",
                 NhAssistantFieldErrors.TooLong);
@@ -410,6 +464,7 @@ internal sealed class NhAssistantPersonalization(
                 Style = normalized.Style,
                 AddressForm = normalized.AddressForm,
                 ResponseLength = normalized.ResponseLength,
+                LanguageLevel = normalized.LanguageLevel,
                 CustomInstructions = normalized.CustomInstructions,
                 UpdatedAt = DateTimeOffset.UtcNow
             },

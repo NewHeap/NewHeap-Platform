@@ -16,6 +16,20 @@ proposal feedback.
 | The `MessageFeedback` migrations add the table `AssistantMessageFeedback` on SQL Server and PostgreSQL. | Apply the assistant migrations before the new version starts (`RunMigrations`, or your deployment's migration step). |
 | `NhAssistantAuditEventKind` has the values `MessageFeedbackGiven` and `MessageFeedbackWithdrawn`. | Handle or ignore them in an `INhAssistantBusinessAuditSink` that switches over every kind. |
 
+## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: answers at the person's own language level
+
+`GET` and `PUT preferences` have the optional `languageLevel`: `plain`, `professional` or
+`technical` (`NhAssistantLanguageLevels`). A chosen level adds one fixed English or Dutch line to
+the user's preferences in the prompt; `plain` asks for everyday words and puts unavoidable
+technical details last under the heading "Technical details". There is no library default: a
+person without a level keeps the prompt, the preferences hash and the prompt version they had, and
+a request without `languageLevel` stores none. Another value answers `400 assistant-validation`
+with `languageLevel: invalid`.
+
+| Breaking change | Required action |
+| --- | --- |
+| The `PreferenceLanguageLevel` migrations add the nullable column `LanguageLevel` to `AssistantUserPreference` on SQL Server and PostgreSQL. | Apply the assistant migrations before the new version starts (`RunMigrations`, or your deployment's migration step). |
+
 ## @newheap/platform-ai-chat: thumbs under the assistant's answers
 
 On a server that reports `messageFeedback` in `GET status`, the panel shows
@@ -27,3 +41,11 @@ down, and after a thumb down an optional reason and text. `NhAssistantApiService
 | Breaking change | Required action |
 | --- | --- |
 | `NhAssistantIconName` has the names `thumb-up` and `thumb-down`. | Add them to an exhaustive `Record<NhAssistantIconName, string>` of your own; `NH_ASSISTANT_ICONS` stays partial. |
+
+## @newheap/platform-ai-chat: answers at the person's own language level
+
+`nh-assistant-preferences` offers a language level: plain, professional or technical, each with a
+description and an example answer, and none selected until the person chooses.
+`AssistantPreferences` has the optional `languageLevel` (`AssistantLanguageLevel`, listed in
+`NH_ASSISTANT_LANGUAGE_LEVELS`); a request without it stores none, as before. The mock API stores
+and validates it. No action is required.

@@ -329,7 +329,9 @@ arguments are bound to the tool's input on the server, but treat them as untrust
 ## Preferences
 
 The panel header opens `nh-assistant-preferences`. Users choose a style (standard,
-straight to the point, personal or detailed), the form of address, the answer length
+straight to the point, personal or detailed), a language level (plain, professional or
+technical, each shown with a description and an example answer, and none selected until
+the person chooses), the form of address, the answer length
 and optional own instructions of at most 1,000 characters. The component loads and
 saves through `NhAssistantApiService.getPreferences()` and `updatePreferences()`.
 Preferences steer the style only; the server keeps them below the application

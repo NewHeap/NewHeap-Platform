@@ -679,6 +679,12 @@ public sealed class AssistantUserPreference
 
     public string ResponseLength { get; set; } = NhAssistantResponseLengths.Normal;
 
+    /// <summary>
+    /// One of <see cref="NhAssistantLanguageLevels"/>, or <see langword="null"/> while the person
+    /// chose none: the prompt then carries the application's default level, or no level line at all.
+    /// </summary>
+    public string? LanguageLevel { get; set; }
+
     public string? CustomInstructions { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }

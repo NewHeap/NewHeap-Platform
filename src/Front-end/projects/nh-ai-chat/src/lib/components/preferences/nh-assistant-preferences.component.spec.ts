@@ -73,8 +73,53 @@ describe('NhAssistantPreferencesComponent', () => {
     expect(radio(element, 'length', 'long').checked).toBeTrue();
     expect((element.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Use bullet points.');
     expect(Array.from(element.querySelectorAll('legend')).map(legend => legend.textContent?.trim()))
-      .toEqual(['Style', 'Form of address', 'Answer length']);
+      .toEqual(['Style', 'Language level', 'Form of address', 'Answer length']);
     expect((element.querySelector('button.primary') as HTMLButtonElement).disabled).withContext('unchanged').toBeTrue();
+  });
+
+  it('offers the language levels by description and example, with none selected until one is chosen', async () => {
+    await configure();
+    const element = await render();
+
+    const levels = Array.from(element.querySelectorAll<HTMLInputElement>('input[type="radio"][name$="-level"]'));
+    expect(levels.map(level => level.value)).toEqual(['plain', 'professional', 'technical']);
+    expect(levels.some(level => level.checked)).withContext('nothing preselected').toBeFalse();
+    const plain = radio(element, 'level', 'plain').closest('label') as HTMLElement;
+    expect(plain.querySelector('strong')?.textContent).toBe('Plain');
+    expect(plain.textContent).toContain('Everyday words, without jargon or codes.');
+    expect(plain.querySelector('.example')?.textContent).toContain('the delivery date is missing');
+    expect(radio(element, 'level', 'technical').closest('label')?.querySelector('.example')?.textContent).toContain('delivery-date-required');
+    const group = levels[0].closest('fieldset') as HTMLElement;
+    expect(element.querySelector(`#${group.getAttribute('aria-describedby')}`)?.textContent).toContain('Choose by example');
+    expect((element.querySelector('button.primary') as HTMLButtonElement).disabled).withContext('unchanged').toBeTrue();
+
+    radio(element, 'level', 'plain').click();
+    fixture.detectChanges();
+    (element.querySelector('button.primary') as HTMLButtonElement).click();
+    for (let attempt = 0; attempt < 20 && fixture.componentInstance.saving(); attempt++) {
+      await flush();
+    }
+    fixture.detectChanges();
+
+    const request = TestBed.inject(NhAssistantMockBackend).requests.find(item => item.method === 'PUT');
+    expect(request?.body).toEqual({
+      style: 'personal', addressForm: 'formal', responseLength: 'long', customInstructions: 'Use bullet points.', languageLevel: 'plain'
+    });
+    expect(radio(element, 'level', 'plain').checked).toBeTrue();
+    expect(fixture.componentInstance.languageLevel()).toBe('plain');
+  });
+
+  it('shows the stored language level in Dutch', async () => {
+    await configure();
+    spyOn(TestBed.inject(NhAssistantApiService), 'getPreferences').and.returnValue(
+      of({ style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null, languageLevel: 'professional' }));
+    await firstValueFrom(TestBed.inject(TranslateService).use('nl'));
+    const element = await render();
+
+    expect(radio(element, 'level', 'professional').checked).toBeTrue();
+    expect(Array.from(element.querySelectorAll('input[name$="-level"]')).map(input => input.closest('label')?.querySelector('strong')?.textContent))
+      .toEqual(['Eenvoudig', 'Vaktaal', 'Technisch']);
+    expect(element.textContent).toContain('Taalniveau');
   });
 
   it('saves the chosen values, trims the instructions and confirms', async () => {

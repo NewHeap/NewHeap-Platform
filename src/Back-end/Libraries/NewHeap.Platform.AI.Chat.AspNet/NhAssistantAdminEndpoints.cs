@@ -24,12 +24,12 @@ internal static class NhAssistantAdminEndpoints
         enabled.MapGet("preferences", GetPreferencesAsync)
             .WithName("NhAssistantGetPreferences")
             .WithSummary("Get my assistant preferences")
-            .WithDescription("Returns the caller's style preferences, or the defaults.")
+            .WithDescription("Returns the caller's style preferences, or the defaults. languageLevel (plain, professional or technical) is left out while the caller has none.")
             .Produces<NhAssistantPreferencesDto>();
         enabled.MapPut("preferences", PutPreferencesAsync)
             .WithName("NhAssistantUpdatePreferences")
             .WithSummary("Update my assistant preferences")
-            .WithDescription("Stores the caller's style preferences. Custom instructions are limited to 1,000 characters.")
+            .WithDescription("Stores the caller's style preferences. Custom instructions are limited to 1,000 characters. languageLevel is optional: plain, professional or technical, and without it or with null the caller keeps no level of their own; another value answers 400 with languageLevel: invalid.")
             .Produces<NhAssistantPreferencesDto>()
             .Produces<NhAssistantErrorDto>(StatusCodes.Status400BadRequest);
 
@@ -362,7 +362,10 @@ internal static class NhAssistantAdminEndpoints
                 body.Style ?? string.Empty,
                 body.AddressForm ?? string.Empty,
                 body.ResponseLength ?? string.Empty,
-                body.CustomInstructions),
+                body.CustomInstructions)
+            {
+                LanguageLevel = body.LanguageLevel
+            },
             httpContext.RequestAborted);
         return saved.Success ? Json(ToDto(saved.Data!), Context.NhAssistantPreferencesDto) : Failure(saved);
     }
@@ -1265,7 +1268,10 @@ internal static class NhAssistantAdminEndpoints
 
     private static NhAssistantPreferencesDto ToDto(NhAssistantPreferences preferences)
     {
-        return new NhAssistantPreferencesDto(preferences.Style, preferences.AddressForm, preferences.ResponseLength, preferences.CustomInstructions);
+        return new NhAssistantPreferencesDto(preferences.Style, preferences.AddressForm, preferences.ResponseLength, preferences.CustomInstructions)
+        {
+            LanguageLevel = preferences.LanguageLevel
+        };
     }
 
     private static NhAssistantApplicationContextDto ToDto(AssistantApplicationContext context)

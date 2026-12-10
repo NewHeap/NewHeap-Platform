@@ -1361,11 +1361,24 @@ public sealed record NhAssistantTurnCompletedDto(
 [JsonSerializable(typeof(NhAssistantMessageFeedbackDto))]
 public sealed partial class NhAssistantJsonSerializerContext : JsonSerializerContext;
 
+/// <summary>
+/// The caller's assistant preferences, as <c>GET preferences</c> returns them and <c>PUT preferences</c>
+/// takes them.
+/// </summary>
 public sealed record NhAssistantPreferencesDto(
     string? Style,
     string? AddressForm,
     string? ResponseLength,
-    string? CustomInstructions);
+    string? CustomInstructions)
+{
+    /// <summary>
+    /// The language level of the answers: <c>plain</c>, <c>professional</c> or <c>technical</c>
+    /// (<see cref="NhAssistantLanguageLevels"/>). Left out while there is none; a request that leaves it
+    /// out or sends <see langword="null"/> stores no level of the caller's own.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LanguageLevel { get; init; }
+}
 
 public sealed record NhAssistantApplicationContextDto(
     string Text,

@@ -757,6 +757,19 @@
         "informal": "Je",
         "formal": "U"
       },
+      "language-level-label": "Taalniveau",
+      "language-level-hint": "Kies aan de hand van het voorbeeld: elk niveau beantwoordt de vraag ‘Waarom kan ik deze order niet opslaan?’",
+      "language-level": {
+        "plain": "Eenvoudig",
+        "plain-description": "Alledaagse woorden, zonder vakjargon of codes.",
+        "plain-example": "Opslaan lukt nog niet, omdat de leverdatum ontbreekt. Vul bovenaan het scherm de datum in en kies opnieuw Opslaan.",
+        "professional": "Vaktaal",
+        "professional-description": "De termen van je eigen vak; techniek kort uitgelegd.",
+        "professional-example": "Opslaan wordt tegengehouden door een controle: een bevestigde order heeft een leverdatum nodig. Vul de datum in en sla opnieuw op.",
+        "technical": "Technisch",
+        "technical-description": "Exacte namen, codes en instellingen, zonder vereenvoudiging.",
+        "technical-example": "Opslaan faalt met validatiefout delivery-date-required (HTTP 400) op veld deliveryDate: verplicht bij status = Confirmed."
+      },
       "response-length-label": "Lengte van antwoorden",
       "response-length": {
         "short": "Kort",

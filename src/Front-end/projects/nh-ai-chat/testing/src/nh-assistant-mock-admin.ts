@@ -39,6 +39,7 @@ export type { NhAssistantMockResult } from './nh-assistant-mock-admin-shared';
 const styles = ['default', 'direct', 'personal', 'detailed'];
 const addressForms = ['informal', 'formal'];
 const responseLengths = ['short', 'normal', 'long'];
+const languageLevels = ['plain', 'professional', 'technical'];
 const maxCustomInstructions = 1_000;
 
 const defaultPreferences: AssistantPreferences = {
@@ -262,6 +263,11 @@ export class NhAssistantMockAdmin {
 
     const input = body as Partial<AssistantPreferences> | undefined;
     const instructions = input?.customInstructions ?? null;
+    // Optional, as on the server: left out or null stores no level, another value is refused.
+    const languageLevel = input?.languageLevel ?? null;
+    if (languageLevel !== null && !languageLevels.includes(languageLevel)) {
+      return validationFailure('languageLevel');
+    }
     if (!input || !styles.includes(input.style ?? '') || !addressForms.includes(input.addressForm ?? '') ||
       !responseLengths.includes(input.responseLength ?? '') ||
       (instructions !== null && (typeof instructions !== 'string' || instructions.length > maxCustomInstructions))) {
@@ -272,7 +278,8 @@ export class NhAssistantMockAdmin {
       style: input.style!,
       addressForm: input.addressForm!,
       responseLength: input.responseLength!,
-      customInstructions: instructions && instructions.trim().length > 0 ? instructions : null
+      customInstructions: instructions && instructions.trim().length > 0 ? instructions : null,
+      ...(languageLevel ? { languageLevel } : {})
     };
     return { status: 200, body: this.preferences };
   }

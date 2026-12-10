@@ -1286,6 +1286,7 @@ public sealed class NhAssistantDbContext : DbContext
             preference.Property(item => item.Style).HasMaxLength(16).IsRequired();
             preference.Property(item => item.AddressForm).HasMaxLength(16).IsRequired();
             preference.Property(item => item.ResponseLength).HasMaxLength(16).IsRequired();
+            preference.Property(item => item.LanguageLevel).HasMaxLength(16);
             preference.Property(item => item.CustomInstructions).HasMaxLength(1_000);
         });
     }

@@ -313,6 +313,13 @@ text, and selecting the chosen thumb again takes the rating back. Each person se
 rating, the audit log receives the rating without the text, and `SampleMessageFeedbackLog`
 forwards each rating with the agent version to the application's analytics.
 
+People choose the language level of the assistant's answers (SPM-404): the preferences behind the
+panel's header offer plain, professional and technical, each with one line of description and the
+same example answer at that level, and select none until the person chooses. The choice is stored
+with `PUT preferences` as `languageLevel`, and the next turn carries the fixed line of that level
+in the language of the request, below the library's rules, the application context and the agent's
+instructions. Without a choice the prompt stays the one of before the level existed.
+
 After rejecting a proposal, an approver may say what was wrong (SPM-279): a category such
 as `not-now` and a short text, never required and never asked before the decision. The
 next run of the reviewer on that project starts from the rejection and the approver's

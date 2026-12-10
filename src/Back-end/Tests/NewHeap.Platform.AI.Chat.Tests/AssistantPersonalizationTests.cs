@@ -150,11 +150,112 @@ public sealed class AssistantPersonalizationTests(AssistantDatabaseFixture datab
         Assert.Equal(NhAssistantPreferences.Default, await personalization.GetPreferencesAsync("user-2", CancellationToken.None));
     }
 
-    private Task<AssistantTestHost> CreateHostAsync(NhAiScriptedChatClient model, string context)
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task A_language_level_is_optional_stored_per_actor_and_adds_one_fixed_line(AssistantTestProvider provider)
+    {
+        var model = new NhAiScriptedChatClient()
+            .RespondWithText("Done.")
+            .RespondWithText("Klaar.")
+            .RespondWithText("Done.");
+        await using var host = await CreateHostAsync(model, "Context.", provider);
+        await using var scope = host.Services.CreateAsyncScope();
+        var personalization = scope.ServiceProvider.GetRequiredService<NhAssistantPersonalization>();
+        var conversation = await host.CreateConversationAsync();
+
+        // A person without a choice gets no language-level line: the prompt of before the level existed.
+        await host.SendAsync(conversation.Id, "Which projects exist?");
+        var invalid = await personalization.SavePreferencesAsync(
+            AssistantTestHost.UserId,
+            NhAssistantPreferences.Default with { LanguageLevel = "simple" },
+            CancellationToken.None);
+        var saved = await personalization.SavePreferencesAsync(
+            AssistantTestHost.UserId,
+            NhAssistantPreferences.Default with { LanguageLevel = NhAssistantLanguageLevels.Plain },
+            CancellationToken.None);
+        var stored = await personalization.GetPreferencesAsync(AssistantTestHost.UserId, CancellationToken.None);
+        await host.SendAsync(conversation.Id, "Welke projecten zijn er?", language: "nl");
+        var cleared = await personalization.SavePreferencesAsync(
+            AssistantTestHost.UserId,
+            NhAssistantPreferences.Default with { Style = NhAssistantStyles.Direct },
+            CancellationToken.None);
+        await host.SendAsync(conversation.Id, "And which are archived?");
+
+        var without = model.Requests[0].Options!.Instructions!;
+        var plain = model.Requests[1].Options!.Instructions!;
+        var again = model.Requests[2].Options!.Instructions!;
+        Assert.DoesNotContain("Language level", without);
+        Assert.False(invalid.Success);
+        Assert.Contains(
+            invalid.GetResultItems(),
+            item => item.Name == NhAssistantValidationErrors.FieldPrefix + "languageLevel");
+        Assert.True(saved.Success);
+        Assert.Equal(NhAssistantLanguageLevels.Plain, stored.LanguageLevel);
+        Assert.Contains("- Taalniveau: eenvoudig. Gebruik alledaagse woorden.", plain);
+        Assert.Contains("onder het kopje \"Technische details\".", plain);
+        Assert.True(
+            plain.IndexOf("- Taalniveau: eenvoudig.", StringComparison.Ordinal)
+                > plain.IndexOf("# User preferences", StringComparison.Ordinal));
+        Assert.True(cleared.Success);
+        Assert.Null((await personalization.GetPreferencesAsync(AssistantTestHost.UserId, CancellationToken.None)).LanguageLevel);
+        Assert.DoesNotContain("Language level", again);
+        Assert.Null((await personalization.GetPreferencesAsync("user-2", CancellationToken.None)).LanguageLevel);
+    }
+
+    [Theory]
+    [InlineData(NhAssistantLanguageLevels.Plain, "Language level: plain. Use everyday words. Leave out jargon, internal names, identifiers, codes and tool names, unless the user asks for them or has to pass them on. Describe steps as what the user sees on the screen. Put technical details that cannot be left out last and keep them short, under the heading \"Technical details\".", "Taalniveau: eenvoudig. Gebruik alledaagse woorden. Laat vakjargon, interne namen, id's, codes en toolnamen weg, tenzij de gebruiker erom vraagt of ze moet doorgeven. Beschrijf stappen als wat de gebruiker op het scherm ziet. Zet technische details die niet weg kunnen als laatste en houd ze kort, onder het kopje \"Technische details\".")]
+    [InlineData(NhAssistantLanguageLevels.Professional, "Language level: professional. Use the terms of the user's own field and explain technical matters briefly.", "Taalniveau: vaktaal. Gebruik de termen van het eigen vakgebied van de gebruiker en leg technische zaken kort uit.")]
+    [InlineData(NhAssistantLanguageLevels.Technical, "Language level: technical. Use exact names, codes, settings and log lines. Do not simplify.", "Taalniveau: technisch. Gebruik exacte namen, codes, instellingen en logregels. Vereenvoudig niets.")]
+    public void Each_language_level_writes_its_fixed_line_in_the_language_of_the_turn(string level, string english, string dutch)
+    {
+        var preferences = NhAssistantPreferences.Default with { LanguageLevel = level };
+
+        var englishPrompt = NhAssistantPromptComposer.Compose(AssistantTestData.Agent(), null, preferences, "en").Instructions;
+        var dutchPrompt = NhAssistantPromptComposer.Compose(AssistantTestData.Agent(), null, preferences, "nl-NL").Instructions;
+
+        // The line stands between the response length and the answer language, in the user's preferences.
+        Assert.Contains($"- Response length: normal.\n- {english}\n- Answer in English.", englishPrompt);
+        Assert.Contains($"- Antwoordlengte: normaal.\n- {dutch}\n- Antwoord in het Nederlands.", dutchPrompt);
+    }
+
+    [Fact]
+    public void Preferences_without_a_language_level_keep_their_prompt_and_their_identity()
+    {
+        var custom = "Use tables.\nlanguage-level:plain";
+        var without = new NhAssistantPreferences(NhAssistantStyles.Direct, NhAssistantAddressForms.Formal, NhAssistantResponseLengths.Short, custom);
+        var levels = new[] { NhAssistantLanguageLevels.Plain, NhAssistantLanguageLevels.Professional, NhAssistantLanguageLevels.Technical }
+            .Select(level => without with { LanguageLevel = level })
+            .ToArray();
+
+        var prompt = NhAssistantPromptComposer.Compose(AssistantTestData.Agent(), null, without, "en");
+
+        // The hash of before the level existed: stored preferences keep their prompt version.
+        Assert.Equal(
+            NhAssistantAgentCatalog.ComputeHash(string.Join(
+                '\n',
+                NhAssistantStyles.Direct,
+                NhAssistantAddressForms.Formal,
+                NhAssistantResponseLengths.Short,
+                custom)),
+            without.Hash);
+        Assert.Contains("- Response length: short.\n- Answer in English.", prompt.Instructions);
+        Assert.Equal(4, levels.Select(level => level.Hash).Append(without.Hash).Distinct().Count());
+        Assert.All(levels, level => Assert.True(level.IsValid));
+        Assert.False((without with { LanguageLevel = "simple" }).IsValid);
+        Assert.True(NhAssistantLanguageLevels.IsValid(NhAssistantLanguageLevels.Professional));
+        Assert.False(NhAssistantLanguageLevels.IsValid(null));
+        Assert.False(NhAssistantLanguageLevels.IsValid("Plain"));
+    }
+
+    private Task<AssistantTestHost> CreateHostAsync(
+        NhAiScriptedChatClient model,
+        string context,
+        AssistantTestProvider provider = AssistantTestProvider.PostgreSql)
     {
         return AssistantTestHost.CreateAsync(
             database,
-            AssistantTestProvider.PostgreSql,
+            provider,
             model,
             assistantBuilder: builder => builder.UseDefaultApplicationContext(NhAiTextAssetFactory.Create(
                 "application-context",

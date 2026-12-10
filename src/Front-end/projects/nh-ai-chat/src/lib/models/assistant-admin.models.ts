@@ -15,10 +15,26 @@ export type AssistantAddressForm = 'informal' | 'formal';
 
 export type AssistantResponseLength = 'short' | 'normal' | 'long';
 
+/**
+ * The language level of the assistant's answers: `plain` uses everyday words without jargon, codes or
+ * internal names, `professional` the terms of the person's own field, and `technical` exact names,
+ * codes, settings and log lines.
+ */
+export type AssistantLanguageLevel = 'plain' | 'professional' | 'technical';
+
+/** The language levels, from the plainest to the most technical. */
+export const NH_ASSISTANT_LANGUAGE_LEVELS: readonly AssistantLanguageLevel[] = ['plain', 'professional', 'technical'];
+
 export interface AssistantPreferences {
   style: AssistantStyle;
   addressForm: AssistantAddressForm;
   responseLength: AssistantResponseLength;
+  /**
+   * The language level of the answers. The server leaves it out while there is none, and a request
+   * that leaves it out or sends `null` stores no level of the caller's own: the assistant then adds
+   * no language-level line to its instructions.
+   */
+  languageLevel?: AssistantLanguageLevel | null;
   /** At most 1,000 characters. Steers style only; it never overrides the fixed rules. */
   customInstructions: string | null;
 }

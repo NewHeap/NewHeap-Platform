@@ -200,10 +200,16 @@ the draft, also when it starts a new chat from an open conversation, and uses th
 next new conversation.
 
 Personal preferences need no host code: the panel header opens
-`nh-assistant-preferences`, which stores style, form of address, answer length and
+`nh-assistant-preferences`, which stores style, language level, form of address, answer length and
 the user's own instructions through the preferences endpoints. Preferences only
 steer style; the server keeps them below the application context and the agent
-instructions. When an administrator allows an MCP server that forwards the user's token
+instructions. The language level (`AssistantLanguageLevel`: `plain`, `professional` or `technical`,
+listed in `NH_ASSISTANT_LANGUAGE_LEVELS`, SPM-404) is optional. The component shows each level with
+a one-line description and an example answer to the same question, so people choose by example
+instead of by label, and selects none until there is a level. `AssistantPreferences.languageLevel`
+is optional in both directions: the server leaves it out while there is none, and
+`updatePreferences` without it stores none, so a host that builds the request itself keeps
+compiling and keeps its behaviour. When an administrator allows an MCP server that forwards the user's token
 in background runs (`headlessUse: 'personal'`), the preferences also show
 `nh-assistant-mcp-connections`: one switch per server of an agent the user may use,
 which allows or withdraws background use with the user's own account at once
@@ -1803,3 +1809,8 @@ shows its source with the reason (SPM-336).
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleMessageFeedbackLog.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleMessageFeedbackLog.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantMessageFeedbackSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantMessageFeedbackSamplesTests.cs)
+- SPM-404 — Answers at the person's own language level
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantLanguageLevelSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantLanguageLevelSamplesTests.cs)
+  - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.html](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.html)
+  - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantPrompt.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantPrompt.cs)
+  - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs)

@@ -91,6 +91,22 @@ describe('provideNhAssistantMockApi administration', () => {
     expect(invalid.code).toBe('assistant-validation');
   });
 
+  it('stores an optional language level and refuses an unknown one', async () => {
+    const plain = await firstValueFrom(api.updatePreferences({ style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null, languageLevel: 'plain' }));
+    const stored = await firstValueFrom(api.getPreferences());
+    const invalid = await failure(firstValueFrom(api.updatePreferences({
+      style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null, languageLevel: 'simple' as never
+    })));
+    // A request without a level, as a client of before the level sends it, stores none.
+    const cleared = await firstValueFrom(api.updatePreferences({ style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null }));
+
+    expect(plain.languageLevel).toBe('plain');
+    expect(stored.languageLevel).toBe('plain');
+    expect(invalid.code).toBe('assistant-validation');
+    expect(invalid.fieldErrors).toEqual({ languageLevel: ['invalid'] });
+    expect('languageLevel' in cleared).toBeFalse();
+  });
+
   it('versions the application context and rejects a stale expected version', async () => {
     const current = await firstValueFrom(admin.getContext());
 
