@@ -328,6 +328,12 @@ administration, with the version that was read; a stale version is a conflict. A
 preferences replace the defaults, and the language level they did not choose keeps following the
 application until they pick one.
 
+People adjust the assistant's last answer with one click (SPM-406): the portal's drawer, its Chat
+page and the assistant lab set `[answerAdjustments]="true"`, so the latest finished answer offers
+Simpler, Shorter, More detail and More technical. A click sends that request as the person's next
+message. The second use of the same adjustment asks once whether to always answer like this, and
+Yes saves the matching preference one step further.
+
 After rejecting a proposal, an approver may say what was wrong (SPM-279): a category such
 as `not-now` and a short text, never required and never asked before the decision. The
 next run of the reviewer on that project starts from the rejection and the approver's

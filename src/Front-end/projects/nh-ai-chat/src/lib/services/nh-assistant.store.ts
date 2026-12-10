@@ -48,6 +48,11 @@ import { NhAssistantClientErrorCodes, NhAssistantMessageEvent, NhAssistantSseEve
 import { NH_ASSISTANT_ACCESS_POLICY, NH_ASSISTANT_CONFIG } from '../nh-assistant.config';
 import { NhAssistantAgentRunApiService } from './nh-assistant-agent-run-api.service';
 import { NhAssistantApiError, NhAssistantApiService, nhAssistantErrorMessageKey } from './nh-assistant-api.service';
+import {
+  NhAssistantAnswerAdjustment,
+  NhAssistantAnswerAdjustmentOffer,
+  nhAssistantAdjustedPreferences
+} from './nh-assistant-answer-adjustments';
 import { NhAssistantLiveService } from './nh-assistant-live.service';
 import { NhAssistantPushService } from './nh-assistant-push.service';
 import {
@@ -395,6 +400,11 @@ export class NhAssistantStore {
   private collaborationKey: string | null = null;
   /** Push was activated for the signed-in person, so forgetting them deactivates it. */
   private pushActivated = false;
+  /** How often the person used each answer adjustment in this session; kept in this tab's memory only. */
+  private readonly adjustmentCounts = new Map<NhAssistantAnswerAdjustment, number>();
+  /** The adjustments whose offer to make them permanent was made: each is offered once per session. */
+  private readonly offeredAdjustments = new Set<NhAssistantAnswerAdjustment>();
+  private readonly adjustmentOfferState = signal<NhAssistantAnswerAdjustmentOffer | null>(null);
 
   private readonly activeSession = computed(() => {
     const id = this.activeIdState();
@@ -414,6 +424,21 @@ export class NhAssistantStore {
    */
   readonly messageFeedback = computed(() =>
     this.enabled() && this.statusState()?.messageFeedback === true && this.activeConversation()?.kind !== 'thread');
+  /**
+   * True while the person can ask for an adjustment of the last answer of the open chat ("Simpler",
+   * "Shorter", "More detail", "More technical"): the chat takes a message now, so no turn runs, no
+   * approval or question waits, nothing is queued and the conversation is not closed. An agent's thread
+   * takes none. Bind it to `canAdjustAnswer` of `nh-assistant-thread`.
+   */
+  readonly canAdjustAnswer = computed(() => this.canSend() && this.activeConversation() !== null
+    && !this.isAgentThread() && this.queuedMessages().length === 0 && !this.submittingState());
+  /**
+   * The offer to make an answer adjustment permanent: made once, after the person used the same
+   * adjustment twice in this session and a step towards it is left in their preferences. Bind it to
+   * `answerAdjustmentOffer` of `nh-assistant-thread` and answer it with `acceptAnswerAdjustmentOffer`
+   * or `dismissAnswerAdjustmentOffer`.
+   */
+  readonly answerAdjustmentOffer = this.adjustmentOfferState.asReadonly();
   /**
    * The agents the caller may chat with: those of the status, and the agents offered only for chats about
    * a subject that the store met for the next new chat's subject or in an open chat about one.
@@ -1092,6 +1117,86 @@ export class NhAssistantStore {
     this.queuedState.update(items => items.map(current => current.id === item.id
       ? { ...current, state: 'queued', clientContext } : current));
     return true;
+  }
+
+  /**
+   * Asks for an adjustment of the last answer: sends `text`, the fixed message of the adjustment in the
+   * person's language (`nh-assistant-answer-adjustments` supplies it), as the person's next message
+   * through `send`, so it is an ordinary visible turn with their own rights. Resolves `false`, and sends
+   * nothing, while `canAdjustAnswer()` is false or when the message is not accepted. The second use of
+   * the same adjustment in this session offers once to make it permanent (`answerAdjustmentOffer`),
+   * unless the person's preferences leave no step towards it.
+   */
+  async adjustAnswer(adjustment: NhAssistantAnswerAdjustment, text: string): Promise<boolean> {
+    if (!this.canAdjustAnswer()) {
+      return false;
+    }
+
+    const revision = this.accountRevision;
+    // A confirmation of an earlier choice has been read by now.
+    if (this.adjustmentOfferState()?.state === 'saved') {
+      this.adjustmentOfferState.set(null);
+    }
+    const accepted = await this.send(text);
+    if (!accepted || revision !== this.accountRevision || this.destroyed) {
+      return false;
+    }
+
+    const count = (this.adjustmentCounts.get(adjustment) ?? 0) + 1;
+    this.adjustmentCounts.set(adjustment, count);
+    if (count >= 2 && !this.offeredAdjustments.has(adjustment) && this.adjustmentOfferState() === null) {
+      void this.offerAdjustment(adjustment, revision);
+    }
+
+    return true;
+  }
+
+  /**
+   * Makes the offered adjustment permanent: reads the preferences that apply to the person, moves the
+   * matching one a step (`nhAssistantAdjustedPreferences`) and saves them through the preferences API.
+   * The offer then confirms it (`saved`), or says that it could not be stored (`failed`) and stays.
+   */
+  async acceptAnswerAdjustmentOffer(): Promise<void> {
+    const offer = this.adjustmentOfferState();
+    if (!offer || (offer.state !== 'offered' && offer.state !== 'failed')) {
+      return;
+    }
+
+    const revision = this.accountRevision;
+    this.adjustmentOfferState.set({ adjustment: offer.adjustment, state: 'saving' });
+    let state: NhAssistantAnswerAdjustmentOffer['state'] = 'saved';
+    try {
+      const adjusted = nhAssistantAdjustedPreferences(await firstValueFrom(this.api.getPreferences()), offer.adjustment);
+      if (adjusted) {
+        await firstValueFrom(this.api.updatePreferences(adjusted));
+      }
+    } catch {
+      state = 'failed';
+    }
+    if (revision === this.accountRevision && !this.destroyed) {
+      this.adjustmentOfferState.set({ adjustment: offer.adjustment, state });
+    }
+  }
+
+  /** Closes the offer, or its confirmation, without changing a preference; it is not made again this session. */
+  dismissAnswerAdjustmentOffer(): void {
+    if (this.adjustmentOfferState()?.state !== 'saving') {
+      this.adjustmentOfferState.set(null);
+    }
+  }
+
+  /** Offers to make the adjustment permanent when the person's preferences leave a step towards it. */
+  private async offerAdjustment(adjustment: NhAssistantAnswerAdjustment, revision: number): Promise<void> {
+    this.offeredAdjustments.add(adjustment);
+    try {
+      const preferences = await firstValueFrom(this.api.getPreferences());
+      if (revision === this.accountRevision && !this.destroyed && this.adjustmentOfferState() === null
+        && nhAssistantAdjustedPreferences(preferences, adjustment) !== null) {
+        this.adjustmentOfferState.set({ adjustment, state: 'offered' });
+      }
+    } catch {
+      // Without the preferences there is nothing to offer; the adjustment itself was sent.
+    }
   }
 
   /** Edits an unsent queued message without replacing the composer's current draft. */
@@ -2198,6 +2303,9 @@ export class NhAssistantStore {
     this.submittingState.set(false);
     this.feedbackApprovalsState.set(new Set());
     this.unsentState.set(new Map());
+    this.adjustmentCounts.clear();
+    this.offeredAdjustments.clear();
+    this.adjustmentOfferState.set(null);
     this.subjectRevision++;
     this.newChatSubjectState.set(null);
     this.subjectAgentsState.set([]);

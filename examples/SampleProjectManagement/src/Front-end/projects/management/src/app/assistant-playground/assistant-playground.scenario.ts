@@ -1295,6 +1295,30 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
         { text: 'I cannot delete projects: your account does not have the permission for that action.' }
       ]
     },
+    // SPM-406: the adjustments under the latest answer arrive as ordinary messages of the person, in
+    // English or Dutch; the lab answers each in kind.
+    {
+      match: /more simply|eenvoudiger/i,
+      steps: [{ text: 'In short: three projects are being worked on right now, and one is waiting for the customer.' }]
+    },
+    {
+      match: /but shorter|maar korter/i,
+      steps: [{ text: 'Three active, one on hold.' }]
+    },
+    {
+      match: /in more detail|uitgebreider/i,
+      steps: [{
+        text: 'Alpha migration and Gamma analytics are active and on schedule. Beta onboarding is on hold until the customer '
+          + 'confirms the contract scope; no work is planned for it until then. Delta reporting started this week with its first sprint.'
+      }]
+    },
+    {
+      match: /more technically|technischer/i,
+      steps: [{
+        text: 'Query `project?filter=status eq Active` returns `PRJ-1`, `PRJ-3` and `PRJ-4`; `PRJ-2` has `status = OnHold` '
+          + 'since the scope change request was opened.'
+      }]
+    },
     {
       match: /\b(report|long)\b/i,
       steps: [{ text: longReport }]

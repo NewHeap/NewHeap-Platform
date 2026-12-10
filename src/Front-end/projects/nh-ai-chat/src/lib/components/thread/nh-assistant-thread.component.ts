@@ -27,6 +27,7 @@ import { NhAssistantPartGroupsPipe, nhAssistantSupersededPlans } from '../../int
 import { NhAssistantApprovalCardComponent } from '../approval-card/nh-assistant-approval-card.component';
 import { NhAssistantConnectionRequiredComponent } from '../connection-required/nh-assistant-connection-required.component';
 import { NhAssistantElicitationAnswer, NhAssistantElicitationCardComponent } from '../elicitation-card/nh-assistant-elicitation-card.component';
+import { NhAssistantAnswerAdjustmentsComponent } from '../answer-adjustments/nh-assistant-answer-adjustments.component';
 import { NhAssistantMessageFeedbackComponent } from '../message-feedback/nh-assistant-message-feedback.component';
 import { NhAssistantPlanComponent } from '../plan/nh-assistant-plan.component';
 import { NhAssistantQuestionCardComponent } from '../question-card/nh-assistant-question-card.component';
@@ -35,6 +36,7 @@ import { NhAssistantToolResultComponent } from '../tool-result/nh-assistant-tool
 import type { NhAssistantApprovalRight } from '../../services/nh-assistant.store';
 import { Subscription } from 'rxjs';
 import { AgentArtifact } from '../../models/assistant-agent-run.models';
+import { NhAssistantAnswerAdjustmentOffer, NhAssistantAnswerAdjustmentRequest } from '../../services/nh-assistant-answer-adjustments';
 import { NhAssistantApiService } from '../../services/nh-assistant-api.service';
 import { nhAssistantReloadOnAgentWork } from '../../internal/nh-assistant-agent-work';
 import { NhAssistantArtifactsComponent } from '../saved-files/nh-assistant-artifacts.component';
@@ -79,7 +81,8 @@ const stickToBottomDistance = 120;
  * the assistant follows it as an instruction. While a turn runs without visible progress, a working
  * indicator shows the elapsed time: under the answer `writingMessageId` names, also when the
  * application's or another person's message arrived after it, and at the end without it. The thread
- * follows new content while the user is at the bottom.
+ * follows new content while the user is at the bottom. With `answerAdjustments`, the latest finished
+ * answer offers to say it simpler, shorter, with more detail or more technically.
  */
 @Component({
   selector: 'nh-assistant-thread',
@@ -101,6 +104,7 @@ const stickToBottomDistance = 120;
     NhAssistantToolResultComponent,
     NhAssistantElicitationCardComponent,
     NhAssistantMessageFeedbackComponent,
+    NhAssistantAnswerAdjustmentsComponent,
     NhAssistantPlanComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -199,6 +203,53 @@ export class NhAssistantThreadComponent {
 
   onRated(message: Message, feedback: MessageFeedback | null): void {
     this.ratings.update(ratings => new Map(ratings).set(message.id, feedback));
+  }
+
+  /**
+   * Whether the latest finished answer of the assistant offers the adjustments "Simpler", "Shorter",
+   * "More detail" and "More technical" (`nh-assistant-answer-adjustments`). Off by default, so a host
+   * that sets nothing sees no change. The host sends the chosen one (`answerAdjustment`).
+   */
+  readonly answerAdjustments = input(false);
+  /**
+   * Whether an adjustment can be sent now, for example `NhAssistantStore.canAdjustAnswer()`: false
+   * while a turn runs, an approval or a question waits, or the conversation takes no messages. The
+   * buttons then show disabled.
+   */
+  readonly canAdjustAnswer = input(true);
+  /** The offer to make an adjustment permanent, for example `NhAssistantStore.answerAdjustmentOffer()`. */
+  readonly answerAdjustmentOffer = input<NhAssistantAnswerAdjustmentOffer | null>(null);
+  /**
+   * The adjustment the person chose with its fixed message in their language, for example for
+   * `NhAssistantStore.adjustAnswer(request.adjustment, request.text)`.
+   */
+  readonly answerAdjustment = output<NhAssistantAnswerAdjustmentRequest>();
+  /**
+   * The person's answer to the offer: `true` for `NhAssistantStore.acceptAnswerAdjustmentOffer()`,
+   * `false` for `dismissAnswerAdjustmentOffer()`.
+   */
+  readonly answerAdjustmentOfferAnswer = output<boolean>();
+
+  /**
+   * Whether the message shows the adjustments: the last message of the thread, when it is a finished
+   * answer of the assistant with text. The answer of a turn that still runs, the summary of an agent's
+   * rules and an answer that waits for an approval, an answer or input show none.
+   */
+  canAdjust(message: Message): boolean {
+    if (!this.answerAdjustments() || this.streaming() || message.role !== 'assistant' || message.authorKind === 'rule'
+      || message.id !== this.messages().at(-1)?.id) {
+      return false;
+    }
+
+    return message.parts.some(part => part.type === 'text' && part.text.trim().length > 0)
+      && !message.parts.some(part =>
+        (part.type === 'approval' || part.type === 'question' || part.type === 'elicitation') && part.status === 'pending');
+  }
+
+  /** Passes the chosen adjustment on; the buttons leave with the turn it starts, so the thread takes the focus. */
+  adjustAnswer(request: NhAssistantAnswerAdjustmentRequest): void {
+    this.answerAdjustment.emit(request);
+    this.scroller()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** The decision about an approval card, without the approval it belongs to. */

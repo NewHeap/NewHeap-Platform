@@ -670,6 +670,30 @@ agent thread show none. A custom layout passes the same input, or uses the compo
 `conversationId`, `messageId` and `initial`. Never require a reason, and never show one person's
 rating to another.
 
+Set `[answerAdjustments]="true"` on `nh-assistant-panel` to let people adjust the assistant's last
+answer with one click (SPM-406); it is off by default, so a host that sets nothing sees no change.
+Under the latest finished answer of a chat, `nh-assistant-answer-adjustments` then shows four quiet
+buttons: Simpler, Shorter, More detail and More technical. A click sends a fixed message in the
+person's language, such as "Explain the last answer more simply.", through
+`NhAssistantStore.adjustAnswer`, which uses the store's normal `send`: the adjustment is an
+ordinary visible turn with the person's own rights, and there is no server endpoint or setting for
+it. The buttons are disabled while `NhAssistantStore.canAdjustAnswer()` is false: a turn runs, an
+approval or a question waits, a message is queued or the conversation takes no messages. The
+answer that still streams, an answer that waits for a decision and an agent's thread show none.
+The store counts each adjustment in this tab's memory for the session. After the second use of
+the same one it offers once, in place and dismissible, "Always answer like this?"
+(`NhAssistantStore.answerAdjustmentOffer`). Yes saves the matching preference through the
+preferences API (`acceptAnswerAdjustmentOffer`, with `nhAssistantAdjustedPreferences`) and
+confirms it in one line: Simpler moves `languageLevel` one step towards `plain`, More technical
+one step towards `technical`, Shorter and More detail move `responseLength` one step. When no step
+is left, such as Shorter with short answers, nothing is offered. A custom layout passes
+`answerAdjustments`, `[canAdjustAnswer]="store.canAdjustAnswer()"` and
+`[answerAdjustmentOffer]="store.answerAdjustmentOffer()"` to `nh-assistant-thread` and handles
+`(answerAdjustment)` with `store.adjustAnswer(request.adjustment, request.text)` and
+`(answerAdjustmentOfferAnswer)` with `acceptAnswerAdjustmentOffer` or
+`dismissAnswerAdjustmentOffer`. Do not send an adjustment through an endpoint of your own or in
+another account's name, and do not save a preference without the person's Yes.
+
 Rejecting an agent proposal stays one click, or the one key `r` in a compact list; only afterwards
 may the person say what was wrong. `nh-assistant-proposal-feedback` asks for a category from
 `NH_ASSISTANT_FEEDBACK_CATEGORIES` and an optional text, sends one proposal with
@@ -1837,3 +1861,8 @@ shows its source with the reason (SPM-336).
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantDefaultPreferencesSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantDefaultPreferencesSamplesTests.cs)
   - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)
   - [src/Front-end/projects/management/src/app/assistant-playground/assistant-admin-page.component.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-admin-page.component.ts)
+- SPM-406 — Adjust the assistant's last answer with one click
+  - [src/Front-end/projects/management/src/app/management-layout/management-layout.component.html](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/management-layout/management-layout.component.html)
+  - [src/Front-end/projects/management/src/app/assistant-chat/assistant-chat-page.component.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-chat/assistant-chat-page.component.ts)
+  - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.html](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.html)
+  - [../../src/Front-end/projects/nh-ai-chat/src/lib/components/answer-adjustments/nh-assistant-answer-adjustments.component.ts](../../examples/SampleProjectManagement/../../src/Front-end/projects/nh-ai-chat/src/lib/components/answer-adjustments/nh-assistant-answer-adjustments.component.ts)

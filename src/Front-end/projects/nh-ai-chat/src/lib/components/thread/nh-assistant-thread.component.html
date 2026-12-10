@@ -166,6 +166,14 @@
         [initial]="ratingOf(message)"
         (changed)="onRated(message, $event)" />
     }
+    @if (canAdjust(message)) {
+      <nh-assistant-answer-adjustments
+        class="part"
+        [disabled]="!canAdjustAnswer()"
+        [offer]="answerAdjustmentOffer()"
+        (adjust)="adjustAnswer($event)"
+        (offerAnswered)="answerAdjustmentOfferAnswer.emit($event)" />
+    }
     @if (isApplication(message) && message.application?.link; as link) {
       <nh-assistant-message-link
         class="application-link"

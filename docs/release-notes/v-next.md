@@ -67,6 +67,14 @@ context (`NhAssistantAdminApiService.getDefaultPreferences` and `updateDefaultPr
 are the application's default; `AssistantPreferences` has the optional `chosen`,
 `languageLevelChosen` and `applicationDefaults`. The mock API takes `admin.defaultPreferences`.
 
+With `[answerAdjustments]="true"` on `nh-assistant-panel` (off by default), the latest finished
+answer of a chat shows `nh-assistant-answer-adjustments`: Simpler, Shorter, More detail and More
+technical. A click sends a fixed message in the person's language through
+`NhAssistantStore.adjustAnswer`, an ordinary turn. After the second use of the same adjustment the
+panel asks once "Always answer like this?" and, on Yes, saves the matching preference one step
+further. `nh-assistant-thread` takes `answerAdjustments`, `canAdjustAnswer` and
+`answerAdjustmentOffer` and emits `answerAdjustment` and `answerAdjustmentOfferAnswer`.
+
 | Breaking change | Required action |
 | --- | --- |
 | The mock API's `GET preferences` answers with `chosen` and `languageLevelChosen`, as the server does. | Use `jasmine.objectContaining` or add the two fields in a spec that compares the whole answer. |

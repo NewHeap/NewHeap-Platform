@@ -385,6 +385,26 @@
       "thanks": "Bedankt voor je feedback",
       "partial": "Opgeslagen voor {{stored}} van {{total}} voorstellen; de andere zijn intussen gewijzigd."
     },
+    "answer-adjustments": {
+      "label": "Dit antwoord aanpassen",
+      "simpler": "Eenvoudiger",
+      "shorter": "Korter",
+      "more-detail": "Meer detail",
+      "more-technical": "Technischer",
+      "messages": {
+        "simpler": "Leg het laatste antwoord eenvoudiger uit.",
+        "shorter": "Geef het laatste antwoord opnieuw, maar korter.",
+        "more-detail": "Leg het laatste antwoord uitgebreider uit.",
+        "more-technical": "Leg het laatste antwoord technischer uit."
+      },
+      "offer": "Altijd zo antwoorden?",
+      "yes": "Ja",
+      "no": "Nee",
+      "saving": "Opslaan",
+      "saved": "Opgeslagen. De assistent antwoordt voortaan zo.",
+      "failed": "Je voorkeur kon niet worden opgeslagen. Probeer het opnieuw.",
+      "dismiss": "Dit bericht sluiten"
+    },
     "message-feedback": {
       "label": "Beoordeel dit antwoord",
       "up": "Nuttig",

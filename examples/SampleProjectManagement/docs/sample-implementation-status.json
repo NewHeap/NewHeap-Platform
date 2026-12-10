@@ -391,7 +391,8 @@
     "SPM-402",
     "SPM-403",
     "SPM-404",
-    "SPM-405"
+    "SPM-405",
+    "SPM-406"
   ],
   "gaps": {
     "SPM-102": "OneOfSchemaTransformer currently clears properties but does not yet construct the two OpenAPI variants.",
@@ -4788,6 +4789,18 @@
       "../../src/Front-end/projects/nh-ai-chat/admin/src/context/nh-assistant-admin-default-preferences.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-admin-default-preferences.spec.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/components/preferences/nh-assistant-preferences.component.spec.ts"
+    ],
+    "SPM-406": [
+      "src/Front-end/projects/management/src/app/management-layout/management-layout.component.html",
+      "src/Front-end/projects/management/src/app/assistant-chat/assistant-chat-page.component.ts",
+      "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.html",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/answer-adjustments/nh-assistant-answer-adjustments.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/answer-adjustments/nh-assistant-answer-adjustments.component.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-answer-adjustments.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-answer-adjustments.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-answer-adjustments.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant.store.ts"
     ]
   }
 }

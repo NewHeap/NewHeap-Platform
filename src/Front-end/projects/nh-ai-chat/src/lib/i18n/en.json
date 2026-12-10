@@ -385,6 +385,26 @@
       "thanks": "Thanks for your feedback",
       "partial": "Saved for {{stored}} of {{total}} proposals; the others changed in the meantime."
     },
+    "answer-adjustments": {
+      "label": "Adjust this answer",
+      "simpler": "Simpler",
+      "shorter": "Shorter",
+      "more-detail": "More detail",
+      "more-technical": "More technical",
+      "messages": {
+        "simpler": "Explain the last answer more simply.",
+        "shorter": "Give the last answer again, but shorter.",
+        "more-detail": "Explain the last answer in more detail.",
+        "more-technical": "Explain the last answer more technically."
+      },
+      "offer": "Always answer like this?",
+      "yes": "Yes",
+      "no": "No",
+      "saving": "Saving",
+      "saved": "Saved. The assistant answers like this from now on.",
+      "failed": "Your preference could not be saved. Try again.",
+      "dismiss": "Close this message"
+    },
     "message-feedback": {
       "label": "Rate this answer",
       "up": "Helpful",

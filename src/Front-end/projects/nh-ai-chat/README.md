@@ -340,6 +340,16 @@ access. Until a person saves preferences of their own, the form shows the
 application's defaults and marks them; `getPreferences()` reports `chosen: false`
 until then, so a host can offer a first choice.
 
+### Adjusting the last answer
+
+`<nh-assistant-panel [answerAdjustments]="true" />` shows four quiet buttons under the latest
+finished answer of a chat: Simpler, Shorter, More detail and More technical. It is off by
+default. A click sends a fixed message in the person's language as their next message
+(`NhAssistantStore.adjustAnswer`), so it is an ordinary turn. After the second use of the same
+adjustment the panel asks once "Always answer like this?"; Yes saves the matching preference
+(language level or answer length, one step) through the preferences endpoint and confirms it,
+and nothing is asked when no step is left.
+
 The header bell turns desktop notifications on or off when the server, host and browser
 support Web Push. Its tooltip explains the current browser state; an off bell has a slash
 and a blocked permission uses the warning color. Updates disable the control while pending

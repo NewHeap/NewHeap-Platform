@@ -1,0 +1,42 @@
+<div class="adjustments" role="group" [attr.aria-label]="'nh-assistant.answer-adjustments.label' | translate">
+  @for (option of adjustments; track option) {
+    <button class="adjustment" type="button" [attr.data-adjustment]="option" [disabled]="disabled()" (click)="choose(option)">
+      {{ 'nh-assistant.answer-adjustments.' + option | translate }}
+    </button>
+  }
+</div>
+
+@if (offer(); as current) {
+  @if (current.state === 'saved') {
+    <p class="confirmation" role="status" tabindex="-1">
+      <nh-assistant-icon name="check" />
+      <span>{{ 'nh-assistant.answer-adjustments.saved' | translate }}</span>
+      <button
+        class="icon-button"
+        type="button"
+        [attr.aria-label]="'nh-assistant.answer-adjustments.dismiss' | translate"
+        [attr.title]="'nh-assistant.answer-adjustments.dismiss' | translate"
+        (click)="offerAnswered.emit(false)">
+        <nh-assistant-icon name="close" />
+      </button>
+    </p>
+  } @else {
+    <div class="offer" role="group" [attr.aria-labelledby]="id + '-offer'" [attr.aria-busy]="current.state === 'saving'">
+      <p class="question" [id]="id + '-offer'">
+        {{ 'nh-assistant.answer-adjustments.offer' | translate }}
+        <span class="what">{{ 'nh-assistant.answer-adjustments.' + current.adjustment | translate }}</span>
+      </p>
+      <div class="choices">
+        <button class="adjustment yes" type="button" data-offer="yes" [disabled]="current.state === 'saving'" (click)="offerAnswered.emit(true)">
+          {{ (current.state === 'saving' ? 'nh-assistant.answer-adjustments.saving' : 'nh-assistant.answer-adjustments.yes') | translate }}
+        </button>
+        <button class="adjustment" type="button" data-offer="no" [disabled]="current.state === 'saving'" (click)="offerAnswered.emit(false)">
+          {{ 'nh-assistant.answer-adjustments.no' | translate }}
+        </button>
+      </div>
+      @if (current.state === 'failed') {
+        <p class="failed" role="alert"><nh-assistant-icon name="warning" />{{ 'nh-assistant.answer-adjustments.failed' | translate }}</p>
+      }
+    </div>
+  }
+}

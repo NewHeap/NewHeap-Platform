@@ -64264,7 +64264,13 @@
       "NhAssistantAdminDefaultPreferencesComponent",
       "AssistantPreferenceDefaults",
       "ApplicationDefaultPreferences",
-      "UpdateApplicationDefaultPreferencesRequest"
+      "UpdateApplicationDefaultPreferencesRequest",
+      "NhAssistantAnswerAdjustmentsComponent",
+      "NhAssistantAnswerAdjustment",
+      "NH_ASSISTANT_ANSWER_ADJUSTMENTS",
+      "NhAssistantAnswerAdjustmentRequest",
+      "NhAssistantAnswerAdjustmentOffer",
+      "nhAssistantAdjustedPreferences"
     ],
     "nh-background-operation-suspension": [
       "INhBackgroundOperationSuspensionContext",

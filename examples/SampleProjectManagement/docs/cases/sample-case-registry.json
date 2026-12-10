@@ -7630,6 +7630,26 @@
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-admin-default-preferences.spec.ts",
         "../../src/Front-end/projects/nh-ai-chat/src/lib/components/preferences/nh-assistant-preferences.component.spec.ts"
       ]
+    },
+    {
+      "id": "SPM-406",
+      "categoryId": "18",
+      "title": "Adjust the assistant's last answer with one click",
+      "surface": "`@newheap/platform-ai-chat`: the `answerAdjustments` input of `NhAssistantPanelComponent` and of `NhAssistantThreadComponent` with `canAdjustAnswer`, `answerAdjustmentOffer`, `answerAdjustment` and `answerAdjustmentOfferAnswer`; `NhAssistantAnswerAdjustmentsComponent` (`nh-assistant-answer-adjustments`); `NhAssistantStore.canAdjustAnswer`, `adjustAnswer`, `answerAdjustmentOffer`, `acceptAnswerAdjustmentOffer` and `dismissAnswerAdjustmentOffer`; `NhAssistantAnswerAdjustment`, `NH_ASSISTANT_ANSWER_ADJUSTMENTS`, `NhAssistantAnswerAdjustmentRequest`, `NhAssistantAnswerAdjustmentOffer` and `nhAssistantAdjustedPreferences`",
+      "outcome": "The portal's drawer, its Chat page and the assistant lab turn answer adjustments on. Under the latest finished answer of a chat the person sees four quiet buttons: Simpler, Shorter, More detail and More technical. A click sends the fixed message of that adjustment in the person's language as their next message, through the same path as a typed message, so the conversation shows it as an ordinary turn and the assistant answers with the person's own rights. The buttons are disabled while a turn runs, an approval or a question waits or the conversation takes no messages, and an answer that still streams, an answer that waits for a decision and an agent's thread show none. When the person uses the same adjustment a second time, the panel asks once, in place, whether to always answer like this. Yes saves the matching preference, one step simpler, more technical, shorter or longer, through the preferences endpoint and confirms it in one line; No dismisses the question; and when no step is left nothing is asked. A host that does not set the input sees no change.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Front-end/projects/management/src/app/management-layout/management-layout.component.html",
+        "src/Front-end/projects/management/src/app/assistant-chat/assistant-chat-page.component.ts",
+        "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/components/answer-adjustments/nh-assistant-answer-adjustments.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/components/answer-adjustments/nh-assistant-answer-adjustments.component.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-answer-adjustments.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-answer-adjustments.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-answer-adjustments.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant.store.ts"
+      ]
     }
   ]
 }

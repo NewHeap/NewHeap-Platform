@@ -1,0 +1,107 @@
+@use '../../styles/tokens';
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--nha-text);
+  font-family: var(--nha-font);
+  font-size: 12px;
+}
+
+// Quiet controls under an answer: they must never compete with the answer itself.
+.adjustments,
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.adjustment {
+  min-height: 28px;
+  border: 1px solid var(--nha-border);
+  border-radius: 999px;
+  padding: 3px 12px;
+  color: var(--nha-text-muted);
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  @include tokens.focus-ring;
+
+  &:hover:not(:disabled) {
+    color: var(--nha-text);
+    background: var(--nha-surface-strong);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: .55;
+  }
+
+  &.yes {
+    border-color: var(--nha-highlight);
+    color: var(--nha-text);
+  }
+}
+
+// One calm line that asks once, with its two answers beside it.
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  border: 1px solid var(--nha-border);
+  border-radius: var(--nha-radius-control);
+  padding: 6px 10px;
+  background: var(--nha-surface);
+}
+
+.question {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.what {
+  margin-left: 4px;
+  color: var(--nha-text-muted);
+  font-weight: 500;
+}
+
+.failed {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--nha-danger);
+}
+
+.confirmation {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--nha-text-muted);
+  font-size: 12px;
+  outline: none;
+
+  &:focus-visible {
+    border-radius: var(--nha-radius-control);
+    box-shadow: 0 0 0 2px var(--nha-focus);
+  }
+
+  > nh-assistant-icon {
+    color: var(--nha-success);
+  }
+}
+
+.icon-button {
+  @include tokens.icon-button;
+  width: 26px;
+  height: 26px;
+}
