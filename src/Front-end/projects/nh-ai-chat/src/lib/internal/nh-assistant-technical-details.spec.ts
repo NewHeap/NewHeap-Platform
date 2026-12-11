@@ -98,7 +98,11 @@ describe('NhAssistantMarkdownRenderer technical details', () => {
     ['a heading with a colon', '## Technische details:', 'Technische details'],
     ['a heading in capitals', '## TECHNICAL DETAILS', 'Technical details'],
     ['a heading in title case', '## Technical Details', 'Technical details'],
-    ['a bold heading', '## **Technische details**', 'Technische details']
+    ['a bold heading', '## **Technische details**', 'Technische details'],
+    // A model that writes no Markdown headings writes the heading as a line of its own.
+    ['a plain line', 'Technical details', 'Technical details'],
+    ['a plain Dutch line with a colon', 'Technische details:', 'Technische details'],
+    ['a plain line in capitals', 'TECHNICAL DETAILS', 'Technical details']
   ] as const) {
     it(`accepts ${name}`, () => {
       const element = collapsed(`Answer.\n\n${heading}\n\nError code X-12.`);
@@ -119,6 +123,30 @@ describe('NhAssistantMarkdownRenderer technical details', () => {
     expect(details?.querySelector('strong')).toBeNull();
   });
 
+  it('accepts a plain line whose text follows on the next line', () => {
+    const element = collapsed('Answer.\n\nTechnical details\nError code X-12.\nSecond line.');
+
+    const details = element.querySelector('details');
+    expect(Array.from(element.children).map(child => child.tagName)).toEqual(['P', 'DETAILS']);
+    expect(element.firstElementChild?.textContent).toBe('Answer.');
+    expect(details?.querySelector('summary')?.textContent).toBe('Technical details');
+    expect(details?.querySelector('p')?.textContent).toContain('Error code X-12.');
+    // The line became the summary; it is not repeated inside.
+    expect(details?.querySelector('p')?.textContent).not.toContain('Technical details');
+    expectOnlyTheRenderersMarkup(element);
+  });
+
+  it('accepts a plain line that a list follows at once, and keeps what follows the list inside', () => {
+    const element = collapsed('Answer.\n\nTechnische details\n- Error code X-12.\n- Field `endDate`.\n\nShall I look it up?');
+
+    const details = element.querySelector('details');
+    expect(details?.querySelector('summary')?.textContent).toBe('Technische details');
+    expect(Array.from(details?.querySelectorAll('li') ?? []).map(item => item.textContent)).toEqual(['Error code X-12.', 'Field endDate.']);
+    expect(details?.lastElementChild?.textContent).toBe('Shall I look it up?');
+    expect(element.firstElementChild?.textContent).toBe('Answer.');
+    expectOnlyTheRenderersMarkup(element);
+  });
+
   for (const [name, text] of [
     // A heading that only looks like the one that opens the section.
     ['another heading text', 'Answer.\n\n## Technical details of the import\n\nX.'],
@@ -136,13 +164,24 @@ describe('NhAssistantMarkdownRenderer technical details', () => {
     ['a heading with attributes after it', 'Answer.\n\n## Technical details {onclick=alert(1)}\n\nX.'],
     ['bold marks that do not match', 'Answer.\n\n**Technical details__\n\nX.'],
     ['a line that is not only the bold text', 'Answer.\n\n**Technical details** follow below.\n\nX.'],
-    ['plain text without a heading', 'Answer.\n\nTechnical details\n\nX.'],
+    ['a plain line with more words', 'Answer.\n\nTechnical details follow below.\n\nX.'],
+    ['a plain line with a note in brackets', 'Answer.\n\nTechnical details (short)\n\nX.'],
+    ['a plain line in italics', 'Answer.\n\n*Technical details*\n\nX.'],
+    ['a plain line with an entity', 'Answer.\n\nTechnical&#32;details\n\nX.'],
+    ['a plain line that is not the first of its paragraph', 'Answer.\n\nSee below.\nTechnical details\nX.'],
     ['a heading written as HTML', 'Answer.\n\n<h2>Technical details</h2>\n\nX.'],
     ['a disclosure written as HTML', 'Answer.\n\n<details><summary>Technical details</summary>X.</details>'],
     // A section that is not the end of the answer, or not a section of the answer at all.
     ['a section that is not the last one', 'Answer.\n\n## Technical details\n\nX.\n\n## Next steps\n\nY.'],
     ['a bold section followed by a heading', 'Answer.\n\n**Technical details**\n\nX.\n\n### Next steps\n\nY.'],
     ['a section that a horizontal rule ends', 'Answer.\n\n## Technical details\n\nX.\n\n---\n\nShall I close the tasks for you?'],
+    ['a plain section followed by a heading', 'Answer.\n\nTechnical details\n\nX.\n\n### Next steps\n\nY.'],
+    ['a plain section that a horizontal rule ends', 'Answer.\n\nTechnical details\n\nX.\n\n---\n\nShall I close the tasks for you?'],
+    ['a plain line without anything after it', 'Answer.\n\nTechnical details\n'],
+    ['a text that starts with the plain line', 'Technical details\n\nX.'],
+    ['a plain line inside a code block', 'Answer.\n\n```\nTechnical details\n\nX.\n```'],
+    ['a plain line inside a quotation', 'Answer.\n\n> Technical details\n>\n> X.'],
+    ['a plain line inside a list', 'Answer.\n\n- Technical details\n\n  X.'],
     ['a heading without anything after it', 'Answer.\n\n## Technical details\n'],
     ['a text that is only the section', '## Technical details\n\nX.'],
     ['a heading inside a code block', 'Answer.\n\n```\n## Technical details\n\nX.\n```'],
