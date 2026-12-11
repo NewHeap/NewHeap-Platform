@@ -35,16 +35,16 @@
     <PackageVersion Include="Jint" Version="4.17.0" />
     <PackageVersion Include="KeyedSemaphores" Version="6.1.0" />
     <PackageVersion Include="MailKit" Version="4.18.2" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="10.8.0" />
-    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Data.SqlClient" Version="6.1.1" />
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="6.1.8" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.11" />
-    <PackageVersion Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.OpenApi" Version="2.7.6" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.OpenApi" Version="2.13.0" />
     <PackageVersion Include="ModelContextProtocol.Core" Version="2.2.0" />
     <PackageVersion Include="ModelContextProtocol" Version="2.2.0" />
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.2.0" />
@@ -71,36 +71,36 @@
     <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerGen" Version="8.1.0" />
     <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.7.2" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.16" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.16.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.16.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
-    <PackageVersion Include="Azure.Identity" Version="1.14.2" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+    <PackageVersion Include="Azure.Identity" Version="1.17.1" />
     <PackageVersion Include="EPPlus" Version="4.5.3.3" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.DynamicLinq" Version="9.6.0.2" />
-    <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Extensions.Localization" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Localization" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="10.9.0" />
     <PackageVersion Include="Microsoft.Extensions.AI.Evaluation" Version="10.9.0" />
     <PackageVersion Include="Microsoft.Extensions.VectorData.Abstractions" Version="10.9.0" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="2.16.7" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="8.1.0" />
-    <PackageVersion Include="System.Formats.Asn1" Version="10.0.10" />
-    <PackageVersion Include="System.Drawing.Common" Version="10.0.10" />
-    <PackageVersion Include="System.IO.Pipelines" Version="10.0.10" />
+    <PackageVersion Include="System.Formats.Asn1" Version="10.0.16" />
+    <PackageVersion Include="System.Drawing.Common" Version="10.0.16" />
+    <PackageVersion Include="System.IO.Pipelines" Version="10.0.16" />
     <PackageVersion Include="System.Net.Http" Version="4.3.4" />
-    <PackageVersion Include="System.Text.Json" Version="10.0.10" />
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
     <PackageVersion Include="System.Text.RegularExpressions" Version="4.3.1" />
     <PackageVersion Include="SSH.NET" Version="2026.0.0" />
     <PackageVersion Include="Testcontainers" Version="4.13.0" />
@@ -108,8 +108,8 @@
     <PackageVersion Include="Testcontainers.MsSql" Version="4.13.0" />
     <PackageVersion Include="Testcontainers.MySql" Version="4.13.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.13.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <PackageVersion Include="NeoSmart.Caching.Sqlite.AspNetCore" Version="9.0.1" />
     <PackageVersion Include="SQLitePCLRaw.bundle_green" Version="2.1.11" />
     <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.12" />
@@ -129,45 +129,45 @@
   </ItemGroup>
   <!-- Compile both runtime targets against EF 10; consumers can explicitly select matching EF 11 packages. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net11.0'">
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.16" />
   </ItemGroup>
   <!-- Framework-aligned Microsoft packages; other packages retain their independent versions. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
     <!-- ASP.NET Core OpenAPI 11 requires Microsoft.OpenApi 3.x. -->
     <PackageVersion Update="Microsoft.OpenApi" Version="3.11.0" />
-    <PackageVersion Update="Microsoft.Extensions.Configuration.Binder" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
     <PackageVersion Update="Microsoft.Extensions.ServiceDiscovery" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.Options" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.Configuration" Version="11.0.0" />
-    <PackageVersion Update="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Options" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.Extensions.Configuration" Version="11.0.1" />
+    <PackageVersion Update="System.Security.Cryptography.Pkcs" Version="11.0.1" />
     <PackageVersion Update="Microsoft.Bcl.Cryptography" Version="11.0.1" />
-    <PackageVersion Update="Microsoft.Data.Sqlite" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
     <PackageVersion Update="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="11.0.1" />
-    <PackageVersion Update="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.Identity.Core" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.Http" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.Localization" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.Extensions.Identity.Core" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.Extensions.Http" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.Extensions.Localization" Version="11.0.1" />
     <PackageVersion Update="Microsoft.Extensions.AI.Abstractions" Version="11.0.0" />
     <PackageVersion Update="Microsoft.Extensions.AI.Evaluation" Version="11.0.0" />
     <PackageVersion Update="Microsoft.Extensions.VectorData.Abstractions" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.Hosting" Version="11.0.0" />
-    <PackageVersion Update="System.Formats.Asn1" Version="11.0.0" />
-    <PackageVersion Update="System.Drawing.Common" Version="11.0.0" />
-    <PackageVersion Update="System.IO.Pipelines" Version="11.0.0" />
-    <PackageVersion Update="System.Text.Json" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.Extensions.Hosting" Version="11.0.1" />
+    <PackageVersion Update="System.Formats.Asn1" Version="11.0.1" />
+    <PackageVersion Update="System.Drawing.Common" Version="11.0.1" />
+    <PackageVersion Update="System.IO.Pipelines" Version="11.0.1" />
+    <PackageVersion Update="System.Text.Json" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
   </ItemGroup>
 </Project>
