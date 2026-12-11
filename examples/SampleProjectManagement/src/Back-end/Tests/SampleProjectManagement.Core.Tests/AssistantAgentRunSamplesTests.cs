@@ -25,6 +25,7 @@ using NewHeap.Platform.AI.Chat;
 using NewHeap.Platform.AI.Chat.AspNet;
 using NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 using NewHeap.Platform.AI.Chat.AspNet.Live;
+using NewHeap.Platform.AI.Chat.Persistence;
 using NewHeap.Platform.AspNet.Common;
 using NewHeap.Platform.AspNet.Common.DAL.Entities;
 using NewHeap.Platform.AspNet.Common.Extensions;
@@ -65,7 +66,7 @@ namespace SampleProjectManagement.Core.Tests;
 /// proposals execute as background operations through Hangfire, as in Program.cs.
 /// </summary>
 public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost host)
-    : IClassFixture<AssistantAgentRunSampleHost>
+    : IClassFixture<AssistantAgentRunSampleHost>, IAsyncLifetime
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -73,6 +74,21 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
     /// How the planner's shadow variant describes its deadline skill to triage (SPM-288).
     /// </summary>
     private const string VariantDeadlineSkill = "only when less than a third";
+
+    /// <summary>
+    /// The tests share one host, so each starts when the host has settled
+    /// (<see cref="AssistantAgentRunSampleHost.BeginTestAsync"/>): the runs and turns of the tests before it
+    /// have ended, and what they still start later never takes a model this test installs.
+    /// </summary>
+    public async ValueTask InitializeAsync()
+    {
+        await host.BeginTestAsync();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        return ValueTask.CompletedTask;
+    }
 
     [Fact]
     public async Task A_created_project_starts_the_intake_reviewer_whose_proposal_a_second_approver_executes()
@@ -7230,9 +7246,26 @@ public class AssistantAgentRunSampleHost(SamplePostgreSqlServer postgreSql) : As
     /// </summary>
     public static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(50);
 
+    /// <summary>
+    /// How long <see cref="SettleAsync"/> waits for the work earlier tests left behind. Such work ends
+    /// within a second; the bound only matters when it never ends, and the test then says what stayed.
+    /// </summary>
+    private static readonly TimeSpan SettleTimeout = TimeSpan.FromSeconds(90);
+
+    /// <summary>
+    /// A background operation that tries again within this time is on its way: the platform lets an
+    /// operation that gave way to another of the same thread try again two seconds later.
+    /// </summary>
+    private static readonly TimeSpan ShortBackoff = TimeSpan.FromSeconds(5);
+
+    /// <summary>The test that created each project of <see cref="CreateProjectAsync"/>.</summary>
+    private readonly ConcurrentDictionary<Guid, int> _projectTests = new();
+
     public override async ValueTask InitializeAsync()
     {
         Model.Use(new SampleAssistantChatClient());
+        // Work that the running test did not start keeps the sample's own model, whatever the test installs.
+        Model.UseForOtherWork(new SampleAssistantChatClient(), IsWorkOfRunningTest);
         await base.InitializeAsync();
         await using var scope = Services.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<SampleProjectManagementDbContext>();
@@ -7485,6 +7518,130 @@ public class AssistantAgentRunSampleHost(SamplePostgreSqlServer postgreSql) : As
     }
 
     /// <summary>
+    /// Starts the next test of a class that shares this host, once the host has settled. The tests of a
+    /// class run one after the other on one host, in an order that differs from one checkout and build to
+    /// the next, and the host works in the background: a test that ends leaves runs, proposal executions
+    /// and turns behind that would otherwise go on during the next test, take its run slots and call the
+    /// model it installs. From here on the host also tells the test's own turns from other work
+    /// (<see cref="IsWorkOfRunningTest"/>). A class whose application starts turns for people outside a
+    /// request, such as the messaging channel, calls <see cref="SettleAsync"/> alone: those turns carry no
+    /// test, so the host would take them for other work.
+    /// </summary>
+    public override async Task BeginTestAsync()
+    {
+        await SettleAsync();
+        await base.BeginTestAsync();
+    }
+
+    /// <summary>
+    /// Waits until the work in the background has ended: a maintenance pass starts what fell due on the
+    /// application's clock, such as an overdue report, and then no background operation is queued, running,
+    /// due or about to try again and no conversation runs a turn, twice in a row. Work that is scheduled
+    /// for later, such as a retry after a longer backoff or the turn that continues a chat two seconds
+    /// after a report, stays scheduled; <see cref="IsWorkOfRunningTest"/> keeps it away from the model of
+    /// the test it wakes up in.
+    /// </summary>
+    public async Task SettleAsync()
+    {
+        var started = DateTimeOffset.UtcNow;
+        var deadline = started.Add(SettleTimeout);
+        var unfinished = "nothing was read";
+        var settledReads = 0;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            await RunMaintenanceAsync();
+            var found = await FindUnfinishedWorkAsync();
+            if (found is null)
+            {
+                settledReads++;
+                if (settledReads == 2)
+                {
+                    return;
+                }
+            }
+            else
+            {
+                settledReads = 0;
+                unfinished = found;
+            }
+
+            await Task.Delay(PollInterval, TestContext.Current.CancellationToken);
+        }
+
+        throw new TimeoutException(
+            $"The host did not settle within {(DateTimeOffset.UtcNow - started).TotalSeconds.ToString("F1", CultureInfo.InvariantCulture)} s; work of an earlier test goes on: {unfinished}.");
+    }
+
+    /// <summary>
+    /// What still works in the background, or <see langword="null"/> when nothing does: the background
+    /// operations that are queued or running, or that the application's clock makes due now or within
+    /// <see cref="ShortBackoff"/>, and the conversations that run a turn.
+    /// </summary>
+    private async Task<string?> FindUnfinishedWorkAsync()
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var soon = Clock.GetUtcNow().Add(ShortBackoff);
+        var operations = await scope.ServiceProvider.GetRequiredService<SampleProjectManagementDbContext>()
+            .Set<NhBackgroundOperation>()
+            .AsNoTracking()
+            .Where(item => item.Status == NhBackgroundOperationStatus.Queued
+                || item.Status == NhBackgroundOperationStatus.Running
+                || item.Status == NhBackgroundOperationStatus.CancelRequested
+                || ((item.Status == NhBackgroundOperationStatus.PendingDispatch
+                        || item.Status == NhBackgroundOperationStatus.RetryScheduled)
+                    && (item.NextDispatchAt == null || item.NextDispatchAt <= soon)))
+            .OrderBy(item => item.CreationDateTime)
+            .Select(item => new { item.Id, item.OperationType, item.Status })
+            .Take(5)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        if (operations.Count > 0)
+        {
+            return "background operations " + string.Join(
+                ", ",
+                operations.Select(item => $"{item.OperationType} {item.Id:D} ({item.Status})"));
+        }
+
+        var turns = await scope.ServiceProvider.GetRequiredService<NhAssistantDbContext>()
+            .Conversations
+            .AsNoTracking()
+            .Where(item => item.Status == NhAssistantConversationStatuses.Running)
+            .OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.Kind, item.AgentId })
+            .Take(5)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        return turns.Count == 0
+            ? null
+            : "conversations that run a turn " + string.Join(
+                ", ",
+                turns.Select(item => $"{item.Id:D} ({item.Kind} of {item.AgentId})"));
+    }
+
+    /// <summary>
+    /// Whether the turn that calls the model is work of the running test. An agent's turn is, unless it is
+    /// about a project that an earlier test created: its run, its follow-up or a schedule that takes every
+    /// project along. A person's chat turn is when a request of one of the test's own clients started it;
+    /// a turn nobody typed, which the report of an approved order starts two seconds later, is not. In a
+    /// class that does not count its tests every turn is.
+    /// </summary>
+    private bool IsWorkOfRunningTest()
+    {
+        var runningTest = RunningTest;
+        if (runningTest == 0)
+        {
+            return true;
+        }
+
+        if (NhAiAgentInvocationScopes.Current is { } agentTurn)
+        {
+            return !(Guid.TryParse(agentTurn.Subject.Subject.Id, out var projectId)
+                && _projectTests.TryGetValue(projectId, out var createdIn)
+                && createdIn != runningTest);
+        }
+
+        return IsRequestOfRunningTest();
+    }
+
+    /// <summary>
     /// Runs one pass of the assistant's run maintenance now through the public
     /// <see cref="INhAssistantMaintenance"/>, as a test does after it moved the host's clock: when it
     /// returns, the reminders, overdue reports and alert deliveries that fell due on that clock are done,
@@ -7681,6 +7838,7 @@ public class AssistantAgentRunSampleHost(SamplePostgreSqlServer postgreSql) : As
         };
         dbContext.Projects.Add(project);
         await dbContext.SaveChangesAsync();
+        _projectTests[project.Id] = RunningTest;
         return project.Id;
     }
 

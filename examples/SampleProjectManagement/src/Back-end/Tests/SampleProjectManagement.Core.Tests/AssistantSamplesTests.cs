@@ -256,9 +256,16 @@ public class AssistantSampleHost(SamplePostgreSqlServer postgreSql) : IAsyncLife
     /// <summary>The assistant's OAuth callback that authorization servers redirect to (SPM-299).</summary>
     public const string OAuthRedirectUri = "https://sample-project-management-api.dev.localhost:5281/api/assistant/mcp/oauth/callback";
 
+    /// <summary>
+    /// The header with which a client of the host names the test it belongs to
+    /// (<see cref="BeginTestAsync"/>).
+    /// </summary>
+    private const string TestHeader = "X-Sample-Test";
+
     private string? _connectionString;
     private WebApplication? _app;
     private Uri? _baseAddress;
+    private int _runningTest;
 
     public Guid DivisionId { get; } = Guid.NewGuid();
 
@@ -336,6 +343,18 @@ public class AssistantSampleHost(SamplePostgreSqlServer postgreSql) : IAsyncLife
         });
 
         _app = builder.Build();
+        // A request of one of the host's clients carries its test into the turn it starts.
+        _app.Use((context, next) =>
+        {
+            SampleTestRequests.Current = int.TryParse(
+                context.Request.Headers[TestHeader],
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var test)
+                ? test
+                : null;
+            return next(context);
+        });
         _app.UseRequestLocalization();
         _app.UseAuthentication();
         _app.UseAuthorization();
@@ -347,6 +366,33 @@ public class AssistantSampleHost(SamplePostgreSqlServer postgreSql) : IAsyncLife
 
     /// <summary>The address the host listens on.</summary>
     public Uri BaseAddress => _baseAddress!;
+
+    /// <summary>
+    /// The number of the test that runs on this host, counted by <see cref="BeginTestAsync"/>; zero while
+    /// the class that shares the host does not count its tests.
+    /// </summary>
+    protected int RunningTest => Volatile.Read(ref _runningTest);
+
+    /// <summary>
+    /// Starts the next test of a class that shares this host; the class calls it before every test. The
+    /// clients the host creates from now on belong to that test, so the host can tell the turns the test
+    /// starts from work that earlier tests left behind. A derived host with work in the background first
+    /// lets that work end.
+    /// </summary>
+    public virtual Task BeginTestAsync()
+    {
+        Interlocked.Increment(ref _runningTest);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Whether the calling flow descends from a request that a client of the running test made, as the
+    /// chat turn does that such a request starts.
+    /// </summary>
+    protected bool IsRequestOfRunningTest()
+    {
+        return SampleTestRequests.Current == RunningTest;
+    }
 
     /// <summary>
     /// The environment the host runs in: Development, as the sample runs locally, unless a derived
@@ -423,12 +469,15 @@ public class AssistantSampleHost(SamplePostgreSqlServer postgreSql) : IAsyncLife
     /// </summary>
     public HttpClient CreateAnonymousClient()
     {
-        return new HttpClient { BaseAddress = _baseAddress, Timeout = TimeSpan.FromMinutes(2) };
+        var client = new HttpClient { BaseAddress = _baseAddress, Timeout = TimeSpan.FromMinutes(2) };
+        client.DefaultRequestHeaders.Add(TestHeader, RunningTest.ToString(CultureInfo.InvariantCulture));
+        return client;
     }
 
     public HttpClient CreateClient(string user, bool admin = false, params string[] permissions)
     {
         var client = new HttpClient { BaseAddress = _baseAddress, Timeout = TimeSpan.FromMinutes(2) };
+        client.DefaultRequestHeaders.Add(TestHeader, RunningTest.ToString(CultureInfo.InvariantCulture));
         client.DefaultRequestHeaders.Add(SampleTestAuthenticationHandler.UserHeader, user);
         // The bridge forwards the caller's bearer token to the API; the test scheme ignores it.
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "token-of-" + user);
@@ -684,13 +733,17 @@ public sealed class FakeProjects : IProjectAiReadService, IProjectAiMutationServ
 /// such as the intake reviewer on every new project once the outbox delivers the event, never takes
 /// the test's scripted answers; those turns get the client <see cref="Use"/> installed. A script installed
 /// with <see cref="UseForChats"/> answers only people's chats, such as a chat with the agent builder
-/// (SPM-394), which has no agent scope of its own; runs keep the other client.
+/// (SPM-394), which has no agent scope of its own; runs keep the other client. On a host that tells
+/// its tests apart (<see cref="UseForOtherWork"/>), none of them answers work the running test did not
+/// start, such as a run about a project of an earlier test or a turn nobody typed that an earlier
+/// test's report starts two seconds later.
 /// </summary>
 public sealed class SwitchableChatClient : IChatClient
 {
     private IChatClient _current = new NhAiScriptedChatClient();
     private (string AgentId, IChatClient Client)? _agent;
     private IChatClient? _chats;
+    private (IChatClient Client, Func<bool> StartedByRunningTest)? _otherWork;
 
     /// <summary>Installs <paramref name="client"/> for every turn and forgets a script of one agent or of chats.</summary>
     public void Use(IChatClient client)
@@ -710,6 +763,16 @@ public sealed class SwitchableChatClient : IChatClient
     public void UseFor(string agentId, IChatClient client)
     {
         _agent = (agentId, client);
+    }
+
+    /// <summary>
+    /// Gives <paramref name="client"/> every turn that <paramref name="startedByRunningTest"/> does not
+    /// call the running test's own, whatever the test installs. The host sets it once, with the model it
+    /// answers with when no test installed one.
+    /// </summary>
+    public void UseForOtherWork(IChatClient client, Func<bool> startedByRunningTest)
+    {
+        _otherWork = (client, startedByRunningTest);
     }
 
     public Task<ChatResponse> GetResponseAsync(
@@ -737,6 +800,11 @@ public sealed class SwitchableChatClient : IChatClient
     /// </summary>
     private IChatClient Client()
     {
+        if (_otherWork is { } otherWork && !otherWork.StartedByRunningTest())
+        {
+            return otherWork.Client;
+        }
+
         if (_chats is { } chats && NhAiAgentInvocationScopes.Current is null)
         {
             return chats;
@@ -755,6 +823,22 @@ public sealed class SwitchableChatClient : IChatClient
 
     public void Dispose()
     {
+    }
+}
+
+/// <summary>
+/// The test whose client made the request the calling flow descends from. A chat turn runs in a flow of
+/// the request that starts it, so it carries that test; a run in the background and a turn nobody typed
+/// start in a flow of their own and carry none.
+/// </summary>
+internal static class SampleTestRequests
+{
+    private static readonly AsyncLocal<int?> CurrentTest = new();
+
+    public static int? Current
+    {
+        get => CurrentTest.Value;
+        set => CurrentTest.Value = value;
     }
 }
 

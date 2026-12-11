@@ -461,7 +461,13 @@ Keep the test loop short. These rules add to "Test project ownership" and the
   with `RelationalTestReset` and keeps its migration history, and the AI.Chat
   `AssistantSchemaPool` leases migrated assistant schemas from it.
 - **Hosts.** Start a test host once per class fixture, never per test. Build other
-  expensive things, such as models, keys and seed data, once per fixture.
+  expensive things, such as models, keys and seed data, once per fixture. A shared
+  host that works in the background settles before each test: the sample's agent
+  run, alert and file tests begin with `host.BeginTestAsync()` (`IAsyncLifetime`),
+  which waits until the runs and turns of the test before have ended and keeps a
+  model the test installs for the test's own work. The order of the tests of a
+  class differs from one checkout and build to the next, so never rely on which
+  test ran before.
 - **Parallelism.** Test classes run in parallel, and `src/Back-end/Directory.Build.targets`
   gives every `IsTestProject` server GC. Tests must not share rows or global state.
   A test that truly must run alone, for example because it changes process
