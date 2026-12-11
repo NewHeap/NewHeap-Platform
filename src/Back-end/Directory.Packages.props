@@ -40,6 +40,7 @@
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="6.1.8" />
+    <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.6" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
