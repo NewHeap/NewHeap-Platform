@@ -12,7 +12,7 @@
   },
   "packages": {
     "@newheap/nh-toastr": "0.2.0",
-    "@newheap/platform-ai-chat": "0.42.0",
+    "@newheap/platform-ai-chat": "0.42.1",
     "@newheap/platform-common": "7.4.0",
     "@newheap/platform-media-editor": "0.1.1",
     "NewHeap.Platform.AI.AgentFramework": "41.2.1",
