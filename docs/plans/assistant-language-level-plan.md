@@ -34,7 +34,7 @@ hash and the prompt version stay what they were.
 
 Built on 2026-12-10 and 2026-12-11 in lane N1, on the local branch `feat/assistant-language-level`. Not pushed,
 not merged, no versions changed. The lane was stopped once and finished in a second session; the choices of both
-sessions are N1.1 to N1.17 below, all for Lars to review. The lane ran its own focused tests; the full matrix and
+sessions are N1.1 to N1.18 below, all for Lars to review. The lane ran its own focused tests; the full matrix and
 the sample builds are the train's.
 
 ## What was built
@@ -132,6 +132,7 @@ The breaking rows are in `docs/release-notes/v-next.md`: the two migrations, the
 | N1.15 | **The spec of the whole adjustment flow.** The spec that was in progress when the lane stopped already passed. One case was added that walks the panel from the application's default level to the person's own: Yes after the second "Simpler", No after the second "More technical", and neither question again. |
 | N1.16 | **Not run in the lane.** The two sample builds: the sample front-end has no installed packages in this worktree, and its build also builds the editor's WebAssembly engine and four libraries. The library `nh-ai-chat` was built. The focused .NET tests ran on `net10.0` only. |
 | N1.17 | **The look was checked outside the application.** The disclosure was rendered with the library's compiled styles in the light and the dark scheme, closed and open, in a static page. It was not inspected in the running sample at desktop and phone width. |
+| N1.18 | **A sample test outside the lane was made robust.** The train's full run failed `The_owner_who_starts_the_intake_reviewer_by_hand_sees_its_run_start_and_end_live` now and then. The test installed a script with one answer for every turn of the shared host; the test before it, `SPM_312`, publishes a project-created event and ends without waiting for the intake review it starts, and when that review called the model after the swap it took the one answer. The race is in the two tests, which the lane did not touch; the lane adds one read to every turn, which can only shift its timing. The script now answers only the run that starts with the test's own message, through the class's `RoutingChatClient`, and the test checks that one request reached it. |
 
 ## Verification in the lane
 
