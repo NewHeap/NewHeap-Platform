@@ -7519,8 +7519,8 @@ public class AssistantAgentRunSampleHost(SamplePostgreSqlServer postgreSql) : As
 
     /// <summary>
     /// Starts the next test of a class that shares this host, once the host has settled. The tests of a
-    /// class run one after the other on one host, in an order that differs per checkout and target
-    /// framework, and the host works in the background: a test that ends leaves runs, proposal executions
+    /// class run one after the other on one host, in an order that differs from one checkout and build to
+    /// the next, and the host works in the background: a test that ends leaves runs, proposal executions
     /// and turns behind that would otherwise go on during the next test, take its run slots and call the
     /// model it installs. From here on the host also tells the test's own turns from other work
     /// (<see cref="IsWorkOfRunningTest"/>). A class whose application starts turns for people outside a

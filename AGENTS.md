@@ -466,7 +466,7 @@ Keep the test loop short. These rules add to "Test project ownership" and the
   run, alert and file tests begin with `host.BeginTestAsync()` (`IAsyncLifetime`),
   which waits until the runs and turns of the test before have ended and keeps a
   model the test installs for the test's own work. The order of the tests of a
-  class differs per checkout path and target framework, so never rely on which
+  class differs from one checkout and build to the next, so never rely on which
   test ran before.
 - **Parallelism.** Test classes run in parallel, and `src/Back-end/Directory.Build.targets`
   gives every `IsTestProject` server GC. Tests must not share rows or global state.
