@@ -1,13 +1,5 @@
 # v-next
 
-## NewHeap.Platform.DatabaseRead.Tool: without the native sign-in broker
-
-Version 41.2.0 of the Common release unit was prepared but never published: SQL Client 6.1.8
-brings Microsoft's sign-in broker, and the macOS libraries of its native runtime (`msalruntime`)
-did not pass the release check on package contents. The tool package now leaves that native
-runtime out. `newheap-db` connects with what a connection string holds and offers no interactive
-sign-in, so nothing it does changes. The changes listed for 41.2.0 ship in this version.
-
 ## NewHeap.Platform.Media.FileStructureStorage.SqlServer: patched SQL Client cryptography dependency
 
 The SQL Server media provider now requires `Microsoft.Bcl.Cryptography` 10.0.16 or later
