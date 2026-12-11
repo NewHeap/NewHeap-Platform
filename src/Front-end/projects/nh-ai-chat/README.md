@@ -345,8 +345,9 @@ until then, so a host can offer a first choice.
 A finished answer of the assistant that ends with a section headed "Technical details" or
 "Technische details" shows that section as a closed disclosure the reader can open. It is the
 heading the plain language level asks for. A Markdown heading of any level counts, and that text
-alone in bold, in any case and with at most one colon; other words, a section that another
-section or a horizontal rule follows, and a text that is only the section stay as they are. The
+alone on the first line of a paragraph, plain or in bold, in any case and with at most one colon;
+other words, a section that another section or a horizontal rule follows, and a text that is only
+the section stay as they are. The
 answer a turn still writes reads as ordinary Markdown and its section closes once, when the turn
 ends; a section the reader opened stays open. The renderer writes the `<details>` element itself
 around separately sanitized parts, so inline HTML in model text, a disclosure included, still

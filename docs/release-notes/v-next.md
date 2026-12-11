@@ -1,5 +1,18 @@
 # v-next
 
+## @newheap/platform-ai-chat: the technical details section also closes under a plain heading line
+
+A finished answer of the assistant that ends with a section headed "Technical details" or
+"Technische details" now shows that section as a closed disclosure also when the heading is a
+plain line of its own: the first line of a paragraph that is only that text, in any case and with
+at most one colon. Until now it had to be a Markdown heading or that text alone in bold, and a
+model that writes its headings as plain lines never got the section closed. A line further down
+in a paragraph, a line with other or more words, and a line inside a list, a quotation or a code
+block stay as they are; so does a section that a Markdown heading or a horizontal rule follows.
+Other headings a model writes as plain lines are not recognized, so everything after the line
+belongs to the section. `[collapseTechnicalDetails]="false"` still turns the disclosure off. No
+API changes.
+
 ## NewHeap.Platform.Media.FileStructureStorage.SqlServer: patched SQL Client cryptography dependency
 
 The SQL Server media provider now requires `Microsoft.Bcl.Cryptography` 10.0.16 or later

@@ -44,12 +44,12 @@ interface TechnicalDetailsSection {
 const technicalDetailsLabels: readonly string[] = ['Technical details', 'Technische details'];
 
 /**
- * The fixed label for the source text of a heading, or of a line that is only bold text, that reads
- * exactly "Technical details" or "Technische details": in any case, with at most one colon after it,
- * inside or outside the bold marks. `null` for anything else: other words, more words, other
- * characters that look the same, an entity, a link, code or inline HTML.
+ * The fixed label for the source text of a heading, or of the first line of a paragraph, that reads
+ * exactly "Technical details" or "Technische details": plain or in bold, in any case, with at most
+ * one colon after it, inside or outside the bold marks. `null` for anything else: other words, more
+ * words, other characters that look the same, italics, an entity, a link, code or inline HTML.
  */
-function technicalDetailsLabel(text: string, boldRequired: boolean): string | null {
+function technicalDetailsLabel(text: string): string | null {
   let title = text.trim();
   const colonOutside = title.endsWith(':');
   if (colonOutside) {
@@ -59,8 +59,6 @@ function technicalDetailsLabel(text: string, boldRequired: boolean): string | nu
   const bold = /^(\*\*|__)(.+)\1$/.exec(title);
   if (bold) {
     title = !colonOutside && bold[2].endsWith(':') ? bold[2].slice(0, -1) : bold[2];
-  } else if (boldRequired) {
-    return null;
   }
 
   const wanted = title.toLowerCase();
@@ -83,8 +81,9 @@ export function nhAssistantEscapeHtml(text: string): string {
  * DOMPurify have loaded, and on the server, the text shows escaped in one paragraph.
  *
  * With `collapseTechnicalDetails`, a trailing section headed "Technical details" or "Technische
- * details" (a Markdown heading of any level, or a line that is only that text in bold) shows as a
- * closed `<details>` element. The renderer cuts the source at that heading, renders and sanitizes
+ * details" (a Markdown heading of any level, or a line that is only that text, plain or in bold, at
+ * the start of a paragraph) shows as a closed `<details>` element: a model often writes its headings
+ * as plain lines. The renderer cuts the source at that heading, renders and sanitizes
  * the two parts on their own with the same strict rules, and writes the `<details>` and its
  * `<summary>` itself with a fixed label: no tag, attribute or text of the model reaches the markup
  * around the parts, and `details` and `summary` stay outside the tags model text may render as.
@@ -135,12 +134,13 @@ export class NhAssistantMarkdownRenderer {
   }
 
   /**
-   * Finds the trailing "Technical details" section: the last top-level heading, or bold-only first
-   * line of a paragraph, with that text, when text stands before it and after it, and neither a
-   * heading of the same or a higher level nor a horizontal rule follows it. A heading inside a code
-   * block, a list or a quotation is no top-level block and never counts, and a text that is only the
-   * section stays open: closed, it would show no answer at all. Returns `null` when there is no such
-   * section, so the text renders as it is.
+   * Finds the trailing "Technical details" section: the last top-level heading, or first line of a
+   * paragraph, plain or bold, with that text, when text stands before it and after it, and neither a
+   * heading of the same or a higher level nor a horizontal rule follows it. After a line that is no
+   * Markdown heading, any heading ends the section. A heading inside a code block, a list or a
+   * quotation is no top-level block and never counts, nor does a line further down in a paragraph,
+   * and a text that is only the section stays open: closed, it would show no answer at all. Returns
+   * `null` when there is no such section, so the text renders as it is.
    */
   private technicalDetailsOf(marked: Marked, text: string): TechnicalDetailsSection | null {
     const source = text.replace(/\r\n?/g, '\n');
@@ -163,7 +163,7 @@ export class NhAssistantMarkdownRenderer {
 
       if (token.type === 'heading') {
         const heading = token as Tokens.Heading;
-        const label = technicalDetailsLabel(heading.text, false);
+        const label = technicalDetailsLabel(heading.text);
         if (label) {
           found = { start, end: offset, label, depth: heading.depth };
         } else if (found && (found.depth === null || heading.depth <= found.depth)) {
@@ -171,8 +171,9 @@ export class NhAssistantMarkdownRenderer {
           found = null;
         }
       } else if (token.type === 'paragraph') {
+        // The heading as a line of its own: a model that writes no Markdown headings writes this.
         const line = token.raw.split('\n', 1)[0];
-        const label = technicalDetailsLabel(line, true);
+        const label = technicalDetailsLabel(line);
         if (label) {
           found = { start, end: Math.min(offset, start + line.length + 1), label, depth: null };
         }

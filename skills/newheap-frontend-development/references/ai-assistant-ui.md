@@ -697,11 +697,14 @@ another account's name, and do not save a preference without the person's Yes.
 A finished answer of the assistant that ends with a section headed "Technical details" or
 "Technische details" shows that section closed, for the reader to open (SPM-407): the heading
 the plain language level asks for. A Markdown heading of any level counts, and a line that is
-only that text in bold, in any case and with at most one colon after it. Everything else stays
-as it is: other or more words, a heading with a link, code, an entity or inline HTML, a section
-that a heading of the same or a higher level or a horizontal rule follows, a heading inside a
-code block, a list or a quotation, and a text that is only the section, which closed would show
-no answer at all. The renderer cuts the Markdown at the heading, renders and sanitizes both
+only that text, plain or in bold, at the start of a paragraph, because a model often writes its
+headings as plain lines: in any case and with at most one colon after it. Everything else stays
+as it is: other or more words, a heading with a link, code, italics, an entity or inline HTML, a
+section that a heading of the same or a higher level or a horizontal rule follows (after a line
+that is no Markdown heading: any heading), a heading inside a code block, a list or a quotation,
+a line further down in a paragraph, and a text that is only the section, which closed would show
+no answer at all. Other headings a model writes as plain lines are not recognized, so everything
+after the line belongs to the section. The renderer cuts the Markdown at the heading, renders and sanitizes both
 parts with the same strict rules and writes the `<details>` element and its `<summary>` itself
 with a fixed label: `details` and `summary` are not among the tags model text may render as, so
 a model cannot write a disclosure, open one or put markup into it. The answer a turn still
