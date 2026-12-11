@@ -340,6 +340,18 @@ access. Until a person saves preferences of their own, the form shows the
 application's defaults and marks them; `getPreferences()` reports `chosen: false`
 until then, so a host can offer a first choice.
 
+### Technical details
+
+A finished answer of the assistant that ends with a section headed "Technical details" or
+"Technische details" shows that section as a closed disclosure the reader can open. It is the
+heading the plain language level asks for. A Markdown heading of any level counts, and that text
+alone in bold, in any case and with at most one colon; other words, a section that another
+section or a horizontal rule follows, and a text that is only the section stay as they are. The
+answer a turn still writes reads as ordinary Markdown and its section closes once, when the turn
+ends; a section the reader opened stays open. The renderer writes the `<details>` element itself
+around separately sanitized parts, so inline HTML in model text, a disclosure included, still
+shows as text. `[collapseTechnicalDetails]="false"` turns it off.
+
 ### Adjusting the last answer
 
 `<nh-assistant-panel [answerAdjustments]="true" />` shows four quiet buttons under the latest

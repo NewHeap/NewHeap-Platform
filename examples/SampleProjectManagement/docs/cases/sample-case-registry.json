@@ -7650,6 +7650,23 @@
         "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.ts",
         "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant.store.ts"
       ]
+    },
+    {
+      "id": "SPM-407",
+      "categoryId": "18",
+      "title": "Technical details of an answer stay closed until the reader opens them",
+      "surface": "`@newheap/platform-ai-chat`: the safe Markdown rendering of `NhAssistantThreadComponent` (`nh-assistant-thread`) for a finished answer of the assistant that ends with a section headed \"Technical details\" or \"Technische details\", and the `collapseTechnicalDetails` input of `NhAssistantThreadComponent` and `NhAssistantPanelComponent`",
+      "outcome": "The assistant lab has a prompt whose answer is written as the plain language level asks: what to do in everyday words and steps, and the code of the refused action last under the heading \"Technical details\". Once the answer is finished the thread shows that last section as a closed disclosure with the heading as its label; the person opens it with a click or the keyboard and it stays open while the conversation goes on, also while the next turn runs. While the answer is still written it reads as ordinary Markdown, and its section closes once, when the turn ends. Only a trailing section with that heading collapses, as a Markdown heading of any level or a line in bold, in any case and with at most one colon, with text before it, and only in an answer of the assistant; other words, a heading with markup and a section that another section or a horizontal rule follows stay as they are. The disclosure is written by the renderer around separately sanitized parts with a fixed label: inline HTML of the model, a disclosure of its own included, still shows as text, and a host can turn the behaviour off with one input.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts",
+        "src/Front-end/projects/management/public/i18n/en.json",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/internal/nh-assistant-markdown.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/internal/nh-assistant-markdown.pipe.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/internal/nh-assistant-technical-details.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/styles/_markdown.scss"
+      ]
     }
   ]
 }

@@ -11,13 +11,14 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
   viewChild
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ApprovalDecision, ApprovalPart, ApprovalResolution, ConversationMember, ElicitationPart, FilePart, Message, MessageFeedback, QuestionPart } from '../../models/assistant-api.models';
+import { ApprovalDecision, ApprovalPart, ApprovalResolution, ConversationMember, ElicitationPart, FilePart, Message, MessageFeedback, QuestionPart, TextPart } from '../../models/assistant-api.models';
 import { nhAssistantPrefetchCardViews } from '../../internal/nh-assistant-card-views';
 import { nhAssistantFileTypeLabel, nhAssistantFormatFileSize } from '../../internal/nh-assistant-files';
 import { NhAssistantIconComponent } from '../../internal/nh-assistant-icon.component';
@@ -72,9 +73,22 @@ export const NH_ASSISTANT_VIRTUAL_SCROLL_THRESHOLD = 200;
 /** Distance from the bottom, in pixels, within which new content keeps the thread pinned to the end. */
 const stickToBottomDistance = 120;
 
+/** The last text of a message: where an answer ends, whatever tool calls or cards follow it. */
+function lastTextOf(message: Message): TextPart | null {
+  for (let index = message.parts.length - 1; index >= 0; index--) {
+    const part = message.parts[index];
+    if (part.type === 'text') {
+      return part;
+    }
+  }
+
+  return null;
+}
+
 /**
  * The messages of a conversation as a live log. Assistant text renders as sanitized
- * Markdown, consecutive tool calls as one collapsible group that counts along, and
+ * Markdown, with the trailing "Technical details" section of a finished answer closed until the
+ * reader opens it, consecutive tool calls as one collapsible group that counts along, and
  * approvals as cards. The files a person attached show by name, type and size. Messages a
  * trigger wrote into an agent thread read as events, not as a person, and a message the application
  * posted reads as the application's, with its sender, title, Markdown text and link, and a label when
@@ -146,6 +160,12 @@ export class NhAssistantThreadComponent {
   readonly streaming = input(false);
   readonly deciding = input(false);
   readonly markdown = input(true);
+  /**
+   * Whether a finished answer of the assistant that ends with a section headed "Technical details" or
+   * "Technische details" shows that section closed, for the reader to open: the heading the plain
+   * language level asks for. On by default; `false` shows the section as ordinary Markdown.
+   */
+  readonly collapseTechnicalDetails = input(true);
   /** The owner and participants of a shared conversation; empty while it is not shared. */
   readonly members = input<readonly ConversationMember[]>([]);
   /** The current user, to tell their own messages from those of others. */
@@ -193,6 +213,59 @@ export class NhAssistantThreadComponent {
 
     return message.parts.some(part => part.type === 'text' && part.text.trim().length > 0)
       && !message.parts.some(part => part.type === 'approval' || part.type === 'question' || part.type === 'elicitation');
+  }
+
+  /**
+   * The last message as it stood when no turn ran, by its id and the text it ended with. A turn shows
+   * as `streaming` before its first message arrives: the answer before it is then still the last
+   * message, and it is finished. While a turn runs the value stays what it was before the turn.
+   */
+  private readonly lastMessageBeforeTurn = linkedSignal<{ streaming: boolean; last: Message | undefined }, { id: string; text: string | null } | null>({
+    source: () => ({ streaming: this.streaming(), last: this.messages().at(-1) }),
+    computation: (source, previous) => {
+      if (source.streaming) {
+        return previous?.value ?? null;
+      }
+
+      return source.last ? { id: source.last.id, text: lastTextOf(source.last)?.text ?? null } : null;
+    }
+  });
+
+  /**
+   * Whether the text closes a finished answer of the assistant, so its trailing "Technical details"
+   * section shows closed. The answer a turn still writes renders as ordinary Markdown and its section
+   * closes once, when the turn ends: every delta replaces the answer's HTML, which would close a
+   * disclosure the reader just opened, and only the end of the answer tells that the section is the
+   * last one. A finished answer keeps its HTML, so a section the reader opened stays open, also when
+   * the next turn starts. A person's, the application's and a rule's message never collapse.
+   */
+  collapsesTechnicalDetails(message: Message, part: TextPart): boolean {
+    // Read on every check, so the value from before a turn is there when the turn starts.
+    const beforeTurn = this.lastMessageBeforeTurn();
+    if (!this.collapseTechnicalDetails() || message.role !== 'assistant' || message.authorKind === 'rule') {
+      return false;
+    }
+
+    if (lastTextOf(message) !== part) {
+      // More of the answer follows this text.
+      return false;
+    }
+
+    if (!this.streaming()) {
+      return true;
+    }
+
+    if (message.id === this.writingMessageId()) {
+      return false;
+    }
+
+    if (message.id !== this.messages().at(-1)?.id) {
+      return true;
+    }
+
+    // Without `writingMessageId` the turn writes the last message, unless that is the answer from
+    // before the turn, unchanged: a turn that continues in the same answer changes its last text.
+    return beforeTurn !== null && beforeTurn.id === message.id && beforeTurn.text === part.text;
   }
 
   /** The caller's rating of the message: what they did in this thread, otherwise what the server reported. */

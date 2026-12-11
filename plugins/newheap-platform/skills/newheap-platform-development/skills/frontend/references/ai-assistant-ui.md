@@ -694,6 +694,28 @@ is left, such as Shorter with short answers, nothing is offered. A custom layout
 `dismissAnswerAdjustmentOffer`. Do not send an adjustment through an endpoint of your own or in
 another account's name, and do not save a preference without the person's Yes.
 
+A finished answer of the assistant that ends with a section headed "Technical details" or
+"Technische details" shows that section closed, for the reader to open (SPM-407): the heading
+the plain language level asks for. A Markdown heading of any level counts, and a line that is
+only that text in bold, in any case and with at most one colon after it. Everything else stays
+as it is: other or more words, a heading with a link, code, an entity or inline HTML, a section
+that a heading of the same or a higher level or a horizontal rule follows, a heading inside a
+code block, a list or a quotation, and a text that is only the section, which closed would show
+no answer at all. The renderer cuts the Markdown at the heading, renders and sanitizes both
+parts with the same strict rules and writes the `<details>` element and its `<summary>` itself
+with a fixed label: `details` and `summary` are not among the tags model text may render as, so
+a model cannot write a disclosure, open one or put markup into it. The answer a turn still
+writes renders as ordinary Markdown and its section closes once, when the turn ends: every delta
+replaces the answer's HTML, which would close a disclosure the reader just opened, and only the
+end of the answer tells that the section is the last one. A finished answer keeps its HTML, so a
+section the reader opened stays open while later turns run. In a custom layout, pass
+`writingMessageId` to `nh-assistant-thread` as the panel does, so the thread knows which answer
+the turn writes when another message arrives after it. People's, the application's and a rule's
+messages never collapse. `[collapseTechnicalDetails]="false"` on `nh-assistant-panel` or
+`nh-assistant-thread` shows the section as ordinary Markdown. Do not add `details` to a
+sanitizer allow-list of your own to get this in a custom layout; render through
+`nh-assistant-thread`.
+
 Rejecting an agent proposal stays one click, or the one key `r` in a compact list; only afterwards
 may the person say what was wrong. `nh-assistant-proposal-feedback` asks for a category from
 `NH_ASSISTANT_FEEDBACK_CATEGORIES` and an optional text, sends one proposal with

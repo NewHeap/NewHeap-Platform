@@ -75,6 +75,14 @@ panel asks once "Always answer like this?" and, on Yes, saves the matching prefe
 further. `nh-assistant-thread` takes `answerAdjustments`, `canAdjustAnswer` and
 `answerAdjustmentOffer` and emits `answerAdjustment` and `answerAdjustmentOfferAnswer`.
 
+A finished answer of the assistant that ends with a section headed "Technical details" or
+"Technische details" shows that section as a closed disclosure: a Markdown heading of any level or
+that text alone in bold, in any case and with at most one colon, with text before and after it.
+The answer a turn still writes reads as ordinary Markdown and its section closes once, when the
+turn ends; a section the reader opened stays open. The renderer writes the `<details>` element
+itself around separately sanitized parts; the allowed tags of model text are unchanged.
+
 | Breaking change | Required action |
 | --- | --- |
 | The mock API's `GET preferences` answers with `chosen` and `languageLevelChosen`, as the server does. | Use `jasmine.objectContaining` or add the two fields in a spec that compares the whole answer. |
+| A finished answer of the assistant that ends with a section headed "Technical details" or "Technische details" shows that section closed. | Set `[collapseTechnicalDetails]="false"` on `nh-assistant-panel` or `nh-assistant-thread` to show it as ordinary Markdown. |

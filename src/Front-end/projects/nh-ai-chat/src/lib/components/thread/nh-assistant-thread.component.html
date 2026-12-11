@@ -84,7 +84,7 @@
       @switch (group.kind) {
         @case ('text') {
           @if ((message.role === 'assistant' || isApplication(message)) && markdown()) {
-            <div class="bubble markdown" [innerHTML]="group.part.text | nhAssistantMarkdown"></div>
+            <div class="bubble markdown" [innerHTML]="group.part.text | nhAssistantMarkdown: collapsesTechnicalDetails(message, group.part)"></div>
           } @else {
             <div class="bubble plain">{{ group.part.text }}</div>
           }

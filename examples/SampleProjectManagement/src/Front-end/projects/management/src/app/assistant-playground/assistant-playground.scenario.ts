@@ -168,6 +168,7 @@ export const ASSISTANT_PLAYGROUND_PROMPTS = [
   { key: 'legacy-approval', text: 'Show a legacy approval fallback.' },
   { key: 'forbidden', text: 'Delete the archived projects.' },
   { key: 'long', text: 'Write a long status report for all projects.' },
+  { key: 'technical-details', text: 'Why can I not archive project Alpha migration?' },
   { key: 'unsafe', text: 'Show me some HTML with a script tag.' },
   { key: 'error', text: 'Simulate an unavailable model.' }
 ] as const;
@@ -184,6 +185,22 @@ const longReport = [
   '1. Confirm the Beta scope with the customer.',
   '2. Schedule the Alpha cut-over rehearsal.',
   '3. Add alerting to the Gamma ingestion pipeline.'
+].join('\n');
+
+/**
+ * SPM-407: an answer as the plain language level asks for it: everyday words, steps as the person
+ * sees them, and the technical details last under their own heading.
+ */
+const plainAnswerWithTechnicalDetails = [
+  'You cannot archive Alpha migration yet, because two of its tasks are still open.',
+  '',
+  '1. Open the project and choose the tab Tasks.',
+  '2. Close the two open tasks, or move them to another project.',
+  '3. Choose Archive again.',
+  '',
+  '## Technical details',
+  '',
+  'The archive action answered `409 project-has-open-tasks` for `PRJ-1` (open tasks: `TSK-14` and `TSK-19`).'
 ].join('\n');
 
 /** The route of the alerts on the mock API, the same page as the portal's Alerts page (SPM-392). */
@@ -1294,6 +1311,12 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
         },
         { text: 'I cannot delete projects: your account does not have the permission for that action.' }
       ]
+    },
+    {
+      // SPM-407: an answer at the plain language level puts what cannot be left out last, under the
+      // heading "Technical details"; the thread shows that section closed until the person opens it.
+      match: /\bnot archive\b/i,
+      steps: [{ text: plainAnswerWithTechnicalDetails }]
     },
     // SPM-406: the adjustments under the latest answer arrive as ordinary messages of the person, in
     // English or Dutch; the lab answers each in kind.

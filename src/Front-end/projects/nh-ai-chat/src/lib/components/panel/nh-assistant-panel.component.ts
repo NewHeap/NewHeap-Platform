@@ -199,6 +199,12 @@ export class NhAssistantPanelComponent implements AfterViewInit, OnDestroy {
    */
   readonly answerAdjustments = input(false);
   /**
+   * Whether a finished answer that ends with a section headed "Technical details" or "Technische
+   * details" shows that section closed until the reader opens it. On by default; `false` shows it as
+   * ordinary Markdown.
+   */
+  readonly collapseTechnicalDetails = input(true);
+  /**
    * The ids of the only agents the composer's agent picker offers, for a panel that chats with one agent
    * of a page, such as the agent builder; the picker hides when one remains. Unset, it offers every agent
    * the person may choose.

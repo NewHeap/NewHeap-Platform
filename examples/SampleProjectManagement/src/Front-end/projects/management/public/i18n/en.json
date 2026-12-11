@@ -394,6 +394,7 @@
     "assistant-prompt-legacy-approval": "Legacy approval",
     "assistant-prompt-forbidden": "Failed tool call",
     "assistant-prompt-long": "Long answer to cancel",
+    "assistant-prompt-technical-details": "Answer with technical details",
     "assistant-prompt-unsafe": "Unsafe HTML",
     "assistant-prompt-error": "Failed turn, then ask again",
     "assistant-state-title": "Store state",

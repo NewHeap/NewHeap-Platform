@@ -334,6 +334,12 @@ Simpler, Shorter, More detail and More technical. A click sends that request as 
 message. The second use of the same adjustment asks once whether to always answer like this, and
 Yes saves the matching preference one step further.
 
+The technical details of an answer stay closed until the reader opens them (SPM-407): the lab's
+prompt "Answer with technical details" gets an answer in everyday words that ends with the section
+"Technical details", which the thread shows as a closed disclosure once the answer is finished.
+The renderer writes the disclosure itself around separately sanitized parts, so inline HTML of the
+model still shows as text.
+
 After rejecting a proposal, an approver may say what was wrong (SPM-279): a category such
 as `not-now` and a short text, never required and never asked before the decision. The
 next run of the reviewer on that project starts from the rejection and the approver's

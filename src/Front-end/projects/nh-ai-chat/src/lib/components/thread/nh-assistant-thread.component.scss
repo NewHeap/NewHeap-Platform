@@ -156,6 +156,7 @@ cdk-virtual-scroll-viewport.scroller {
 // Markdown output is inserted with innerHTML and carries no encapsulation attributes.
 :host ::ng-deep .markdown {
   @include markdown.content;
+  @include markdown.technical-details;
 }
 
 .working {

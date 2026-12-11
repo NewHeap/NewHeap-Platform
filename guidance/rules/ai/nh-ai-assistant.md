@@ -830,6 +830,9 @@ the person has none. The `PreferenceLanguageLevel` migrations of both providers 
 column `AssistantUserPreference.LanguageLevel`. `INhAssistantInstructionBudgets` counts the
 longest line, the plain one, in the instructions a person can compose.
 
+The Angular thread shows a trailing section with that heading closed until the reader opens it
+(`nh-ai-assistant-ui`, SPM-407), so a plain answer stays plain and the details stay one click away.
+
 Keep a domain rule that must hold for everyone, such as "always name the project key", in the
 agent's instructions or the application context: a preference never overrides them, so the plain
 level leaves out codes only where the higher sections do not ask for them.
