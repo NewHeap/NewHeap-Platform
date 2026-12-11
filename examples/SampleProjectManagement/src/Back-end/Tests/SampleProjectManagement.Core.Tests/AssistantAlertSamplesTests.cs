@@ -30,12 +30,27 @@ namespace SampleProjectManagement.Core.Tests;
 /// kind. Its kind delivers in two digests a day and keeps quiet at night; a person chooses their own
 /// digest times and quiet hours, and asks to hear nothing more about one project for a while.
 /// </summary>
-public sealed class AssistantAlertSamplesTests(AssistantAlertSampleHost host) : IClassFixture<AssistantAlertSampleHost>
+public sealed class AssistantAlertSamplesTests(AssistantAlertSampleHost host) : IClassFixture<AssistantAlertSampleHost>, IAsyncLifetime
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>The function name of the platform tool through which an agent's model raises alerts (FB87-9).</summary>
     private const string NhAssistantAlertModelToolName = "raise_alert";
+
+    /// <summary>
+    /// The tests share one host, so each starts when the host has settled
+    /// (<see cref="AssistantAgentRunSampleHost.BeginTestAsync"/>): the runs and turns of the tests before it
+    /// have ended, and what they still start later never takes a model this test installs.
+    /// </summary>
+    public async ValueTask InitializeAsync()
+    {
+        await host.BeginTestAsync();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        return ValueTask.CompletedTask;
+    }
 
     [Fact]
     public async Task SPM_392_the_deadline_watch_warns_a_project_due_today_once_and_resolves_it_when_its_tasks_are_done()
