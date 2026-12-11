@@ -304,4 +304,95 @@ describe('NhAssistantPanelComponent answer adjustments', () => {
     expect(overlay.querySelector('nh-assistant-answer-adjustments [role="status"]')?.textContent).toContain('Opgeslagen. De assistent antwoordt voortaan zo.');
     expect((await firstValueFrom(TestBed.inject(NhAssistantApiService).getPreferences())).responseLength).toBe('short');
   });
+
+  it('walks the whole flow: from the application\'s default level to the person\'s own on Yes, nothing stored on No, each asked once', async () => {
+    // The application answers in the terms of the person's field until the person chooses.
+    const store = await configure(scenario({
+      admin: { defaultPreferences: { style: 'default', addressForm: 'informal', responseLength: 'normal', languageLevel: 'professional' } }
+    }));
+    const api = TestBed.inject(NhAssistantApiService);
+    const backend = TestBed.inject(NhAssistantMockBackend);
+    const requests = (method: string) => backend.requests.filter(request => request.method === method && request.path === 'preferences');
+    const fixture = TestBed.createComponent(PanelHostComponent);
+    fixture.componentInstance.on.set(true);
+    fixture.detectChanges();
+    TestBed.inject(NhAssistantPanelService).open();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const adjustments = (): HTMLElement[] => Array.from(overlay.querySelectorAll<HTMLElement>('nh-assistant-answer-adjustments'));
+    const button = (name: string): HTMLButtonElement =>
+      Array.from(overlay.querySelectorAll<HTMLButtonElement>('nh-assistant-answer-adjustments button')).find(item => item.textContent?.trim() === name)!;
+    /** Clicks an adjustment and waits for the answer of the turn it starts. */
+    const adjust = async (name: string): Promise<void> => {
+      const turns = userTexts(store).length;
+      button(name).click();
+      // The person's message is in the thread once the turn runs; the chat takes the next one when it ended.
+      await until(() => userTexts(store).length === turns + 1 && store.canAdjustAnswer());
+      fixture.detectChanges();
+    };
+    expect(await firstValueFrom(api.getPreferences()))
+      .toEqual(jasmine.objectContaining({ languageLevel: 'professional', chosen: false, languageLevelChosen: false }));
+
+    await store.send('When is the launch?');
+    await until(() => store.canAdjustAnswer());
+    fixture.detectChanges();
+    // One set of buttons, under the latest answer.
+    expect(adjustments().length).toBe(1);
+    expect(adjustments()[0].closest('article'))
+      .toBe(Array.from(overlay.querySelectorAll<HTMLElement>('article[data-role="assistant"]')).at(-1) ?? null);
+
+    await adjust('Simpler');
+    expect(adjustments().length).toBe(1);
+    expect(overlay.querySelector('nh-assistant-answer-adjustments .offer')).withContext('one use asks nothing').toBeNull();
+    await adjust('Simpler');
+    await until(() => store.answerAdjustmentOffer() !== null);
+    fixture.detectChanges();
+
+    expect(overlay.querySelector('nh-assistant-answer-adjustments .question')?.textContent).toContain('Always answer like this?');
+    expect(overlay.querySelector('nh-assistant-answer-adjustments .what')?.textContent).toBe('Simpler');
+    expect(requests('PUT').length).withContext('nothing is stored before the person says Yes').toBe(0);
+    button('Yes').click();
+    await until(() => store.answerAdjustmentOffer()?.state === 'saved');
+    fixture.detectChanges();
+
+    // One step from the level that applied, with the person's other preferences as they applied.
+    expect(overlay.querySelector('nh-assistant-answer-adjustments [role="status"]')?.textContent).toContain('Saved. The assistant answers like this from now on.');
+    expect(requests('PUT').map(request => request.body))
+      .toEqual([{ style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null, languageLevel: 'plain' }]);
+    expect(await firstValueFrom(api.getPreferences()))
+      .toEqual(jasmine.objectContaining({ languageLevel: 'plain', chosen: true, languageLevelChosen: true }));
+
+    // The confirmation leaves with the next adjustment; another adjustment is asked on its own second use.
+    await adjust('More technical');
+    expect(overlay.querySelector('nh-assistant-answer-adjustments [role="status"]')).toBeNull();
+    await adjust('More technical');
+    await until(() => store.answerAdjustmentOffer() !== null);
+    fixture.detectChanges();
+    expect(overlay.querySelector('nh-assistant-answer-adjustments .what')?.textContent).toBe('More technical');
+    button('No').click();
+    fixture.detectChanges();
+
+    expect(overlay.querySelector('nh-assistant-answer-adjustments .offer')).toBeNull();
+    expect(requests('PUT').length).withContext('No stores nothing').toBe(1);
+    expect((await firstValueFrom(api.getPreferences())).languageLevel).toBe('plain');
+
+    // Neither question comes back in this session: the preferences are not even read again for it.
+    const read = requests('GET').length;
+    await adjust('More technical');
+    await adjust('Simpler');
+    await flush();
+    fixture.detectChanges();
+    expect(store.answerAdjustmentOffer()).toBeNull();
+    expect(overlay.querySelector('nh-assistant-answer-adjustments .offer')).toBeNull();
+    expect(requests('GET').length).toBe(read);
+    expect(adjustments().length).toBe(1);
+    expect(userTexts(store)).toEqual([
+      'When is the launch?',
+      'Explain the last answer more simply.',
+      'Explain the last answer more simply.',
+      'Explain the last answer more technically.',
+      'Explain the last answer more technically.',
+      'Explain the last answer more technically.',
+      'Explain the last answer more simply.'
+    ]);
+  });
 });
