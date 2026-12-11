@@ -128,7 +128,7 @@ dotnet test examples/SampleProjectManagement/src/Back-end/SampleProjectManagemen
 
 Runtime libraries and their regression tests target both `net10.0` and `net11.0`.
 The source generator retains `netstandard2.0`. Framework-aligned Microsoft/System
-NuGet packages use the existing 10.x versions for .NET 10 and 11.0.0 for .NET 11.
+NuGet packages use the patched 10.0.x servicing version for .NET 10 and 11.0.x for .NET 11.
 EF Core and its directly dependent packages retain 10.x on both targets until a
 stable PostgreSQL provider supports EF 11. Independently versioned packages keep
 their own versions; Microsoft.OpenApi uses 3.11.0 on .NET 11 as required by ASP.NET.

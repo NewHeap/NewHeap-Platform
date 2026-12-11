@@ -167,7 +167,7 @@ async function writeManaged(relativePath, content) {
 const providerPackage = database === 'postgresql'
   ? '<PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />'
   : database === 'sqlserver'
-    ? '<PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.10" />'
+    ? '<PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />'
     : undefined;
 const providerReference = database === 'postgresql'
   ? 'Npgsql.EntityFrameworkCore.PostgreSQL'
@@ -180,7 +180,7 @@ const centralPackageVersions = [
   `<PackageVersion Include="NewHeap.Platform.Common" Version="${requiredPackageVersion('NewHeap.Platform.Common')}" />`,
   ...(apiEnabled ? [
     `<PackageVersion Include="NewHeap.Platform.AspNet.Common" Version="${requiredPackageVersion('NewHeap.Platform.AspNet.Common')}" />`,
-    '<PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />',
+    '<PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />',
     '<PackageVersion Include="Scalar.AspNetCore" Version="2.16.7" />'
   ] : [
     '<PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.0" />'

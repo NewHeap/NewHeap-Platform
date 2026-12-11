@@ -11,10 +11,10 @@
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
     <PackageVersion Include="DocumentFormat.OpenXml" Version="3.5.1" />
     <PackageVersion Include="DotNetCore.CAP.RabbitMQ" Version="8.4.1" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.9.0" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.8.0" />
@@ -32,21 +32,21 @@
   </ItemGroup>
   <!-- EF is selected independently of the runtime; Platform project references still build against EF 10. -->
   <ItemGroup Condition="'$(SampleEfCoreMajorVersion)' == '11'">
-    <PackageVersion Update="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.1" />
     <PackageVersion Update="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <PackageVersion Update="Npgsql" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.1" />
   </ItemGroup>
   <!-- Framework-aligned Microsoft packages; other packages retain their independent versions. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
-    <PackageVersion Update="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <PackageVersion Update="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
     <PackageVersion Update="Microsoft.Extensions.AI.OpenAI" Version="11.0.0" />
     <PackageVersion Update="Microsoft.Extensions.Http.Resilience" Version="11.0.0" />
     <PackageVersion Update="Microsoft.Extensions.ServiceDiscovery" Version="11.0.0" />
