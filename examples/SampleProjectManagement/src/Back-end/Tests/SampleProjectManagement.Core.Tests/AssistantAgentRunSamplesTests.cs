@@ -6579,13 +6579,20 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
         hub.On<NhAssistantLiveAgentWorkDto>(nameof(INhAssistantHubClient.AgentWorkChanged), update => updates.Writer.TryWrite(update));
         using var owner = host.CreateClient(host.OwnerId.ToString());
 
-        // The reviewer looks and proposes nothing, so no notification reaches anyone.
-        host.Model.Use(new NhAiScriptedChatClient().RespondWithText("The project needs nothing from me yet."));
+        // The reviewer looks and proposes nothing, so no notification reaches anyone. Only the run the
+        // owner starts gets that one scripted answer, by the message it starts with: the intake review
+        // of a project that an earlier test published can still be on its way, and it keeps the
+        // sample's own model.
+        const string startMessage = "Have a look at this project.";
+        var script = new NhAiScriptedChatClient().RespondWithText("The project needs nothing from me yet.");
+        host.Model.Use(new RoutingChatClient(
+            new SampleAssistantChatClient(),
+            ((messages, options) => RoutingChatClient.Mentions(messages, options, startMessage), script)));
         try
         {
             var started = await owner.PostAsJsonAsync(
                 "/api/assistant/threads/start",
-                new NhAssistantStartAgentRequest(SampleIntakeReviewerComposition.AgentId, ProjectSubjects.Type, project.ToString("D"), "Have a look at this project."),
+                new NhAssistantStartAgentRequest(SampleIntakeReviewerComposition.AgentId, ProjectSubjects.Type, project.ToString("D"), startMessage),
                 Json);
             Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
             var receipt = (await started.Content.ReadFromJsonAsync<NhAssistantTriggerReceiptDto>(Json))!;
@@ -6602,6 +6609,8 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
             // Reloading on the update shows the ended run.
             var completed = await WaitForRunAsync(owner, receipt.ConversationId!.Value, NhAssistantRunStatuses.Completed);
             Assert.Equal(receipt.RunId, completed.Id);
+            // The scripted answer went to that run and to no other.
+            Assert.Single(script.Requests);
         }
         finally
         {
