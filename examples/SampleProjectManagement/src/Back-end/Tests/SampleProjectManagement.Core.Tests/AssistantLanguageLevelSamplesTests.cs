@@ -45,12 +45,13 @@ public sealed partial class AssistantSamplesTests
         Assert.Equal("plain", (await host.GetJsonAsync(client, "/api/assistant/preferences")).GetProperty("languageLevel").GetString());
 
         var conversationId = await host.CreateConversationAsync(client);
-        await host.SendAsync(client, conversationId, "Waarom kan ik dit project niet opslaan?");
+        await host.SendAsync(client, conversationId, "Why can I not save this project?");
 
         // The fixed Dutch line of the level, chosen from Accept-Language, stands in the user's preferences:
-        // below the library's rules, the application context and the agent's instructions.
+        // below the library's rules, the application context and the agent's instructions. The start and
+        // the end of the line show here; the library's own tests compare the whole line in both languages.
         var instructions = model.Requests[0].Options!.Instructions!;
-        Assert.Contains("- Taalniveau: eenvoudig. Gebruik alledaagse woorden.", instructions);
+        Assert.Contains("- Taalniveau: eenvoudig.", instructions);
         Assert.Contains("onder het kopje \"Technische details\".", instructions);
         Assert.True(
             instructions.IndexOf("# Agent instructions", StringComparison.Ordinal)
