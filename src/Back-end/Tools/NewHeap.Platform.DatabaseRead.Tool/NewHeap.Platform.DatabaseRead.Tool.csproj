@@ -17,6 +17,13 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" />
+    <!--
+      SQL Client asks for Microsoft's sign-in broker, whose native runtime (msalruntime, some sixty megabytes for
+      Windows, Linux and macOS) the tool never loads: it connects with what a connection string holds and offers no
+      interactive sign-in. The tool package leaves those native files out. The macOS ones also carry a path of
+      their own build machine, which the release check on package contents refuses.
+    -->
+    <PackageReference Include="Microsoft.Identity.Client.NativeInterop" ExcludeAssets="native" />
     <PackageReference Include="ModelContextProtocol.Core" />
     <PackageReference Include="MySqlConnector" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
