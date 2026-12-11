@@ -6,6 +6,14 @@ The SQL Server media provider now requires `Microsoft.Bcl.Cryptography` 10.0.16 
 (11.0.1 on .NET 11) to address CVE-2026-128145 (GHSA-jhxf-6qff-p2jg). Upgrade the Media release
 unit so the patched minimum reaches consuming applications; no API or schema changes are required.
 
+## NewHeap.Platform.AspNet.Common: patched ASP.NET Core Identity dependencies
+
+The package now requires the patched Microsoft servicing versions of December 2026:
+`Microsoft.Extensions.Identity.Core` 10.0.16 (11.0.1 on .NET 11) and
+`Microsoft.AspNetCore.Identity.EntityFrameworkCore` 10.0.16, for GHSA-fq9x-gv3c-8fxr and
+GHSA-47j5-f64q-w7xc. Upgrade the owning Common release unit so the patched minimum reaches
+consuming applications; no API or schema changes are required.
+
 ## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: answers at the person's own language level
 
 `GET` and `PUT preferences` have the optional `languageLevel`: `plain`, `professional` or
