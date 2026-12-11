@@ -27,3 +27,19 @@ down, and after a thumb down an optional reason and text. `NhAssistantApiService
 | Breaking change | Required action |
 | --- | --- |
 | `NhAssistantIconName` has the names `thumb-up` and `thumb-down`. | Add them to an exhaustive `Record<NhAssistantIconName, string>` of your own; `NH_ASSISTANT_ICONS` stays partial. |
+
+## NewHeap.Platform.AspNet.Common, NewHeap.Platform.AspNet.Common.SqlServer, NewHeap.Platform.AI.AspNet.Mvc, NewHeap.Platform.AI.Chat.SqlServer, NewHeap.Platform.Events.Cap and NewHeap.Platform.DatabaseRead.Tool: patched ASP.NET Core and cryptography dependencies
+
+These packages now require the patched Microsoft servicing versions of December 2026:
+`Microsoft.AspNetCore.Mvc.NewtonsoftJson` 10.0.16 (11.0.1 on .NET 11) for CVE-2026-133292
+(GHSA-ffhp-5cmr-mj35) and `Microsoft.Bcl.Cryptography` 10.0.16 (11.0.1 on .NET 11) for
+CVE-2026-128145 (GHSA-jhxf-6qff-p2jg). An explicit package dependency carries the patched
+`Microsoft.Bcl.Cryptography` into consuming applications instead of the vulnerable 10.0.2 that
+`Microsoft.IdentityModel.Tokens` and SQL Client ask for. Upgrade the owning Common release unit;
+no API or schema changes are required.
+
+## NewHeap.Platform.Media.FileStructureStorage.SqlServer: patched SQL Client cryptography dependency
+
+The SQL Server media provider now requires `Microsoft.Bcl.Cryptography` 10.0.16 or later
+(11.0.1 on .NET 11) to address CVE-2026-128145 (GHSA-jhxf-6qff-p2jg). Upgrade the Media release
+unit so the patched minimum reaches consuming applications; no API or schema changes are required.
