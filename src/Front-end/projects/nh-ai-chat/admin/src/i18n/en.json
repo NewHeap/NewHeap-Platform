@@ -48,6 +48,15 @@
         "conflict": "Someone saved a newer version. Your text is kept; load the latest version, compare and save again.",
         "reload": "Load latest version"
       },
+      "default-preferences": {
+        "title": "Default preferences",
+        "description": "How the assistant answers people who saved no preferences of their own. A person's own preferences replace these; a person who chose no language level follows the default level.",
+        "not-configured": "No default preferences have been saved yet. People get the standard style, the informal form of address and normal answers, without a language level.",
+        "from-code": "Set by the application on {{date}}",
+        "no-level": "No default level",
+        "no-level-hint": "The assistant adds no language-level line for people who chose none.",
+        "conflict": "Someone saved a newer version. Your choices are kept; load the latest version, compare and save again."
+      },
       "agents": {
         "title": "Agents",
         "description": "Every agent of the application. Agents in code come from the application and can be changed here and reset; agents created here can be deleted. Open an agent to build, test, roll out and follow it.",

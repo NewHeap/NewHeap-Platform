@@ -385,6 +385,26 @@
       "thanks": "Thanks for your feedback",
       "partial": "Saved for {{stored}} of {{total}} proposals; the others changed in the meantime."
     },
+    "answer-adjustments": {
+      "label": "Adjust this answer",
+      "simpler": "Simpler",
+      "shorter": "Shorter",
+      "more-detail": "More detail",
+      "more-technical": "More technical",
+      "messages": {
+        "simpler": "Explain the last answer more simply.",
+        "shorter": "Give the last answer again, but shorter.",
+        "more-detail": "Explain the last answer in more detail.",
+        "more-technical": "Explain the last answer more technically."
+      },
+      "offer": "Always answer like this?",
+      "yes": "Yes",
+      "no": "No",
+      "saving": "Saving",
+      "saved": "Saved. The assistant answers like this from now on.",
+      "failed": "Your preference could not be saved. Try again.",
+      "dismiss": "Close this message"
+    },
     "message-feedback": {
       "label": "Rate this answer",
       "up": "Helpful",
@@ -756,6 +776,21 @@
       "address-form": {
         "informal": "Informal",
         "formal": "Formal"
+      },
+      "application-default": "Application default",
+      "application-defaults-hint": "Until you save preferences of your own, the assistant uses the choices your organisation set as the application's default.",
+      "language-level-label": "Language level",
+      "language-level-hint": "Choose by example: each level answers the question “Why can't I save this order?”",
+      "language-level": {
+        "plain": "Plain",
+        "plain-description": "Everyday words, without jargon or codes.",
+        "plain-example": "You cannot save yet because the delivery date is missing. Fill in the date at the top of the screen and choose Save again.",
+        "professional": "Professional",
+        "professional-description": "The terms of your own field; technical matters explained briefly.",
+        "professional-example": "Saving is blocked by a check: a confirmed order needs a delivery date. Enter the date and save again.",
+        "technical": "Technical",
+        "technical-description": "Exact names, codes and settings, without simplification.",
+        "technical-example": "Save fails with validation error delivery-date-required (HTTP 400) on field deliveryDate: required when status = Confirmed."
       },
       "response-length-label": "Answer length",
       "response-length": {

@@ -30,6 +30,7 @@ import {
   AlertModelSwitch,
   AlertModelVersion,
   ApplicationContext,
+  ApplicationDefaultPreferences,
   DataSkill,
   DataSkillRequest,
   DataSkillVersion,
@@ -76,6 +77,7 @@ import {
   TriggerComparison,
   UpdateAdminAgentRequest,
   UpdateApplicationContextRequest,
+  UpdateApplicationDefaultPreferencesRequest,
   UpdateMcpToolRequest,
   WithoutApprovalRequest,
   WithoutApprovalSwitch,
@@ -157,6 +159,19 @@ export class NhAssistantAdminApiService {
 
   getContextVersions(): Observable<ApplicationContextVersion[]> {
     return this.request<ApplicationContextVersion[]>('GET', 'admin/context/versions');
+  }
+
+  /**
+   * The application's default preferences: what people get who saved none of their own. `version` is
+   * 0 while none are stored, with the library's defaults as values.
+   */
+  getDefaultPreferences(): Observable<ApplicationDefaultPreferences> {
+    return this.request<ApplicationDefaultPreferences>('GET', 'admin/default-preferences');
+  }
+
+  /** Saves the default preferences; fails with `assistant-version-conflict` when `expectedVersion` is stale. */
+  updateDefaultPreferences(request: UpdateApplicationDefaultPreferencesRequest): Observable<ApplicationDefaultPreferences> {
+    return this.request<ApplicationDefaultPreferences>('PUT', 'admin/default-preferences', request);
   }
 
   /** Local, bridge and MCP tools, for choosing tool selectors. */

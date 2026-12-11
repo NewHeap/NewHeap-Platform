@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { NhAssistantMockBackend, provideNhAssistantMockApi } from '@newheap/platform-ai-chat/testing';
 import { firstValueFrom, of, throwError } from 'rxjs';
+import { AssistantPreferenceDefaults } from '../../models/assistant-admin.models';
 import { NhAssistantConfig } from '../../nh-assistant.config';
 import { provideNhAssistant } from '../../provide-nh-assistant';
 import { NhAssistantApiError, NhAssistantApiService } from '../../services/nh-assistant-api.service';
@@ -17,7 +18,12 @@ function flush(): Promise<void> {
   return new Promise(resolve => setTimeout(resolve));
 }
 
-async function configure(config: Partial<NhAssistantConfig> = {}, canAdminister = true, personalServer = false): Promise<void> {
+async function configure(
+  config: Partial<NhAssistantConfig> = {},
+  canAdminister = true,
+  personalServer = false,
+  defaultPreferences?: AssistantPreferenceDefaults
+): Promise<void> {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -26,8 +32,13 @@ async function configure(config: Partial<NhAssistantConfig> = {}, canAdminister 
       provideNhAssistantMockApi({
         agents: [{ id: 'projects', version: 1, displayNameKey: 'agents.projects', descriptionKey: 'agents.projects', canMutate: true }],
         turns: [],
-        preferences: { style: 'personal', addressForm: 'formal', responseLength: 'long', customInstructions: 'Use bullet points.' },
-        admin: personalServer
+        // With application defaults the caller chose nothing yet, so the form shows them.
+        ...(defaultPreferences
+          ? {}
+          : { preferences: { style: 'personal', addressForm: 'formal', responseLength: 'long', customInstructions: 'Use bullet points.' } }),
+        admin: defaultPreferences
+          ? { canAdminister, defaultPreferences }
+          : personalServer
           ? {
             canAdminister,
             forwardUserTokenHosts: ['planning.example.com'],
@@ -73,8 +84,101 @@ describe('NhAssistantPreferencesComponent', () => {
     expect(radio(element, 'length', 'long').checked).toBeTrue();
     expect((element.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Use bullet points.');
     expect(Array.from(element.querySelectorAll('legend')).map(legend => legend.textContent?.trim()))
-      .toEqual(['Style', 'Form of address', 'Answer length']);
+      .toEqual(['Style', 'Language level', 'Form of address', 'Answer length']);
     expect((element.querySelector('button.primary') as HTMLButtonElement).disabled).withContext('unchanged').toBeTrue();
+  });
+
+  it('offers the language levels by description and example, with none selected until one is chosen', async () => {
+    await configure();
+    const element = await render();
+
+    const levels = Array.from(element.querySelectorAll<HTMLInputElement>('input[type="radio"][name$="-level"]'));
+    expect(levels.map(level => level.value)).toEqual(['plain', 'professional', 'technical']);
+    expect(levels.some(level => level.checked)).withContext('nothing preselected').toBeFalse();
+    const plain = radio(element, 'level', 'plain').closest('label') as HTMLElement;
+    expect(plain.querySelector('strong')?.textContent).toBe('Plain');
+    expect(plain.textContent).toContain('Everyday words, without jargon or codes.');
+    expect(plain.querySelector('.example')?.textContent).toContain('the delivery date is missing');
+    expect(radio(element, 'level', 'technical').closest('label')?.querySelector('.example')?.textContent).toContain('delivery-date-required');
+    const group = levels[0].closest('fieldset') as HTMLElement;
+    expect(element.querySelector(`#${group.getAttribute('aria-describedby')}`)?.textContent).toContain('Choose by example');
+    expect((element.querySelector('button.primary') as HTMLButtonElement).disabled).withContext('unchanged').toBeTrue();
+
+    radio(element, 'level', 'plain').click();
+    fixture.detectChanges();
+    (element.querySelector('button.primary') as HTMLButtonElement).click();
+    for (let attempt = 0; attempt < 20 && fixture.componentInstance.saving(); attempt++) {
+      await flush();
+    }
+    fixture.detectChanges();
+
+    const request = TestBed.inject(NhAssistantMockBackend).requests.find(item => item.method === 'PUT');
+    expect(request?.body).toEqual({
+      style: 'personal', addressForm: 'formal', responseLength: 'long', customInstructions: 'Use bullet points.', languageLevel: 'plain'
+    });
+    expect(radio(element, 'level', 'plain').checked).toBeTrue();
+    expect(fixture.componentInstance.languageLevel()).toBe('plain');
+  });
+
+  it('shows the application defaults until the person chooses, marks them, and does not pin the default level', async () => {
+    await configure({}, true, false, { style: 'direct', addressForm: 'formal', responseLength: 'short', languageLevel: 'plain' });
+    const element = await render();
+
+    expect(radio(element, 'style', 'direct').checked).toBeTrue();
+    expect(radio(element, 'address', 'formal').checked).toBeTrue();
+    expect(radio(element, 'length', 'short').checked).toBeTrue();
+    expect(radio(element, 'level', 'plain').checked).toBeTrue();
+    expect(Array.from(element.querySelectorAll('.default-tag')).map(tag => tag.closest('label')?.querySelector('input')?.value))
+      .toEqual(['direct', 'plain', 'formal', 'short']);
+    expect(element.querySelector('.default-tag')?.textContent).toBe('Application default');
+    expect(element.querySelector('[data-application-defaults]')?.textContent).toContain('Until you save preferences of your own');
+
+    // Saving another preference keeps following the application's level.
+    radio(element, 'length', 'long').click();
+    fixture.detectChanges();
+    (element.querySelector('button.primary') as HTMLButtonElement).click();
+    for (let attempt = 0; attempt < 20 && fixture.componentInstance.saving(); attempt++) {
+      await flush();
+    }
+    fixture.detectChanges();
+    const backend = TestBed.inject(NhAssistantMockBackend);
+    expect(backend.requests.filter(item => item.method === 'PUT').at(-1)?.body)
+      .toEqual({ style: 'direct', addressForm: 'formal', responseLength: 'long', customInstructions: null });
+    expect(radio(element, 'level', 'plain').checked).withContext('still the default level').toBeTrue();
+    expect((element.querySelector('button.primary') as HTMLButtonElement).disabled).toBeTrue();
+
+    // Picking the level, also the one the default shows, makes it the person's own.
+    radio(element, 'level', 'plain').dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect((element.querySelector('button.primary') as HTMLButtonElement).disabled).toBeFalse();
+    (element.querySelector('button.primary') as HTMLButtonElement).click();
+    for (let attempt = 0; attempt < 20 && fixture.componentInstance.saving(); attempt++) {
+      await flush();
+    }
+    fixture.detectChanges();
+    expect(backend.requests.filter(item => item.method === 'PUT').at(-1)?.body)
+      .toEqual({ style: 'direct', addressForm: 'formal', responseLength: 'long', customInstructions: null, languageLevel: 'plain' });
+  });
+
+  it('shows no application default without one', async () => {
+    await configure();
+    const element = await render();
+
+    expect(element.querySelector('.default-tag')).toBeNull();
+    expect(element.querySelector('[data-application-defaults]')).toBeNull();
+  });
+
+  it('shows the stored language level in Dutch', async () => {
+    await configure();
+    spyOn(TestBed.inject(NhAssistantApiService), 'getPreferences').and.returnValue(
+      of({ style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null, languageLevel: 'professional' }));
+    await firstValueFrom(TestBed.inject(TranslateService).use('nl'));
+    const element = await render();
+
+    expect(radio(element, 'level', 'professional').checked).toBeTrue();
+    expect(Array.from(element.querySelectorAll('input[name$="-level"]')).map(input => input.closest('label')?.querySelector('strong')?.textContent))
+      .toEqual(['Eenvoudig', 'Vaktaal', 'Technisch']);
+    expect(element.textContent).toContain('Taalniveau');
   });
 
   it('saves the chosen values, trims the instructions and confirms', async () => {

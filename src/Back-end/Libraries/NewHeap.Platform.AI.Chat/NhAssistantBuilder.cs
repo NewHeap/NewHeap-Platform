@@ -246,6 +246,31 @@ public sealed class NhAssistantBuilder
     }
 
     /// <summary>
+    /// Sets the application's default preferences: the style, form of address, response length and
+    /// language level of a person who saved no preferences of their own, and the language level of a
+    /// person who saved preferences without one. They are seeded as version 1 when none are stored yet;
+    /// a changed seed never replaces defaults that already exist, including ones an administrator edited
+    /// through <c>PUT admin/default-preferences</c>. Without this call, and until an administrator saves
+    /// defaults, people get the library's defaults and no language-level line.
+    /// </summary>
+    /// <exception cref="ArgumentException">A value is not one of the library's constants.</exception>
+    public NhAssistantBuilder UseDefaultPreferences(Action<NhAssistantDefaultPreferences> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var preferences = new NhAssistantDefaultPreferences();
+        configure(preferences);
+        if (!preferences.IsValid)
+        {
+            throw new ArgumentException(
+                "The default preferences must use the values of NhAssistantStyles, NhAssistantAddressForms, NhAssistantResponseLengths and NhAssistantLanguageLevels; only the language level may be null.",
+                nameof(configure));
+        }
+
+        _state.DefaultPreferences = preferences;
+        return this;
+    }
+
+    /// <summary>
     /// Configures the connection rules for administrator-connected MCP servers. Applied after the
     /// <c>NewHeap:AI:Assistant:Mcp</c> configuration.
     /// </summary>
@@ -1534,6 +1559,12 @@ internal sealed class NhAssistantRegistrationState
     public string? SingleTenantId { get; set; }
 
     public NhAiTextAsset? DefaultApplicationContext { get; set; }
+
+    /// <summary>
+    /// The application's default preferences in code (<see cref="NhAssistantBuilder.UseDefaultPreferences"/>),
+    /// seeded once; <see langword="null"/> without them.
+    /// </summary>
+    public NhAssistantDefaultPreferences? DefaultPreferences { get; set; }
 
     /// <summary>
     /// The application's own guidance for the agent builder (<c>UseGuidance</c> of <c>AddAgentBuilder</c>),

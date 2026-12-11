@@ -53,6 +53,8 @@ export * from './lib/components/plan/nh-assistant-plan.component';
 export * from './lib/components/proposal-feedback/nh-assistant-proposal-feedback.component';
 export * from './lib/components/message-feedback/nh-assistant-message-feedback.component';
 export * from './lib/components/agent-picker/nh-assistant-agent-picker.component';
+export * from './lib/components/answer-adjustments/nh-assistant-answer-adjustments.component';
+export * from './lib/services/nh-assistant-answer-adjustments';
 export * from './lib/components/preferences/nh-assistant-preferences.component';
 export * from './lib/components/preferences/nh-assistant-mcp-connections.component';
 export * from './lib/components/preferences/nh-assistant-notification-preferences.component';

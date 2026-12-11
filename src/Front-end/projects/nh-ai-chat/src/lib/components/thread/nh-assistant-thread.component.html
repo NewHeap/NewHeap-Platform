@@ -84,7 +84,7 @@
       @switch (group.kind) {
         @case ('text') {
           @if ((message.role === 'assistant' || isApplication(message)) && markdown()) {
-            <div class="bubble markdown" [innerHTML]="group.part.text | nhAssistantMarkdown"></div>
+            <div class="bubble markdown" [innerHTML]="group.part.text | nhAssistantMarkdown: collapsesTechnicalDetails(message, group.part)"></div>
           } @else {
             <div class="bubble plain">{{ group.part.text }}</div>
           }
@@ -165,6 +165,14 @@
         [messageId]="message.id"
         [initial]="ratingOf(message)"
         (changed)="onRated(message, $event)" />
+    }
+    @if (canAdjust(message)) {
+      <nh-assistant-answer-adjustments
+        class="part"
+        [disabled]="!canAdjustAnswer()"
+        [offer]="answerAdjustmentOffer()"
+        (adjust)="adjustAnswer($event)"
+        (offerAnswered)="answerAdjustmentOfferAnswer.emit($event)" />
     }
     @if (isApplication(message) && message.application?.link; as link) {
       <nh-assistant-message-link

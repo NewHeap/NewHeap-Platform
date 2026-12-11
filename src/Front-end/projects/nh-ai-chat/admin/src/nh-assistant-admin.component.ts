@@ -7,6 +7,7 @@ import {
 } from '@newheap/platform-ai-chat';
 import { NhAssistantAdminAgentsComponent, NhAssistantAgentsLocation } from './agents/nh-assistant-admin-agents.component';
 import { NhAssistantAdminContextComponent } from './context/nh-assistant-admin-context.component';
+import { NhAssistantAdminDefaultPreferencesComponent } from './context/nh-assistant-admin-default-preferences.component';
 import { NhAssistantAdminMcpServersComponent } from './mcp/nh-assistant-admin-mcp-servers.component';
 import { NhAssistantAdminProposalKindsComponent } from './proposal-kinds/nh-assistant-admin-proposal-kinds.component';
 import { NhAssistantAdminAlertKindsComponent } from './alert-kinds/nh-assistant-admin-alert-kinds.component';
@@ -20,7 +21,7 @@ let nextId = 0;
  * The assistant administration page with the sections Agents, Kinds of action (how people decide
  * each kind of action over all agents, with candidates for running without approval), Alerts (the
  * kinds of alert in code with their numbers and settings), Tools & connections (the MCP servers) and
- * Application context. The host routes to it and guards the route
+ * Application context, which also holds the application's default preferences. The host routes to it and guards the route
  * with its admin permission; the component additionally shows a no-access state unless the server
  * reports `canAdminister`.
  *
@@ -36,6 +37,7 @@ let nextId = 0;
     TranslatePipe,
     NhAssistantIconComponent,
     NhAssistantAdminContextComponent,
+    NhAssistantAdminDefaultPreferencesComponent,
     NhAssistantAdminAgentsComponent,
     NhAssistantAdminMcpServersComponent,
     NhAssistantAdminProposalKindsComponent,

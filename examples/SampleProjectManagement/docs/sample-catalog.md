@@ -313,6 +313,33 @@ text, and selecting the chosen thumb again takes the rating back. Each person se
 rating, the audit log receives the rating without the text, and `SampleMessageFeedbackLog`
 forwards each rating with the agent version to the application's analytics.
 
+People choose the language level of the assistant's answers (SPM-404): the preferences behind the
+panel's header offer plain, professional and technical, each with one line of description and the
+same example answer at that level, and select none until the person chooses. The choice is stored
+with `PUT preferences` as `languageLevel`, and the next turn carries the fixed line of that level
+in the language of the request, below the library's rules, the application context and the agent's
+instructions. Without a choice the prompt stays the one of before the level existed.
+
+The application sets default preferences (SPM-405): `UseDefaultPreferences` gives people who saved
+no preferences of their own answers in the terms of their own field. Their preferences show the
+defaults, marked as the application's, and `GET preferences` says with `chosen` that they have not
+chosen yet. An administrator edits the defaults below the application context in the
+administration, with the version that was read; a stale version is a conflict. A person's own
+preferences replace the defaults, and the language level they did not choose keeps following the
+application until they pick one.
+
+People adjust the assistant's last answer with one click (SPM-406): the portal's drawer, its Chat
+page and the assistant lab set `[answerAdjustments]="true"`, so the latest finished answer offers
+Simpler, Shorter, More detail and More technical. A click sends that request as the person's next
+message. The second use of the same adjustment asks once whether to always answer like this, and
+Yes saves the matching preference one step further.
+
+The technical details of an answer stay closed until the reader opens them (SPM-407): the lab's
+prompt "Answer with technical details" gets an answer in everyday words that ends with the section
+"Technical details", which the thread shows as a closed disclosure once the answer is finished.
+The renderer writes the disclosure itself around separately sanitized parts, so inline HTML of the
+model still shows as text.
+
 After rejecting a proposal, an approver may say what was wrong (SPM-279): a category such
 as `not-now` and a short text, never required and never asked before the decision. The
 next run of the reviewer on that project starts from the rejection and the approver's

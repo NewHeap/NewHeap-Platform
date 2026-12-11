@@ -48,6 +48,15 @@
         "conflict": "Iemand heeft een nieuwere versie opgeslagen. Je tekst blijft staan; laad de nieuwste versie, vergelijk en sla opnieuw op.",
         "reload": "Nieuwste versie laden"
       },
+      "default-preferences": {
+        "title": "Standaardvoorkeuren",
+        "description": "Hoe de assistent antwoordt aan mensen die geen eigen voorkeuren hebben opgeslagen. Iemands eigen voorkeuren vervangen deze; wie geen taalniveau koos, volgt het standaardniveau.",
+        "not-configured": "Er zijn nog geen standaardvoorkeuren opgeslagen. Mensen krijgen de standaardstijl, de aanspreekvorm je en normale antwoorden, zonder taalniveau.",
+        "from-code": "Ingesteld door de applicatie op {{date}}",
+        "no-level": "Geen standaardniveau",
+        "no-level-hint": "De assistent voegt geen regel over taalniveau toe voor mensen die er geen kozen.",
+        "conflict": "Iemand heeft een nieuwere versie opgeslagen. Je keuzes blijven staan; laad de laatste versie, vergelijk en sla opnieuw op."
+      },
       "agents": {
         "title": "Agents",
         "description": "Alle agents van de applicatie. Agents in code komen uit de applicatie en kun je hier aanpassen en terugzetten; agents die je hier aanmaakt, kun je verwijderen. Open een agent om hem te bouwen, te testen, uit te rollen en te volgen.",

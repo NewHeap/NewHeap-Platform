@@ -329,12 +329,38 @@ arguments are bound to the tool's input on the server, but treat them as untrust
 ## Preferences
 
 The panel header opens `nh-assistant-preferences`. Users choose a style (standard,
-straight to the point, personal or detailed), the form of address, the answer length
+straight to the point, personal or detailed), a language level (plain, professional or
+technical, each shown with a description and an example answer, and none selected until
+the person chooses), the form of address, the answer length
 and optional own instructions of at most 1,000 characters. The component loads and
 saves through `NhAssistantApiService.getPreferences()` and `updatePreferences()`.
 Preferences steer the style only; the server keeps them below the application
 context and the agent instructions and never lets them change approvals or tool
-access.
+access. Until a person saves preferences of their own, the form shows the
+application's defaults and marks them; `getPreferences()` reports `chosen: false`
+until then, so a host can offer a first choice.
+
+### Technical details
+
+A finished answer of the assistant that ends with a section headed "Technical details" or
+"Technische details" shows that section as a closed disclosure the reader can open. It is the
+heading the plain language level asks for. A Markdown heading of any level counts, and that text
+alone in bold, in any case and with at most one colon; other words, a section that another
+section or a horizontal rule follows, and a text that is only the section stay as they are. The
+answer a turn still writes reads as ordinary Markdown and its section closes once, when the turn
+ends; a section the reader opened stays open. The renderer writes the `<details>` element itself
+around separately sanitized parts, so inline HTML in model text, a disclosure included, still
+shows as text. `[collapseTechnicalDetails]="false"` turns it off.
+
+### Adjusting the last answer
+
+`<nh-assistant-panel [answerAdjustments]="true" />` shows four quiet buttons under the latest
+finished answer of a chat: Simpler, Shorter, More detail and More technical. It is off by
+default. A click sends a fixed message in the person's language as their next message
+(`NhAssistantStore.adjustAnswer`), so it is an ordinary turn. After the second use of the same
+adjustment the panel asks once "Always answer like this?"; Yes saves the matching preference
+(language level or answer length, one step) through the preferences endpoint and confirms it,
+and nothing is asked when no step is left.
 
 The header bell turns desktop notifications on or off when the server, host and browser
 support Web Push. Its tooltip explains the current browser state; an off bell has a slash
@@ -367,7 +393,10 @@ uses `translations: 'host'`. Route to it lazily behind the host's admin permissi
 `canAdminister`, and has three tabs:
 
 - **Context**: the application context with its version and hash, the version
-  history and a conflict message instead of overwriting a newer version.
+  history and a conflict message instead of overwriting a newer version. Below it,
+  `nh-assistant-admin-default-preferences` edits the application's default preferences:
+  the language level, style, form of address and answer length of people who saved no
+  preferences of their own, saved with the version that was read.
 - **Agents**: code agents (override, disable, reset) and agents created by
   administrators (edit, disable, delete). The editor chooses tool selectors from the
   tool catalog or as patterns and assigns MCP servers.

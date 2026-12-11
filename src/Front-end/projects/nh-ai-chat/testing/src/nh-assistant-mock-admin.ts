@@ -4,12 +4,15 @@ import {
   AgentSummary,
   ApplicationContext,
   ApplicationContextVersion,
+  ApplicationDefaultPreferences,
+  AssistantPreferenceDefaults,
   AssistantPreferences,
   McpConnectionStatus,
   NhAssistantMcpAuthorizationOutcome,
   ShadowVariantPromotion,
   ShadowVariantPromotionRequest,
-  ToolCatalogEntry
+  ToolCatalogEntry,
+  UpdateApplicationDefaultPreferencesRequest
 } from '@newheap/platform-ai-chat';
 import { NhAssistantMockAdminAgent, NhAssistantMockRemoteTool, NhAssistantMockScenario } from './nh-assistant-mock.models';
 import { NhAssistantMockAccounts } from './nh-assistant-mock-accounts';
@@ -39,6 +42,7 @@ export type { NhAssistantMockResult } from './nh-assistant-mock-admin-shared';
 const styles = ['default', 'direct', 'personal', 'detailed'];
 const addressForms = ['informal', 'formal'];
 const responseLengths = ['short', 'normal', 'long'];
+const languageLevels = ['plain', 'professional', 'technical'];
 const maxCustomInstructions = 1_000;
 
 const defaultPreferences: AssistantPreferences = {
@@ -76,7 +80,10 @@ export class NhAssistantMockAdmin {
   /** Whether the caller may change an agent's rights (`UseAgentRightsPolicy`). */
   readonly agentRights: NhAssistantMockAgentRights;
   private readonly contextVersions: (ApplicationContextVersion & { text: string })[] = [];
-  private preferences: AssistantPreferences;
+  /** The caller's own preferences; `null` until they save any. */
+  private preferences: AssistantPreferences | null;
+  /** The application's default preferences; `null` while it has none. */
+  private defaultPreferences: ApplicationDefaultPreferences | null = null;
   private canAdminister: boolean;
   private agentWorkOn: boolean;
 
@@ -84,7 +91,10 @@ export class NhAssistantMockAdmin {
     const admin = scenario.admin ?? {};
     this.canAdminister = admin.canAdminister ?? true;
     this.agentWorkOn = scenario.agentWork ?? true;
-    this.preferences = { ...defaultPreferences, ...scenario.preferences };
+    this.preferences = scenario.preferences ? { ...defaultPreferences, ...scenario.preferences } : null;
+    if (admin.defaultPreferences !== undefined) {
+      this.defaultPreferences = { ...admin.defaultPreferences, version: 1, updatedAt: now(), updatedBy: null };
+    }
     this.agentRights = new NhAssistantMockAgentRights(admin.runCatalog?.mayChangeAgentRights ?? true);
 
     if (admin.context !== undefined) {
@@ -254,7 +264,7 @@ export class NhAssistantMockAdmin {
 
   handlePreferences(method: string, body: unknown): NhAssistantMockResult {
     if (method === 'GET') {
-      return { status: 200, body: this.preferences };
+      return { status: 200, body: this.effectivePreferences() };
     }
     if (method !== 'PUT') {
       return { status: 405 };
@@ -262,6 +272,11 @@ export class NhAssistantMockAdmin {
 
     const input = body as Partial<AssistantPreferences> | undefined;
     const instructions = input?.customInstructions ?? null;
+    // Optional, as on the server: left out or null stores no level, another value is refused.
+    const languageLevel = input?.languageLevel ?? null;
+    if (languageLevel !== null && !languageLevels.includes(languageLevel)) {
+      return validationFailure('languageLevel');
+    }
     if (!input || !styles.includes(input.style ?? '') || !addressForms.includes(input.addressForm ?? '') ||
       !responseLengths.includes(input.responseLength ?? '') ||
       (instructions !== null && (typeof instructions !== 'string' || instructions.length > maxCustomInstructions))) {
@@ -272,9 +287,78 @@ export class NhAssistantMockAdmin {
       style: input.style!,
       addressForm: input.addressForm!,
       responseLength: input.responseLength!,
-      customInstructions: instructions && instructions.trim().length > 0 ? instructions : null
+      customInstructions: instructions && instructions.trim().length > 0 ? instructions : null,
+      ...(languageLevel ? { languageLevel } : {})
     };
-    return { status: 200, body: this.preferences };
+    return { status: 200, body: this.effectivePreferences() };
+  }
+
+  /**
+   * What `GET preferences` answers, as the server composes it: the caller's own preferences once they
+   * saved any, otherwise the application's defaults, otherwise the library's. A level the caller did
+   * not choose is the one of the application's defaults.
+   */
+  private effectivePreferences(): AssistantPreferences {
+    const own = this.preferences;
+    const defaults = this.defaultPreferences;
+    const base: AssistantPreferences = own
+      ?? (defaults
+        ? { style: defaults.style, addressForm: defaults.addressForm, responseLength: defaults.responseLength, customInstructions: null }
+        : defaultPreferences);
+    const languageLevel = own?.languageLevel ?? defaults?.languageLevel ?? null;
+    const { languageLevel: _own, ...values } = base;
+    return {
+      ...values,
+      ...(languageLevel ? { languageLevel } : {}),
+      chosen: own !== null,
+      languageLevelChosen: !!own?.languageLevel,
+      ...(defaults ? { applicationDefaults: toPreferenceDefaults(defaults) } : {})
+    };
+  }
+
+  /** `GET` and `PUT admin/default-preferences`: the application's default preferences with their version. */
+  private applicationDefaultPreferences(method: string, sub: string | undefined, body: unknown): NhAssistantMockResult {
+    if (sub !== undefined) {
+      return failure('assistant-not-found');
+    }
+    const current = this.defaultPreferences;
+    if (method === 'GET') {
+      return { status: 200, body: current ?? { ...toPreferenceDefaults(defaultPreferences), version: 0, updatedAt: null, updatedBy: null } };
+    }
+    if (method !== 'PUT') {
+      return { status: 405 };
+    }
+
+    const input = body as Partial<UpdateApplicationDefaultPreferencesRequest> | undefined;
+    const languageLevel = input?.languageLevel ?? null;
+    if (typeof input?.expectedVersion !== 'number') {
+      return validationFailure('expectedVersion');
+    }
+    for (const [field, values, value] of [
+      ['style', styles, input.style], ['addressForm', addressForms, input.addressForm],
+      ['responseLength', responseLengths, input.responseLength]
+    ] as const) {
+      if (!values.includes(value ?? '')) {
+        return validationFailure(field);
+      }
+    }
+    if (languageLevel !== null && !languageLevels.includes(languageLevel)) {
+      return validationFailure('languageLevel');
+    }
+    if (input.expectedVersion !== (current?.version ?? 0)) {
+      return failure('assistant-version-conflict');
+    }
+
+    this.defaultPreferences = {
+      style: input.style!,
+      addressForm: input.addressForm!,
+      responseLength: input.responseLength!,
+      ...(languageLevel ? { languageLevel } : {}),
+      version: (current?.version ?? 0) + 1,
+      updatedAt: this.now(),
+      updatedBy: 'current-user'
+    };
+    return { status: 200, body: this.defaultPreferences };
   }
 
   /**
@@ -295,6 +379,8 @@ export class NhAssistantMockAdmin {
     switch (area) {
       case 'context':
         return this.context(method, id, body);
+      case 'default-preferences':
+        return this.applicationDefaultPreferences(method, id, body);
       case 'tools':
         return method === 'GET' && segments.length === 2 ? { status: 200, body: this.toolCatalog() } : failure('assistant-not-found');
       case 'run-catalog':
@@ -519,6 +605,16 @@ function presetStep(agentId: string, part: string, result: NhAssistantMockResult
   if (!result || result.status >= 300) {
     throw new Error(`The mock refused the ${part} of agent '${agentId}' in the scenario's run configuration: ${JSON.stringify(result?.body ?? null)}.`);
   }
+}
+
+/** The values of default preferences, without the level while there is none. */
+function toPreferenceDefaults(defaults: AssistantPreferenceDefaults): AssistantPreferenceDefaults {
+  return {
+    style: defaults.style,
+    addressForm: defaults.addressForm,
+    responseLength: defaults.responseLength,
+    ...(defaults.languageLevel ? { languageLevel: defaults.languageLevel } : {})
+  };
 }
 
 function toContext(version: ApplicationContextVersion & { text: string }): ApplicationContext {

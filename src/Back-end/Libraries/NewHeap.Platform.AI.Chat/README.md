@@ -163,7 +163,10 @@ Each turn composes its instructions in order of authority: the fixed library rul
 the application context (`UseDefaultApplicationContext` seeds version 1 once), the
 agent instructions and the user's style preferences. Preferences become fixed English
 or Dutch lines; custom instructions are bounded, neutralized and treated as style
-wishes only. The composed identity and hash flow into the invocation context and the
+wishes only. The optional `languageLevel` (`NhAssistantLanguageLevels`: `plain`,
+`professional` or `technical`) adds one line about wording; without a choice the prompt
+carries no such line. `UseDefaultPreferences` sets what people get who saved no
+preferences of their own; administrators edit these defaults with their version. The composed identity and hash flow into the invocation context and the
 separate versions and hashes into `NhAssistantAuditEvent`. Every administration change
 is a content-free audit event.
 

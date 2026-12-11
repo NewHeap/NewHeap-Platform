@@ -469,9 +469,13 @@ assistant does not know answers `NhAssistantHttpStatuses.UnknownCodeStatus` (`40
 - **Application context.** `UseDefaultApplicationContext` seeds version 1 once; a
   changed seed never replaces an existing context. Administrators edit it with
   `expectedVersion`, and the history is kept.
+- **Application default preferences.** `UseDefaultPreferences` seeds what people get who saved
+  no preferences of their own; administrators edit them with `expectedVersion` through
+  `admin/default-preferences` (SPM-405).
 - **Instructions.** Each turn composes, in order of authority, the fixed library
   rules, the application context, the agent instructions and the user's style
-  preferences. Preferences (`style`, `addressForm`, `responseLength`) become fixed
+  preferences. Preferences (`style`, `addressForm`, `responseLength` and the optional
+  `languageLevel`, SPM-404) become fixed
   English or Dutch lines chosen from `Accept-Language`; custom instructions are
   bounded, neutralized and treated as style wishes only. The identity
   (`default@<version>+<asset>@<version>+preferences@<hash>`) and the SHA-256 of the
@@ -1025,6 +1029,83 @@ providers) with the agent version, so a change to instructions or tools can be c
 are deleted with their message and conversation. Do not feed a rating or its text back into a model
 turn unreviewed: it is a person's free text, and one person's rating would then steer every
 conversation. Agent proposals keep their own feedback (`nh-ai-agent-runs`, SPM-279).
+
+## Answers at the person's own language level (SPM-404)
+
+A person chooses how the assistant words its answers with the optional preference `languageLevel`
+of `GET` and `PUT preferences`, one of `NhAssistantLanguageLevels`:
+
+- `plain`: everyday words; no jargon, internal names, identifiers, codes or tool names unless the
+  person asks for them or has to pass them on; steps described as what the person sees on the
+  screen; technical details that cannot be left out last and short, under the heading
+  "Technical details" (Dutch: "Technische details").
+- `professional`: the terms of the person's own field; technical matters explained briefly.
+- `technical`: exact names, codes, settings and log lines, without simplification.
+
+The level becomes one fixed English or Dutch line in the user's preferences, after the response
+length, with the lowest authority like the other preferences: it shapes wording and never changes
+tools, permissions or approvals. There is no library default. A person without a choice gets no
+language-level line at all, and their preferences keep the hash they had before the level
+existed, so an application that does nothing sees the same prompt, the same prompt version and
+the same pending approvals after the upgrade. `PUT preferences` takes `languageLevel` as optional:
+a request that leaves it out or sends `null` stores no level, and another value answers `400
+assistant-validation` with `languageLevel: invalid`. `GET preferences` leaves the field out while
+the person has none. The `PreferenceLanguageLevel` migrations of both providers add the nullable
+column `AssistantUserPreference.LanguageLevel`. `INhAssistantInstructionBudgets` counts the
+longest line, the plain one, in the instructions a person can compose.
+
+The Angular thread shows a trailing section with that heading closed until the reader opens it
+(`nh-ai-assistant-ui`, SPM-407), so a plain answer stays plain and the details stay one click away.
+
+Keep a domain rule that must hold for everyone, such as "always name the project key", in the
+agent's instructions or the application context: a preference never overrides them, so the plain
+level leaves out codes only where the higher sections do not ask for them.
+
+## Application default preferences (SPM-405)
+
+Set what people get who saved no preferences of their own with `UseDefaultPreferences`, next to
+`UseDefaultApplicationContext`. The callback receives an `NhAssistantDefaultPreferences` that
+starts as the library's defaults, so an application sets only what differs; a value outside
+`NhAssistantStyles`, `NhAssistantAddressForms`, `NhAssistantResponseLengths` and
+`NhAssistantLanguageLevels` throws at registration. Custom instructions are personal and have no
+application default: text for everyone belongs in the application context.
+
+```csharp
+services.AddNewHeapAssistant(assistant => assistant
+    .UseDefaultApplicationContext(context)
+    .UseDefaultPreferences(preferences => preferences.LanguageLevel = NhAssistantLanguageLevels.Plain));
+```
+
+The defaults are seeded as version 1 when none are stored; like the application context, a changed
+seed never replaces defaults that exist. Administrators read them with
+`GET admin/default-preferences` (`NhAssistantDefaultPreferencesDto`; `version` 0 with the library's
+defaults while none are stored) and save them with `PUT admin/default-preferences`
+(`NhAssistantUpdateDefaultPreferencesRequest`): `style`, `addressForm` and `responseLength` are
+required, `languageLevel` is optional, and `expectedVersion` is the version that was read (0 while
+none are stored). A stale version answers `409 assistant-version-conflict` and an unknown value
+`400 assistant-validation` with the field as `invalid`. The defaults are one row,
+`AssistantDefaultPreference` (`NhAssistantApplicationPreferences.DefaultId`, the
+`DefaultPreferences` migrations of both providers), with their version, time and administrator.
+There is no version history as the application context has: the values are four small choices, and
+every change reaches the business audit sink as
+`NhAssistantAuditEventKind.AdminDefaultPreferencesUpdated` with the administrator, never the values.
+
+A turn composes its prompt with the preferences that apply to the person it works for:
+
+1. their own preferences, once they saved any with `PUT preferences`;
+2. otherwise the application's defaults;
+3. otherwise the library's defaults, without a language level.
+
+Saved preferences replace the defaults as a whole. The language level is the one preference a
+person can leave unchosen: saved preferences without a level, such as those of before the level
+existed or of a client that does not send it, take the level of the application's defaults.
+`GET preferences` returns the values that apply, so existing clients keep reading the fields they
+know, and adds `chosen` (the caller saved preferences), `languageLevelChosen` (the level is the
+caller's own) and `applicationDefaults` (`NhAssistantPreferenceDefaultsDto`, left out while the
+application has none). A host that wants a first-use choice shows it while `chosen` is `false`.
+The defaults apply to every turn that works for an actor without saved preferences, an agent's own
+run included. An application that sets no defaults and whose administrators save none keeps the
+prompts it had.
 
 ## Structured questions
 

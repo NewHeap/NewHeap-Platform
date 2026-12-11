@@ -56,6 +56,13 @@
   p { margin: 0; }
 }
 
+// A second editor of the same section starts below a rule, as a section of its own.
+.next-section {
+  margin-top: 24px;
+  border-top: 1px solid var(--nha-border);
+  padding-top: 24px;
+}
+
 .state-icon {
   color: var(--nha-warning);
   font-size: 24px;

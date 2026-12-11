@@ -8,6 +8,7 @@ export { NH_ASSISTANT_ADMIN_TRANSLATIONS, NhAssistantAdminTranslationMerger } fr
 export * from './nh-assistant-admin.component';
 export * from './nh-assistant-admin-location';
 export * from './context/nh-assistant-admin-context.component';
+export * from './context/nh-assistant-admin-default-preferences.component';
 export * from './agents/nh-assistant-admin-agents.component';
 export * from './agents/nh-assistant-admin-agent-editor.component';
 export * from './agents/metadata/nh-assistant-agent-metadata-slot';

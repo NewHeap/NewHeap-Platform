@@ -685,7 +685,13 @@ public enum NhAssistantAuditEventKind
     /// <summary>
     /// A person withdrew their rating of an assistant message. <c>ObjectId</c> is the message.
     /// </summary>
-    MessageFeedbackWithdrawn = 171
+    MessageFeedbackWithdrawn = 171,
+
+    /// <summary>
+    /// An administrator changed the application's default preferences. <c>ObjectId</c> is
+    /// <see cref="NhAssistantApplicationPreferences.DefaultId"/>. Never the values.
+    /// </summary>
+    AdminDefaultPreferencesUpdated = 180
 }
 
 /// <summary>

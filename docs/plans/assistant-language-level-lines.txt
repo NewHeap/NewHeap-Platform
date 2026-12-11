@@ -1,0 +1,19 @@
+The fixed instruction lines of the assistant's language levels, in English and in Dutch.
+
+A chosen language level adds one of these lines to the section "User preferences" of the prompt:
+the English line for a turn in any language but Dutch, the Dutch line for a Dutch turn. Without a
+level no line is added. The source is LanguageLevelLine in
+src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantPrompt.cs; this file is a
+copy for review that belongs to assistant-language-level-plan.md (see N1.1 there).
+
+plain
+  English: Language level: plain. Use everyday words. Leave out jargon, internal names, identifiers, codes and tool names, unless the user asks for them or has to pass them on. Describe steps as what the user sees on the screen. Put technical details that cannot be left out last and keep them short, under the heading "Technical details".
+  Dutch:   Taalniveau: eenvoudig. Gebruik alledaagse woorden. Laat vakjargon, interne namen, id's, codes en toolnamen weg, tenzij de gebruiker erom vraagt of ze moet doorgeven. Beschrijf stappen als wat de gebruiker op het scherm ziet. Zet technische details die niet weg kunnen als laatste en houd ze kort, onder het kopje "Technische details".
+
+professional
+  English: Language level: professional. Use the terms of the user's own field and explain technical matters briefly.
+  Dutch:   Taalniveau: vaktaal. Gebruik de termen van het eigen vakgebied van de gebruiker en leg technische zaken kort uit.
+
+technical
+  English: Language level: technical. Use exact names, codes, settings and log lines. Do not simplify.
+  Dutch:   Taalniveau: technisch. Gebruik exacte namen, codes, instellingen en logregels. Vereenvoudig niets.

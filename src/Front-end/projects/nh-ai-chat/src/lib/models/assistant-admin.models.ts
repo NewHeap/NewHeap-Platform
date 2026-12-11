@@ -15,12 +15,72 @@ export type AssistantAddressForm = 'informal' | 'formal';
 
 export type AssistantResponseLength = 'short' | 'normal' | 'long';
 
+/**
+ * The language level of the assistant's answers: `plain` uses everyday words without jargon, codes or
+ * internal names, `professional` the terms of the person's own field, and `technical` exact names,
+ * codes, settings and log lines.
+ */
+export type AssistantLanguageLevel = 'plain' | 'professional' | 'technical';
+
+/** The language levels, from the plainest to the most technical. */
+export const NH_ASSISTANT_LANGUAGE_LEVELS: readonly AssistantLanguageLevel[] = ['plain', 'professional', 'technical'];
+
 export interface AssistantPreferences {
   style: AssistantStyle;
   addressForm: AssistantAddressForm;
   responseLength: AssistantResponseLength;
+  /**
+   * The language level of the answers. The server leaves it out while there is none, and a request
+   * that leaves it out or sends `null` stores no level of the caller's own: the assistant then adds
+   * no language-level line to its instructions.
+   */
+  languageLevel?: AssistantLanguageLevel | null;
   /** At most 1,000 characters. Steers style only; it never overrides the fixed rules. */
   customInstructions: string | null;
+  /**
+   * Whether the caller saved preferences of their own. While `false` the values are the application's
+   * defaults, or the library's without them, so a host may offer a first choice. Set by the server and
+   * ignored in a request; servers of before the application defaults leave it out.
+   */
+  chosen?: boolean;
+  /**
+   * Whether `languageLevel` is the caller's own choice: `false` while it is the level of the
+   * application's defaults or there is none. Set by the server and ignored in a request.
+   */
+  languageLevelChosen?: boolean;
+  /**
+   * The application's default preferences, so the choices can mark them; left out while the
+   * application has none. Set by the server and ignored in a request.
+   */
+  applicationDefaults?: AssistantPreferenceDefaults | null;
+}
+
+/**
+ * The application's default preferences: what a person gets who saved no preferences of their own,
+ * and the language level of a person who saved preferences without one.
+ */
+export interface AssistantPreferenceDefaults {
+  style: AssistantStyle;
+  addressForm: AssistantAddressForm;
+  responseLength: AssistantResponseLength;
+  /** The default language level; left out or `null` without one. */
+  languageLevel?: AssistantLanguageLevel | null;
+}
+
+/** The application's default preferences as the administration reads and saves them (`admin/default-preferences`). */
+export interface ApplicationDefaultPreferences extends AssistantPreferenceDefaults {
+  /** 0 while none are stored: the values are then the library's defaults, without a language level. */
+  version: number;
+  /** When this version was saved or seeded; `null` for version 0. */
+  updatedAt: string | null;
+  /** The administrator who saved it; `null` for the seed from code and for version 0. */
+  updatedBy: string | null;
+}
+
+/** Body of `PUT admin/default-preferences`. */
+export interface UpdateApplicationDefaultPreferencesRequest extends AssistantPreferenceDefaults {
+  /** The version the change is based on; 0 while none are stored. */
+  expectedVersion: number;
 }
 
 /**

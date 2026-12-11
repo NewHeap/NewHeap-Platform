@@ -82,13 +82,61 @@ describe('provideNhAssistantMockApi administration', () => {
   });
 
   it('stores and validates preferences', async () => {
-    expect(await firstValueFrom(api.getPreferences())).toEqual({ style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null });
+    expect(await firstValueFrom(api.getPreferences())).toEqual({
+      style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null, chosen: false, languageLevelChosen: false
+    });
 
     const saved = await firstValueFrom(api.updatePreferences({ style: 'direct', addressForm: 'formal', responseLength: 'short', customInstructions: 'Use bullet points.' }));
     const invalid = await failure(firstValueFrom(api.updatePreferences({ style: 'direct', addressForm: 'formal', responseLength: 'short', customInstructions: 'x'.repeat(1001) })));
 
     expect(saved.customInstructions).toBe('Use bullet points.');
     expect(invalid.code).toBe('assistant-validation');
+  });
+
+  it('stores an optional language level and refuses an unknown one', async () => {
+    const plain = await firstValueFrom(api.updatePreferences({ style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null, languageLevel: 'plain' }));
+    const stored = await firstValueFrom(api.getPreferences());
+    const invalid = await failure(firstValueFrom(api.updatePreferences({
+      style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null, languageLevel: 'simple' as never
+    })));
+    // A request without a level, as a client of before the level sends it, stores none.
+    const cleared = await firstValueFrom(api.updatePreferences({ style: 'default', addressForm: 'informal', responseLength: 'normal', customInstructions: null }));
+
+    expect(plain.languageLevel).toBe('plain');
+    expect(stored.languageLevel).toBe('plain');
+    expect(invalid.code).toBe('assistant-validation');
+    expect(invalid.fieldErrors).toEqual({ languageLevel: ['invalid'] });
+    expect('languageLevel' in cleared).toBeFalse();
+  });
+
+  it('versions the application default preferences and applies them to a caller who chose nothing', async () => {
+    const none = await firstValueFrom(admin.getDefaultPreferences());
+    const invalid = await failure(firstValueFrom(admin.updateDefaultPreferences({
+      style: 'default', addressForm: 'informal', responseLength: 'normal', languageLevel: 'simple' as never, expectedVersion: 0
+    })));
+    const saved = await firstValueFrom(admin.updateDefaultPreferences({
+      style: 'default', addressForm: 'formal', responseLength: 'short', languageLevel: 'plain', expectedVersion: 0
+    }));
+    const stale = await failure(firstValueFrom(admin.updateDefaultPreferences({
+      style: 'default', addressForm: 'informal', responseLength: 'normal', expectedVersion: 0
+    })));
+    const followed = await firstValueFrom(api.getPreferences());
+    // Saved preferences replace the defaults; the level the request leaves out keeps following them.
+    const own = await firstValueFrom(api.updatePreferences({ style: 'direct', addressForm: 'informal', responseLength: 'long', customInstructions: null }));
+    const chosen = await firstValueFrom(api.updatePreferences({ ...own, languageLevel: 'technical' }));
+
+    expect(none).toEqual({ style: 'default', addressForm: 'informal', responseLength: 'normal', version: 0, updatedAt: null, updatedBy: null });
+    expect(invalid.fieldErrors).toEqual({ languageLevel: ['invalid'] });
+    expect(saved.version).toBe(1);
+    expect(saved.updatedBy).toBe('current-user');
+    expect(stale.code).toBe('assistant-version-conflict');
+    expect(followed).toEqual({
+      style: 'default', addressForm: 'formal', responseLength: 'short', customInstructions: null, languageLevel: 'plain',
+      chosen: false, languageLevelChosen: false,
+      applicationDefaults: { style: 'default', addressForm: 'formal', responseLength: 'short', languageLevel: 'plain' }
+    });
+    expect([own.chosen, own.responseLength, own.languageLevel, own.languageLevelChosen]).toEqual([true, 'long', 'plain', false]);
+    expect([chosen.languageLevel, chosen.languageLevelChosen]).toEqual(['technical', true]);
   });
 
   it('versions the application context and rejects a stale expected version', async () => {

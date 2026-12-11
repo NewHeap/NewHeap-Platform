@@ -394,6 +394,7 @@
     "assistant-prompt-legacy-approval": "Oude goedkeuring",
     "assistant-prompt-forbidden": "Mislukte toolaanroep",
     "assistant-prompt-long": "Lang antwoord om te stoppen",
+    "assistant-prompt-technical-details": "Antwoord met technische details",
     "assistant-prompt-unsafe": "Onveilige HTML",
     "assistant-prompt-error": "Mislukte beurt, daarna opnieuw vragen",
     "assistant-state-title": "Store-toestand",

@@ -385,6 +385,26 @@
       "thanks": "Bedankt voor je feedback",
       "partial": "Opgeslagen voor {{stored}} van {{total}} voorstellen; de andere zijn intussen gewijzigd."
     },
+    "answer-adjustments": {
+      "label": "Dit antwoord aanpassen",
+      "simpler": "Eenvoudiger",
+      "shorter": "Korter",
+      "more-detail": "Meer detail",
+      "more-technical": "Technischer",
+      "messages": {
+        "simpler": "Leg het laatste antwoord eenvoudiger uit.",
+        "shorter": "Geef het laatste antwoord opnieuw, maar korter.",
+        "more-detail": "Leg het laatste antwoord uitgebreider uit.",
+        "more-technical": "Leg het laatste antwoord technischer uit."
+      },
+      "offer": "Altijd zo antwoorden?",
+      "yes": "Ja",
+      "no": "Nee",
+      "saving": "Opslaan",
+      "saved": "Opgeslagen. De assistent antwoordt voortaan zo.",
+      "failed": "Je voorkeur kon niet worden opgeslagen. Probeer het opnieuw.",
+      "dismiss": "Dit bericht sluiten"
+    },
     "message-feedback": {
       "label": "Beoordeel dit antwoord",
       "up": "Nuttig",
@@ -756,6 +776,21 @@
       "address-form": {
         "informal": "Je",
         "formal": "U"
+      },
+      "application-default": "Standaard van de applicatie",
+      "application-defaults-hint": "Tot je eigen voorkeuren opslaat, gebruikt de assistent de keuzes die je organisatie als standaard van de applicatie heeft ingesteld.",
+      "language-level-label": "Taalniveau",
+      "language-level-hint": "Kies aan de hand van het voorbeeld: elk niveau beantwoordt de vraag ‘Waarom kan ik deze order niet opslaan?’",
+      "language-level": {
+        "plain": "Eenvoudig",
+        "plain-description": "Alledaagse woorden, zonder vakjargon of codes.",
+        "plain-example": "Opslaan lukt nog niet, omdat de leverdatum ontbreekt. Vul bovenaan het scherm de datum in en kies opnieuw Opslaan.",
+        "professional": "Vaktaal",
+        "professional-description": "De termen van je eigen vak; techniek kort uitgelegd.",
+        "professional-example": "Opslaan wordt tegengehouden door een controle: een bevestigde order heeft een leverdatum nodig. Vul de datum in en sla opnieuw op.",
+        "technical": "Technisch",
+        "technical-description": "Exacte namen, codes en instellingen, zonder vereenvoudiging.",
+        "technical-example": "Opslaan faalt met validatiefout delivery-date-required (HTTP 400) op veld deliveryDate: verplicht bij status = Confirmed."
       },
       "response-length-label": "Lengte van antwoorden",
       "response-length": {

@@ -7525,5 +7525,86 @@ export const SAMPLE_CASES: readonly SampleCase[] = [
       "../../src/Front-end/projects/nh-ai-chat/src/lib/components/message-feedback/nh-assistant-message-feedback.component.spec.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.ts"
     ]
+  },
+  {
+    "id": "SPM-404",
+    "title": "Answers at the person's own language level",
+    "category": "AI tools and generated catalogs",
+    "surface": "GET/PUT preferences with the optional languageLevel (NhAssistantPreferencesDto.LanguageLevel) and NhAssistantLanguageLevels (plain, professional, technical, IsValid); the fixed English and Dutch language-level lines of the prompt, the unchanged prompt and preferences hash without a level, and the languageLevel: invalid field error; the PreferenceLanguageLevel migrations for SQL Server and PostgreSQL (AssistantUserPreference.LanguageLevel); AssistantLanguageLevel, NH_ASSISTANT_LANGUAGE_LEVELS and AssistantPreferences.languageLevel, and the language level choice of NhAssistantPreferencesComponent (nh-assistant-preferences) with a description and an example answer per level; the languageLevel of the mock API's preferences",
+    "outcome": "A person opens the assistant's preferences and chooses how the assistant words its answers: plain, professional or technical. Each level shows one line of description and the same example answer at that level, so the choice is made by example, and nothing is selected until the person chooses. The sample stores the choice through the preferences endpoint, refuses a value outside the three levels by field, and the next turn of the project assistant carries the fixed line of the level in the language of the request, after the response length and below the library's rules, the application context and the agent's instructions. Plain asks for everyday words, for steps as the person sees them on the screen and for unavoidable technical details last under the heading \"Technical details\". A person who chooses nothing, in an application without a default level, gets the prompt and the prompt version of before the level existed.",
+    "implementation": "implemented",
+    "evidence": [
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantLanguageLevelSamplesTests.cs",
+      "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.html",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantPrompt.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantDbContext.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantPersonalizationTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantAdminEndpointTests.cs",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/preferences/nh-assistant-preferences.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/preferences/nh-assistant-preferences.component.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-mock-admin.spec.ts"
+    ]
+  },
+  {
+    "id": "SPM-405",
+    "title": "Application default preferences for the assistant",
+    "category": "AI tools and generated catalogs",
+    "surface": "NhAssistantBuilder.UseDefaultPreferences with NhAssistantDefaultPreferences; GET/PUT admin/default-preferences with NhAssistantDefaultPreferencesDto and NhAssistantUpdateDefaultPreferencesRequest (expectedVersion, 409 assistant-version-conflict); NhAssistantPreferencesDto.Chosen, LanguageLevelChosen and ApplicationDefaults (NhAssistantPreferenceDefaultsDto) of GET preferences; NhAssistantApplicationPreferences.DefaultId, the entity AssistantDefaultPreference and the DefaultPreferences migrations for SQL Server and PostgreSQL; NhAssistantAuditEventKind.AdminDefaultPreferencesUpdated; NhAssistantAdminDefaultPreferencesComponent (nh-assistant-admin-default-preferences) in nh-assistant-admin, NhAssistantAdminApiService.getDefaultPreferences and updateDefaultPreferences with ApplicationDefaultPreferences and UpdateApplicationDefaultPreferencesRequest, AssistantPreferences.chosen, languageLevelChosen and applicationDefaults (AssistantPreferenceDefaults), the application default marks of nh-assistant-preferences, and admin.defaultPreferences of the mock API's scenario",
+    "outcome": "The sample sets its default preferences in code: people who saved no preferences of their own get answers in the terms of their own field. Such a person reads the defaults as their preferences, sees in the preferences which choices are the application's default, and their turns carry the default's lines. An administrator opens the administration, where the default preferences stand below the application context, changes the default level and the answer length and saves with the version that was read; a second save from the old version is refused as a conflict and keeps the administrator's choices. The next turn of a person who chose nothing follows the new defaults. Once a person saves preferences, theirs replace the defaults as a whole; the language level they did not choose keeps following the application until they pick one themselves. The audit log names who changed the defaults, never the values, and a host can tell from `chosen` that a person has not chosen yet.",
+    "implementation": "implemented",
+    "evidence": [
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantComposition.cs",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantDefaultPreferencesSamplesTests.cs",
+      "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts",
+      "src/Front-end/projects/management/src/app/assistant-playground/assistant-admin-page.component.ts",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantDefaultPreferences.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantPrompt.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAdminStore.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantAdminEndpoints.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantPersonalizationTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantAdminEndpointTests.cs",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/context/nh-assistant-admin-default-preferences.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-admin-default-preferences.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/preferences/nh-assistant-preferences.component.spec.ts"
+    ]
+  },
+  {
+    "id": "SPM-406",
+    "title": "Adjust the assistant's last answer with one click",
+    "category": "AI tools and generated catalogs",
+    "surface": "@newheap/platform-ai-chat: the answerAdjustments input of NhAssistantPanelComponent and of NhAssistantThreadComponent with canAdjustAnswer, answerAdjustmentOffer, answerAdjustment and answerAdjustmentOfferAnswer; NhAssistantAnswerAdjustmentsComponent (nh-assistant-answer-adjustments); NhAssistantStore.canAdjustAnswer, adjustAnswer, answerAdjustmentOffer, acceptAnswerAdjustmentOffer and dismissAnswerAdjustmentOffer; NhAssistantAnswerAdjustment, NH_ASSISTANT_ANSWER_ADJUSTMENTS, NhAssistantAnswerAdjustmentRequest, NhAssistantAnswerAdjustmentOffer and nhAssistantAdjustedPreferences",
+    "outcome": "The portal's drawer, its Chat page and the assistant lab turn answer adjustments on. Under the latest finished answer of a chat the person sees four quiet buttons: Simpler, Shorter, More detail and More technical. A click sends the fixed message of that adjustment in the person's language as their next message, through the same path as a typed message, so the conversation shows it as an ordinary turn and the assistant answers with the person's own rights. The buttons are disabled while a turn runs, an approval or a question waits or the conversation takes no messages, and an answer that still streams, an answer that waits for a decision and an agent's thread show none. When the person uses the same adjustment a second time, the panel asks once, in place, whether to always answer like this. Yes saves the matching preference, one step simpler, more technical, shorter or longer, through the preferences endpoint and confirms it in one line; No dismisses the question; and when no step is left nothing is asked. A host that does not set the input sees no change.",
+    "implementation": "implemented",
+    "evidence": [
+      "src/Front-end/projects/management/src/app/management-layout/management-layout.component.html",
+      "src/Front-end/projects/management/src/app/assistant-chat/assistant-chat-page.component.ts",
+      "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.html",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/answer-adjustments/nh-assistant-answer-adjustments.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/answer-adjustments/nh-assistant-answer-adjustments.component.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-answer-adjustments.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-answer-adjustments.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-answer-adjustments.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant.store.ts"
+    ]
+  },
+  {
+    "id": "SPM-407",
+    "title": "Technical details of an answer stay closed until the reader opens them",
+    "category": "AI tools and generated catalogs",
+    "surface": "@newheap/platform-ai-chat: the safe Markdown rendering of NhAssistantThreadComponent (nh-assistant-thread) for a finished answer of the assistant that ends with a section headed \"Technical details\" or \"Technische details\", and the collapseTechnicalDetails input of NhAssistantThreadComponent and NhAssistantPanelComponent",
+    "outcome": "The assistant lab has a prompt whose answer is written as the plain language level asks: what to do in everyday words and steps, and the code of the refused action last under the heading \"Technical details\". Once the answer is finished the thread shows that last section as a closed disclosure with the heading as its label; the person opens it with a click or the keyboard and it stays open while the conversation goes on, also while the next turn runs. While the answer is still written it reads as ordinary Markdown, and its section closes once, when the turn ends. Only a trailing section with that heading collapses, as a Markdown heading of any level or a line in bold, in any case and with at most one colon, with text before it, and only in an answer of the assistant; other words, a heading with markup and a section that another section or a horizontal rule follows stay as they are. The disclosure is written by the renderer around separately sanitized parts with a fixed label: inline HTML of the model, a disclosure of its own included, still shows as text, and a host can turn the behaviour off with one input.",
+    "implementation": "implemented",
+    "evidence": [
+      "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts",
+      "src/Front-end/projects/management/public/i18n/en.json",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/internal/nh-assistant-markdown.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/internal/nh-assistant-markdown.pipe.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/internal/nh-assistant-technical-details.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/styles/_markdown.scss"
+    ]
   }
 ] as const;

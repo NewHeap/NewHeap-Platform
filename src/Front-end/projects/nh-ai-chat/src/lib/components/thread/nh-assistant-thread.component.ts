@@ -11,13 +11,14 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
   viewChild
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ApprovalDecision, ApprovalPart, ApprovalResolution, ConversationMember, ElicitationPart, FilePart, Message, MessageFeedback, QuestionPart } from '../../models/assistant-api.models';
+import { ApprovalDecision, ApprovalPart, ApprovalResolution, ConversationMember, ElicitationPart, FilePart, Message, MessageFeedback, QuestionPart, TextPart } from '../../models/assistant-api.models';
 import { nhAssistantPrefetchCardViews } from '../../internal/nh-assistant-card-views';
 import { nhAssistantFileTypeLabel, nhAssistantFormatFileSize } from '../../internal/nh-assistant-files';
 import { NhAssistantIconComponent } from '../../internal/nh-assistant-icon.component';
@@ -27,6 +28,7 @@ import { NhAssistantPartGroupsPipe, nhAssistantSupersededPlans } from '../../int
 import { NhAssistantApprovalCardComponent } from '../approval-card/nh-assistant-approval-card.component';
 import { NhAssistantConnectionRequiredComponent } from '../connection-required/nh-assistant-connection-required.component';
 import { NhAssistantElicitationAnswer, NhAssistantElicitationCardComponent } from '../elicitation-card/nh-assistant-elicitation-card.component';
+import { NhAssistantAnswerAdjustmentsComponent } from '../answer-adjustments/nh-assistant-answer-adjustments.component';
 import { NhAssistantMessageFeedbackComponent } from '../message-feedback/nh-assistant-message-feedback.component';
 import { NhAssistantPlanComponent } from '../plan/nh-assistant-plan.component';
 import { NhAssistantQuestionCardComponent } from '../question-card/nh-assistant-question-card.component';
@@ -35,6 +37,7 @@ import { NhAssistantToolResultComponent } from '../tool-result/nh-assistant-tool
 import type { NhAssistantApprovalRight } from '../../services/nh-assistant.store';
 import { Subscription } from 'rxjs';
 import { AgentArtifact } from '../../models/assistant-agent-run.models';
+import { NhAssistantAnswerAdjustmentOffer, NhAssistantAnswerAdjustmentRequest } from '../../services/nh-assistant-answer-adjustments';
 import { NhAssistantApiService } from '../../services/nh-assistant-api.service';
 import { nhAssistantReloadOnAgentWork } from '../../internal/nh-assistant-agent-work';
 import { NhAssistantArtifactsComponent } from '../saved-files/nh-assistant-artifacts.component';
@@ -70,16 +73,30 @@ export const NH_ASSISTANT_VIRTUAL_SCROLL_THRESHOLD = 200;
 /** Distance from the bottom, in pixels, within which new content keeps the thread pinned to the end. */
 const stickToBottomDistance = 120;
 
+/** The last text of a message: where an answer ends, whatever tool calls or cards follow it. */
+function lastTextOf(message: Message): TextPart | null {
+  for (let index = message.parts.length - 1; index >= 0; index--) {
+    const part = message.parts[index];
+    if (part.type === 'text') {
+      return part;
+    }
+  }
+
+  return null;
+}
+
 /**
  * The messages of a conversation as a live log. Assistant text renders as sanitized
- * Markdown, consecutive tool calls as one collapsible group that counts along, and
+ * Markdown, with the trailing "Technical details" section of a finished answer closed until the
+ * reader opens it, consecutive tool calls as one collapsible group that counts along, and
  * approvals as cards. The files a person attached show by name, type and size. Messages a
  * trigger wrote into an agent thread read as events, not as a person, and a message the application
  * posted reads as the application's, with its sender, title, Markdown text and link, and a label when
  * the assistant follows it as an instruction. While a turn runs without visible progress, a working
  * indicator shows the elapsed time: under the answer `writingMessageId` names, also when the
  * application's or another person's message arrived after it, and at the end without it. The thread
- * follows new content while the user is at the bottom.
+ * follows new content while the user is at the bottom. With `answerAdjustments`, the latest finished
+ * answer offers to say it simpler, shorter, with more detail or more technically.
  */
 @Component({
   selector: 'nh-assistant-thread',
@@ -101,6 +118,7 @@ const stickToBottomDistance = 120;
     NhAssistantToolResultComponent,
     NhAssistantElicitationCardComponent,
     NhAssistantMessageFeedbackComponent,
+    NhAssistantAnswerAdjustmentsComponent,
     NhAssistantPlanComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -142,6 +160,12 @@ export class NhAssistantThreadComponent {
   readonly streaming = input(false);
   readonly deciding = input(false);
   readonly markdown = input(true);
+  /**
+   * Whether a finished answer of the assistant that ends with a section headed "Technical details" or
+   * "Technische details" shows that section closed, for the reader to open: the heading the plain
+   * language level asks for. On by default; `false` shows the section as ordinary Markdown.
+   */
+  readonly collapseTechnicalDetails = input(true);
   /** The owner and participants of a shared conversation; empty while it is not shared. */
   readonly members = input<readonly ConversationMember[]>([]);
   /** The current user, to tell their own messages from those of others. */
@@ -191,6 +215,59 @@ export class NhAssistantThreadComponent {
       && !message.parts.some(part => part.type === 'approval' || part.type === 'question' || part.type === 'elicitation');
   }
 
+  /**
+   * The last message as it stood when no turn ran, by its id and the text it ended with. A turn shows
+   * as `streaming` before its first message arrives: the answer before it is then still the last
+   * message, and it is finished. While a turn runs the value stays what it was before the turn.
+   */
+  private readonly lastMessageBeforeTurn = linkedSignal<{ streaming: boolean; last: Message | undefined }, { id: string; text: string | null } | null>({
+    source: () => ({ streaming: this.streaming(), last: this.messages().at(-1) }),
+    computation: (source, previous) => {
+      if (source.streaming) {
+        return previous?.value ?? null;
+      }
+
+      return source.last ? { id: source.last.id, text: lastTextOf(source.last)?.text ?? null } : null;
+    }
+  });
+
+  /**
+   * Whether the text closes a finished answer of the assistant, so its trailing "Technical details"
+   * section shows closed. The answer a turn still writes renders as ordinary Markdown and its section
+   * closes once, when the turn ends: every delta replaces the answer's HTML, which would close a
+   * disclosure the reader just opened, and only the end of the answer tells that the section is the
+   * last one. A finished answer keeps its HTML, so a section the reader opened stays open, also when
+   * the next turn starts. A person's, the application's and a rule's message never collapse.
+   */
+  collapsesTechnicalDetails(message: Message, part: TextPart): boolean {
+    // Read on every check, so the value from before a turn is there when the turn starts.
+    const beforeTurn = this.lastMessageBeforeTurn();
+    if (!this.collapseTechnicalDetails() || message.role !== 'assistant' || message.authorKind === 'rule') {
+      return false;
+    }
+
+    if (lastTextOf(message) !== part) {
+      // More of the answer follows this text.
+      return false;
+    }
+
+    if (!this.streaming()) {
+      return true;
+    }
+
+    if (message.id === this.writingMessageId()) {
+      return false;
+    }
+
+    if (message.id !== this.messages().at(-1)?.id) {
+      return true;
+    }
+
+    // Without `writingMessageId` the turn writes the last message, unless that is the answer from
+    // before the turn, unchanged: a turn that continues in the same answer changes its last text.
+    return beforeTurn !== null && beforeTurn.id === message.id && beforeTurn.text === part.text;
+  }
+
   /** The caller's rating of the message: what they did in this thread, otherwise what the server reported. */
   ratingOf(message: Message): MessageFeedback | null {
     const ratings = this.ratings();
@@ -199,6 +276,53 @@ export class NhAssistantThreadComponent {
 
   onRated(message: Message, feedback: MessageFeedback | null): void {
     this.ratings.update(ratings => new Map(ratings).set(message.id, feedback));
+  }
+
+  /**
+   * Whether the latest finished answer of the assistant offers the adjustments "Simpler", "Shorter",
+   * "More detail" and "More technical" (`nh-assistant-answer-adjustments`). Off by default, so a host
+   * that sets nothing sees no change. The host sends the chosen one (`answerAdjustment`).
+   */
+  readonly answerAdjustments = input(false);
+  /**
+   * Whether an adjustment can be sent now, for example `NhAssistantStore.canAdjustAnswer()`: false
+   * while a turn runs, an approval or a question waits, or the conversation takes no messages. The
+   * buttons then show disabled.
+   */
+  readonly canAdjustAnswer = input(true);
+  /** The offer to make an adjustment permanent, for example `NhAssistantStore.answerAdjustmentOffer()`. */
+  readonly answerAdjustmentOffer = input<NhAssistantAnswerAdjustmentOffer | null>(null);
+  /**
+   * The adjustment the person chose with its fixed message in their language, for example for
+   * `NhAssistantStore.adjustAnswer(request.adjustment, request.text)`.
+   */
+  readonly answerAdjustment = output<NhAssistantAnswerAdjustmentRequest>();
+  /**
+   * The person's answer to the offer: `true` for `NhAssistantStore.acceptAnswerAdjustmentOffer()`,
+   * `false` for `dismissAnswerAdjustmentOffer()`.
+   */
+  readonly answerAdjustmentOfferAnswer = output<boolean>();
+
+  /**
+   * Whether the message shows the adjustments: the last message of the thread, when it is a finished
+   * answer of the assistant with text. The answer of a turn that still runs, the summary of an agent's
+   * rules and an answer that waits for an approval, an answer or input show none.
+   */
+  canAdjust(message: Message): boolean {
+    if (!this.answerAdjustments() || this.streaming() || message.role !== 'assistant' || message.authorKind === 'rule'
+      || message.id !== this.messages().at(-1)?.id) {
+      return false;
+    }
+
+    return message.parts.some(part => part.type === 'text' && part.text.trim().length > 0)
+      && !message.parts.some(part =>
+        (part.type === 'approval' || part.type === 'question' || part.type === 'elicitation') && part.status === 'pending');
+  }
+
+  /** Passes the chosen adjustment on; the buttons leave with the turn it starts, so the thread takes the focus. */
+  adjustAnswer(request: NhAssistantAnswerAdjustmentRequest): void {
+    this.answerAdjustment.emit(request);
+    this.scroller()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** The decision about an approval card, without the approval it belongs to. */

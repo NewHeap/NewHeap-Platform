@@ -81,7 +81,8 @@ approvals and tools without a presenter.
 | `POST conversations/{id}/cancel` | `202` |
 | `PUT conversations/{id}/messages/{messageId}/feedback` `{ rating, category?, text? }` | the caller's rating of an assistant message of a chat, with `NewHeap:AI:Assistant:MessageFeedback` on; `409` with `assistant-message-feedback-not-accepted` for another message, a running turn, an agent thread or a host with the setting off |
 | `DELETE conversations/{id}/messages/{messageId}/feedback` | `204`; takes the caller's rating back |
-| `GET` / `PUT preferences` | the caller's style preferences |
+| `GET` / `PUT preferences` | the preferences that apply to the caller, with the optional `languageLevel` (`plain`, `professional`, `technical`), `chosen`, `languageLevelChosen` and the application's defaults |
+| `GET` / `PUT admin/default-preferences` | the application's default preferences, saved with `expectedVersion` |
 | `GET mcp-connections`, `PUT mcp-connections/{serverId}` `{ allowBackgroundUse }` | MCP servers that background runs may use with the caller's own account, and the caller's consent |
 | `POST mcp-connections/complete` `{ flowId, completionCode }` | activates the OAuth connection of an authorization the caller started; an organization connection also needs the admin policy |
 | `GET mcp/oauth/callback`, `GET mcp/oauth/client-metadata.json` | anonymous: the OAuth redirect URI, bound to its flow by `state`, and the host's Client ID Metadata Document |

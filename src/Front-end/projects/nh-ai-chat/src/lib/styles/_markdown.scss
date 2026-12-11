@@ -60,3 +60,41 @@
     text-align: left;
   }
 }
+
+// The trailing "Technical details" section of an answer, as the renderer's closed disclosure.
+// Include it next to `content` where finished answers of the assistant show.
+@mixin technical-details {
+  details.nh-assistant-technical-details {
+    margin: 10px 0 0;
+    border: 1px solid var(--nha-border);
+    border-radius: var(--nha-radius-control);
+    background: var(--nha-surface);
+    font-size: 13px;
+
+    > summary {
+      border-radius: var(--nha-radius-control);
+      padding: 6px 10px;
+      color: var(--nha-text-muted);
+      font-weight: 650;
+      cursor: pointer;
+      @include tokens.focus-ring;
+
+      &:hover {
+        color: var(--nha-text);
+      }
+    }
+
+    &[open] > summary {
+      color: var(--nha-text);
+    }
+
+    > :not(summary) {
+      margin-right: 10px;
+      margin-left: 10px;
+    }
+
+    > :last-child:not(summary) {
+      margin-bottom: 10px;
+    }
+  }
+}

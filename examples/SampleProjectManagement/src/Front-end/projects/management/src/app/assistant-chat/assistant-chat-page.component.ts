@@ -46,7 +46,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="assistant-chat-page" [attr.aria-label]="'project.assistant-chat-nav' | translate">
-      <nh-assistant-panel mode="page" [conversationList]="conversationList()" [beforeSubmit]="beforeSubmit">
+      <nh-assistant-panel mode="page" [conversationList]="conversationList()" [beforeSubmit]="beforeSubmit" [answerAdjustments]="true">
         <div nhAssistantAboveThread class="topic-bar">
           <div class="topic">
             <span class="topic-label">{{ 'project.assistant-chat-topic' | translate }}</span>

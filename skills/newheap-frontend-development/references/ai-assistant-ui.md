@@ -200,10 +200,34 @@ the draft, also when it starts a new chat from an open conversation, and uses th
 next new conversation.
 
 Personal preferences need no host code: the panel header opens
-`nh-assistant-preferences`, which stores style, form of address, answer length and
+`nh-assistant-preferences`, which stores style, language level, form of address, answer length and
 the user's own instructions through the preferences endpoints. Preferences only
 steer style; the server keeps them below the application context and the agent
-instructions. When an administrator allows an MCP server that forwards the user's token
+instructions. The language level (`AssistantLanguageLevel`: `plain`, `professional` or `technical`,
+listed in `NH_ASSISTANT_LANGUAGE_LEVELS`, SPM-404) is optional. The component shows each level with
+a one-line description and an example answer to the same question, so people choose by example
+instead of by label, and selects none until there is a level. `AssistantPreferences.languageLevel`
+is optional in both directions: the server leaves it out while there is none, and
+`updatePreferences` without it stores none, so a host that builds the request itself keeps
+compiling and keeps its behaviour.
+
+An application can set default preferences, in code or in the administration (SPM-405).
+`getPreferences()` returns the values that apply to the caller and says whose they are:
+`chosen` is `false` until the caller saved preferences of their own, `languageLevelChosen` says
+whether the level is their own, and `applicationDefaults` (`AssistantPreferenceDefaults`) holds
+the application's defaults and is left out while it has none. `nh-assistant-preferences` shows the
+defaults until the person chooses, marks every choice that is the application's default in words,
+and keeps a level the person did not pick as the application's when they save another preference.
+A host that wants a first-use choice opens the preferences, or its own chooser, while `chosen` is
+`false`. Administrators edit the defaults in `nh-assistant-admin-default-preferences`
+(`NhAssistantAdminDefaultPreferencesComponent`), which `nh-assistant-admin` shows below the
+application context: the language level, with "No default level", the style, the form of address
+and the answer length, saved with `NhAssistantAdminApiService.updateDefaultPreferences` and the
+version that was read (`ApplicationDefaultPreferences.version`, 0 while none are stored). A stale
+version shows a conflict, keeps the administrator's choices and offers the latest version. The
+mock API takes `admin.defaultPreferences` in its scenario and answers both endpoints.
+
+When an administrator allows an MCP server that forwards the user's token
 in background runs (`headlessUse: 'personal'`), the preferences also show
 `nh-assistant-mcp-connections`: one switch per server of an agent the user may use,
 which allows or withdraws background use with the user's own account at once
@@ -645,6 +669,52 @@ asks for an approval, an answer or input, the summary of an agent's rules and ev
 agent thread show none. A custom layout passes the same input, or uses the component directly with
 `conversationId`, `messageId` and `initial`. Never require a reason, and never show one person's
 rating to another.
+
+Set `[answerAdjustments]="true"` on `nh-assistant-panel` to let people adjust the assistant's last
+answer with one click (SPM-406); it is off by default, so a host that sets nothing sees no change.
+Under the latest finished answer of a chat, `nh-assistant-answer-adjustments` then shows four quiet
+buttons: Simpler, Shorter, More detail and More technical. A click sends a fixed message in the
+person's language, such as "Explain the last answer more simply.", through
+`NhAssistantStore.adjustAnswer`, which uses the store's normal `send`: the adjustment is an
+ordinary visible turn with the person's own rights, and there is no server endpoint or setting for
+it. The buttons are disabled while `NhAssistantStore.canAdjustAnswer()` is false: a turn runs, an
+approval or a question waits, a message is queued or the conversation takes no messages. The
+answer that still streams, an answer that waits for a decision and an agent's thread show none.
+The store counts each adjustment in this tab's memory for the session. After the second use of
+the same one it offers once, in place and dismissible, "Always answer like this?"
+(`NhAssistantStore.answerAdjustmentOffer`). Yes saves the matching preference through the
+preferences API (`acceptAnswerAdjustmentOffer`, with `nhAssistantAdjustedPreferences`) and
+confirms it in one line: Simpler moves `languageLevel` one step towards `plain`, More technical
+one step towards `technical`, Shorter and More detail move `responseLength` one step. When no step
+is left, such as Shorter with short answers, nothing is offered. A custom layout passes
+`answerAdjustments`, `[canAdjustAnswer]="store.canAdjustAnswer()"` and
+`[answerAdjustmentOffer]="store.answerAdjustmentOffer()"` to `nh-assistant-thread` and handles
+`(answerAdjustment)` with `store.adjustAnswer(request.adjustment, request.text)` and
+`(answerAdjustmentOfferAnswer)` with `acceptAnswerAdjustmentOffer` or
+`dismissAnswerAdjustmentOffer`. Do not send an adjustment through an endpoint of your own or in
+another account's name, and do not save a preference without the person's Yes.
+
+A finished answer of the assistant that ends with a section headed "Technical details" or
+"Technische details" shows that section closed, for the reader to open (SPM-407): the heading
+the plain language level asks for. A Markdown heading of any level counts, and a line that is
+only that text in bold, in any case and with at most one colon after it. Everything else stays
+as it is: other or more words, a heading with a link, code, an entity or inline HTML, a section
+that a heading of the same or a higher level or a horizontal rule follows, a heading inside a
+code block, a list or a quotation, and a text that is only the section, which closed would show
+no answer at all. The renderer cuts the Markdown at the heading, renders and sanitizes both
+parts with the same strict rules and writes the `<details>` element and its `<summary>` itself
+with a fixed label: `details` and `summary` are not among the tags model text may render as, so
+a model cannot write a disclosure, open one or put markup into it. The answer a turn still
+writes renders as ordinary Markdown and its section closes once, when the turn ends: every delta
+replaces the answer's HTML, which would close a disclosure the reader just opened, and only the
+end of the answer tells that the section is the last one. A finished answer keeps its HTML, so a
+section the reader opened stays open while later turns run. In a custom layout, pass
+`writingMessageId` to `nh-assistant-thread` as the panel does, so the thread knows which answer
+the turn writes when another message arrives after it. People's, the application's and a rule's
+messages never collapse. `[collapseTechnicalDetails]="false"` on `nh-assistant-panel` or
+`nh-assistant-thread` shows the section as ordinary Markdown. Do not add `details` to a
+sanitizer allow-list of your own to get this in a custom layout; render through
+`nh-assistant-thread`.
 
 Rejecting an agent proposal stays one click, or the one key `r` in a compact list; only afterwards
 may the person say what was wrong. `nh-assistant-proposal-feedback` asks for a category from

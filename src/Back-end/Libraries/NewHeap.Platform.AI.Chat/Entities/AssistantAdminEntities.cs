@@ -679,9 +679,42 @@ public sealed class AssistantUserPreference
 
     public string ResponseLength { get; set; } = NhAssistantResponseLengths.Normal;
 
+    /// <summary>
+    /// One of <see cref="NhAssistantLanguageLevels"/>, or <see langword="null"/> while the person
+    /// chose none: the prompt then carries the application's default level, or no level line at all.
+    /// </summary>
+    public string? LanguageLevel { get; set; }
+
     public string? CustomInstructions { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// The application's default preferences: what a person without saved preferences gets, and the
+/// language level of a person who chose none. One row per application, seeded from
+/// <c>UseDefaultPreferences</c> and edited by administrators with its version.
+/// </summary>
+public sealed class AssistantDefaultPreference
+{
+    public string Id { get; set; } = NhAssistantApplicationPreferences.DefaultId;
+
+    /// <summary>1 for the seed or the first save; every save adds one.</summary>
+    public int Version { get; set; }
+
+    public string Style { get; set; } = NhAssistantStyles.Default;
+
+    public string AddressForm { get; set; } = NhAssistantAddressForms.Informal;
+
+    public string ResponseLength { get; set; } = NhAssistantResponseLengths.Normal;
+
+    /// <summary>One of <see cref="NhAssistantLanguageLevels"/>, or <see langword="null"/> for no default level.</summary>
+    public string? LanguageLevel { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>The administrator who saved this version; <see langword="null"/> for the seed.</summary>
+    public string? UpdatedBy { get; set; }
 }
 
 /// <summary>

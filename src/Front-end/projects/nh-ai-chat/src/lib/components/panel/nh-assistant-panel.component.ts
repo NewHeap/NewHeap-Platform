@@ -28,6 +28,7 @@ import { NhAssistantTranslatePipe } from '../../internal/nh-assistant-translate.
 import { NH_ASSISTANT_CONFIG } from '../../nh-assistant.config';
 import { NhAssistantPanelService } from '../../services/nh-assistant-panel.service';
 import { NhAssistantError, NhAssistantStore } from '../../services/nh-assistant.store';
+import { NhAssistantAnswerAdjustmentRequest } from '../../services/nh-assistant-answer-adjustments';
 import { describeNhAssistantClientContext } from '../../services/nh-assistant-page-context';
 import { NhAssistantPushService } from '../../services/nh-assistant-push.service';
 import { NhAssistantActivityComponent } from '../activity/nh-assistant-activity.component';
@@ -108,7 +109,8 @@ export type NhAssistantBeforeSubmit = (message: NhAssistantOutgoingMessage) => P
  * In both modes the host can place its own content above the thread (`nhAssistantAboveThread`), above
  * the composer (`nhAssistantAboveComposer`) and in place of the empty state of a conversation without
  * messages (`nhAssistantEmptyState`), hold a message before it is sent (`beforeSubmit`),
- * open the conversation list (`[(conversationsOpen)]`) or leave the list out (`conversationList="none"`).
+ * open the conversation list (`[(conversationsOpen)]`) or leave the list out (`conversationList="none"`),
+ * and offer adjustments of the latest answer (`answerAdjustments`).
  */
 @Component({
   selector: 'nh-assistant-panel',
@@ -189,6 +191,19 @@ export class NhAssistantPanelComponent implements AfterViewInit, OnDestroy {
   readonly beforeSubmit = input<NhAssistantBeforeSubmit | null>(null);
   /** The panel's heading, translated by the host; the assistant's own title when unset. */
   readonly title = input<string | null>(null);
+  /**
+   * Shows "Simpler", "Shorter", "More detail" and "More technical" under the latest finished answer of a
+   * chat. A click sends the fixed message of that adjustment as the person's next message; after the
+   * second use of the same one the panel asks once whether to always answer like this and, on Yes, saves
+   * the matching preference. Off by default: a host that sets nothing sees no change.
+   */
+  readonly answerAdjustments = input(false);
+  /**
+   * Whether a finished answer that ends with a section headed "Technical details" or "Technische
+   * details" shows that section closed until the reader opens it. On by default; `false` shows it as
+   * ordinary Markdown.
+   */
+  readonly collapseTechnicalDetails = input(true);
   /**
    * The ids of the only agents the composer's agent picker offers, for a panel that chats with one agent
    * of a page, such as the agent builder; the picker hides when one remains. Unset, it offers every agent
@@ -476,6 +491,21 @@ export class NhAssistantPanelComponent implements AfterViewInit, OnDestroy {
 
     this.store.keepUnsentMessage(null);
     await this.store.submit(text, files);
+  }
+
+  /** Sends the adjustment the person chose under the last answer, as their next message. */
+  adjustAnswer(request: NhAssistantAnswerAdjustmentRequest): void {
+    void this.store.adjustAnswer(request.adjustment, request.text);
+  }
+
+  /** Makes the offered adjustment permanent, or closes the offer. */
+  answerAdjustmentOffer(accept: boolean): void {
+    if (accept) {
+      void this.store.acceptAnswerAdjustmentOffer();
+      return;
+    }
+
+    this.store.dismissAnswerAdjustmentOffer();
   }
 
   /** Uploads the files the person attached to the next message. */

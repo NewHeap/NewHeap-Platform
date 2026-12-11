@@ -1909,6 +1909,15 @@ public static class NhAssistantApplicationContexts
     public const int MaxTextLength = 20_000;
 }
 
+/// <summary>
+/// The application's default preferences: what a person who saved no preferences of their own gets.
+/// </summary>
+public static class NhAssistantApplicationPreferences
+{
+    /// <summary>The id of the one set of default preferences an application has.</summary>
+    public const string DefaultId = "default";
+}
+
 public static class NhAssistantMcpAuthModes
 {
     public const string None = "none";
@@ -2168,6 +2177,39 @@ public static class NhAssistantResponseLengths
     public static bool IsValid(string? value)
     {
         return value is Short or Normal or Long;
+    }
+}
+
+/// <summary>
+/// The language level a person, or the application's default preferences, may choose for the
+/// assistant's answers. The choice is optional: without one the prompt carries no language-level line.
+/// </summary>
+public static class NhAssistantLanguageLevels
+{
+    /// <summary>
+    /// Everyday words, without jargon, internal names, identifiers, codes or tool names unless the
+    /// person asks for them or must pass them on; steps as the person sees them on screen; technical
+    /// details that cannot be left out last and short, under the heading "Technical details".
+    /// </summary>
+    public const string Plain = "plain";
+
+    /// <summary>
+    /// The terms of the person's own field are fine; technical matters are explained briefly.
+    /// </summary>
+    public const string Professional = "professional";
+
+    /// <summary>
+    /// Exact names, codes, settings and log lines, without simplification.
+    /// </summary>
+    public const string Technical = "technical";
+
+    /// <summary>
+    /// Whether <paramref name="value"/> is one of the three levels. <see langword="null"/> is not a
+    /// level: it means that no level was chosen.
+    /// </summary>
+    public static bool IsValid(string? value)
+    {
+        return value is Plain or Professional or Technical;
     }
 }
 

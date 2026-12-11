@@ -93,4 +93,6 @@
     <div class="route-content"><router-outlet /></div>
   </main>
 </div>
-<nh-assistant-panel />
+<!-- SPM-406: people adjust the latest answer with one click; the second use of the same adjustment
+     offers to make it their preference. -->
+<nh-assistant-panel [answerAdjustments]="true" />
