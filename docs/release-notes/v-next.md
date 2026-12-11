@@ -21,38 +21,3 @@ framework-aligned packages they reference (`Microsoft.Extensions.*` and
 
 The package now requires `Microsoft.Data.Sqlite` 10.0.16 (11.0.1 on .NET 11). No API or schema
 changes.
-
-## @newheap/platform-ai-chat: answers at the person's own language level
-
-`nh-assistant-preferences` offers a language level: plain, professional or technical, each with a
-description and an example answer, and none selected until the person chooses.
-`AssistantPreferences` has the optional `languageLevel` (`AssistantLanguageLevel`, listed in
-`NH_ASSISTANT_LANGUAGE_LEVELS`); a request without it stores none, as before. The mock API stores
-and validates it.
-
-Administrators edit the application's default preferences in
-`nh-assistant-admin-default-preferences`, which `nh-assistant-admin` shows below the application
-context (`NhAssistantAdminApiService.getDefaultPreferences` and `updateDefaultPreferences`).
-`nh-assistant-preferences` shows the defaults until the person chooses and marks the choices that
-are the application's default; `AssistantPreferences` has the optional `chosen`,
-`languageLevelChosen` and `applicationDefaults`. The mock API takes `admin.defaultPreferences`.
-
-With `[answerAdjustments]="true"` on `nh-assistant-panel` (off by default), the latest finished
-answer of a chat shows `nh-assistant-answer-adjustments`: Simpler, Shorter, More detail and More
-technical. A click sends a fixed message in the person's language through
-`NhAssistantStore.adjustAnswer`, an ordinary turn. After the second use of the same adjustment the
-panel asks once "Always answer like this?" and, on Yes, saves the matching preference one step
-further. `nh-assistant-thread` takes `answerAdjustments`, `canAdjustAnswer` and
-`answerAdjustmentOffer` and emits `answerAdjustment` and `answerAdjustmentOfferAnswer`.
-
-A finished answer of the assistant that ends with a section headed "Technical details" or
-"Technische details" shows that section as a closed disclosure: a Markdown heading of any level or
-that text alone in bold, in any case and with at most one colon, with text before and after it.
-The answer a turn still writes reads as ordinary Markdown and its section closes once, when the
-turn ends; a section the reader opened stays open. The renderer writes the `<details>` element
-itself around separately sanitized parts; the allowed tags of model text are unchanged.
-
-| Breaking change | Required action |
-| --- | --- |
-| The mock API's `GET preferences` answers with `chosen` and `languageLevelChosen`, as the server does. | Use `jasmine.objectContaining` or add the two fields in a spec that compares the whole answer. |
-| A finished answer of the assistant that ends with a section headed "Technical details" or "Technische details" shows that section closed. | Set `[collapseTechnicalDetails]="false"` on `nh-assistant-panel` or `nh-assistant-thread` to show it as ordinary Markdown. |
