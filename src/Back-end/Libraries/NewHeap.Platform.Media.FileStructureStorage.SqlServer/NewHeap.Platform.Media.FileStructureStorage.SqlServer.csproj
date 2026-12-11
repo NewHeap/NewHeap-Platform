@@ -27,6 +27,7 @@
       </PackageReference>
       <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
       <PackageReference Include="System.Security.Cryptography.Pkcs" />
+      <PackageReference Include="Microsoft.Bcl.Cryptography" />
     </ItemGroup>
 
 </Project>

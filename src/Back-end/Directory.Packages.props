@@ -41,6 +41,7 @@
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.10" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="6.1.1" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.11" />
     <PackageVersion Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.10" />
     <PackageVersion Include="Microsoft.OpenApi" Version="2.7.6" />
@@ -51,7 +52,7 @@
     <PackageVersion Include="Microsoft.Agents.AI" Version="1.19.0" />
     <PackageVersion Include="Microsoft.Agents.AI.Workflows" Version="1.19.0" />
     <PackageVersion Include="Microsoft.Playwright.Xunit" Version="1.61.0" />
-    <PackageVersion Include="NewHeap.Platform.Common" Version="41.0.0" />
+    <PackageVersion Include="NewHeap.Platform.Common" Version="41.1.0" />
     <PackageVersion Include="NewHeap.Platform.AspNet.Common" Version="3.0.0" />
     <PackageVersion Include="NewHeap.Platform.AI.Common" Version="3.0.0" />
     <PackageVersion Include="NewHeap.Platform.AI.AspNet.Common" Version="3.0.0" />
@@ -72,7 +73,7 @@
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.10" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.16" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.16.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.16.0" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
@@ -145,9 +146,10 @@
     <PackageVersion Update="Microsoft.Extensions.Options" Version="11.0.0" />
     <PackageVersion Update="Microsoft.Extensions.Configuration" Version="11.0.0" />
     <PackageVersion Update="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Update="Microsoft.Data.Sqlite" Version="11.0.0" />
     <PackageVersion Update="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
-    <PackageVersion Update="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="11.0.0" />
+    <PackageVersion Update="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="11.0.1" />
     <PackageVersion Update="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     <PackageVersion Update="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
     <PackageVersion Update="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
