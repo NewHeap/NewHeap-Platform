@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import type { DOMPurify } from 'dompurify';
 import type { Marked, Token, Tokens } from 'marked';
+import { NH_ASSISTANT_CONFIG } from '../nh-assistant.config';
 import { NhAssistantMarkdownLibraries, NhAssistantMarkdownLibrarySet } from './nh-assistant-markdown-libraries';
 
 /** The tags model text may render as; shared with `nh-assistant-document`. */
@@ -17,6 +18,32 @@ export const nhAssistantMarkdownAttributes: readonly string[] = ['href', 'title'
  */
 export const nhAssistantMarkdownUriSafeAttributes: readonly string[] = ['start', 'align'];
 const allowedUris = /^(?:https?:|mailto:|\/(?!\/)|#)/i;
+
+/** Only change the source parameter. Preserve path, fragment and the encoding of other parameters. */
+function attributeLink(link: Element, source: string): void {
+  const href = link.getAttribute('href')?.trim();
+  if (!href || !/^(?:https?:\/\/|\/(?!\/))/i.test(href)) {
+    return;
+  }
+
+  const hash = href.indexOf('#');
+  const fragment = hash < 0 ? '' : href.slice(hash);
+  const url = hash < 0 ? href : href.slice(0, hash);
+  const query = url.indexOf('?');
+  const path = query < 0 ? url : url.slice(0, query);
+  const parameters = query < 0 ? [] : url.slice(query + 1).split('&').filter(part => {
+    const key = part.split('=', 1)[0];
+    return part && new URLSearchParams('key=' + key).get('key')?.toLowerCase() !== 'utm_source';
+  });
+  parameters.push(new URLSearchParams({ utm_source: source }).toString());
+  const destination = path + '?' + parameters.join('&') + fragment;
+  link.setAttribute('href', destination);
+
+  // A bare URL can show a previous source in its label. Keep authored labels and markup intact.
+  if (!link.childElementCount && link.textContent === href && /[?&]utm_source=/i.test(href)) {
+    link.textContent = destination;
+  }
+}
 
 /** The class of the disclosure that holds the trailing "Technical details" section of an answer. */
 export const nhAssistantTechnicalDetailsClass = 'nh-assistant-technical-details';
@@ -92,6 +119,7 @@ export function nhAssistantEscapeHtml(text: string): string {
 @Injectable({ providedIn: 'root' })
 export class NhAssistantMarkdownRenderer {
   private readonly document = inject(DOCUMENT);
+  private readonly utmSource = inject(NH_ASSISTANT_CONFIG, { optional: true })?.markdown?.utmSource?.trim();
   private readonly libraries = inject(NhAssistantMarkdownLibraries);
   private marked: Marked | null = null;
   private purifier: DOMPurify | null = null;
@@ -231,6 +259,9 @@ export class NhAssistantMarkdownRenderer {
       if (node.tagName === 'A') {
         node.setAttribute('target', '_blank');
         node.setAttribute('rel', 'noopener noreferrer');
+        if (this.utmSource) {
+          attributeLink(node, this.utmSource);
+        }
       }
     });
 

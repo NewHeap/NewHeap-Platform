@@ -92,7 +92,14 @@ export interface NhAssistantConfig {
    */
   adminRoute?: string | any[];
   /** Renders assistant text as sanitized Markdown. Default `{ enabled: true }`. */
-  markdown?: { enabled: boolean };
+  markdown?: {
+    enabled: boolean;
+    /**
+     * Set one `utm_source` on HTTP(S) and root-relative links in assistant Markdown.
+     * Omit or leave blank to preserve the original links. Use a public application name.
+     */
+    utmSource?: string;
+  };
   /**
    * Live updates of shared and parallel conversations through the server's SignalR hub, which
    * `GET status` reports. Uses `@microsoft/signalr`, loaded on first use. Default `true`; when off

@@ -23,6 +23,7 @@ export const ASSISTANT_PLAYGROUND_ROUTES: Routes = [
       provideSampleAssistant({
         accessPolicy: AssistantPlaygroundAccessPolicy,
         defaultAgentId: PROJECT_ASSISTANT_ID,
+        markdown: { enabled: true, utmSource: 'sample-portal' },
         // Executable host seam: the lab uses fixture text, uploads no recording and calls no provider.
         dictation: {transcribe: async request => {
           request.signal.throwIfAborted();

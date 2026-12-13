@@ -18,6 +18,14 @@ shows version metadata only after saving. Other load failures remain errors. Rel
 a conflict preserves the draft, including when another administrator created version one.
 The mock API follows the same contract when the scenario omits `admin.context`.
 
+### Source attribution on Markdown links
+
+To identify traffic from an assistant, pass `markdown: { enabled: true, utmSource: 'sample-portal' }`
+to `provideNhAssistant` (SPM-248). Choose a public application name. Each assistant scope sets a
+single `utm_source` on sanitized HTTP(S) and root-relative Markdown links, preserving other parameters
+and fragments. Mail links, local anchors and stored text stay intact. Omit the option or leave it
+blank to keep the original URLs.
+
 ### Host-owned dictation and page tabs
 
 Set `NhAssistantConfig.dictation.transcribe` only when the host offers authenticated
@@ -1415,6 +1423,9 @@ Run `npm --prefix src/Front-end run nh-ai-chat:test:compatibility` from the repo
 root. It installs the local common, toast and assistant tarballs without peer
 overrides, compiles a strict consumer on Angular 20/21/22 and runs its assistant
 smoke check in headless Chrome. Set `CHROME_BIN` if Chrome is not auto-detected.
+
+In the assistant playground (SPM-248), send `html`. Copy the safe link and check it has
+only one `utm_source=sample-portal` alongside `view=brand` and `#colors`. The script link has no destination.
 
 Run the library tests headless (`npm run nh-ai-chat:test -- --browsers=ChromeHeadless`):
 the SSE parser handles fragmented chunks, keep-alive comments and terminal events;
