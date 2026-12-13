@@ -1,5 +1,6 @@
 import { EnvironmentProviders, inject, makeEnvironmentProviders, provideEnvironmentInitializer } from '@angular/core';
 import { NhAssistantTranslationMerger } from './i18n/nh-assistant-translations';
+import { NhAssistantMarkdownRenderer } from './internal/nh-assistant-markdown';
 import {
   NH_ASSISTANT_ACCESS_POLICY,
   NH_ASSISTANT_CONFIG,
@@ -28,6 +29,7 @@ import { NhAssistantTransport } from './services/nh-assistant-transport';
 export function provideNhAssistant(config: NhAssistantConfig): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: NH_ASSISTANT_CONFIG, useValue: config },
+    NhAssistantMarkdownRenderer,
     { provide: NH_ASSISTANT_ACCESS_POLICY, useClass: config.accessPolicy ?? NhAssistantAllowAllAccessPolicy },
     NhAssistantTransport,
     NhAssistantApiService,

@@ -28,6 +28,10 @@ is inside it.
 
 ### Assistant host capabilities (SPM-248, SPM-254, SPM-263, SPM-265)
 
+Send `html` in the assistant lab and copy the safe link. The lab sets
+`markdown.utmSource` to `sample-portal`, so the link carries `utm_source=sample-portal`
+and keeps `view=brand` and `#colors`. The unsafe link has no destination.
+
 The assistant lab supplies a host-owned dictation callback. Record, stop and review
 the explicitly labelled fixture text in the existing draft; the sample uploads no
 audio and invokes no transcription provider. Production hosts supply their own

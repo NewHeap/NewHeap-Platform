@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, EnvironmentInjector, createEnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideNhAssistant } from '../provide-nh-assistant';
 import { NhAssistantMarkdownRenderer } from './nh-assistant-markdown';
 import { NhAssistantMarkdownLibraries } from './nh-assistant-markdown-libraries';
 import { NhAssistantMarkdownPipe } from './nh-assistant-markdown.pipe';
@@ -115,6 +116,41 @@ describe('NhAssistantMarkdownRenderer', () => {
     expect(anchor?.getAttribute('href')).toBe('https://example.com/docs');
     expect(anchor?.getAttribute('target')).toBe('_blank');
     expect(anchor?.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('sets one encoded source only on sanitized web links in the configured assistant scope', () => {
+    const scope = createEnvironmentInjector([
+      provideNhAssistant({
+        apiBaseUrl: '/api/assistant',
+        getAccessToken: () => null,
+        translations: 'host',
+        markdown: { enabled: true, utmSource: ' portal & team ' }
+      })
+    ], TestBed.inject(EnvironmentInjector));
+    try {
+      const text = '[**Docs**](https://example.org/a?q=a%20b&utm_source=old&UTM_SOURCE=two&utm%5Fsource=three#start)';
+      const scoped = scope.get(NhAssistantMarkdownRenderer);
+      const element = toElement(scoped.render([
+        text, 'http://example.org/?utm_source=old', '[Mail](mailto:user@example.org) [Here](#heading)',
+        '[Unsafe](javascript:alert(1)) [Other](//example.org/)', '## Technical details', '[Project](/projects/42)'
+      ].join('\n\n'), { collapseTechnicalDetails: true }));
+
+      const links = Array.from(element.querySelectorAll('a'));
+      expect(links.map(a => a.getAttribute('href'))).toEqual([
+        'https://example.org/a?q=a%20b&utm_source=portal+%26+team#start',
+        'http://example.org/?utm_source=portal+%26+team',
+        'mailto:user@example.org', '#heading', null, null, '/projects/42?utm_source=portal+%26+team'
+      ]);
+      expect(links[0].querySelector('strong')?.textContent).toBe('Docs');
+      expect(links[1].textContent).toBe(links[1].href);
+      expect(links[0].target).toBe('_blank');
+      expect(links[0].rel).toBe('noopener noreferrer');
+      expect(element.querySelector('details a')).toBe(links[6]);
+      expect(toElement(renderer.render(text)).querySelector('a')?.getAttribute('href'))
+        .toBe('https://example.org/a?q=a%20b&utm_source=old&UTM_SOURCE=two&utm%5Fsource=three#start');
+    } finally {
+      scope.destroy();
+    }
   });
 
   it('keeps the start of an ordered list and the alignment of table columns', () => {

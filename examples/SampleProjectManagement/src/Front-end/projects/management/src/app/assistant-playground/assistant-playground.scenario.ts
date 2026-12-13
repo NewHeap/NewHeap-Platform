@@ -1352,7 +1352,7 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
         {
           text: 'Model output is Markdown only. Inline HTML stays visible as text: ' +
             '<script>alert("unsafe")</script> <img src="x" onerror="alert(1)"> ' +
-            'and [unsafe links](javascript:alert(1)) lose their target, while [safe links](https://branding.newheap.com/) open in a new tab.'
+            'and [unsafe links](javascript:alert(1)) lose their target, while [safe links](https://branding.newheap.com/?utm_source=model&view=brand#colors) open in a new tab with the portal as their source.'
         }
       ]
     },
