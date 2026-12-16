@@ -336,6 +336,44 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
         Assert.Equal(run.RunId, (await SignalAsync(host, run.RunId)).RunId);
     }
 
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task A_handler_with_a_filter_learns_only_of_the_runs_it_names_and_other_ends_queue_nothing(AssistantTestProvider provider)
+    {
+        await using var host = await CreateHostAsync(provider, filtered: true);
+        var operations = host.Services.GetRequiredService<RecordingStepOperations>();
+        var signals = host.Services.GetRequiredService<StepSignals>();
+        host.Services.GetRequiredService<StepRules>().Run = (_, _) =>
+            Task.FromResult(NhAssistantRuleResult.Done("Checked.").WithResult(new DeliveryVerdict("on-time")));
+
+        // A person's start of the agent is no step: no handler wants its end, so it is not marked or queued.
+        NhAssistantTriggerReceipt manual;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            manual = await scope.ServiceProvider.GetRequiredService<INhAssistantAgentTriggers>().StartAsync(AgentId, Subject, "owner-1", "Check the deliveries.");
+        }
+        Assert.True(manual.RunId is not null, manual.Outcome + " " + manual.ReasonCode);
+        await ExecuteAsync(host, manual.RunId!.Value);
+        Assert.Equal(NhAssistantTriggerKinds.Manual, (await FindRunAsync(host, manual.RunId.Value))!.TriggerKind);
+        Assert.False(await EndSignalPendingAsync(host, manual.RunId.Value));
+        Assert.Empty(operations.Signals);
+        Assert.Equal(0, await QueuePendingAsync(host));
+
+        // A step is wanted by the step handler only; the handler of another agent's runs is not called.
+        var step = await RunAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Check });
+        Assert.Equal(step.RunId, Assert.Single(operations.Signals).Request.RunId);
+        Assert.Equal(step.RunId, (await SignalAsync(host, step.RunId)).RunId);
+        Assert.Empty(signals.Others);
+
+        // A filter names one or more agents or dash-case trigger kinds, and a handler is registered once.
+        Assert.Throws<ArgumentException>(() => new NhAssistantRunEndedFilterBuilder().ForAgents());
+        Assert.Throws<ArgumentException>(() => new NhAssistantRunEndedFilterBuilder().ForTriggerKinds("Not a kind"));
+        var services = new ServiceCollection();
+        services.AddNewHeapAssistant(assistant => assistant.AddRunEndedHandler<StepSignalHandler>());
+        Assert.Throws<InvalidOperationException>(() => services.AddNewHeapAssistant(assistant => assistant.AddRunEndedHandler<StepSignalHandler>()));
+    }
+
     [Fact]
     public async Task Only_administrators_give_a_skill_a_result_schema_over_http()
     {
@@ -382,7 +420,9 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
         Assert.Contains("\"verdict\"", code.GetProperty("resultSchema").GetString(), StringComparison.Ordinal);
     }
 
-    private async Task<AssistantTestHost> CreateHostAsync(AssistantTestProvider provider, NhAiScriptedChatClient? model = null)
+    /// <param name="filtered">The handlers declare filters: the step handler wants only the application's steps
+    /// and another handler only the runs of another agent.</param>
+    private async Task<AssistantTestHost> CreateHostAsync(AssistantTestProvider provider, NhAiScriptedChatClient? model = null, bool filtered = false)
     {
         return await AssistantTestHost.CreateAsync(
             database,
@@ -418,7 +458,8 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
                         .Description("Writes notes by rule.")
                         .UseRuleHandler<StepTestRules>()))
                 .UseRuleScriptsAsData(scripts => scripts.ForAgent(AgentId))
-                .AddRunEndedHandler<StepSignalHandler>());
+                .AddRunEndedHandler<StepSignalHandler>(filtered ? filter => filter.ForApplicationSteps() : null)
+                .AddRunEndedHandler<OtherAgentSignalHandler>(filter => filter.ForAgents("other-agent")));
     }
 
     private static async Task<NhAssistantTriggerReceipt> StartAsync(AssistantTestHost host, NhAssistantAgentStart start)
@@ -560,6 +601,9 @@ public sealed class StepTestRules(StepRules rules) : INhAssistantAgentRuleHandle
 /// </summary>
 public sealed class StepSignals
 {
+    /// <summary>What the handler that wants only another agent's runs read.</summary>
+    public ConcurrentQueue<NhAssistantAgentRunFacts> Others { get; } = new();
+
     public ConcurrentQueue<NhAssistantAgentRunFacts> Handled { get; } = new();
 
     public bool Fail { get; set; }
@@ -616,4 +660,16 @@ public sealed class RecordingStepOperations
     public ConcurrentQueue<(NhAssistantRunEndedRequest Request, NhBackgroundOperationEnqueueOptions Options)> Signals { get; } = new();
 
     public bool FailSignals { get; set; }
+}
+
+/// <summary>
+/// A run-ended handler that wants only the runs of another agent; it records what it is called for.
+/// </summary>
+public sealed class OtherAgentSignalHandler(StepSignals signals) : INhAssistantAgentRunEndedHandler
+{
+    public Task HandleAsync(NhAssistantAgentRunFacts run, CancellationToken cancellationToken)
+    {
+        signals.Others.Enqueue(run);
+        return Task.CompletedTask;
+    }
 }

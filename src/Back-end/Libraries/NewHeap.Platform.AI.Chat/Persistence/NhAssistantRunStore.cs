@@ -1129,6 +1129,17 @@ internal sealed class NhAssistantRunStore(
         var now = DateTimeOffset.UtcNow;
         var terminal = NhAssistantRunStatuses.IsTerminal(status);
         var signal = terminal && endSignals is { Enabled: true };
+        if (signal && !endSignals!.AllRuns)
+        {
+            // Only the handlers' filters want this end: read its agent and what started it (AO-11).
+            var started = await context.Runs
+                .AsNoTracking()
+                .Where(run => run.Id == runId)
+                .Join(context.Threads, run => run.ConversationId, thread => thread.ConversationId, (run, thread) => new { thread.AgentId, run.TriggerKind })
+                .SingleOrDefaultAsync(cancellationToken);
+            signal = started is not null && endSignals.Wants(started.AgentId, started.TriggerKind);
+        }
+
         var bounded = summary is { Length: > MaxRunSummaryLength } ? summary[..MaxRunSummaryLength] : summary;
         var updated = await context.Runs
             .Where(run => run.Id == runId && expected.Contains(run.Status))

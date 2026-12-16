@@ -176,10 +176,49 @@ internal sealed record NhAssistantTypedResultCheck(string? Json, string? Code, s
 }
 
 /// <summary>
-/// Whether the application registers a run-ended handler (AO-11, <c>AddRunEndedHandler</c>): the end of
-/// every run is then marked for its signal in the same update that ends it.
+/// Which ends of runs the application's run-ended handlers want (AO-11, <c>AddRunEndedHandler</c>): such an end
+/// is marked for its signal in the same update that ends it. A handler registered without a filter wants every
+/// run; otherwise a run is wanted when one handler's filter matches its agent and what started it.
 /// </summary>
 internal sealed class NhAssistantRunEndSignalSwitch
 {
+    private readonly List<NhAssistantRunEndSignalFilter> _filters = [];
+
     public bool Enabled { get; init; } = true;
+
+    /// <summary>Whether a handler wants every run, so no end needs its agent or trigger kind read.</summary>
+    public bool AllRuns { get; private set; }
+
+    /// <summary>Adds what one handler wants; <see langword="null"/> wants every run.</summary>
+    public void Add(NhAssistantRunEndSignalFilter? filter)
+    {
+        if (filter is null || filter.IsEmpty)
+        {
+            AllRuns = true;
+            return;
+        }
+
+        _filters.Add(filter);
+    }
+
+    /// <summary>Whether a handler wants the end of a run of <paramref name="agentId"/> that <paramref name="triggerKind"/> started.</summary>
+    public bool Wants(string agentId, string? triggerKind)
+    {
+        return AllRuns || _filters.Any(filter => filter.Matches(agentId, triggerKind));
+    }
+}
+
+/// <summary>
+/// The runs one run-ended handler wants (AO-11): of the agents it names, or of any agent without, and started by
+/// the trigger kinds it names (<see cref="NhAssistantTriggerKinds"/>), or by anything without.
+/// </summary>
+internal sealed record NhAssistantRunEndSignalFilter(IReadOnlySet<string> AgentIds, IReadOnlySet<string> TriggerKinds)
+{
+    public bool IsEmpty => AgentIds.Count == 0 && TriggerKinds.Count == 0;
+
+    public bool Matches(string agentId, string? triggerKind)
+    {
+        return (AgentIds.Count == 0 || AgentIds.Contains(agentId))
+               && (TriggerKinds.Count == 0 || (triggerKind is not null && TriggerKinds.Contains(triggerKind)));
+    }
 }
