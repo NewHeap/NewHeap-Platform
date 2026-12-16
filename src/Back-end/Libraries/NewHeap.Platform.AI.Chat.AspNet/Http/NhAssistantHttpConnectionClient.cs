@@ -195,7 +195,7 @@ internal sealed class NhAssistantHttpConnectionClient(
         using var client = new HttpClient(
             new NhAssistantMcpCredentialHandler(credentials, baseAddress, guard, allowedHosts)
             {
-                InnerHandler = CreateSocketsHandler(allowedHosts, certificate, settings.Mcp.ConnectTimeout)
+                InnerHandler = CreateSocketsHandler(certificate, settings.Mcp.ConnectTimeout)
             },
             disposeHandler: true)
         {
@@ -333,9 +333,10 @@ internal sealed class NhAssistantHttpConnectionClient(
 
     /// <summary>
     /// The socket handler of one request: no redirects and no cookies, the connect timeout of MCP servers, the
-    /// address checked after DNS resolution under the connection's allowed hosts, and the client certificate.
+    /// address checked again after DNS resolution, private networks included when they are blocked, and the client
+    /// certificate.
     /// </summary>
-    private SocketsHttpHandler CreateSocketsHandler(IList<string> allowedHosts, X509Certificate2? certificate, TimeSpan connectTimeout)
+    private SocketsHttpHandler CreateSocketsHandler(X509Certificate2? certificate, TimeSpan connectTimeout)
     {
         var handler = new SocketsHttpHandler
         {
@@ -345,10 +346,9 @@ internal sealed class NhAssistantHttpConnectionClient(
             ConnectTimeout = connectTimeout,
             ConnectCallback = async (context, token) =>
             {
-                var addresses = await guard.ResolveAllowedAsync(
+                var addresses = await guard.ResolveAllowedStrictAsync(
                     context.DnsEndPoint.Host,
                     context.InitialRequestMessage.RequestUri?.Scheme ?? Uri.UriSchemeHttp,
-                    allowedHosts,
                     token);
                 if (addresses.Count == 0)
                 {

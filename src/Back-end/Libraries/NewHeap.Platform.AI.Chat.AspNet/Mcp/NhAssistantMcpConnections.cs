@@ -277,25 +277,13 @@ internal sealed class NhAssistantMcpHostGuard(
     }
 
     /// <summary>
-    /// Resolves the host of a request under <paramref name="allowedHosts"/> instead of
-    /// <see cref="NhAssistantMcpOptions.AllowedHosts"/>: private networks are blocked when
-    /// <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/> is on and the host is not in that list, as
-    /// for HTTP connections.
+    /// Resolves the host of an HTTP connection's request: private networks are blocked whenever
+    /// <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/> is on. The connections' own list of allowed
+    /// hosts must always name the host, so being on it lifts nothing.
     /// </summary>
-    public Task<IReadOnlyList<IPAddress>> ResolveAllowedAsync(
-        string host,
-        string scheme,
-        IList<string> allowedHosts,
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<IPAddress>> ResolveAllowedStrictAsync(string host, string scheme, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(allowedHosts);
-        var normalized = host.TrimEnd('.').ToLowerInvariant();
-        var listed = allowedHosts.Any(pattern => MatchesHost(pattern, normalized));
-        return ResolveAllowedAsync(
-            host,
-            scheme,
-            options.CurrentValue.Mcp.BlockPrivateNetworks && !listed,
-            cancellationToken);
+        return ResolveAllowedAsync(host, scheme, options.CurrentValue.Mcp.BlockPrivateNetworks, cancellationToken);
     }
 
     private async Task<IReadOnlyList<IPAddress>> ResolveAllowedAsync(

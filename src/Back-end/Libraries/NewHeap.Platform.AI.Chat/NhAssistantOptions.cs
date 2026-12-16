@@ -474,7 +474,7 @@ public sealed class NhAssistantMcpOptions
 /// <see cref="AllowedHosts"/>, which replaces the allowed hosts of MCP servers for HTTP connections;
 /// every other network rule of <see cref="NhAssistantMcpOptions"/> applies unchanged: https unless
 /// loopback where loopback is allowed, private networks when <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/>
-/// is on (a host of this list stays reachable), link-local addresses and cloud metadata hosts never, and
+/// is on (also for a host of this list, which every connection needs), link-local addresses and cloud metadata hosts never, and
 /// <see cref="NhAssistantMcpOptions.ConnectTimeout"/>. A request never follows a redirect.
 /// </summary>
 public sealed class NhAssistantHttpConnectionOptions
@@ -499,8 +499,9 @@ public sealed class NhAssistantHttpConnectionOptions
 
     /// <summary>
     /// Host names or <c>*.</c> suffix patterns the base address of an HTTP connection may use. Empty, the
-    /// default, allows none: an installation names the hosts its agents may reach. A host of this list stays
-    /// reachable in a private network when <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/> is on.
+    /// default, allows none: an installation names the hosts its agents may reach. Unlike the MCP list it lifts
+    /// no block of private networks: with <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/> on, a host that
+    /// resolves into one is refused.
     /// </summary>
     public IList<string> AllowedHosts { get; set; } = [];
 
