@@ -62,7 +62,10 @@ who chats:
   `builder_save_run_settings` (also `alertKinds`: the kinds in code an agent created in the administration
   lists for its rule scripts and model, see `nh-ai-alerts`; and `memorySchema` with `memorySchemaVersion`: the
   JSON Schema of its working memory as an object, `null` to remove it, or a version alone to keep the schema
-  under a new version, see `nh-ai-rule-scripts`), `builder_save_skill`, `builder_save_trigger`, `builder_save_rule_script`,
+  under a new version, see `nh-ai-rule-scripts`), `builder_save_skill`, `builder_save_trigger` (also the
+  source `webhook` with `subjectType` and `subjectField` where the catalog's `webhookTriggers` allow it for the
+  agent; the builder never sees or returns its secret, which an administrator fetches once in the
+  administration, see `nh-ai-agent-runs`), `builder_save_rule_script`,
   `builder_save_consultation`, `builder_save_hand_off`, `builder_save_metadata`, `builder_set_live`,
   `builder_set_shadow`, `builder_set_state`, `builder_set_technical_account` (an agent in code),
   `builder_set_consultation_routes`, `builder_set_mcp_server` (assign an existing server or remove the

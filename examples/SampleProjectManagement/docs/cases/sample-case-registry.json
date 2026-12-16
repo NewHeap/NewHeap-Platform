@@ -7835,6 +7835,38 @@
         "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-without-approval.ts",
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-admin.spec.ts"
       ]
+    },
+    {
+      "id": "SPM-416",
+      "categoryId": "18",
+      "title": "A signed webhook defined as data starts the intake reviewer in shadow, and a replay, a stale timestamp and a wrong signature do not",
+      "surface": "Webhook triggers as data (AO-10): `NhAssistantBuilder.UseWebhookTriggersAsData` with `NhAssistantWebhookTriggerCeilingBuilder` (`ForAgent`, `ForAgentsCreatedInAdministration`, `MaxBodyBytes`, `MaxCallsPerMinute`, `AllowedClockSkew`, `PreviousSecretValidFor`) and `NhAssistantWebhookTriggerCeiling` with its defaults and bounds; the source `NhAssistantDataTriggerSources.Webhook` of `PUT admin/agents/{id}/triggers/{triggerId}` with `NhAssistantDataTriggerRequest.SubjectType` and `SubjectField` (`NhAssistantWebhookSubjectFields`), `NhAssistantDataTriggerDto.Webhook` (`NhAssistantDataTriggerWebhookDto`), `SubjectType` and `SubjectField` of `NhAssistantDataTriggerDto` and `NhAssistantDataTriggerVersionDto`, and `NhAssistantRunCatalogDto.WebhookTriggers` (`NhAssistantWebhookTriggerCeilingDto`); `INhAssistantWebhookTriggerSecrets` (`FetchAsync`, `RotateAsync`) with `POST admin/agents/{id}/triggers/{triggerId}/webhook-secret` and `.../webhook-secret/rotate` and `NhAssistantWebhookSecretDto`; `POST {prefix}/triggers/{triggerId}` for a webhook trigger defined as data with the codes `assistant-webhook-timestamp-invalid`, `assistant-webhook-replayed`, `assistant-webhook-rate-limited`, `assistant-webhook-trigger-not-allowed`, `assistant-webhook-triggers-not-allowed` and `assistant-webhook-secret-fetched`; `NhAssistantAuditEventKind.AdminAgentWebhookSecretFetched` and `AdminAgentWebhookSecretRotated`; `AssistantAgentWebhookSecret`, `AssistantWebhookDelivery` and `AssistantAgentTriggerDefinition.SubjectType` and `SubjectField` with the `WebhookTriggersAsData` migrations for SQL Server and PostgreSQL; `NhAssistantPackageTrigger.SubjectType` and `SubjectField`, the lockable trigger fields `subjectType` and `subjectField` and `NhAssistantAgentPackagePartDto.WebhookSecretToFetch` of agent packages; the agent builder's `builder_save_trigger` with the source `webhook`; in @newheap/platform-ai-chat the webhook source, subject mapping, limits, address, signing, secret shown once, fetch and rotation of the trigger form and run configuration of nh-assistant-admin, with the models `WebhookTriggerSecret`, `DataTrigger.webhook`, `RunCatalog.webhookTriggers`, the admin API's `fetchWebhookSecret`, `rotateWebhookSecret` and `webhookAddress`, the texts in English and Dutch and the mock API's webhook triggers",
+      "outcome": "`SampleWebhookTriggersComposition` (`AddSampleWebhookTriggers`, after `AddSampleIntakeReviewer` in Program.cs) lets administrators give the intake reviewer webhook triggers without a deploy, within limits code sets: bodies of at most 16 KiB, 30 calls per minute per trigger, five minutes of clock skew and a previous secret that stays valid for a day after a rotation. The sample test reads that ceiling from the run catalog, saves the review board's verdict as an administrator would (`ReviewBoardTrigger`: a message every run receives and the payload's field `project.id` for the project), sees it start in shadow at its stable address `triggers/review-board-verdict` with a secret that waits to be fetched, fetches the secret once and is refused a second time. A call the review board signs with it starts the reviewer in its shadow thread with the verdict as the payload for its rules, never as instructions; the same delivery again (`409 assistant-webhook-replayed`), a call signed ten minutes ago (`401 assistant-webhook-timestamp-invalid`) and a call signed with another secret (`401 assistant-webhook-signature-invalid`) start nothing. The library tests prove on SQL Server and PostgreSQL that an oversized body, too many calls per minute and an unknown, removed or no longer allowed trigger are refused with their codes, that the previous secret verifies calls only during the period after a rotation, and that no DTO, audit event, stored row or agent package holds the secret, while an import creates a new one to fetch. The administration offers the webhook source only for agents the catalog allows, shows the address, the signing and the limits, shows a secret once after creating the trigger or rotating it, and the Angular specs prove the form, the secret panel and the mock API.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWebhookTriggersComposition.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Program.cs",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWebhookTriggerSamplesTests.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantWebhookTriggersAsData.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunConfigurationStore.Webhooks.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantDataWebhookReceiver.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWebhookEndpoints.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWebhookTriggerSecrets.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderTools.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216140040_WebhookTriggersAsData.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216140013_WebhookTriggersAsData.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantDataWebhookTriggerTests.cs",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/run-config/nh-assistant-trigger-form.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/run-config/nh-assistant-webhook-trigger.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-admin-api.service.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-webhook-triggers.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-run-configuration.ts"
+      ]
     }
   ]
 }

@@ -428,6 +428,13 @@ per switch, and a fallback to shadow after three failed, stale or uncertain outc
 refusals for a project on hold return the follow-up's switch to shadow, audited and told to the administrator.
 With `NewHeap:AI:Assistant:WithoutApproval:Mode` on `ShadowOnly` nothing runs alone, whatever the switches say.
 `AssistantWithoutApprovalBoundsSamplesTests` runs it.
+The review board's verdict can also arrive through a webhook an administrator defines (SPM-416):
+`SampleWebhookTriggersComposition` lets administrators give the intake reviewer webhook triggers within limits
+code sets (16 KiB bodies, 30 calls per minute, five minutes of clock skew, a day for the previous secret after
+a rotation). The administrator maps the payload's `project.id` to the project and gives a message every run
+receives; the platform generates the secret and gives it out once. A call signed with it starts the reviewer
+in shadow with the verdict as payload for its rules; a replay, a stale timestamp and a wrong signature start
+nothing. `AssistantWebhookTriggerSamplesTests` runs it.
 The agent's work also appears on the project itself (SPM-280): the project directory shows a
 badge per project from one summary request, the project dialog shows the open proposals of
 every agent on the project with the viewer's decision rights, and opening the conversation with
