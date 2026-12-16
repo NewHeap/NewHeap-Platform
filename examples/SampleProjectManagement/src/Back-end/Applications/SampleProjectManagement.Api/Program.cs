@@ -410,6 +410,9 @@ builder.Services.AddSampleWorkLimits();
 // SPM-416: administrators may give the intake reviewer webhook triggers as data, signed with a secret the
 // platform gives out once, within the limits code sets here.
 builder.Services.AddSampleWebhookTriggers();
+// SPM-418: the procurement flow starts the planner's delivery estimate as a step with typed input, and continues on
+// its typed result once the platform signals that the run ended.
+builder.Services.AddSampleProcurementFlow();
 // SPM-395: an agent created in the administration lists the alert kinds it may raise in its run settings.
 builder.Services.AddSampleAlertKindsAsData();
 // SPM-394: the agent builder helps administrators build agents and their rule scripts, each change after their approval.

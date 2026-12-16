@@ -788,6 +788,10 @@
       "sample-task-keeper": {
         "name": "Takenbeheerder",
         "description": "Vinkt elke avond de routinetaken van lopende projecten af en laat de planningsbalie de volgende inplannen; de regels zijn een regelscript dat zonder goedkeuring mag draaien zodra een beheerder het toestaat."
+      },
+      "sample-procurement-planner": {
+        "name": "Inkoopplanner",
+        "description": "Schat wanneer een artikel dat een project bestelt binnenkomt, als stap van de inkoopflow, die verdergaat op het getypeerde resultaat."
       }
     },
     "policies": {
