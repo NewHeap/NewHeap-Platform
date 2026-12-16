@@ -101,6 +101,15 @@
       }
     </div>
 
+    <!-- The typed result of a skill with a result schema: rule or model output, shown as data in plain text. -->
+    @if (typedResult(); as typed) {
+      <div class="result-section" data-run-typed-result>
+        <h5>{{ 'nh-assistant.agent-runs.result.typed' | translate }}</h5>
+        <p class="muted">{{ 'nh-assistant.agent-runs.result.typed-hint' | translate }}</p>
+        <pre class="typed-result" tabindex="0" [attr.aria-label]="'nh-assistant.agent-runs.result.typed' | translate">{{ typed }}</pre>
+      </div>
+    }
+
     <div class="result-section">
       <h5>{{ 'nh-assistant.agent-runs.result.proposals' | translate }}</h5>
       @if (current.proposals.length > 0) {

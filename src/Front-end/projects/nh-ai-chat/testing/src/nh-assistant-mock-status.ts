@@ -221,7 +221,8 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-webhook-payload-too-large',
     'assistant-package-too-large',
     'assistant-file-too-large',
-    'assistant-http-body-too-large'
+    'assistant-http-body-too-large',
+    'assistant-agent-start-payload-too-large'
   ],
   415: [
     'assistant-file-type-not-supported',
@@ -229,7 +230,9 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
   ],
   422: [
     'assistant-file-upload-refused',
-    'assistant-file-scan-refused'
+    'assistant-file-scan-refused',
+    'assistant-run-result-missing',
+    'assistant-run-result-invalid'
   ],
   429: [
     'assistant-mcp-too-many-authorizations',

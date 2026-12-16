@@ -134,6 +134,9 @@ export class NhAssistantMockRunConfiguration {
   /** What each profile and its fallbacks permit, to warn as the server does. */
   private readonly profileClassifications: NhAssistantMockAdminScenario['profileClassifications'];
 
+  /** The JSON Schemas of the typed results of skills in code (AO-11), by agent and skill. */
+  private readonly codeResultSchemas = new Map<string, string>();
+
   constructor(
     scenario: NhAssistantMockAdminScenario,
     private readonly agents: NhAssistantMockRunAgents,
@@ -143,6 +146,14 @@ export class NhAssistantMockRunConfiguration {
     alertKinds: readonly RunAlertKind[] = [],
     private readonly rights: NhAssistantMockAgentRights = new NhAssistantMockAgentRights(true)
   ) {
+    // AO-11: the schemas the server generates for the typed results of skills in code.
+    for (const agent of scenario.agents ?? []) {
+      for (const skill of agent.skills ?? []) {
+        if (skill.resultSchema) {
+          this.codeResultSchemas.set(key(agent.id, skill.skillId), skill.resultSchema);
+        }
+      }
+    }
     const approvalPolicies = scenario.runCatalog?.approvalPolicies ?? scenario.policies ?? [];
     this.consultations = new NhAssistantMockConsultations(scenario.consultationsAsData, scenario.agents ?? [], {
       find: agentId => this.agents.find(agentId),
@@ -314,7 +325,12 @@ export class NhAssistantMockRunConfiguration {
       agentId: agent.id,
       toolSelectors: [...agent.toolSelectors],
       codeSkills: agent.source === 'code'
-        ? (agent.skills ?? []).filter(skill => !dataSkillIds.has(skill.skillId)).map(skill => ({ skillId: skill.skillId, description: skill.description }))
+        ? (agent.skills ?? [])
+          .filter(skill => !dataSkillIds.has(skill.skillId))
+          .map(skill => {
+            const resultSchema = this.codeResultSchemas.get(key(agent.id, skill.skillId));
+            return { skillId: skill.skillId, description: skill.description, ...(resultSchema ? { resultSchema } : {}) };
+          })
         : [],
       dataSkills,
       codeTriggers: this.codeTriggers.filter(trigger => trigger.agentId === agent.id).map(({ agentId, ...trigger }) => trigger),
@@ -594,6 +610,8 @@ export class NhAssistantMockRunConfiguration {
     this.requireKnown(errors, 'ruleHandler', request.ruleHandler, this.catalog.ruleHandlers.map(handler => handler.name));
     this.requireKnown(errors, 'approvalPolicy', request.approvalPolicy, this.catalog.approvalPolicies);
     this.requireFileLimits(errors, request.acceptsFiles ?? false, request);
+    // AO-11: the schema of the skill's typed result, kept from the live version when the request leaves it out.
+    const resultSchema = mockResultSchemaOf(request.resultSchema, live, errors);
     if (Object.keys(errors).length > 0) {
       return failure('assistant-validation', errors);
     }
@@ -638,7 +656,8 @@ export class NhAssistantMockRunConfiguration {
       changedBy: 'current-user',
       reason: text(request.reason),
       inEffect: true,
-      problem: null
+      problem: null,
+      resultSchema
     };
     this.skills.set(key(agent.id, skillId), [...versions, saved]);
     if (!candidate) {
@@ -1114,7 +1133,8 @@ export class NhAssistantMockRunConfiguration {
         maxFilePages: skill.maxFilePages ?? null,
         maxFilesPerTurn: skill.maxFilesPerTurn ?? null,
         maxFileTokensPerTurn: skill.maxFileTokensPerTurn ?? null,
-        instructionsAsset: skill.instructionsAsset ?? null
+        instructionsAsset: skill.instructionsAsset ?? null,
+        resultSchema: skill.resultSchema ?? ''
       };
       const saved = this.skill('PUT', live, skill.skillId, request, new URLSearchParams());
       if (saved.status !== 200) {
@@ -1240,6 +1260,29 @@ function withoutOwner(trigger: DataTrigger): DataTrigger {
 
 function emptyStats(version: number): SkillComparison['live'] {
   return { version, runs: 0, completed: 0, failed: 0, proposals: 0, toolCalls: 0, tokens: 0 };
+}
+
+/**
+ * The result schema a save of a data skill stores (AO-11), checked as the server checks it with the subset
+ * of a memory schema: `undefined` or `null` keeps the live version's, an empty text removes it.
+ */
+function mockResultSchemaOf(
+  requested: string | null | undefined,
+  live: StoredSkillVersion | undefined,
+  errors: Record<string, string[]>
+): string | null {
+  if (requested === undefined || requested === null) {
+    return live?.resultSchema ?? null;
+  }
+  if (requested.trim() === '') {
+    return null;
+  }
+
+  const refusal = mockMemorySchemaRefusal(requested);
+  if (refusal) {
+    errors['resultSchema'] = [refusal];
+  }
+  return requested.trim();
 }
 
 /**

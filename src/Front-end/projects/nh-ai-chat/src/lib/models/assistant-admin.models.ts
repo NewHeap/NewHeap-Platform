@@ -1929,6 +1929,12 @@ export const NH_ASSISTANT_MAX_RUN_ALERT_KINDS = 20;
 export const NH_ASSISTANT_MAX_MEMORY_SCHEMA_LENGTH = 8_000;
 
 /**
+ * The longest JSON Schema of the typed result a version of a data skill holds, in characters
+ * (`NhAssistantAgentConfigurationLimits.MaxResultSchemaLength`, AO-11).
+ */
+export const NH_ASSISTANT_MAX_RESULT_SCHEMA_LENGTH = 8_000;
+
+/**
  * The application's ceiling of webhook triggers defined as data (`UseWebhookTriggersAsData`, AO-10): the
  * agents in code that may get one, whether every agent created in the administration may, and the limits
  * of every call.
@@ -2316,6 +2322,11 @@ export interface CodeSkill {
   startsOff?: boolean;
   /** The skill accepts files in code (`AcceptsFiles()`); missing on older servers. */
   acceptsFiles?: boolean;
+  /**
+   * The JSON Schema of the typed result its runs end with, generated from the type of
+   * `ResultSchema<TResult>()` in code (AO-11); read-only, `null` or missing without one.
+   */
+  resultSchema?: string | null;
 }
 
 /** A trigger registered in code; it cannot change here. */
@@ -2457,6 +2468,11 @@ export interface DataSkill extends LowerFileLimits {
    * fields, which the administration shows read-only; missing when it is not linked, and on a candidate.
    */
   package?: PackagePartLink | null;
+  /**
+   * The JSON Schema of the typed result a run in the skill ends with (AO-11), for an application whose own
+   * flow starts the skill as a step; `null` or missing for a skill whose runs end with text only.
+   */
+  resultSchema?: string | null;
 }
 
 /** How a change of a skill takes effect: at once, or as a candidate in shadow next to the live version. */
@@ -2500,6 +2516,13 @@ export interface DataSkillRequest extends LowerFileLimits {
    * invalid` and `instructionsAsset: invalid`.
    */
   instructionsAsset?: InstructionAssetReference | null;
+  /**
+   * The JSON Schema of the typed result a run in the skill ends with (AO-11): at most
+   * `NH_ASSISTANT_MAX_RESULT_SCHEMA_LENGTH` characters, an object schema within the subset the platform
+   * enforces for a memory schema (`resultSchema: invalid` or `too-long`). Left out or `null` keeps the
+   * schema of the live version; an empty text removes it.
+   */
+  resultSchema?: string | null;
 }
 
 export type DataSkillVersionStatus = 'live' | 'candidate' | 'superseded' | 'discarded';
