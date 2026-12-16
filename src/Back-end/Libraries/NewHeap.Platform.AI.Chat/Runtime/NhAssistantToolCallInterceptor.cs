@@ -24,6 +24,12 @@ internal sealed class NhAssistantTurnState
 
     public required AssistantConversation Conversation { get; init; }
 
+    /// <summary>
+    /// The limits of agent work in effect when the turn started (AO-6), such as the stored maximum of the
+    /// arguments and results of its tool calls.
+    /// </summary>
+    public NhAssistantLimitValues WorkLimits { get; init; } = NhAssistantLimitValues.Defaults;
+
     public required NhAssistantAgent EffectiveAgent { get; init; }
 
     /// <summary>
@@ -1093,7 +1099,7 @@ internal sealed class NhAssistantToolCallInterceptor(
         var result = NotPlaced(reason, named);
         row.Status = NhAssistantToolCallStatuses.NotExecuted;
         row.ResultCode = NhAssistantErrorCodes.ProposalNotPlaced;
-        row.ResultJson = NhAssistantContent.SerializeResult(result);
+        row.ResultJson = NhAssistantContent.SerializeResult(result, state.WorkLimits.MaxStoredJsonCharacters);
         row.CompletedAt = DateTimeOffset.UtcNow;
         await store.UpdateToolInvocationAsync(row, cancellationToken);
         await EmitCompletedAsync(row, NhAssistantContent.ResultPreview(row.ResultJson, row.DataClassification));
@@ -1218,7 +1224,7 @@ internal sealed class NhAssistantToolCallInterceptor(
             ContractHash = NhAssistantContent.Bound(descriptor.ContractHash, 128),
             DisplayName = displayName,
             Status = NhAssistantToolCallStatuses.Running,
-            ArgumentsJson = NhAssistantContent.SerializeArguments(arguments),
+            ArgumentsJson = NhAssistantContent.SerializeArguments(arguments, state.WorkLimits.MaxStoredJsonCharacters),
             DataClassification = descriptor.DataClassification,
             RetentionCategory = descriptor.RetentionCategory,
             StartedAt = DateTimeOffset.UtcNow
@@ -1275,7 +1281,7 @@ internal sealed class NhAssistantToolCallInterceptor(
         var succeeded = execution.Outcome.Kind == NhAssistantToolOutcomeKind.Succeeded;
         row.Status = succeeded ? NhAssistantToolCallStatuses.Succeeded : NhAssistantToolCallStatuses.Failed;
         row.ResultCode = succeeded ? null : NhAssistantContent.Bound(execution.Outcome.Code, 128);
-        row.ResultJson = NhAssistantContent.SerializeResult(execution.Result);
+        row.ResultJson = NhAssistantContent.SerializeResult(execution.Result, state.WorkLimits.MaxStoredJsonCharacters);
         row.CompletedAt = DateTimeOffset.UtcNow;
         if (execution.Call.AuditRecords.Count > 0 && execution.Call.AuditRecords[^1].GrantSource != NhAiGrantSource.None)
         {
@@ -2053,7 +2059,7 @@ internal sealed class NhAssistantToolCallInterceptor(
         var subject = placed.Subject.Subject;
         row.Status = NhAssistantToolCallStatuses.NotExecuted;
         row.ResultCode = NhAssistantErrorCodes.ProposalPlaced;
-        row.ResultJson = NhAssistantContent.SerializeResult(ProposalPlaced(approval.ProposalId, subject));
+        row.ResultJson = NhAssistantContent.SerializeResult(ProposalPlaced(approval.ProposalId, subject), state.WorkLimits.MaxStoredJsonCharacters);
         row.ProposalId = approval.ProposalId;
         row.ApprovalId = approval.Id;
         row.GrantSource = approval.GrantSource;
@@ -2264,7 +2270,7 @@ internal sealed class NhAssistantToolCallInterceptor(
         var result = NotNeededResult(reason, kind, explanation);
         row.Status = NhAssistantToolCallStatuses.NotExecuted;
         row.ResultCode = NhAssistantErrorCodes.ProposalNotNeeded;
-        row.ResultJson = NhAssistantContent.SerializeResult(result);
+        row.ResultJson = NhAssistantContent.SerializeResult(result, state.WorkLimits.MaxStoredJsonCharacters);
         row.CompletedAt = DateTimeOffset.UtcNow;
         if (state.Scope.Consultation is null)
         {
@@ -2464,7 +2470,7 @@ internal sealed class NhAssistantToolCallInterceptor(
         var result = PolicyRefusalResult(code);
         row.Status = NhAssistantToolCallStatuses.NotExecuted;
         row.ResultCode = code;
-        row.ResultJson = NhAssistantContent.SerializeResult(result);
+        row.ResultJson = NhAssistantContent.SerializeResult(result, state.WorkLimits.MaxStoredJsonCharacters);
         row.CompletedAt = DateTimeOffset.UtcNow;
         if (state.Scope.Consultation is null)
         {
@@ -2512,7 +2518,7 @@ internal sealed class NhAssistantToolCallInterceptor(
         var result = CardRefusalResult(refusal);
         row.Status = NhAssistantToolCallStatuses.NotExecuted;
         row.ResultCode = NhAiToolFailureCodes.InputInvalid;
-        row.ResultJson = NhAssistantContent.SerializeResult(result);
+        row.ResultJson = NhAssistantContent.SerializeResult(result, state.WorkLimits.MaxStoredJsonCharacters);
         row.CompletedAt = DateTimeOffset.UtcNow;
         if (state.Scope.Consultation is null)
         {
@@ -2629,7 +2635,7 @@ internal sealed class NhAssistantToolCallInterceptor(
             ?? throw new InvalidOperationException("The proposal a consultation left for its asker is missing.");
         row.Status = NhAssistantToolCallStatuses.AwaitingApproval;
         row.ResultCode = null;
-        row.ResultJson = NhAssistantContent.SerializeResult(execution.Result);
+        row.ResultJson = NhAssistantContent.SerializeResult(execution.Result, state.WorkLimits.MaxStoredJsonCharacters);
         row.ProposalId = approval.ProposalId;
         row.ApprovalId = approval.Id;
         if (execution.Call.AuditRecords.Count > 0 && execution.Call.AuditRecords[^1].GrantSource != NhAiGrantSource.None)
@@ -2731,7 +2737,7 @@ internal sealed class NhAssistantToolCallInterceptor(
             var refused = NhAssistantClientTools.Unavailable(unavailable);
             row.Status = NhAssistantToolCallStatuses.NotExecuted;
             row.ResultCode = NhAssistantErrorCodes.ClientToolUnavailable;
-            row.ResultJson = NhAssistantContent.SerializeResult(refused);
+            row.ResultJson = NhAssistantContent.SerializeResult(refused, state.WorkLimits.MaxStoredJsonCharacters);
             row.CompletedAt = DateTimeOffset.UtcNow;
             if (state.Scope.Consultation is null)
             {

@@ -56,11 +56,13 @@ internal static class NhAssistantToolHistory
 
     /// <summary>
     /// Builds the bounded summary block of the tool calls in one assistant message, or
-    /// <see langword="null"/> when the message made no tool calls.
+    /// <see langword="null"/> when the message made no tool calls. A result as long as
+    /// <paramref name="storedMaxCharacters"/>, the stored maximum of the limits in effect (AO-6), reads as cut.
     /// </summary>
     public static string? Summarize(
         IReadOnlyList<NhAssistantStoredPart> parts,
-        IReadOnlyDictionary<Guid, AssistantToolInvocation> invocations)
+        IReadOnlyDictionary<Guid, AssistantToolInvocation> invocations,
+        int storedMaxCharacters)
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(invocations);
@@ -87,7 +89,7 @@ internal static class NhAssistantToolHistory
             builder.Append("- ").Append(call.ToolId)
                 .Append(" v").Append(call.ToolVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .Append(' ').Append(ArgumentPreview(call))
-                .Append(" -> ").Append(Outcome(call))
+                .Append(" -> ").Append(Outcome(call, storedMaxCharacters))
                 .Append('\n');
         }
         if (calls.Count > MaxSummarizedCalls)
@@ -117,14 +119,14 @@ internal static class NhAssistantToolHistory
             : preview[..MaxArgumentPreviewCharacters] + "...";
     }
 
-    private static string Outcome(AssistantToolInvocation call)
+    private static string Outcome(AssistantToolInvocation call, int storedMaxCharacters)
     {
         var outcome = new StringBuilder(call.Status);
         if (!string.IsNullOrWhiteSpace(call.ResultCode))
         {
             outcome.Append(" (").Append(OneLine(NhAssistantContent.Bound(call.ResultCode, 128))).Append(')');
         }
-        if (IsTruncated(call.ResultJson))
+        if (IsTruncated(call.ResultJson, storedMaxCharacters))
         {
             outcome.Append(", result truncated");
         }
@@ -134,13 +136,13 @@ internal static class NhAssistantToolHistory
     /// <summary>
     /// A result is truncated when storage cut it off or when the tool itself reported a truncated body.
     /// </summary>
-    private static bool IsTruncated(string? resultJson)
+    private static bool IsTruncated(string? resultJson, int storedMaxCharacters)
     {
         if (resultJson is null)
         {
             return false;
         }
-        if (resultJson.Length >= NhAssistantLimits.MaxStoredJsonCharacters)
+        if (resultJson.Length >= storedMaxCharacters)
         {
             return true;
         }

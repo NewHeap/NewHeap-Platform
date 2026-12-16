@@ -1376,7 +1376,8 @@ internal sealed class NhAssistantRunStore(NhAssistantDbContextFactory contextFac
     }
 
     /// <summary>
-    /// Stores the run's result, already bounded to <see cref="NhAssistantLimits.MaxRunResultCharacters"/>.
+    /// Stores the run's result, already bounded to the run result characters of the limits in effect, which
+    /// are at most <see cref="NhAssistantLimitOptions.HardMaxRunResultCharacters"/>, the width of the column.
     /// </summary>
     public async Task SetRunResultAsync(
         Guid runId,
@@ -1385,7 +1386,7 @@ internal sealed class NhAssistantRunStore(NhAssistantDbContextFactory contextFac
         string? resultsJson,
         CancellationToken cancellationToken)
     {
-        if (result is { Length: > NhAssistantLimits.MaxRunResultCharacters })
+        if (result is { Length: > NhAssistantLimitOptions.HardMaxRunResultCharacters })
         {
             throw new ArgumentOutOfRangeException(nameof(result), "A run result is bounded before it is stored.");
         }

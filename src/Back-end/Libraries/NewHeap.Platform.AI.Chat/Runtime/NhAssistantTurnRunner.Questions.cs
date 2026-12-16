@@ -219,7 +219,7 @@ internal sealed partial class NhAssistantTurnRunner
         var question = NhAssistantQuestions.ViewOf(part, invocation, _applicationClock.GetUtcNow())
             ?? throw new InvalidOperationException("A waiting question has no view.");
         var result = NhAssistantQuestions.AnswerResult(question, request.ChoiceIndex, speakers?.NameOf(access.ActorId));
-        var resultJson = NhAssistantContent.SerializeResult(result);
+        var resultJson = NhAssistantContent.SerializeResult(result, NhAssistantLimitResolver.CurrentOf(services).MaxStoredJsonCharacters);
         var completedAt = DateTimeOffset.UtcNow;
         if (!await store.TryCloseQuestionAsync(invocation.Id, NhAssistantToolCallStatuses.Succeeded, null, resultJson, completedAt, CancellationToken.None))
         {
@@ -328,9 +328,11 @@ internal sealed partial class NhAssistantTurnRunner
             waiting.Id,
             NhAssistantToolCallStatuses.NotExecuted,
             NhAssistantErrorCodes.QuestionCancelled,
-            NhAssistantContent.SerializeResult(NhAssistantQuestions.Closed(
-                NhAssistantErrorCodes.QuestionCancelled,
-                "The turn was stopped before the question was answered.")),
+            NhAssistantContent.SerializeResult(
+                NhAssistantQuestions.Closed(
+                    NhAssistantErrorCodes.QuestionCancelled,
+                    "The turn was stopped before the question was answered."),
+                NhAssistantLimitResolver.CurrentOf(services).MaxStoredJsonCharacters),
             DateTimeOffset.UtcNow,
             CancellationToken.None);
     }
@@ -353,9 +355,11 @@ internal sealed partial class NhAssistantTurnRunner
             invocation.Id,
             NhAssistantToolCallStatuses.Failed,
             NhAssistantErrorCodes.QuestionExpired,
-            NhAssistantContent.SerializeResult(NhAssistantQuestions.Closed(
-                NhAssistantErrorCodes.QuestionExpired,
-                "Nobody answered the question in time.")),
+            NhAssistantContent.SerializeResult(
+                NhAssistantQuestions.Closed(
+                    NhAssistantErrorCodes.QuestionExpired,
+                    "Nobody answered the question in time."),
+                NhAssistantLimitResolver.CurrentOf(services).MaxStoredJsonCharacters),
             DateTimeOffset.UtcNow,
             CancellationToken.None);
         if (expired)

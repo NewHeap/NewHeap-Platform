@@ -397,8 +397,9 @@ public sealed class NhAssistantDbContext : DbContext
             run.Property(item => item.FailureClass).HasMaxLength(32);
             run.Property(item => item.FailureCode).HasMaxLength(128);
             run.Property(item => item.Summary).HasMaxLength(4_000);
-            run.Property(item => item.Result).HasMaxLength(NhAssistantLimits.MaxRunResultCharacters);
-            // At most eight cultures of at most 20,000 characters each, bounded before it is stored.
+            // As wide as the hard maximum (AO-6), so raising the limit in effect needs no migration.
+            run.Property(item => item.Result).HasMaxLength(NhAssistantLimitOptions.HardMaxRunResultCharacters);
+            // At most eight cultures of at most the run result limit each, bounded before it is stored.
             run.Property(item => item.ResultsJson);
             run.Property(item => item.McpConnectionSkips).HasMaxLength(NewHeap.Platform.AI.Chat.Runs.NhAssistantRunMcpSkips.MaxLength);
             run.Property(item => item.Kind)
@@ -430,7 +431,8 @@ public sealed class NhAssistantDbContext : DbContext
             input.Property(item => item.AuthorActorId).HasMaxLength(256);
             input.Property(item => item.TriggerId).HasMaxLength(128);
             input.Property(item => item.Text).HasMaxLength(8_000).IsRequired();
-            input.Property(item => item.PayloadJson).HasMaxLength(NhAssistantLimits.MaxInputPayloadCharacters);
+            // As wide as the hard maximum (AO-6), so raising the limit in effect needs no migration.
+            input.Property(item => item.PayloadJson).HasMaxLength(NhAssistantLimitOptions.HardMaxInputPayloadCharacters);
             input.Property(item => item.EventKey).HasMaxLength(256);
             input.Property(item => item.InitiatorActorId).HasMaxLength(256);
             input.Property(item => item.SkillId).HasMaxLength(64);
@@ -783,7 +785,8 @@ public sealed class NhAssistantDbContext : DbContext
             version.Property(item => item.AgentId).HasMaxLength(128).IsRequired();
             version.Property(item => item.SkillId).HasMaxLength(64).IsRequired();
             version.Property(item => item.Status).HasMaxLength(16).IsRequired();
-            version.Property(item => item.Script).HasMaxLength(NhAssistantRuleScriptLimits.MaxScriptLength).IsRequired();
+            // As wide as the hard maximum (AO-6), so raising the limit in effect needs no migration.
+            version.Property(item => item.Script).HasMaxLength(NhAssistantLimitOptions.HardMaxScriptLength).IsRequired();
             version.Property(item => item.ScriptHash).HasMaxLength(64).IsRequired();
             version.Property(item => item.WritesJson).HasMaxLength(NhAssistantLimits.MaxStoredToolSelectorCharacters).IsRequired();
             version.Property(item => item.AuthorActorId).HasMaxLength(256).IsRequired();

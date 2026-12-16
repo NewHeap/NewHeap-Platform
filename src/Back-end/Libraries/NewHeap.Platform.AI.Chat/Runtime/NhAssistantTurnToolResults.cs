@@ -37,8 +37,9 @@ public interface INhAssistantTurnToolResults
 /// </summary>
 /// <param name="Matches">The calls whose results hold the value, oldest first.</param>
 /// <param name="SearchedCalls">The calls that could be a source.</param>
-/// <param name="CutShortCalls">The searched calls whose result was cut at
-/// <see cref="NhAssistantLimits.MaxStoredJsonCharacters"/>, so a value past that point is not seen.</param>
+/// <param name="CutShortCalls">The searched calls whose result was cut at the stored maximum of the limits in
+/// effect (<see cref="NhAssistantLimitOptions.MaxStoredJsonCharacters"/>), so a value past that point is not
+/// seen.</param>
 public sealed record NhAssistantToolResultSearch(
     IReadOnlyList<NhAssistantToolResultMatch> Matches,
     int SearchedCalls,
@@ -84,7 +85,8 @@ public static class NhAssistantToolResultCodes
 
 internal sealed class NhAssistantTurnToolResults(
     INhAssistantStore store,
-    IEnumerable<INhAiToolCatalog> catalogs) : INhAssistantTurnToolResults
+    IEnumerable<INhAiToolCatalog> catalogs,
+    NhAssistantLimitResolver? limits = null) : INhAssistantTurnToolResults
 {
     private const string AssistantFunctionPrefix = "assistant.";
 
@@ -109,17 +111,20 @@ internal sealed class NhAssistantTurnToolResults(
 
         var comparison = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         var calls = await store.GetTurnToolResultsAsync(turn.ConversationId, turn.TurnId, cancellationToken);
-        return TaskResult<NhAssistantToolResultSearch>.Succeeded(Search(calls, value, comparison, ScriptToolIds()));
+        var storedMaxCharacters = (limits?.Current ?? NhAssistantLimitValues.Defaults).MaxStoredJsonCharacters;
+        return TaskResult<NhAssistantToolResultSearch>.Succeeded(Search(calls, value, comparison, ScriptToolIds(), storedMaxCharacters));
     }
 
     /// <summary>
-    /// Searches <paramref name="calls"/> for <paramref name="value"/>.
+    /// Searches <paramref name="calls"/> for <paramref name="value"/>; a result as long as
+    /// <paramref name="storedMaxCharacters"/> was cut short.
     /// </summary>
     internal static NhAssistantToolResultSearch Search(
         IEnumerable<NhAssistantTurnToolResult> calls,
         string value,
         StringComparison comparison,
-        IReadOnlySet<string> scriptTools)
+        IReadOnlySet<string> scriptTools,
+        int storedMaxCharacters)
     {
         var matches = new List<NhAssistantToolResultMatch>();
         var searched = 0;
@@ -127,7 +132,7 @@ internal sealed class NhAssistantTurnToolResults(
         foreach (var call in calls.Where(call => IsSource(call.ToolId, scriptTools)))
         {
             searched++;
-            if (call.ResultJson is { Length: >= NhAssistantLimits.MaxStoredJsonCharacters })
+            if (call.ResultJson is { } resultJson && resultJson.Length >= storedMaxCharacters)
             {
                 cutShort++;
             }

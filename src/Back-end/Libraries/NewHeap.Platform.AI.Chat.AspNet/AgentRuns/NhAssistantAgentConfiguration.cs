@@ -475,6 +475,12 @@ public sealed record NhAssistantRunCatalogDto(
     public NhAssistantFileLimitsDto? FileLimits { get; init; }
 
     /// <summary>
+    /// The limits of agent work in effect (<see cref="NhAssistantLimitOptions"/>, AO-6), such as the most
+    /// characters of JSON a trigger stores with one event for rules.
+    /// </summary>
+    public NhAssistantLimitsInEffectDto? Limits { get; init; }
+
+    /// <summary>
     /// Whether the person who asks may change whose rights an agent uses, who reaches it, who decides its
     /// proposals and what runs without approval: <see langword="true"/> unless the application set
     /// <c>UseAgentRightsPolicy</c> and the person does not pass it, in which case such a change fails with
@@ -1861,6 +1867,7 @@ internal sealed class NhAssistantAgentConfiguration(
                 registration.Limits.MaxFilePages,
                 registration.Limits.MaxFilesPerTurn,
                 registration.Limits.MaxFileTokensPerTurn),
+            Limits = NhAssistantLimitsInEffectDto.Of(NhAssistantLimitResolver.CurrentOf(services)),
             ConsultationCeiling = NhAssistantConsultationCeilingDto.From(registration.ConsultationsAsData),
             AgentMetadata = services.GetRequiredService<INhAssistantAgentMetadata>().ListEntries(),
             InstructionAssets = services.GetRequiredService<NhAssistantInstructionAssets>().Supported,

@@ -46,6 +46,7 @@ internal sealed class NhAssistantRuleScriptService(
             .OrderByDescending(version => version.Version)
             .Select(version => ToDto(version, ruleScript!))
             .ToArray();
+        var limits = NhAssistantLimitResolver.CurrentOf(services);
         return new NhAssistantRuleScriptDto(
             agentId,
             skillId,
@@ -55,8 +56,11 @@ internal sealed class NhAssistantRuleScriptService(
             ruleScript?.CandidateVersion,
             ruleScript?.CandidateShadow ?? false,
             CodeRuleOf(options, skillId),
-            CeilingDto(ceiling),
-            versions);
+            CeilingDto(ceiling, limits),
+            versions)
+        {
+            Limits = NhAssistantLimitsInEffectDto.Of(limits)
+        };
     }
 
     public async Task<TaskResult<NhAssistantRuleScriptCatalogDto>> GetCatalogAsync(
@@ -78,6 +82,7 @@ internal sealed class NhAssistantRuleScriptService(
             return TaskResult<NhAssistantRuleScriptCatalogDto>.Failed(NotAllowed());
         }
 
+        var limits = NhAssistantLimitResolver.CurrentOf(services);
         var asked = (writes ?? ceiling.Writes).Where(ceiling.Writes.Contains).ToHashSet(StringComparer.Ordinal);
         var tools = CatalogToolsOf(agent.Definition, options, skillId);
         var declarations = engine.Describe(agentId, tools, asked);
@@ -107,8 +112,8 @@ internal sealed class NhAssistantRuleScriptService(
             declarations.PlatformFunctions,
             declarations.MaxToolCalls,
             declarations.TimeoutSeconds,
-            Math.Min(declarations.MaxScriptLength, NhAssistantRuleScriptLimits.MaxScriptLength),
-            ceiling.MaxWritesPerRun));
+            Math.Min(declarations.MaxScriptLength, limits.MaxScriptLength),
+            NhAssistantRuleScriptRuntime.WritesPerRunOf(ceiling, limits)));
     }
 
     public async Task<TaskResult<NhAssistantRuleScriptCheckDto>> CheckAsync(
@@ -129,7 +134,7 @@ internal sealed class NhAssistantRuleScriptService(
             return TaskResult<NhAssistantRuleScriptCheckDto>.Failed(NotAllowed());
         }
 
-        var problem = script.Length > NhAssistantRuleScriptLimits.MaxScriptLength
+        var problem = script.Length > NhAssistantLimitResolver.CurrentOf(services).MaxScriptLength
             ? new NhAssistantRuleScriptProblem("ai-script-too-long", "The script is longer than a version stores.")
             : engine.Check(agentId, script);
         return TaskResult<NhAssistantRuleScriptCheckDto>.Succeeded(problem is null
@@ -164,7 +169,7 @@ internal sealed class NhAssistantRuleScriptService(
         {
             errors.Add("script", NhAssistantFieldErrors.Required);
         }
-        else if (script.Length > NhAssistantRuleScriptLimits.MaxScriptLength)
+        else if (script.Length > NhAssistantLimitResolver.CurrentOf(services).MaxScriptLength)
         {
             errors.Add("script", NhAssistantFieldErrors.TooLong);
         }
@@ -449,7 +454,8 @@ internal sealed class NhAssistantRuleScriptService(
             return [];
         }
 
-        return (await store.GetRunRecordsAsync(found.Id, NhAssistantRuleScriptRunKinds.Shadow, NhAssistantRuleScriptLimits.MaxShadowRunsKept, cancellationToken))
+        var kept = NhAssistantLimitResolver.CurrentOf(services).MaxShadowRunsKept;
+        return (await store.GetRunRecordsAsync(found.Id, NhAssistantRuleScriptRunKinds.Shadow, kept, cancellationToken))
             .Select(NhAssistantRuleScriptRuntime.ToDto)
             .ToArray();
     }
@@ -523,12 +529,15 @@ internal sealed class NhAssistantRuleScriptService(
             return TaskResult<NhAssistantRuleScriptRunRecordDto>.Failed(NotAllowed());
         }
 
-        var subjects = SubjectsOf(request.Subjects);
+        var maxSubjects = NhAssistantLimitResolver.CurrentOf(services).MaxDryRunSubjects;
+        var subjects = SubjectsOf(request.Subjects, maxSubjects);
         if (subjects is null)
         {
             return TaskResult<NhAssistantRuleScriptRunRecordDto>.Failed(new NhAssistantValidationErrors()
                 .Add("subjects", NhAssistantFieldErrors.Invalid)
-                .ToResult(NhAssistantRuleScriptCodes.SubjectsInvalid, "A dry run names one to twenty valid subjects."));
+                .ToResult(
+                    NhAssistantRuleScriptCodes.SubjectsInvalid,
+                    "A dry run names one to " + NhAssistantRuleScriptRuntime.Format(maxSubjects) + " valid subjects."));
         }
 
         var found = await store.FindVersionAsync(agentId, KeyOf(skillId), version, cancellationToken);
@@ -662,12 +671,8 @@ internal sealed class NhAssistantRuleScriptService(
                 ParentInvocationId = dryRunId,
                 RuleScriptVersion = version.Version
             };
-            var request = new NhAssistantToolStepRequest(NhAssistantRuleScriptTool.Descriptor, NhAiToolCallOriginKind.Script)
-            {
-                Hash = version.ScriptHash,
-                MaxSteps = NhAssistantToolStepLimits.MaxSteps,
-                MaxMutationSteps = writes.Count == 0 ? 0 : Math.Min(ceiling.MaxWritesPerRun, NhAssistantToolStepLimits.MaxSteps)
-            };
+            var limits = NhAssistantLimitResolver.CurrentOf(services);
+            var request = NhAssistantRuleScriptRuntime.StepRequestOf(version, writes, ceiling, limits);
             var callable = scriptTools.Where(tool => tool.Effect == NhAiToolEffect.ReadOnly || writes.Contains(tool.Id)).ToArray();
             var session = new NhAssistantToolStepSession(
                 request,
@@ -695,7 +700,7 @@ internal sealed class NhAssistantRuleScriptService(
                 Tools = scriptTools,
                 Writes = writes,
                 Destructive = ceiling.Destructive.Where(writes.Contains).ToHashSet(StringComparer.Ordinal),
-                MaxWrites = writes.Count == 0 ? 0 : ceiling.MaxWritesPerRun,
+                MaxWrites = NhAssistantRuleScriptRuntime.MaxWritesOf(writes, ceiling, limits),
                 Steps = session
             };
 
@@ -803,7 +808,7 @@ internal sealed class NhAssistantRuleScriptService(
             return TaskResult<NhAssistantRuleScriptImport>.Failed(NotAllowed());
         }
         if (string.IsNullOrWhiteSpace(script)
-            || script.Length > NhAssistantRuleScriptLimits.MaxScriptLength
+            || script.Length > NhAssistantLimitResolver.CurrentOf(services).MaxScriptLength
             || engine.Check(agentId, script) is not null)
         {
             return TaskResult<NhAssistantRuleScriptImport>.Failed(NhAssistantValidationErrors.Failed("script", NhAssistantFieldErrors.Invalid));
@@ -915,9 +920,9 @@ internal sealed class NhAssistantRuleScriptService(
         return TaskResult.Succeeded();
     }
 
-    private static IReadOnlyList<NhAiSubjectRef>? SubjectsOf(IReadOnlyList<NhAssistantRuleScriptSubjectDto>? subjects)
+    private static IReadOnlyList<NhAiSubjectRef>? SubjectsOf(IReadOnlyList<NhAssistantRuleScriptSubjectDto>? subjects, int maxSubjects)
     {
-        if (subjects is not { Count: > 0 and <= NhAssistantRuleScriptLimits.MaxDryRunSubjects })
+        if (subjects is not { Count: > 0 } || subjects.Count > maxSubjects)
         {
             return null;
         }
@@ -1010,11 +1015,11 @@ internal sealed class NhAssistantRuleScriptService(
             ruleScript.Revision);
     }
 
-    private NhAssistantRuleScriptCeilingDto CeilingDto(NhAssistantRuleScriptAgentCeiling? ceiling)
+    private NhAssistantRuleScriptCeilingDto CeilingDto(NhAssistantRuleScriptAgentCeiling? ceiling, NhAssistantLimitValues limits)
     {
         return new NhAssistantRuleScriptCeilingDto(
             ceiling?.Writes.Order(StringComparer.Ordinal).ToArray() ?? [],
-            ceiling?.MaxWritesPerRun ?? 0,
+            ceiling is null ? 0 : NhAssistantRuleScriptRuntime.WritesPerRunOf(ceiling, limits),
             ceiling?.Destructive.Order(StringComparer.Ordinal).ToArray() ?? [],
             registration.RuleScriptsAsData?.RequireFourEyes ?? false);
     }

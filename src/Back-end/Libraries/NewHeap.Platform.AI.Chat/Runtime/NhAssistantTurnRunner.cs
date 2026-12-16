@@ -916,6 +916,7 @@ internal sealed partial class NhAssistantTurnRunner(
         var agent = effectiveAgent.Definition;
         var state = new NhAssistantTurnState
         {
+            WorkLimits = NhAssistantLimitResolver.CurrentOf(services),
             Scope = new NhAssistantTurnScope
             {
                 ConversationId = conversation.Id,
@@ -1881,7 +1882,7 @@ internal sealed partial class NhAssistantTurnRunner(
                 target,
                 subject,
                 message,
-                NhAssistantHandOffPayloads.Serialize(payload),
+                NhAssistantHandOffPayloads.Serialize(payload, NhAssistantLimitResolver.CurrentOf(services).MaxInputPayloadCharacters),
                 token));
     }
 
@@ -3766,6 +3767,7 @@ internal sealed partial class NhAssistantTurnRunner(
         var limits = registration.Limits;
         return new NhAssistantTurnState
         {
+            WorkLimits = NhAssistantLimitResolver.CurrentOf(services),
             Scope = new NhAssistantTurnScope
             {
                 ConversationId = conversation.Id,
@@ -3858,6 +3860,7 @@ internal sealed partial class NhAssistantTurnRunner(
         limits.TurnTimeout = request.Timeout;
         return new NhAssistantTurnState
         {
+            WorkLimits = NhAssistantLimitResolver.CurrentOf(services),
             Scope = new NhAssistantTurnScope
             {
                 ConversationId = conversation.Id,
@@ -4091,6 +4094,7 @@ internal sealed partial class NhAssistantTurnRunner(
             : 16_000;
         budget -= agent.Instructions.Content.Length + (newMessage?.Length ?? 0) + reservedCharacters;
 
+        var storedMaxCharacters = (state?.WorkLimits ?? NhAssistantLimitResolver.CurrentOf(services)).MaxStoredJsonCharacters;
         var invocationIds = NhAssistantToolHistory.InvocationIds(history)
             .Where(id => id != excludedInvocationId)
             .ToArray();
@@ -4103,7 +4107,7 @@ internal sealed partial class NhAssistantTurnRunner(
             var parts = NhAssistantContent.DeserializeParts(message.PartsJson);
             var text = NhAssistantContent.TextOf(parts);
             if (message.Role == NhAssistantMessageRoles.Assistant
-                && NhAssistantToolHistory.Summarize(parts, invocations) is { } summary)
+                && NhAssistantToolHistory.Summarize(parts, invocations, storedMaxCharacters) is { } summary)
             {
                 text = string.IsNullOrWhiteSpace(text) ? summary : summary + "\n\n" + text;
             }

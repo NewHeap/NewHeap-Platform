@@ -186,7 +186,7 @@ public sealed class AssistantAgentBoardTests(AssistantDatabaseFixture database) 
                 null,
                 false,
                 "**12** projects are open.",
-                new Dictionary<string, string> { ["en-US"] = "**12** projects are open.", ["nl-NL"] = "Er zijn **12** projecten open." }));
+                new Dictionary<string, string> { ["en-US"] = "**12** projects are open.", ["nl-NL"] = "Er zijn **12** projecten open." }, NhAssistantLimits.MaxRunResultCharacters));
         await SeedRunAsync(app, FollowUp, NhAiSystemSubjects.Global, now.AddHours(-1), "Proposed completing PRJ-1.");
         var north = await SeedRunAsync(app, Regional, NhAiSystemSubjects.ForDivision(AssistantSystemSubjectTests.North), now.AddMinutes(-30), "North is on track.");
 

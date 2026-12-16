@@ -218,9 +218,10 @@ internal static class NhAssistantContent
     }
 
     /// <summary>
-    /// Serializes model-supplied function arguments, bounded to the stored maximum.
+    /// Serializes model-supplied function arguments; arguments longer than <paramref name="maxCharacters"/>,
+    /// the stored maximum of the limits in effect (AO-6), are not stored.
     /// </summary>
-    public static string? SerializeArguments(IEnumerable<KeyValuePair<string, object?>>? arguments)
+    public static string? SerializeArguments(IEnumerable<KeyValuePair<string, object?>>? arguments, int maxCharacters)
     {
         if (arguments is null)
         {
@@ -228,7 +229,7 @@ internal static class NhAssistantContent
         }
         var dictionary = arguments.ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal);
         var json = JsonSerializer.Serialize(dictionary, JsonOptions);
-        return json.Length <= NhAssistantLimits.MaxStoredJsonCharacters ? json : null;
+        return json.Length <= maxCharacters ? json : null;
     }
 
     public static Dictionary<string, object?> DeserializeArguments(string? json)
@@ -246,7 +247,11 @@ internal static class NhAssistantContent
         return arguments;
     }
 
-    public static string? SerializeResult(object? result)
+    /// <summary>
+    /// Serializes a tool result, cut at <paramref name="maxCharacters"/>, the stored maximum of the limits
+    /// in effect (AO-6).
+    /// </summary>
+    public static string? SerializeResult(object? result, int maxCharacters)
     {
         if (result is null)
         {
@@ -255,7 +260,7 @@ internal static class NhAssistantContent
         var json = result is JsonElement element
             ? element.GetRawText()
             : JsonSerializer.Serialize(result, result.GetType(), JsonOptions);
-        return Bound(json, NhAssistantLimits.MaxStoredJsonCharacters);
+        return Bound(json, maxCharacters);
     }
 
     /// <summary>

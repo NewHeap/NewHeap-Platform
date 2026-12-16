@@ -26,5 +26,7 @@
     <InternalsVisibleTo Include="NewHeap.Platform.AI.Chat.AspNet" />
     <InternalsVisibleTo Include="NewHeap.Platform.AI.Chat.AGUI" />
     <InternalsVisibleTo Include="NewHeap.Platform.AI.Chat.Tests" />
+    <!-- The script tool and rule script engine read the limits of agent work in effect (AO-6). -->
+    <InternalsVisibleTo Include="NewHeap.Platform.AI.Scripting" />
   </ItemGroup>
 </Project>
