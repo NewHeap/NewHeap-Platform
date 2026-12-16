@@ -156,6 +156,8 @@ public static class NhAssistantServiceCollectionExtensions
             services.TryAddSingleton<NhAssistantSystemRoleCache>();
             services.TryAddScoped<NhAssistantAgentWorkWatchers>();
             services.TryAddScoped<NhAssistantProposalDecisions>();
+            // AO-3: a proposal a live switch approved executes as after a person's approval.
+            services.TryAddScoped<Governance.INhAssistantApprovedProposalQueue, NhAssistantApprovedProposalQueue>();
             services.TryAddScoped<NhAssistantBulkDecisions>();
             // The same decision for the application's own channels, such as a messaging reply.
             services.TryAddScoped<INhAssistantProposalDecisionService, NhAssistantProposalDecisionService>();
@@ -201,6 +203,8 @@ public static class NhAssistantServiceCollectionExtensions
             services.TryAddScoped<INhAssistantAgentControl>(provider => provider.GetRequiredService<NhAssistantAgentControl>());
             // FB82: an administrator's switches that let one agent run a tool without approval.
             services.TryAddScoped<INhAssistantWithoutApprovalSwitches, NhAssistantWithoutApprovalService>();
+            // AO-5: what ran without approval across agents, for the view "Ran on its own" (AO-12).
+            services.TryAddScoped<INhAssistantWithoutApprovalReport, NhAssistantWithoutApprovalReportService>();
             // FB87-9: an administrator's switches that let one agent's model raise alerts of one kind.
             services.TryAddScoped<INhAssistantAlertModelSwitches, NhAssistantAlertModelSwitchService>();
             services.TryAddScoped<INhAiSubjectRetention, NhAssistantSubjectRetention>();

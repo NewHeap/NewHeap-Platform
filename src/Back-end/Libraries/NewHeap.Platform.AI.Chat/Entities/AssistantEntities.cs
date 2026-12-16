@@ -454,6 +454,13 @@ public sealed class AssistantApproval
     /// </summary>
     public int? WithoutApprovalVersion { get; set; }
 
+    /// <summary>
+    /// How the switch of <see cref="WithoutApprovalVersion"/> marked the proposal: one of
+    /// <see cref="NhAssistantWithoutApprovalMarks"/>. <see langword="null"/> without a switch, and for a
+    /// proposal marked in shadow before the mark existed.
+    /// </summary>
+    public string? WithoutApprovalMark { get; set; }
+
     public Guid ConcurrencyStamp { get; set; }
 
     /// <summary>

@@ -70,7 +70,12 @@ A script reads its run through frozen values and works through platform function
 Every tool call runs through the step runtime as a step of the rule script's call in the run, with the
 run's grants and accountability and the decision the same call gets on its own: a write that needs
 approval records a deferred proposal and the script goes on, one that needs none runs, and an agent that
-only proposes, answers for itself or runs in a shadow thread proposes every write. Each call's origin
+only proposes, answers for itself or runs in a shadow thread proposes every write. A write that needs approval
+runs without one only when the ceiling lets the agent's rule scripts use the administrator's switches
+(`AllowWithoutApproval()` on `ForAgent` or `ForAgentsCreatedInAdministration`, SPM-409) and the switch for the agent and
+the tool is live: it still counts toward the writes per run and passes every guard, and a new live version makes
+the switch read as shadow (`scriptChanged`) until an administrator puts it live again. A dry run of the live version
+reports it as `would-run-without-approval`; see `nh-ai-agent-runs`. Each call's origin
 names `NhAssistantRuleScriptTool.ToolId`, the version's hash and `NhAiToolCallOrigin.RuleScriptVersion`. The
 script's end becomes the rule result of today, so alerts, proposals, revalidation, the run history and
 the run's result work unchanged; a stopped script fails the run with its script code.
@@ -191,6 +196,11 @@ executable reference, SPM-412 for the working memory.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs)
+- SPM-409 — The task keeper's rule script ticks off a routine task without approval once its switch went through shadow, and a new live version of the script puts the switch back in shadow
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
+  - [src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs](../../examples/SampleProjectManagement/src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs)
 
 ---
 

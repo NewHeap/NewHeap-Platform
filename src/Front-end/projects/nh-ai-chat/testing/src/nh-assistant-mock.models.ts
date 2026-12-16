@@ -7,6 +7,9 @@ import {
   PlanStep,
   AdminAlertKind,
   AlertModelSwitch,
+  WithoutApprovalMode,
+  WithoutApprovalReasonCode,
+  WithoutApprovalSetting,
   AgentPackage,
   AgentConsultationStatus,
   AgentGrantSource,
@@ -608,6 +611,46 @@ export interface NhAssistantMockAdminScenario {
    * agent without an entry answers `allowed: false`. Default: no agent has rule scripts.
    */
   ruleScripts?: NhAssistantMockRuleScriptCeiling;
+  /**
+   * Running without approval (AO-1, AO-2, AO-5): the application's setting in effect, which caps every
+   * switch of `admin/agents/{id}/without-approval` as the server does, and switches that exist before the mock
+   * starts. Default: everything allowed, no daily maximum, no fallback and no switch.
+   */
+  withoutApproval?: NhAssistantMockWithoutApprovalSetup;
+}
+
+/** Running without approval in the mock. */
+export interface NhAssistantMockWithoutApprovalSetup {
+  /**
+   * The application's setting in effect: `mode` `off` (every switch reads as off), `shadow-only` (a live
+   * switch reads as shadow) or `allowed`, with the application's daily maximum and fallback.
+   */
+  setting?: Partial<WithoutApprovalSetting>;
+  /** The agents, by id, whose live rule scripts and code rules may run without approval. */
+  rules?: Record<string, { ruleScripts?: boolean; rules?: boolean }>;
+  /** Switches set before the mock starts, each as its first version. */
+  switches?: NhAssistantMockWithoutApprovalSwitch[];
+}
+
+/** A switch of the mock set before it starts. */
+export interface NhAssistantMockWithoutApprovalSwitch {
+  agentId: string;
+  toolId: string;
+  /** The mode it was set to. */
+  mode: WithoutApprovalMode;
+  /** The administrator's daily maximum. */
+  maxRunsPerDay?: number | null;
+  /** The runs without approval today. */
+  runsToday?: number;
+  /** Another rule script went live since it was put live: a live switch reads as shadow. */
+  scriptChanged?: boolean;
+  /** The platform set it itself, such as `repeated-failures` after a fallback to shadow. */
+  reasonCode?: WithoutApprovalReasonCode | null;
+  /** The application executes the tool; `applies` false when its declaration does not allow a switch. */
+  executedByApplication?: boolean;
+  applies?: boolean;
+  changedBy?: string;
+  reason?: string | null;
 }
 
 /** A kind an agent of the mock lists whose code lets its model raise it. */

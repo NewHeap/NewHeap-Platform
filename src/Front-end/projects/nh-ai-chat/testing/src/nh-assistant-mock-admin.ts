@@ -150,7 +150,7 @@ export class NhAssistantMockAdmin {
       find: agentId => this.agents.find(agentId),
       tools: () => this.toolCatalog(),
       rightsRefusal: changes => this.agentRights.refusal(changes)
-    }, now);
+    }, now, admin.withoutApproval);
     this.alertModel = new NhAssistantMockAlertModel(admin.alertModel, { find: agentId => this.agents.find(agentId) }, now);
     this.ruleScripts = new NhAssistantMockRuleScripts(admin.ruleScripts, {
       find: agentId => this.agents.find(agentId),

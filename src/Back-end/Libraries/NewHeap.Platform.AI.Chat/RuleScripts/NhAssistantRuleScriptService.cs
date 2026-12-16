@@ -680,11 +680,21 @@ internal sealed class NhAssistantRuleScriptService(
             var limits = NhAssistantLimitResolver.CurrentOf(services);
             var request = NhAssistantRuleScriptRuntime.StepRequestOf(version, writes, ceiling, limits);
             var callable = scriptTools.Where(tool => tool.Effect == NhAiToolEffect.ReadOnly || writes.Contains(tool.Id)).ToArray();
+            // AO-2: the live version's writes that a live switch would let run without approval; another
+            // version would make the switch read as shadow once it went live.
+            var withoutApproval = version.Status == NhAssistantRuleScriptStatuses.Live
+                ? await services.GetRequiredService<NhAssistantWithoutApprovalRuns>().WouldRunWithoutApprovalAsync(
+                    agent.Id,
+                    agent.Source,
+                    definition.CanMutate,
+                    callable.Where(tool => tool.Effect != NhAiToolEffect.ReadOnly),
+                    cancellationToken)
+                : null;
             var session = new NhAssistantToolStepSession(
                 request,
                 origin,
                 callable,
-                new NhAssistantRuleScriptDryHost(functions, recording, definition, options.Accountability, false, services, logger));
+                new NhAssistantRuleScriptDryHost(functions, recording, definition, options.Accountability, false, services, logger, withoutApproval));
             var run = new NhAssistantRuleScriptRun((tool, input, rationale, _) =>
             {
                 var toolId = functions.ContainsKey(tool)

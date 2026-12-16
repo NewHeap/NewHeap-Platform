@@ -251,7 +251,9 @@ export class NhAssistantAdminApiService {
    * Switches whether the agent runs the tool without approval: `shadow` first, `live` only from
    * shadow (`assistant-without-approval-shadow-first`), `off` at any time. A tool that does not allow
    * it in code, or an agent without work of its own, fails with `assistant-without-approval-not-allowed`;
-   * a stale `expectedVersion` with `assistant-version-conflict`.
+   * a mode the application's setting does not allow with `assistant-without-approval-setting` (AO-1);
+   * a stale `expectedVersion` with `assistant-version-conflict`. `maxRunsPerDay` sets the administrator's
+   * daily maximum (AO-5): above the application's it fails with the field error `maxRunsPerDay`.
    */
   setAgentWithoutApproval(agentId: string, toolId: string, request: WithoutApprovalRequest): Observable<WithoutApprovalSwitch> {
     return this.request<WithoutApprovalSwitch>(

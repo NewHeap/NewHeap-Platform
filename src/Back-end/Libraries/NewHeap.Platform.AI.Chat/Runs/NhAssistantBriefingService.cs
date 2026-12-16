@@ -247,6 +247,11 @@ internal sealed class NhAssistantBriefingService(
                 + (proposal.RejectedAt is { } rejectedAt ? " (" + DateOf(rejectedAt) + ")" : string.Empty)
                 + ".",
             NhAssistantProposeOutcome.NotNeeded => NotNeededOutcome(proposal),
+            NhAssistantProposeOutcome.Ran when proposal.ApprovalId is not null =>
+                "approved by the agent's live switch without a person and handed to the application, which reports later.",
+            NhAssistantProposeOutcome.Ran when proposal.Code is { } failed =>
+                "ran without approval under the agent's live switch and failed (" + Inline(failed, 64) + ").",
+            NhAssistantProposeOutcome.Ran => "ran without approval under the agent's live switch.",
             _ when proposal.PlacementReason is { } placement =>
                 "not placed at its object (" + Inline(placement, 64) + "); nothing was recorded.",
             _ => "refused (" + Inline(proposal.Code ?? NhAssistantErrorCodes.ProposalRefused, 64) + "); nothing was recorded."

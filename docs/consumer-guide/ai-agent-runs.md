@@ -2093,8 +2093,9 @@ made for: once the tool's contract changes it reads as `off` with `contractChang
 shadow again. Every call reads the switch from the database, so switching off asks again at the next
 call on every host. A switch applies only to a call of the agent's own run in its live thread: never in
 a person's chat or a person's own turn in the thread, a request turn, a consultation (which only
-proposes), a rule turn, a run in a shadow thread, a call for another object than the run's own, a tool
-the application executes (`ExecuteInApplication`); stopping the agent, the kill switch included, still
+proposes), a rule turn unless the agent opts in (see below), a run in a shadow thread, a call for another
+object than the run's own, a tool the application executes (`ExecuteInApplication`) unless its declaration opts in;
+stopping the agent, the kill switch included, still
 cancels its runs. Before it lifts the approval, the call must fit every rule its proposal
 would meet: the application's approval policy selector must not refuse it, no open or recently rejected
 proposal for the same objects may stand in its way, and every guard of the tool at the proposal,
@@ -2109,6 +2110,58 @@ row records `WithoutApprovalVersion`, and the audit records `AgentToolRanWithout
 version and the outcome next to `ToolInvoked`. Watch the candidates of the view per kind of action
 before you put a kind live; the administration offers the switch on the agent's Rollout and next to the
 numbers, where a kind that is no candidate names the thresholds it misses before it goes live.
+
+Say once for the whole application what running without approval may do (AO-1, SPM-411), and bound it (AO-5).
+`ConfigureWithoutApproval(options => ...)` sets the ceiling in code: `Mode` (`NhAssistantWithoutApprovalSetting`) is
+`Off` (every switch reads as off and nothing is marked), `ShadowOnly` (a live switch reads as shadow) or `Allowed`, the
+default, so an application without the call changes nothing. `MaxRunsPerDay` is the most runs without approval per
+agent and tool per day on the application's clock (UTC date); a call beyond it becomes the proposal it would have
+been, marked `daily-maximum` (`AssistantApproval.WithoutApprovalMark`, `NhAssistantWithoutApprovalMarks`) and audited
+as `AgentToolWithoutApprovalHeld` with `assistant-without-approval-daily-maximum`. `FallbackAfterFailures` and
+`FallbackPeriod` (7 days without one) return a live switch to shadow by itself once the runs its live version let
+through ended failed, stale or uncertain that often within the period: a new version by `assistant-system` with the
+reason code `repeated-failures` (`NhAssistantWithoutApprovalReasons`), audited as `AgentToolWithoutApprovalFellBack`
+and told through the agent notification channels (`NhAssistantAgentNotificationKind.WithoutApprovalFellBack`, by
+default to the administrator who put it live). The configuration `NewHeap:AI:Assistant:WithoutApproval` (`Mode`,
+`MaxRunsPerDay`, `FallbackAfterFailures`, `FallbackPeriod`) can only make each value stricter per installation and is
+read for every call, as the switches are; a value set in code outside its range stops the host. Turn the maximum and
+the fallback on: they are off by default only so an upgrade changes nothing. The switches stay stored, so raising the
+setting again restores them. `GET admin/agents/{id}/without-approval` returns the setting in effect
+(`NhAssistantWithoutApprovalSettingDto`) and per tool the mode in effect next to the mode it was set to (`setMode`),
+the administrator's `maxRunsPerDay`, the `maxRunsPerDayInEffect`, `runsToday` and the `reasonCode` of a version the
+platform set; `PUT` refuses a mode beyond the setting with `409 assistant-without-approval-setting`, also for the agent
+builder, and takes `maxRunsPerDay`, lower than the application's (`400 maxRunsPerDay not-allowed` above it), 0 to
+remove it and left out to keep it. Every run without approval is a row of `AssistantWithoutApprovalRun`, numbered per
+agent, tool and day so the maximum holds across hosts, with its source (`model`, `rule-script`, `rule`), the switch's
+version and its outcome (`NhAssistantWithoutApprovalOutcomes`: `succeeded`, `failed`, `stale`, `uncertain`, `refused`
+before the tool ran, which never counts, or `pending`). `INhAssistantWithoutApprovalReport` reads them across agents:
+per agent, tool and day the runs and outcomes, the newest runs with the switch version that let each run, the switches
+that are not off with their daily maximum in effect, and the switches that fell back and why.
+
+Let a rule run a routine write alone only where the agent opts in (AO-2, SPM-409). A rule script's writes use the
+switches when its ceiling says so (`UseRuleScriptsAsData(scripts => scripts.ForAgent(id, agent =>
+agent.AllowWithoutApproval()))`, or `ForAgentsCreatedInAdministration`), a code rule's proposals when the agent's
+registration says so (`AllowRulesWithoutApproval()`): only for an agent that executes, in its live thread. The write
+must still be opted in, counts toward the writes per run and passes every guard; a live switch then runs it, and a code
+rule's `ProposeAsync` returns `NhAssistantProposeOutcome.Ran` with the tool's `Result` (and its `Code` when it failed).
+A rule script's `propose()` always proposes. The switch remembers the agent's live rule scripts when it is set
+(`AssistantAgentToolSwitch.RuleScriptsHash`): once another version goes live, a live switch reads as shadow with
+`scriptChanged` until an administrator puts it live again. A dry run of the live version reports such a write as
+`would-run-without-approval`; shadow runs and dry runs stay without effects. The code rules of an agent created in the
+administration keep proposing.
+
+Let a live switch approve a tool the application executes (AO-3, SPM-410) only when its declaration allows it:
+`ExecuteInApplication(toolId, reportWithin, options => options.AllowWithoutApproval())`, next to the tool's own key.
+After every check its proposal would meet, the call is recorded as a proposal approved by the switch (status approved,
+decided by `assistant-system`, marked `approved`, audited as `AgentProposalApprovedWithoutApproval`, the tool result
+`assistant-proposal-approved-without-approval`) and executed as after a person's approval: the hand-off carries
+`NhAssistantProposalHandOff.WithoutApproval` (`NhAssistantWithoutApprovalEvidence`: the switch's version, who set it and
+when, the tool's contract hash, the source and a rule script's hash), which the application records instead of an
+approver. The report closes the proposal as always, an uncertain outcome still waits for an approver, and such
+proposals count in no approval number. Without the declaration's key a switch never applies to the tool
+(`applies: false`). The administration's Rollout shows the setting and its bounds, a switch the setting keeps lower, one
+a new rule script or repeated failures put back in shadow, today's runs against the daily maximum and the daily maximum
+with the switch; the mock API of `@newheap/platform-ai-chat/testing` takes `admin.withoutApproval`.
 
 Close proposals that people overtook. A proposal can wait for days while a person does the
 work by hand. Register an `INhAiProposalGuard` for the tools it knows with
@@ -3572,3 +3625,18 @@ SPM-316 and SPM-317 are the executable references.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs)
+- SPM-409 — The task keeper's rule script ticks off a routine task without approval once its switch went through shadow, and a new live version of the script puts the switch back in shadow
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
+  - [src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs](../../examples/SampleProjectManagement/src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs)
+- SPM-410 — A follow-up the sample executes itself runs without approval: a live switch approves it in place of a person and the planning desk reports back with the switch as evidence
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleRoutinePlanningDesk.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleRoutinePlanningDesk.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
+  - [src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs](../../examples/SampleProjectManagement/src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+- SPM-411 — The daily maximum turns the next call into a proposal, repeated refusals return the switch to shadow, and with the setting on ShadowOnly nothing runs alone
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
+  - [src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs](../../examples/SampleProjectManagement/src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs)

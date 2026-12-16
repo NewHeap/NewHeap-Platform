@@ -111,6 +111,9 @@ internal static class NhAssistantAgentNotificationTexts
             NhAssistantAgentNotificationKind.McpConnectionMissing => McpConnectionMissing(dutch, mcpServerDisplayName, code),
             NhAssistantAgentNotificationKind.ConsultationProposalDecided => ConsultationProposalDecided(dutch, proposalStatus),
             NhAssistantAgentNotificationKind.ExecutionReported => ExecutionReported(dutch, proposalStatus),
+            NhAssistantAgentNotificationKind.WithoutApprovalFellBack => dutch
+                ? "Na herhaalde fouten draait een actie weer in schaduw; voorstellen wachten weer op een beslissing."
+                : "After repeated failures an action runs in shadow again; its proposals wait for a decision again.",
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         return (title, body);

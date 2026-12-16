@@ -2281,7 +2281,26 @@
             "changed": "Versie {{version}}, omgezet door {{user}} op {{date}}",
             "contract-changed": "De tool is veranderd sinds hij werd omgezet, dus hij vraagt weer om goedkeuring. Probeer hem eerst opnieuw in schaduw.",
             "unavailable": "Vraagt om goedkeuring: de code laat deze agent het niet zonder goedkeuring draaien.",
-            "not-candidate": "De cijfers merken dit soort actie voor deze agent nog niet als routine aan:"
+            "not-candidate": "De cijfers merken dit soort actie voor deze agent nog niet als routine aan:",
+            "setting": {
+              "off": "Deze applicatie laat niets zonder goedkeuring draaien: elke schakelaar staat effectief uit, en alleen uitzetten is mogelijk.",
+              "shadow-only": "Deze applicatie staat alleen schaduw toe: een schakelaar die op zonder goedkeuring staat, blijft in schaduw, en geen schakelaar gaat live."
+            },
+            "max-per-day": "Hoogstens {{max}} keer per dag per tool zonder goedkeuring.",
+            "fallback": "Na {{failures}} mislukte, verouderde of onzekere uitkomsten binnen {{hours}} uur gaat een schakelaar vanzelf terug naar schaduw.",
+            "rule-scripts": "De live regelscripts van de agent gebruiken deze schakelaars ook. Een nieuw live regelscript zet een schakelaar terug in schaduw.",
+            "code-rules": "De coderegels van de agent gebruiken deze schakelaars ook.",
+            "held-by-setting": "Omgezet naar zonder goedkeuring; de instelling van de applicatie houdt hem op: {{mode}}.",
+            "script-changed": "Sinds het omzetten ging een ander regelscript van deze agent live, dus hij draait weer in schaduw. Zet hem weer live zodra het nieuwe script zich bewijst.",
+            "fell-back": "Door het platform teruggezet naar schaduw na herhaalde fouten. Zet hem weer live zodra de oorzaak is opgelost.",
+            "runs-today": "Vandaag {{count}} van {{max}} keer zonder goedkeuring",
+            "runs-today-unbounded": "Vandaag {{count}} keer zonder goedkeuring",
+            "application": "De applicatie voert dit uit: zonder goedkeuring keurt de voorstellen goed in plaats van een persoon, en de applicatie meldt terug.",
+            "application-not-allowed": "De applicatie voert dit uit en laat een schakelaar het niet goedkeuren, dus het vraagt altijd om goedkeuring.",
+            "max-label": "Maximum per dag (optioneel)",
+            "max-hint": "Hoogstens {{max}}, het maximum van de applicatie. Laat leeg voor het maximum van de applicatie.",
+            "max-hint-unbounded": "Laat leeg voor geen eigen maximum.",
+            "beyond-setting": "De instelling van de applicatie staat deze stap niet toe."
           },
           "alert-model": {
             "title": "Attenties van het taalmodel",
