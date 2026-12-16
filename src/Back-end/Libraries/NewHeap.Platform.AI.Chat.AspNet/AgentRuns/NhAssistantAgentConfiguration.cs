@@ -3155,16 +3155,22 @@ internal sealed class NhAssistantAgentConfiguration(
             return TaskResult<NhAssistantDataTriggerDto>.Failed(NhAssistantValidationErrors.Failed("subjectType", NhAssistantFieldErrors.NotFound));
         }
 
+        // Only triggers in effect count; their history does not.
+        var live = (await store.ListTriggersAsync(agentId, cancellationToken))
+            .Where(item => item.Status == NhAssistantSkillDefinitionStatuses.Live)
+            .ToArray();
+        var current = live.FirstOrDefault(item => item.Id == triggerId);
+        if (SourceChangeError(current, row) is { } sourceChanged)
+        {
+            return TaskResult<NhAssistantDataTriggerDto>.Failed(sourceChanged);
+        }
+
         await configurations.EnsureCurrentAsync(cancellationToken);
         if (validator.ValidateTrigger(row, registration.AgentRuns) is { } problem)
         {
             return TaskResult<NhAssistantDataTriggerDto>.Failed(TriggerFieldError(problem, row));
         }
 
-        // Only triggers in effect count; their history does not.
-        var live = (await store.ListTriggersAsync(agentId, cancellationToken))
-            .Where(item => item.Status == NhAssistantSkillDefinitionStatuses.Live)
-            .ToArray();
         if (request.ExpectedVersion is null
             && live.All(item => item.Id != triggerId)
             && live.Length >= NhAssistantAgentConfigurationLimits.MaxTriggersPerAgent)
@@ -3173,11 +3179,6 @@ internal sealed class NhAssistantAgentConfiguration(
         }
 
         // A package's locks hold on every version of the trigger, a candidate included (PK9).
-        var current = live.FirstOrDefault(item => item.Id == triggerId);
-        if (SourceChangeError(current, row) is { } sourceChanged)
-        {
-            return TaskResult<NhAssistantDataTriggerDto>.Failed(sourceChanged);
-        }
         if (await Locks.CheckChangeAsync(
                 agentId,
                 NhAssistantPackagePartKinds.Trigger,
