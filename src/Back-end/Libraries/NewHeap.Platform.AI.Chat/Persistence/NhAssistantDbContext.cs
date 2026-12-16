@@ -103,6 +103,8 @@ public sealed class NhAssistantDbContext : DbContext
 
     public DbSet<AssistantAgentTriggerDefinition> AgentTriggerDefinitions => Set<AssistantAgentTriggerDefinition>();
 
+    public DbSet<AssistantSubjectSetDefinition> SubjectSetDefinitions => Set<AssistantSubjectSetDefinition>();
+
     public DbSet<AssistantRunConfigurationStamp> RunConfigurationStamps => Set<AssistantRunConfigurationStamp>();
 
     public DbSet<AssistantAgentRunConfiguration> AgentRunConfigurations => Set<AssistantAgentRunConfiguration>();
@@ -898,6 +900,23 @@ public sealed class NhAssistantDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(item => item.AgentId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AssistantSubjectSetDefinition>(set =>
+        {
+            set.ToTable("AssistantSubjectSetDefinition");
+            // Append-only versions: two administrators who save at once cannot both write the next one.
+            set.HasKey(item => new { item.Name, item.Version });
+            set.Property(item => item.Name).HasMaxLength(NhAssistantBlockNames.MaxLength);
+            set.Property(item => item.Status).HasMaxLength(16).IsRequired();
+            set.Property(item => item.Description).HasMaxLength(NhAssistantSubjectSetLimits.MaxDescriptionLength).IsRequired();
+            set.Property(item => item.SourceName).HasMaxLength(NhAssistantBlockNames.MaxLength).IsRequired();
+            set.Property(item => item.FiltersJson).HasMaxLength(NhAssistantSubjectSetLimits.MaxFiltersJsonLength);
+            set.Property(item => item.OrderByJson).HasMaxLength(NhAssistantSubjectSetLimits.MaxOrderJsonLength);
+            set.Property(item => item.CreatedBy).HasMaxLength(256).IsRequired();
+            set.Property(item => item.UpdatedBy).HasMaxLength(256).IsRequired();
+            set.Property(item => item.Reason).HasMaxLength(NhAssistantLimits.MaxStateReasonCharacters);
+            set.HasIndex(item => item.Status);
         });
 
         modelBuilder.Entity<AssistantAgentRunConfiguration>(settings =>

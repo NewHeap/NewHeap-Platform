@@ -854,6 +854,44 @@ public sealed class NhAssistantBuilder
     }
 
     /// <summary>
+    /// Declares that the API bridge gateway's resource <paramref name="resource"/> lists objects of the
+    /// registered subject type <paramref name="subjectType"/>, whose id is in its result field
+    /// <paramref name="idField"/> (AO-9). Administrators may then compose subject sets over it: the filters and
+    /// order the gateway offers for the resource and a maximum per tick, at most
+    /// <paramref name="maxSubjectsPerTick"/>, which a data schedule names as it names a set of
+    /// <see cref="AddSubjectSet"/>. A set is read with the delegated gateway reads of the agent whose schedule
+    /// uses it, so an agent never starts on an object it may not read. The source is named after its
+    /// resource. Startup fails when the gateway (<c>EnableGateway</c>) does not publish the resource with a
+    /// <c>query</c> operation, when <paramref name="idField"/> is no result field of it, or when the subject
+    /// type is not registered. Without a declaration nothing changes.
+    /// </summary>
+    /// <param name="resource">The gateway resource, lowercase dash-case, such as <c>project</c>.</param>
+    /// <param name="subjectType">The subject type of the objects it lists, such as <c>project</c>.</param>
+    /// <param name="idField">The result field that holds an object's id; <c>id</c> by default.</param>
+    /// <param name="maxSubjectsPerTick">The most subjects a set over the source may start per tick, 1 to
+    /// <see cref="NhAssistantSubjectSetLimits.HardMaxSubjectsPerTick"/>; 100 by default.</param>
+    public NhAssistantBuilder AddGatewaySubjectSource(
+        string resource,
+        string subjectType,
+        string idField = "id",
+        int maxSubjectsPerTick = NhAssistantSubjectSetLimits.DefaultMaxSubjectsPerTick)
+    {
+        if (!NhAssistantSubjectSourceNames.IsValidResource(resource))
+        {
+            throw new ArgumentException("A gateway resource is lowercase dash-case, at most 100 characters.", nameof(resource));
+        }
+        NhAssistantTriggerSubjects.ValidateType(subjectType);
+        if (!NhAssistantSubjectSourceNames.IsValidField(idField))
+        {
+            throw new ArgumentException("An id field is a result field key of at most 64 characters.", nameof(idField));
+        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxSubjectsPerTick, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maxSubjectsPerTick, NhAssistantSubjectSetLimits.HardMaxSubjectsPerTick);
+        _state.AddGatewaySubjectSource(new NhAssistantGatewaySubjectSource(resource, subjectType, idField, maxSubjectsPerTick));
+        return this;
+    }
+
+    /// <summary>
     /// Registers a rule handler under a name, so a data-defined skill can work by its rules.
     /// </summary>
     public NhAssistantBuilder AddRuleHandler<THandler>(string name, string description)
@@ -1479,6 +1517,7 @@ internal sealed class NhAssistantRegistrationState
     private readonly Dictionary<string, NhAssistantTriggerDefinition> _triggers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, NhAssistantTriggerEventDefinition> _triggerEvents = new(StringComparer.Ordinal);
     private readonly Dictionary<string, NhAssistantSubjectSetDefinition> _subjectSets = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, NhAssistantGatewaySubjectSource> _gatewaySubjectSources = new(StringComparer.Ordinal);
     private readonly Dictionary<string, NhAssistantRuleHandlerDefinition> _ruleHandlers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, NhAssistantAgentPolicyDefinition> _agentPolicies = new(StringComparer.Ordinal);
     private readonly Dictionary<string, NhAssistantAgentGroupDefinition> _agentGroups = new(StringComparer.Ordinal);
@@ -1941,6 +1980,21 @@ internal sealed class NhAssistantRegistrationState
         if (!_subjectSets.TryAdd(definition.Name, definition))
         {
             throw new InvalidOperationException($"Subject set '{definition.Name}' is already registered.");
+        }
+    }
+
+    /// <summary>
+    /// The gateway resources code declares as sources of subject sets as data
+    /// (<see cref="NhAssistantBuilder.AddGatewaySubjectSource"/>), by name.
+    /// </summary>
+    public IReadOnlyDictionary<string, NhAssistantGatewaySubjectSource> GatewaySubjectSources => _gatewaySubjectSources;
+
+    public void AddGatewaySubjectSource(NhAssistantGatewaySubjectSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!_gatewaySubjectSources.TryAdd(source.Name, source))
+        {
+            throw new InvalidOperationException($"The gateway resource '{source.Resource}' is already declared as a subject source.");
         }
     }
 

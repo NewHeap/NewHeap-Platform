@@ -1231,6 +1231,47 @@ internal sealed class NhAssistantAgentEvents(
             cancellationToken);
     }
 
+    /// <summary>
+    /// An administrator saved or removed a subject set as data (AO-9): the set's name and version, never
+    /// its filters.
+    /// </summary>
+    public Task SubjectSetDefinitionChangedAsync(
+        string name,
+        int version,
+        string change,
+        string actorId,
+        CancellationToken cancellationToken)
+    {
+        return RecordAsync(
+            new NhAssistantAuditEvent(NhAssistantAuditEventKind.AdminSubjectSetDefinitionChanged, Guid.Empty, Guid.Empty, actorId, string.Empty, version, DateTimeOffset.UtcNow)
+            {
+                ObjectId = name,
+                ResultCode = change
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// A tick of a data schedule did not read the subject set as data it names and started nothing (AO-9).
+    /// </summary>
+    public Task SubjectSetRefusedAsync(
+        string agentId,
+        string triggerId,
+        string setName,
+        int setVersion,
+        string code,
+        CancellationToken cancellationToken)
+    {
+        return RecordAsync(
+            new NhAssistantAuditEvent(NhAssistantAuditEventKind.AgentSubjectSetRefused, Guid.Empty, Guid.Empty, NhAssistantProposalInvalidation.SystemActorId, agentId, setVersion, DateTimeOffset.UtcNow)
+            {
+                ObjectId = setName,
+                TriggerId = triggerId,
+                ResultCode = code
+            },
+            cancellationToken);
+    }
+
     public Task ConsultationDefinitionChangedAsync(
         string agentId,
         string subjectType,

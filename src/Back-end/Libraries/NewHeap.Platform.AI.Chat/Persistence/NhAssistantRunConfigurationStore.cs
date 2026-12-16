@@ -24,6 +24,11 @@ internal sealed record NhAssistantStoredRunConfiguration(
     /// The hand-offs defined as data, ordered by accepting agent and subject type.
     /// </summary>
     public IReadOnlyList<AssistantAgentHandOffDefinition> HandOffs { get; init; } = [];
+
+    /// <summary>
+    /// The live versions of the subject sets as data (AO-9), ordered by name.
+    /// </summary>
+    public IReadOnlyList<AssistantSubjectSetDefinition> SubjectSets { get; init; } = [];
 }
 
 /// <summary>
@@ -143,10 +148,12 @@ internal sealed partial class NhAssistantRunConfigurationStore(NhAssistantDbCont
             .OrderBy(item => item.AgentId)
             .ThenBy(item => item.SubjectType)
             .ToListAsync(cancellationToken);
+        var subjectSets = await LiveSubjectSetsAsync(context, cancellationToken);
         return new NhAssistantStoredRunConfiguration(stamp, agentRuns, adminAgents, skills, triggers)
         {
             Consultations = consultations,
-            HandOffs = handOffs
+            HandOffs = handOffs,
+            SubjectSets = subjectSets
         };
     }
 

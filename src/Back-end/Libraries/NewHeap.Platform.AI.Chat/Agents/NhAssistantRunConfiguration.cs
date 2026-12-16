@@ -225,8 +225,28 @@ public static class NhAssistantRunConfigurationProblems
     /// </summary>
     public const string UnknownFilter = "unknown-filter";
 
-    /// <summary>The subject set is not registered with <c>AddSubjectSet</c>.</summary>
+    /// <summary>
+    /// The subject set is not registered with <c>AddSubjectSet</c>, nor a subject set as data in effect.
+    /// </summary>
     public const string UnknownSubjectSet = "unknown-subject-set";
+
+    /// <summary>
+    /// A subject set as data (AO-9), by its name. A set that no longer fits the code is out of effect,
+    /// and so are the data schedules that name it.
+    /// </summary>
+    public const string SubjectSetKind = "subject-set";
+
+    /// <summary>
+    /// The subject set as data names a source code no longer declares with <c>AddGatewaySubjectSource</c>.
+    /// </summary>
+    public const string UnknownSubjectSource = "unknown-subject-source";
+
+    /// <summary>
+    /// The schedule names a subject set as data, which is read with the agent's own delegated gateway
+    /// reads, but the agent cannot read through the gateway: it does not allow gateway reads
+    /// (<c>AllowGatewayReads</c>), or it answers to no technical account whose rights a tick reads with.
+    /// </summary>
+    public const string SubjectSetUnreadable = "subject-set-unreadable";
 
     /// <summary>The trigger names a skill the agent does not have.</summary>
     public const string UnknownSkill = "unknown-skill";
@@ -700,6 +720,13 @@ internal sealed record NhAssistantRunSnapshot(
     /// loaded, so a later check loads again even when the stamp did not change.
     /// </summary>
     public bool AssetsUnavailable { get; init; }
+
+    /// <summary>
+    /// The subject sets as data in effect (AO-9), by name: the live version of each set whose source code
+    /// still declares.
+    /// </summary>
+    public IReadOnlyDictionary<string, NhAssistantDataSubjectSet> DataSubjectSets { get; init; } =
+        new Dictionary<string, NhAssistantDataSubjectSet>(StringComparer.Ordinal);
 }
 
 /// <summary>
@@ -876,7 +903,8 @@ internal sealed partial class NhAssistantRunConfigurationValidator(
     /// </summary>
     public string? ValidateTrigger(
         AssistantAgentTriggerDefinition trigger,
-        IReadOnlyDictionary<string, NhAssistantAgentRunOptions> agentRuns)
+        IReadOnlyDictionary<string, NhAssistantAgentRunOptions> agentRuns,
+        IReadOnlyDictionary<string, NhAssistantDataSubjectSet>? dataSubjectSets = null)
     {
         if (!agentRuns.TryGetValue(trigger.AgentId, out var options))
         {
@@ -927,7 +955,21 @@ internal sealed partial class NhAssistantRunConfigurationValidator(
             case NhAssistantDataTriggerSources.Schedule:
                 if (trigger.SubjectSetName is { } setName && !registration.SubjectSets.ContainsKey(setName))
                 {
-                    return NhAssistantRunConfigurationProblems.UnknownSubjectSet;
+                    // AO-9: a subject set as data in effect, which is read with the agent's own delegated
+                    // gateway reads and lists objects of its source's type.
+                    var dataSets = dataSubjectSets ?? registration.Snapshot?.DataSubjectSets;
+                    if (dataSets is null || !dataSets.TryGetValue(setName, out var dataSet))
+                    {
+                        return NhAssistantRunConfigurationProblems.UnknownSubjectSet;
+                    }
+                    if (!options.WorksOn.Covers(dataSet.Source.SubjectType))
+                    {
+                        return NhAssistantRunConfigurationProblems.NotWorkedOn;
+                    }
+                    if (!ReadsSubjectSets(options))
+                    {
+                        return NhAssistantRunConfigurationProblems.SubjectSetUnreadable;
+                    }
                 }
                 // Without a subject set the schedule runs for the whole application, which only an
                 // agent that works on it may do.
@@ -947,6 +989,17 @@ internal sealed partial class NhAssistantRunConfigurationValidator(
             default:
                 return NhAssistantRunConfigurationProblems.Invalid;
         }
+    }
+
+    /// <summary>
+    /// Whether the agent can read a subject set as data (AO-9): with its own delegated gateway reads
+    /// (<c>AllowGatewayReads</c>) for its technical account, since a tick has no initiator and the whole
+    /// application has no responsible person whose rights a list could be read with.
+    /// </summary>
+    public static bool ReadsSubjectSets(NhAssistantAgentRunOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.AllowGatewayReads && options.Accountability == NhAiAgentAccountability.ServiceAccount;
     }
 
     /// <summary>
@@ -1540,10 +1593,24 @@ internal sealed partial class NhAssistantRunConfigurations(
         AddDataConsultations(stored, agentRuns, runAgents, problems);
         AddDataHandOffs(stored, agentRuns, problems);
 
+        // AO-9: the subject sets as data in effect, which the data schedules below may name.
+        var dataSubjectSets = new Dictionary<string, NhAssistantDataSubjectSet>(StringComparer.Ordinal);
+        foreach (var row in stored.SubjectSets)
+        {
+            var (set, setProblem) = NhAssistantDataSubjectSets.InEffect(row, registration);
+            if (set is null)
+            {
+                problems.Add(new NhAssistantRunConfigurationProblem(string.Empty, NhAssistantRunConfigurationProblems.SubjectSetKind, row.Name, setProblem!));
+                continue;
+            }
+
+            dataSubjectSets[row.Name] = set;
+        }
+
         var triggers = new Dictionary<string, NhAssistantTriggerDefinition>(registration.CodeTriggers, StringComparer.Ordinal);
         foreach (var row in stored.Triggers.Where(row => row.Status == NhAssistantSkillDefinitionStatuses.Live))
         {
-            var problem = validator.ValidateTrigger(row, agentRuns);
+            var problem = validator.ValidateTrigger(row, agentRuns, dataSubjectSets);
             if ((problem is null or NhAssistantRunConfigurationProblems.UnknownFilter) && triggers.ContainsKey(row.Id))
             {
                 problem = NhAssistantRunConfigurationProblems.ConflictsWithCode;
@@ -1553,7 +1620,7 @@ internal sealed partial class NhAssistantRunConfigurations(
                 // A filter that is gone fails closed: the trigger stays registered, so a published
                 // event gets a receipt that says why nothing started, and ignores every event.
                 problems.Add(new NhAssistantRunConfigurationProblem(row.AgentId, NhAssistantRunConfigurationProblems.TriggerKind, row.Id, problem));
-                triggers.Add(row.Id, ToTrigger(row));
+                triggers.Add(row.Id, ToTrigger(row, dataSubjectSets));
                 continue;
             }
             if (problem is not null)
@@ -1562,7 +1629,7 @@ internal sealed partial class NhAssistantRunConfigurations(
                 continue;
             }
 
-            triggers.Add(row.Id, ToTrigger(row));
+            triggers.Add(row.Id, ToTrigger(row, dataSubjectSets));
         }
 
         // A candidate is checked as its live version is and fires next to it; it needs nothing of the
@@ -1572,19 +1639,20 @@ internal sealed partial class NhAssistantRunConfigurations(
         {
             var problem = registration.CodeTriggers.ContainsKey(row.Id) || triggerCandidates.ContainsKey(row.Id)
                 ? NhAssistantRunConfigurationProblems.ConflictsWithCode
-                : validator.ValidateTrigger(row, agentRuns);
+                : validator.ValidateTrigger(row, agentRuns, dataSubjectSets);
             if (problem is not null)
             {
                 problems.Add(new NhAssistantRunConfigurationProblem(row.AgentId, NhAssistantRunConfigurationProblems.TriggerCandidateKind, row.Id, problem));
                 continue;
             }
 
-            triggerCandidates.Add(row.Id, ToTrigger(row, candidate: true));
+            triggerCandidates.Add(row.Id, ToTrigger(row, dataSubjectSets, candidate: true));
         }
 
         return new NhAssistantRunSnapshot(agentRuns, triggers, stored.Stamp, problems)
         {
-            TriggerCandidates = triggerCandidates
+            TriggerCandidates = triggerCandidates,
+            DataSubjectSets = dataSubjectSets
         };
     }
 
@@ -1814,7 +1882,10 @@ internal sealed partial class NhAssistantRunConfigurations(
     /// <summary>
     /// The trigger of a stored version. A <paramref name="candidate"/> always works in shadow.
     /// </summary>
-    private NhAssistantTriggerDefinition ToTrigger(AssistantAgentTriggerDefinition row, bool candidate = false)
+    private NhAssistantTriggerDefinition ToTrigger(
+        AssistantAgentTriggerDefinition row,
+        IReadOnlyDictionary<string, NhAssistantDataSubjectSet> dataSubjectSets,
+        bool candidate = false)
     {
         NhAssistantTriggerConflictNames.TryParse(row.Conflict, out var conflict);
         var shadow = candidate || row.Shadow;
@@ -1851,8 +1922,10 @@ internal sealed partial class NhAssistantRunConfigurations(
             };
         }
 
-        // A schedule without a subject set runs for the whole application.
-        var subjects = row.SubjectSetName is { } setName ? registration.SubjectSets[setName] : null;
+        // A schedule without a subject set runs for the whole application; a set registered in code goes
+        // first, a subject set as data (AO-9) is read with the agent's own delegated gateway reads.
+        var subjects = row.SubjectSetName is { } setName && registration.SubjectSets.TryGetValue(setName, out var codeSet) ? codeSet : null;
+        var dataSet = subjects is null && row.SubjectSetName is { } dataSetName ? dataSubjectSets[dataSetName] : null;
         NhAssistantRunConfigurationValidator.TryFindTimeZone(row.TimeZone, out var timeZone);
         var message = row.Message!;
         return new NhAssistantTriggerDefinition
@@ -1861,7 +1934,7 @@ internal sealed partial class NhAssistantRunConfigurations(
             Source = NhAssistantTriggerSource.Schedule,
             AgentId = row.AgentId,
             Subject = evt => ((NhAssistantScheduledTick)evt).Subject,
-            SubjectType = subjects is null ? NhAiSubjectRef.SystemType : null,
+            SubjectType = dataSet?.Source.SubjectType ?? (subjects is null ? NhAiSubjectRef.SystemType : null),
             Message = _ => message,
             Dedupe = evt => NhAssistantScheduleBuilder.TickKey((NhAssistantScheduledTick)evt),
             Conflict = conflict,
@@ -1869,7 +1942,9 @@ internal sealed partial class NhAssistantRunConfigurations(
             SkillId = row.SkillId,
             Cron = string.Join(' ', row.Cron!.Split(' ', StringSplitOptions.RemoveEmptyEntries)),
             TimeZone = timeZone,
-            ScheduledSubjects = subjects?.Subjects,
+            ScheduledSubjects = subjects?.Subjects ?? (dataSet is null ? null : NhAssistantDataSubjectSetTicks.SubjectsOf(dataSet, row.AgentId)),
+            DataSubjectSet = dataSet,
+            MaxSubjectsPerTick = dataSet?.MaxSubjectsPerTick ?? NhAssistantSubjectSetLimits.DefaultMaxSubjectsPerTick,
             DataVersion = row.Version,
             BlockName = row.SubjectSetName,
             Shadow = shadow,

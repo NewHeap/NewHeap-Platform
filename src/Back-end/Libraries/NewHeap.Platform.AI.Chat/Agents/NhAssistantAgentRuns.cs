@@ -1509,6 +1509,12 @@ internal sealed class NhAssistantTriggerDefinition
     public int MaxSubjectsPerTick { get; init; } = 100;
 
     /// <summary>
+    /// The subject set as data a data schedule names (AO-9), which a tick reads with the agent's own
+    /// delegated gateway reads; <see langword="null"/> for every other trigger.
+    /// </summary>
+    public NhAssistantDataSubjectSet? DataSubjectSet { get; init; }
+
+    /// <summary>
     /// The shared secret a webhook call is signed with.
     /// </summary>
     public Func<IServiceProvider, string?>? WebhookSecret { get; init; }
