@@ -1905,7 +1905,7 @@ package.json                                   the layout, format, package, agen
 agents/{agentId}/agent.json                    the definition, its instructions in instructions.md
 agents/{agentId}/run-settings.json             the run settings, a memory schema in memory-schema.json
 agents/{agentId}/rules.json                    the agent's own rule script: its writes, the script in rules.js
-agents/{agentId}/skills/{skillId}/skill.json   a skill, its instructions in instructions.md
+agents/{agentId}/skills/{skillId}/skill.json   a skill, instructions.md and a result schema in result-schema.json
 agents/{agentId}/skills/{skillId}/rules.json   the skill's rule script, the script in rules.js
 agents/{agentId}/triggers/{triggerId}.json     a trigger, a webhook trigger without its secret
 agents/{agentId}/consultations/{type}/consultation.json   a consultation, its instructions in instructions.md

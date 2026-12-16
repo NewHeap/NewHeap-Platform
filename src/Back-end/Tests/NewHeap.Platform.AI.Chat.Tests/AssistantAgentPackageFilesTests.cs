@@ -26,6 +26,7 @@ public sealed class AssistantAgentPackageFilesTests
     private const string IntakeInstructions = "# Intake\n\nLook at every new project.\n\n- Check that the plan is complete.\n- Hand it to the kickoff desk.\n";
     private const string TriageInstructions = "Sort new projects by **urgency** (\"urgent\" first) & by date.";
     private const string IntakeRules = "const projects = await read('projects.search', { status: 'draft' });\nfor (const project of projects) {\n  await write('projects.complete-task', { projectId: project.id });\n}\nreturn { handled: projects.length };";
+    private const string ResultSchema = "{\n  \"type\": \"object\",\n  \"required\": [\"urgency\"],\n  \"properties\": { \"urgency\": { \"type\": \"string\" } }\n}";
     private const string WindowsInstructions = "Start the project.\r\nExplain why.";
 
     [Fact]
@@ -64,6 +65,7 @@ public sealed class AssistantAgentPackageFilesTests
                 "agents/project-intake-desk/rules.json",
                 "agents/project-intake-desk/run-settings.json",
                 "agents/project-intake-desk/skills/triage/instructions.md",
+                "agents/project-intake-desk/skills/triage/result-schema.json",
                 "agents/project-intake-desk/skills/triage/rules.js",
                 "agents/project-intake-desk/skills/triage/rules.json",
                 "agents/project-intake-desk/skills/triage/skill.json",
@@ -88,6 +90,10 @@ public sealed class AssistantAgentPackageFilesTests
         Assert.Equal(IntakeRules + "\n", files["agents/project-intake-desk/rules.js"]);
         Assert.Equal("return { handled: 0 };\n", files["agents/project-intake-desk/skills/triage/rules.js"]);
         Assert.Equal(MemorySchema + "\n", files["agents/project-intake-desk/memory-schema.json"]);
+        // A skill's result schema (AO-11) is a file of its own next to the skill, as every text property
+        // whose name ends with Schema.
+        Assert.Equal(ResultSchema + "\n", files["agents/project-intake-desk/skills/triage/result-schema.json"]);
+        Assert.Equal("result-schema.json", Json(files["agents/project-intake-desk/skills/triage/skill.json"])["resultSchema"]!["$file"]!.GetValue<string>());
 
         // A part names its texts; the rule script names the tools it writes.
         var agent = Json(files["agents/project-intake-desk/agent.json"]);
@@ -305,7 +311,7 @@ public sealed class AssistantAgentPackageFilesTests
 
     /// <summary>
     /// Three agents as an export writes them: the intake desk with a definition, run settings with alert
-    /// kinds and a memory schema, a skill, a schedule and a webhook trigger, a consultation, metadata, a
+    /// kinds and a memory schema, a skill with a result schema, a schedule and a webhook trigger, a consultation, metadata, a
     /// group, locks and rule scripts of its own and of its skill; the kickoff desk with a skill whose
     /// instructions have Windows line endings and the hand-off it accepts; and an overlay of an agent in
     /// code with a skill.
@@ -323,7 +329,7 @@ public sealed class AssistantAgentPackageFilesTests
                 MemorySchema = MemorySchema,
                 MemorySchemaVersion = 2
             },
-            Skills: [new NhAssistantPackageSkill("triage", "Sorts new projects.", TriageInstructions, Tools: ["projects.search"])],
+            Skills: [new NhAssistantPackageSkill("triage", "Sorts new projects.", TriageInstructions, Tools: ["projects.search"]) { ResultSchema = ResultSchema }],
             Triggers:
             [
                 new NhAssistantPackageTrigger("daily-round", NhAssistantDataTriggerSources.Schedule, Skill: "triage", Cron: "0 7 * * 1-5", TimeZone: "Europe/Amsterdam", Message: "Do the daily round."),

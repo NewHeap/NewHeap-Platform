@@ -15,6 +15,9 @@ import { NhAssistantApiError } from '../services/nh-assistant-transport';
  * bounds and another content type are refused.
  */
 
+/** The typed result of the intake skill (AO-11), which travels as a file of its own. */
+const resultSchema = '{\n  "type": "object",\n  "properties": { "ready": { "type": "boolean" } }\n}';
+
 const desks: NhAssistantMockAdminAgent[] = [
   {
     source: 'admin', id: 'intake-desk', displayName: 'Intake desk', description: 'Takes in new projects.', instructions: 'Review each intake.',
@@ -23,7 +26,7 @@ const desks: NhAssistantMockAdminAgent[] = [
     metadata: { 'cost-center': { code: 'CC-1' } },
     runConfiguration: {
       runSettings: { accountability: 'agent' },
-      skills: [{ skillId: 'intake', description: 'Reviews an intake.', instructions: 'Check the intake.', shadow: false }],
+      skills: [{ skillId: 'intake', description: 'Reviews an intake.', instructions: 'Check the intake.', resultSchema, shadow: false }],
       triggers: [{ triggerId: 'intake-created', source: 'event', event: 'project.created', skill: 'intake', shadow: false }]
     }
   },
@@ -107,6 +110,7 @@ describe('Agent packages as a folder of files in the mock API', () => {
       'agents/intake-desk/metadata/cost-center.json',
       'agents/intake-desk/run-settings.json',
       'agents/intake-desk/skills/intake/instructions.md',
+      'agents/intake-desk/skills/intake/result-schema.json',
       'agents/intake-desk/skills/intake/skill.json',
       'agents/intake-desk/triggers/intake-created.json',
       'agents/kickoff-desk/agent.json',
@@ -115,6 +119,7 @@ describe('Agent packages as a folder of files in the mock API', () => {
       'package.json'
     ]);
     expect(byPath.get('agents/intake-desk/instructions.md')).toBe('Review each intake.\n');
+    expect(byPath.get('agents/intake-desk/skills/intake/result-schema.json')).toBe(`${resultSchema}\n`);
     const manifest = JSON.parse(byPath.get('package.json')!) as { layout: string; agents: { definition: unknown; hashes: Record<string, string> }[] };
     expect(manifest.layout).toBe('newheap.assistant.agent-package-files');
     expect(manifest.agents[0].definition).toEqual({ $file: 'agents/intake-desk/agent.json' });

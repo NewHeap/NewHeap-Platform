@@ -405,7 +405,7 @@ its packages in a repository and review them: `package.json` holds the layout (`
 version 1), the package with its agents, groups and locks, every part's hash and a reference to each part's file
 (`{ "$file": "..." }`); per agent under `agents/{agentId}/` the definition is `agent.json` with `instructions.md`,
 the run settings `run-settings.json` with `memory-schema.json`, a rule script `rules.json` with `rules.js` (the
-agent's own, or a skill's under `skills/{skillId}/`), a skill `skills/{skillId}/skill.json` with `instructions.md`,
+agent's own, or a skill's under `skills/{skillId}/`), a skill `skills/{skillId}/skill.json` with `instructions.md` and its result schema in `result-schema.json`,
 and triggers, consultations, hand-offs and metadata values JSON files of their own. The conversion follows the
 format's records, so a part the layout does not name yet travels as a JSON file named after it. `ToFiles` and
 `FromFiles` are deterministic and lossless: the same package gives the same files (UTF-8, `\n`, a final newline),
