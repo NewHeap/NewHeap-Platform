@@ -103,6 +103,10 @@ public sealed class NhAssistantDbContext : DbContext
 
     public DbSet<AssistantAgentTriggerDefinition> AgentTriggerDefinitions => Set<AssistantAgentTriggerDefinition>();
 
+    public DbSet<AssistantAgentWebhookSecret> AgentWebhookSecrets => Set<AssistantAgentWebhookSecret>();
+
+    public DbSet<AssistantWebhookDelivery> WebhookDeliveries => Set<AssistantWebhookDelivery>();
+
     public DbSet<AssistantRunConfigurationStamp> RunConfigurationStamps => Set<AssistantRunConfigurationStamp>();
 
     public DbSet<AssistantAgentRunConfiguration> AgentRunConfigurations => Set<AssistantAgentRunConfiguration>();
@@ -856,6 +860,8 @@ public sealed class NhAssistantDbContext : DbContext
             trigger.Property(item => item.TimeZone).HasMaxLength(64);
             trigger.Property(item => item.SubjectSetName).HasMaxLength(NhAssistantBlockNames.MaxLength);
             trigger.Property(item => item.Message).HasMaxLength(NhAssistantAgentConfigurationLimits.MaxTriggerMessageLength);
+            trigger.Property(item => item.SubjectType).HasMaxLength(NhAiSubjectRef.MaxTypeLength);
+            trigger.Property(item => item.SubjectField).HasMaxLength(NhAssistantWebhookSubjectFields.MaxLength);
             trigger.Property(item => item.Conflict).HasMaxLength(16).IsRequired();
             trigger.Property(item => item.CreatedBy).HasMaxLength(256).IsRequired();
             trigger.Property(item => item.UpdatedBy).HasMaxLength(256).IsRequired();
@@ -868,6 +874,29 @@ public sealed class NhAssistantDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(item => item.AgentId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AssistantAgentWebhookSecret>(secret =>
+        {
+            secret.ToTable("AssistantAgentWebhookSecret");
+            // One secret per trigger id, kept apart from the trigger's versions.
+            secret.HasKey(item => item.TriggerId);
+            secret.Property(item => item.TriggerId).HasMaxLength(64);
+            secret.Property(item => item.ProtectedSecret).HasMaxLength(AssistantAgentWebhookSecret.MaxProtectedLength).IsRequired();
+            secret.Property(item => item.PreviousProtectedSecret).HasMaxLength(AssistantAgentWebhookSecret.MaxProtectedLength);
+            secret.Property(item => item.CreatedBy).HasMaxLength(256).IsRequired();
+            secret.Property(item => item.FetchedBy).HasMaxLength(256);
+            secret.Property(item => item.ConcurrencyStamp).IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<AssistantWebhookDelivery>(delivery =>
+        {
+            delivery.ToTable("AssistantWebhookDelivery");
+            // A delivery id is accepted once per trigger.
+            delivery.HasKey(item => new { item.TriggerId, item.DeliveryId });
+            delivery.Property(item => item.TriggerId).HasMaxLength(64);
+            delivery.Property(item => item.DeliveryId).HasMaxLength(100);
+            delivery.HasIndex(item => new { item.TriggerId, item.ReceivedAt });
         });
 
         modelBuilder.Entity<AssistantAgentRunConfiguration>(settings =>

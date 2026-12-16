@@ -691,7 +691,20 @@ public enum NhAssistantAuditEventKind
     /// An administrator changed the application's default preferences. <c>ObjectId</c> is
     /// <see cref="NhAssistantApplicationPreferences.DefaultId"/>. Never the values.
     /// </summary>
-    AdminDefaultPreferencesUpdated = 180
+    AdminDefaultPreferencesUpdated = 180,
+
+    /// <summary>
+    /// An administrator fetched the secret of a webhook trigger defined as data (AO-10), which is given out
+    /// once. <c>ObjectId</c> and <c>TriggerId</c> are the trigger. Never the secret.
+    /// </summary>
+    AdminAgentWebhookSecretFetched = 220,
+
+    /// <summary>
+    /// An administrator rotated the secret of a webhook trigger defined as data (AO-10); the previous
+    /// secret stays valid for the period the code chose. <c>ObjectId</c> and <c>TriggerId</c> are the
+    /// trigger. Never a secret.
+    /// </summary>
+    AdminAgentWebhookSecretRotated = 221
 }
 
 /// <summary>

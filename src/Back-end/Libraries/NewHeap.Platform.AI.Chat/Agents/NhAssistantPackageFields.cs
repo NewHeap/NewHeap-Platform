@@ -115,7 +115,10 @@ internal static class NhAssistantPackageFields
             ["subjectSet"] = Text(row.SubjectSetName),
             ["message"] = Text(row.Message),
             ["conflict"] = Text(row.Conflict),
-            ["debounceSeconds"] = Number(row.DebounceSeconds)
+            ["debounceSeconds"] = Number(row.DebounceSeconds),
+            // The subject of a webhook (AO-10); empty for the other sources.
+            ["subjectType"] = Text(row.SubjectType),
+            ["subjectField"] = Text(row.SubjectField)
         };
     }
 

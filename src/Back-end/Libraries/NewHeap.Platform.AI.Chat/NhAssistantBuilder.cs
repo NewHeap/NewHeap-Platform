@@ -695,6 +695,35 @@ public sealed class NhAssistantBuilder
     }
 
     /// <summary>
+    /// Lets administrators, and the agent builder for them, define webhook triggers as data (AO-10): a data
+    /// trigger with the source <c>webhook</c> that an external system fires with
+    /// <c>POST {prefix}/triggers/{triggerId}</c>, signed as a webhook trigger in code is, for the agents this
+    /// ceiling names (<see cref="NhAssistantWebhookTriggerCeilingBuilder.ForAgent"/>,
+    /// <see cref="NhAssistantWebhookTriggerCeilingBuilder.ForAgentsCreatedInAdministration"/>) and within its
+    /// limits: the largest body, the calls per minute per trigger and the allowed clock skew. The platform
+    /// generates each trigger's secret, stores it protected and gives it out once; a rotation keeps the
+    /// previous secret valid for <see cref="NhAssistantWebhookTriggerCeilingBuilder.PreviousSecretValidFor"/>.
+    /// An administrator maps a field of the payload to the subject, or starts the agent on the whole
+    /// application; the payload reaches rules as the event's payload. Such a trigger starts in shadow and has
+    /// versions like every data trigger. Without this call no data trigger has the webhook source and nothing
+    /// changes.
+    /// </summary>
+    public NhAssistantBuilder UseWebhookTriggersAsData(Action<NhAssistantWebhookTriggerCeilingBuilder> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var ceiling = new NhAssistantWebhookTriggerCeiling();
+        configure(new NhAssistantWebhookTriggerCeilingBuilder(ceiling));
+        if (ceiling.Agents.Count == 0 && !ceiling.AgentsCreatedInAdministration)
+        {
+            throw new InvalidOperationException(
+                "UseWebhookTriggersAsData allows no agent; name them with ForAgent or ForAgentsCreatedInAdministration.");
+        }
+
+        _state.WebhookTriggersAsData = ceiling;
+        return this;
+    }
+
+    /// <summary>
     /// Registers a named approval policy that agents, tools and triggers can reference.
     /// </summary>
     public NhAssistantBuilder AddApprovalPolicy(string policyId, Action<NhAiApprovalPolicyBuilder> configure)
@@ -1713,6 +1742,24 @@ internal sealed class NhAssistantRegistrationState
     /// </summary>
     public NhAssistantRuleScriptCeiling? RuleScriptsAsData { get; set; }
 
+    /// <summary>
+    /// The application's ceiling of webhook triggers defined as data
+    /// (<see cref="NhAssistantBuilder.UseWebhookTriggersAsData"/>, AO-10); <see langword="null"/> while
+    /// webhook triggers exist in code only.
+    /// </summary>
+    public NhAssistantWebhookTriggerCeiling? WebhookTriggersAsData { get; set; }
+
+    /// <summary>
+    /// Whether <paramref name="agentId"/> may get webhook triggers as data: the ceiling names the agent in
+    /// code, or allows every agent created in the administration and the agent is not in code.
+    /// </summary>
+    public bool AllowsWebhookTriggers(string agentId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+        return WebhookTriggersAsData is { } ceiling
+               && ceiling.Allows(agentId, !_agents.ContainsKey(agentId) && !_agentRuns.ContainsKey(agentId));
+    }
+
     public IReadOnlyDictionary<string, NhAssistantSubjectSetDefinition> SubjectSets => _subjectSets;
 
     public IReadOnlyDictionary<string, NhAssistantRuleHandlerDefinition> RuleHandlers => _ruleHandlers;
@@ -2298,6 +2345,7 @@ internal sealed class NhAssistantRegistrationState
 
         ValidateHandOffCeiling();
         ValidateShadowVariantCeiling();
+        ValidateWebhookTriggerCeiling();
 
         // The metadata values in code pass the checks a save applies to data.
         Volatile.Write(ref _codeMetadata, CheckCodeMetadata());
@@ -2441,6 +2489,32 @@ internal sealed class NhAssistantRegistrationState
             {
                 throw new InvalidOperationException(
                     $"UseShadowVariantsAsData allows variants of '{agentId}', which is chat-only (ChatOnly) and has no runs to evaluate against.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The agents in code that the ceiling of webhook triggers as data names are configured with
+    /// <c>ConfigureAgent</c> and work on something, as every trigger needs.
+    /// </summary>
+    private void ValidateWebhookTriggerCeiling()
+    {
+        if (WebhookTriggersAsData is not { } ceiling)
+        {
+            return;
+        }
+
+        foreach (var agentId in ceiling.Agents.Order(StringComparer.Ordinal))
+        {
+            if (!_agentRuns.TryGetValue(agentId, out var options))
+            {
+                throw new InvalidOperationException(
+                    $"UseWebhookTriggersAsData allows webhook triggers of agent '{agentId}', which is not configured with ConfigureAgent.");
+            }
+            if (options.ChatOnly)
+            {
+                throw new InvalidOperationException(
+                    $"UseWebhookTriggersAsData allows webhook triggers of agent '{agentId}', which is chat-only (ChatOnly) and works on no subject.");
             }
         }
     }

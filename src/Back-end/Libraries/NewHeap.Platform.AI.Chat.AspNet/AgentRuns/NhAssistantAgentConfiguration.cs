@@ -1604,7 +1604,7 @@ public sealed record NhAssistantDataSkillVersionDto(
     public NhAssistantInstructionAssetReference? InstructionsAsset { get; init; }
 }
 
-/// <param name="Source"><c>event</c> or <c>schedule</c>.</param>
+/// <param name="Source"><c>event</c>, <c>schedule</c> or <c>webhook</c>.</param>
 /// <param name="Conflict"><c>coalesce</c>, <c>queue</c>, <c>supersede</c> or <c>ignore</c>.</param>
 public sealed record NhAssistantDataTriggerDto(
     string TriggerId,
@@ -1653,14 +1653,97 @@ public sealed record NhAssistantDataTriggerDto(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NhAssistantPackagePartLinkDto? Package { get; init; }
+
+    /// <summary>
+    /// For a webhook (AO-10): the object type whose subject the field <see cref="SubjectField"/> of the
+    /// payload names; <see langword="null"/> starts the agent on the whole application.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SubjectType { get; init; }
+
+    /// <summary>
+    /// For a webhook with a <see cref="SubjectType"/>: the path of the payload's field with the subject's
+    /// id, property names joined by dots.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SubjectField { get; init; }
+
+    /// <summary>
+    /// For a webhook (AO-10): its address and the state of its secret, never the secret; left out for the
+    /// other sources and on a candidate, which shares the trigger's address and secret.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NhAssistantDataTriggerWebhookDto? Webhook { get; init; }
 }
+
+/// <summary>
+/// The address and the state of the secret of a webhook trigger defined as data (AO-10). The secret itself
+/// is never part of it: an administrator fetches it once (<c>POST .../webhook-secret</c>) or reads it from
+/// a rotation (<c>POST .../webhook-secret/rotate</c>).
+/// </summary>
+/// <param name="Path">The address relative to the assistant's endpoints, <c>triggers/{triggerId}</c>,
+/// stable for the trigger: the caller posts to it with <c>X-NH-Timestamp</c>, <c>X-NH-Delivery</c> and
+/// <c>X-NH-Signature</c>, signed as a webhook trigger in code.</param>
+/// <param name="SecretToFetch">Whether the secret in effect waits to be fetched: after the trigger was
+/// created or imported, until an administrator fetches it.</param>
+/// <param name="SecretCreatedAt">When the secret in effect was made.</param>
+/// <param name="SecretRotatedAt">When the secret was last rotated; <see langword="null"/> before a
+/// rotation.</param>
+/// <param name="PreviousSecretValidUntil">Until when the secret before the last rotation still verifies
+/// calls; <see langword="null"/> when it no longer does.</param>
+public sealed record NhAssistantDataTriggerWebhookDto(
+    string Path,
+    bool SecretToFetch,
+    DateTimeOffset? SecretCreatedAt,
+    DateTimeOffset? SecretRotatedAt,
+    DateTimeOffset? PreviousSecretValidUntil);
+
+/// <summary>
+/// The secret of a webhook trigger defined as data, given out once (AO-10): to the administrator who fetches
+/// it after the trigger was created or imported, or who rotates it. It appears in no other response, no
+/// audit, no log and no agent package; keep it in the calling system's secret store.
+/// </summary>
+/// <param name="Secret">The shared secret, 43 characters of base64url: sign
+/// <c>{timestamp}.{deliveryId}.{body}</c> with HMAC-SHA256 and it.</param>
+/// <param name="Path">The trigger's address relative to the assistant's endpoints.</param>
+/// <param name="PreviousSecretValidUntil">After a rotation: until when the previous secret still verifies
+/// calls; <see langword="null"/> otherwise.</param>
+public sealed record NhAssistantWebhookSecretDto(
+    string TriggerId,
+    string Secret,
+    string Path,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? PreviousSecretValidUntil);
+
+/// <param name="Reason">Why, at most 500 characters.</param>
+public sealed record NhAssistantWebhookSecretRotationRequest(string? Reason = null);
+
+/// <summary>
+/// The application's ceiling of webhook triggers defined as data (<c>UseWebhookTriggersAsData</c>, AO-10),
+/// for the administration: which agents may get one and the limits every call meets.
+/// </summary>
+/// <param name="Agents">The agents in code that may get webhook triggers as data, ordered by id.</param>
+/// <param name="AgentsCreatedInAdministration">Whether every agent created in the administration may get
+/// them.</param>
+/// <param name="MaxBodyBytes">The largest body of one call, in bytes.</param>
+/// <param name="MaxCallsPerMinute">The most verified calls of one trigger per minute.</param>
+/// <param name="AllowedClockSkewSeconds">How far the timestamp of a call may be off, in seconds.</param>
+/// <param name="PreviousSecretValidForSeconds">How long the previous secret still verifies calls after a
+/// rotation, in seconds.</param>
+public sealed record NhAssistantWebhookTriggerCeilingDto(
+    IReadOnlyList<string> Agents,
+    bool AgentsCreatedInAdministration,
+    int MaxBodyBytes,
+    int MaxCallsPerMinute,
+    int AllowedClockSkewSeconds,
+    int PreviousSecretValidForSeconds);
 
 /// <summary>
 /// One version of a data trigger with its definition, for the history and the comparison of a
 /// candidate with the live version.
 /// </summary>
 /// <param name="Status"><c>live</c>, <c>candidate</c>, <c>superseded</c> or <c>discarded</c>.</param>
-/// <param name="Source"><c>event</c> or <c>schedule</c>.</param>
+/// <param name="Source"><c>event</c>, <c>schedule</c> or <c>webhook</c>.</param>
 /// <param name="Conflict"><c>coalesce</c>, <c>queue</c>, <c>supersede</c> or <c>ignore</c>.</param>
 /// <param name="CreatedAt">When the version was stored.</param>
 /// <param name="CreatedBy">Who stored it.</param>

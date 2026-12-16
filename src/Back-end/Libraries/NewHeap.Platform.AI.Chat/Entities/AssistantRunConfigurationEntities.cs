@@ -124,7 +124,7 @@ public sealed class AssistantAgentTriggerDefinition
     public string? SkillId { get; set; }
 
     /// <summary>
-    /// <c>event</c> or <c>schedule</c>.
+    /// <c>event</c>, <c>schedule</c> or <c>webhook</c>.
     /// </summary>
     public string Source { get; set; } = NhAssistantDataTriggerSources.Event;
 
@@ -153,9 +153,21 @@ public sealed class AssistantAgentTriggerDefinition
     public string? SubjectSetName { get; set; }
 
     /// <summary>
-    /// The message every run of a schedule receives.
+    /// The message every run of a schedule or a webhook receives.
     /// </summary>
     public string? Message { get; set; }
+
+    /// <summary>
+    /// For a webhook (AO-10): the object type the field <see cref="SubjectField"/> of the payload names
+    /// the subject of; <see langword="null"/> starts the agent on the whole application.
+    /// </summary>
+    public string? SubjectType { get; set; }
+
+    /// <summary>
+    /// For a webhook with a <see cref="SubjectType"/>: the path of the payload's field that holds the
+    /// subject's id, property names joined by dots, such as <c>project.id</c>.
+    /// </summary>
+    public string? SubjectField { get; set; }
 
     public string Conflict { get; set; } = string.Empty;
 
@@ -529,4 +541,72 @@ public static class NhAssistantDataTriggerSources
     public const string Event = "event";
 
     public const string Schedule = "schedule";
+
+    /// <summary>
+    /// A signed call of an external system (AO-10), when code allows it with
+    /// <c>UseWebhookTriggersAsData</c>.
+    /// </summary>
+    public const string Webhook = "webhook";
+}
+
+/// <summary>
+/// The shared secret of a webhook trigger defined as data (AO-10), one row per trigger id. The platform
+/// generates it, stores it protected with ASP.NET Data Protection and gives it out once: an
+/// administrator fetches it after the trigger was created or imported, or reads it from a rotation. A
+/// rotation keeps the previous secret valid until <see cref="PreviousValidUntil"/>. The secret is not
+/// part of a trigger version: a new version keeps it, and removing the trigger removes it.
+/// </summary>
+public sealed class AssistantAgentWebhookSecret
+{
+    public const int MaxProtectedLength = 1_000;
+
+    public string TriggerId { get; set; } = string.Empty;
+
+    /// <summary>The secret in effect, protected; never the plain text.</summary>
+    public string ProtectedSecret { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The secret before the last rotation, protected; <see langword="null"/> without a rotation or
+    /// once it may no longer verify calls.
+    /// </summary>
+    public string? PreviousProtectedSecret { get; set; }
+
+    /// <summary>
+    /// Until when, on the application's clock, the previous secret still verifies calls.
+    /// </summary>
+    public DateTimeOffset? PreviousValidUntil { get; set; }
+
+    /// <summary>
+    /// When the secret in effect was made: at the trigger's creation or import, or at its last rotation.
+    /// </summary>
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public string CreatedBy { get; set; } = string.Empty;
+
+    /// <summary>
+    /// When an administrator fetched the secret in effect; <see langword="null"/> while it waits to be
+    /// fetched. A secret is given out once.
+    /// </summary>
+    public DateTimeOffset? FetchedAt { get; set; }
+
+    public string? FetchedBy { get; set; }
+
+    /// <summary>When the secret was last rotated; <see langword="null"/> before a rotation.</summary>
+    public DateTimeOffset? RotatedAt { get; set; }
+
+    public Guid ConcurrencyStamp { get; set; }
+}
+
+/// <summary>
+/// A verified delivery of a webhook trigger defined as data, kept for as long as a repeated delivery
+/// could still pass the timestamp check: a delivery id is accepted once per trigger, and the calls of
+/// the last minute count against the trigger's limit.
+/// </summary>
+public sealed class AssistantWebhookDelivery
+{
+    public string TriggerId { get; set; } = string.Empty;
+
+    public string DeliveryId { get; set; } = string.Empty;
+
+    public DateTimeOffset ReceivedAt { get; set; }
 }
