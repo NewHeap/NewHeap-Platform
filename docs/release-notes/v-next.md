@@ -461,11 +461,26 @@ order), `assistant-subject-set-in-code`, `assistant-subject-set-in-use` and `ass
 gateway's internal seam for NewHeap's own code gains the resource's query shape and its `query` with the current
 reader. Without `AddGatewaySubjectSource` nothing changes.
 
+An agent package carries the sets as data its agent's live triggers name, as the part `subjectSet:{name}`
+(`NhAssistantPackageAgent.SubjectSets` with `NhAssistantPackageSubjectSet`, `NhAssistantPackageSubjectSetFilter` and
+`NhAssistantPackageSubjectSetOrder`, `NhAssistantPackagePartKinds.SubjectSet`): its name, description, source name,
+filters, order and maximum per tick, never the objects it lists; as a folder of files it is
+`agents/{agentId}/subject-sets/{name}.json`. The preview reports the part; the import checks it as a save does,
+creates it before the triggers that name it, keeps a set the host has with the same definition and changes one only
+when an earlier version of the package brought it or the import relinks it. A set whose source the host does not
+declare is refused with `assistant-subject-source-not-found`, a set the host has with another definition the
+package did not bring with the new code `assistant-subject-set-conflict` (409); then nothing of the package is
+imported. A package may lock the set's `description`, `source`, `filters`, `orderBy` and `maxSubjectsPerTick`
+(`NhAssistantPackageLockFields.SubjectSet`), which every save of the set keeps; a locked set cannot be removed
+(`assistant-package-locked`) until it is unlinked.
+
 | Breaking change | Required action |
 | --- | --- |
 | The `SubjectSetDefinitions` migrations add the table `AssistantSubjectSetDefinition` on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
 | `NhAssistantAuditEventKind` has the new members `AdminSubjectSetDefinitionChanged` (230) and `AgentSubjectSetRefused` (231). | Add them to an exhaustive mapping of audit kinds in a business audit sink. |
 | The agent builder has the tool `builder_save_subject_set`, and its instructions are version 5 of their asset. | Nothing, unless an application pins the builder's tool list or the hash of its instructions. |
+| An export of an agent whose live triggers name a subject set as data now carries the set (`subjectSets` with the part `subjectSet:{name}` in its hashes); a host before this version refuses such a package as an unknown property. | Import such packages on hosts of this version; an agent without data sets exports as before. |
+| `NhAssistantErrorCodes.SubjectSetConflict` (`assistant-subject-set-conflict`, 409) is new. | Add its text where your application overrides the texts of server codes. |
 
 ## @newheap/platform-ai-chat: subject sets in the administration (AO-9)
 
@@ -479,9 +494,15 @@ Models `SubjectSets`, `SubjectSource`, `SubjectSourceField`, `SubjectSet`, `Subj
 `SubjectSetUse`, `SubjectSetVersion`, `SubjectSetRequest`, `SubjectSetPreview` and `SubjectSetPreviewSubject`,
 `RunBlock.definedAsData` and the constant `NH_ASSISTANT_SUBJECT_SET_LIMITS`; `NhAssistantAdminApiService.getSubjectSets`,
 `getSubjectSetVersions`, `saveSubjectSet`, `removeSubjectSet` and `previewSubjectSet`; English and Dutch texts and the
-messages of the six new server codes. The mock API takes `admin.subjectSets` with sources, sets and the objects a
-preview reads, and its run catalog lists the sets.
+messages of the seven new server codes. The mock API takes `admin.subjectSets` with sources, sets and the objects a
+preview reads, and its run catalog lists the sets. Agent packages carry the sets an agent's triggers name
+(`PackageAgent.subjectSets`, `PackageSubjectSet`, `PackageSubjectSetFilter`, `PackageSubjectSetOrder`, the part kind
+`subjectSet` with its lockable fields in `NH_ASSISTANT_PACKAGE_LOCK_FIELDS`); the export dialog offers them for locks
+and the import preview names them. The mock's agent packages export, preview, import and lock them as the server
+does, and keep the subject sets in a preview's or failed import's snapshot.
 
 | Breaking change | Required action |
 |---|---|
 | `NhAssistantAdminTab` has the new section `subject-sets`, which `nh-assistant-admin` shows after `alert-kinds`. | Add a case to an exhaustive `switch` over `NhAssistantAdminTab`, for example where a host keeps the section in its URL. |
+| `AgentPackagePartKind` has the new kind `subjectSet`, and `NH_ASSISTANT_PACKAGE_LOCK_FIELDS` its entry. | Add the kind to an exhaustive `switch` or `Record` over `AgentPackagePartKind`. |
+| The mock API's package preview keeps a refused part's own code next to its field errors, as the server does (only a plain validation failure has none). | Expect the code in a spec that compares a refused part with field errors whole. |
