@@ -46,6 +46,31 @@ public sealed class NhAiMvcBridgeGatewayResourcesTests
     }
 
     [Fact]
+    public async Task A_subject_set_reads_the_published_shape_without_rights_and_queries_with_the_persons_own_rights()
+    {
+        using var factory = CreateFactory();
+
+        // AO-9: the shape is what code publishes, the same for every reader, and checks no rights.
+        var shape = await AsAsync(factory, TestTokenHandler.Outsider, resources => Task.FromResult(resources.ShapeOf("order")));
+        Assert.NotNull(shape);
+        Assert.Equal("order", shape.Resource);
+        Assert.Null(await AsAsync(factory, TestTokenHandler.Manager, resources => Task.FromResult(resources.ShapeOf("unknown"))));
+
+        // The query is the gateway tool's: the person's own rights, and only the fields asked for.
+        var query = new NhAiGatewayQuery("order", [], [new NhAiGatewayQueryOrder("id", "asc")], 2, 5, ["id"], CountOnly: false);
+        var read = await AsAsync(factory, TestTokenHandler.Viewer, resources => resources.QueryAsync(query, CancellationToken.None));
+        Assert.True(read.Success, string.Join(", ", read.AllErrorMessages));
+        var item = Assert.Single(read.Data!.Items);
+        Assert.Equal(1, item.GetProperty("id").GetInt32());
+        Assert.False(item.TryGetProperty("customer", out _));
+
+        var refused = await AsAsync(factory, TestTokenHandler.Outsider, resources => resources.QueryAsync(query, CancellationToken.None));
+        Assert.Equal(NhAiBridgeFailureCodes.ResourceNotFound, refused.GetResultItems().First().Name);
+        var unknown = await AsAsync(factory, TestTokenHandler.Manager, resources => resources.QueryAsync(query with { Resource = "unknown" }, CancellationToken.None));
+        Assert.Equal(NhAiBridgeFailureCodes.ResourceNotFound, unknown.GetResultItems().First().Name);
+    }
+
+    [Fact]
     public void Without_the_gateway_the_builder_finds_no_resources_to_read()
     {
         using var factory = new BridgeApiFactory(bridge => bridge
