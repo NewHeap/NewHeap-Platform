@@ -4365,7 +4365,7 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
             Assert.Equal([new NhAssistantPackageEditedPart(kickoff, reviewPart, NhAssistantPackageEditedPartChanges.Changed)], folderPackage.EditedParts);
             var package = NhAssistantAgentPackageFormat.Read(folderPackage.Package).Data!;
 
-            // The existing import takes it: the desks are taken over, the edited skill changes and the rest
+            // The existing import takes it: the desks join the package, the edited skill changes and the rest
             // stays as it is.
             var imported = await ImportPackageAsync(administrator, package, new NhAssistantAgentPackageImportOptions(Relink: [new(desk), new(kickoff)]));
             Assert.Equal(NhAssistantPackagePartOutcomes.Changed, imported.Parts.Single(part => part.AgentId == kickoff && part.Part == reviewPart).Outcome);

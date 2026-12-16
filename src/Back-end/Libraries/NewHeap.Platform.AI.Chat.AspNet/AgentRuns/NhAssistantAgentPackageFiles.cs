@@ -788,13 +788,13 @@ public static class NhAssistantAgentPackageFiles
     internal sealed class PartTypes(JsonSerializerContext context, Type agentType)
     {
         /// <summary>The records of the agent package format.</summary>
-        public static PartTypes Format { get; } = new(NhAssistantAgentPackageFormatJsonSerializerContext.Default, typeof(NhAssistantPackageAgent));
+        internal static PartTypes Format { get; } = new(NhAssistantAgentPackageFormatJsonSerializerContext.Default, typeof(NhAssistantPackageAgent));
 
         private readonly JsonTypeInfo agent = context.GetTypeInfo(agentType)
                                               ?? throw new ArgumentException("The context does not describe the agent's record.", nameof(agentType));
 
         /// <summary>How the agent's property <paramref name="name"/> travels, with the record of its part.</summary>
-        public (PartShape Shape, JsonTypeInfo? Element) ShapeOf(string name)
+        internal (PartShape Shape, JsonTypeInfo? Element) ShapeOf(string name)
         {
             var property = agent.Properties.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.Ordinal));
             if (property is null)
@@ -840,18 +840,18 @@ public static class NhAssistantAgentPackageFiles
         private readonly SortedDictionary<string, string> files = new(StringComparer.Ordinal);
         private readonly HashSet<string> taken = new(StringComparer.OrdinalIgnoreCase);
 
-        public IReadOnlyList<NhAssistantAgentPackageFile> Files()
+        internal IReadOnlyList<NhAssistantAgentPackageFile> Files()
         {
             return files.Select(file => new NhAssistantAgentPackageFile(file.Key, file.Value)).ToArray();
         }
 
-        public void Write(string path, string content)
+        internal void Write(string path, string content)
         {
             files[path] = content;
         }
 
         /// <summary>The path, or the first of <c>name-2.ext</c>, <c>name-3.ext</c>, ... that is free.</summary>
-        public string Reserve(string path)
+        internal string Reserve(string path)
         {
             var candidate = path;
             for (var number = 2; !taken.Add(candidate); number++)
@@ -872,7 +872,7 @@ public static class NhAssistantAgentPackageFiles
         /// The manifest entry of one agent: its parts replaced by references to their files under
         /// <c>agents/{agentId}/</c>, and every part's hash, computed when the package has none.
         /// </summary>
-        public JsonObject WriteAgent(JsonObject json, Func<JsonObject> hashes)
+        internal JsonObject WriteAgent(JsonObject json, Func<JsonObject> hashes)
         {
             var id = json.TryGetPropertyValue("id", out var idValue) && idValue is JsonValue text && text.TryGetValue<string>(out var agentId)
                 ? agentId
@@ -1026,7 +1026,7 @@ public static class NhAssistantAgentPackageFiles
         private readonly HashSet<string> used = new(StringComparer.Ordinal) { ManifestPath };
 
         /// <summary>The package <c>package.json</c> describes, with every part in place of its reference.</summary>
-        public JsonObject ReadPackage(JsonObject manifest)
+        internal JsonObject ReadPackage(JsonObject manifest)
         {
             var package = new JsonObject();
             foreach (var (name, value) in manifest)
@@ -1054,7 +1054,7 @@ public static class NhAssistantAgentPackageFiles
         }
 
         /// <summary>The first file, by path, that neither <c>package.json</c> nor a part named.</summary>
-        public string? Unused()
+        internal string? Unused()
         {
             return files.Keys.Where(path => !used.Contains(path)).Order(StringComparer.Ordinal).FirstOrDefault();
         }
