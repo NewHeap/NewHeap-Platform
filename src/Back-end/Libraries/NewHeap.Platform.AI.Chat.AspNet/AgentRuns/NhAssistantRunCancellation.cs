@@ -60,6 +60,11 @@ internal sealed class NhAssistantRunCancellation(
                 NhAssistantRunStatuses.Cancelled,
                 cancellationToken,
                 NhAssistantRunFailureClasses.Cancelled);
+            if (cancelled && services.GetService<NhAssistantRunEndedSignals>() is { } endSignals)
+            {
+                // AO-11: the application learns of the end once it is committed.
+                await endSignals.QueueAsync(run.Id, CancellationToken.None);
+            }
 
             // A run that waited inline never resumes its turn, so the thread no longer waits for it
             // and the agent's next run can start.

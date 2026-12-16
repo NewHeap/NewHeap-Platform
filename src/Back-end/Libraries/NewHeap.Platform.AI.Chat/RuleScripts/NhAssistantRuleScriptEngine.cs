@@ -231,7 +231,7 @@ public sealed record NhAssistantRuleScriptProblem(string Code, string Message)
 /// </summary>
 public enum NhAssistantRuleScriptEndKind
 {
-    /// <summary><c>done(summary)</c>: the run ends with the summary.</summary>
+    /// <summary><c>done(summary, result?)</c>: the run ends with the summary, and with a typed result for a skill with a result schema.</summary>
     Done = 0,
 
     /// <summary><c>handOver(reason)</c>: the agent's model continues the same run.</summary>
@@ -248,6 +248,12 @@ public enum NhAssistantRuleScriptEndKind
 public sealed record NhAssistantRuleScriptEnd(NhAssistantRuleScriptEndKind Kind, string Text)
 {
     public string? SkillId { get; init; }
+
+    /// <summary>
+    /// The typed result of <c>done(summary, result)</c> as JSON (AO-11), which the run checks against the
+    /// result schema of its skill; <see langword="null"/> without one.
+    /// </summary>
+    public string? ResultJson { get; init; }
 }
 
 /// <summary>

@@ -774,7 +774,16 @@ runs with the switch version that let each run; filters on agent, kind of action
 `nh-assistant-run-result` as in the runs view, its conversation in the panel, and `openSwitch`
 (`NhAssistantWithoutApprovalSwitchTarget`) asks the page to open the switch on its agent's Rollout, which it
 reports through `locationChange`. A host that switches over `NhAssistantAdminTab` exhaustively, for example to
-keep the section in its URL, handles `without-approval`. The same page pauses, stops, switches off
+keep the section in its URL, handles `without-approval`. The section Schedule (`NhAssistantAdminTab`
+`schedule`, after Ran on its own, `nh-assistant-admin-schedule` over `getSchedule` and `ScheduleReport`, AO-12,
+SPM-419) shows what starts the agents when: schedules by their next tick with cron, time zone and subjects,
+event triggers grouped by their event, webhooks with their address and any other source by the name the
+server sends, each live or in shadow with why, a candidate marked, what keeps it from firing and its last run;
+filters on agent, source and live or shadow within a bound with the count. A last run opens in
+`nh-assistant-run-result` as in the runs view, its conversation in the panel, and `openTrigger`
+(`NhAssistantScheduleTriggerTarget`) asks the page to open the trigger on its agent's Build, which it reports
+through `locationChange`; a host that switches over `NhAssistantAdminTab` exhaustively handles `schedule`. The
+same page pauses, stops, switches off
 and resumes an agent and each skill (an agent or skill that is off offers "Switch on", which
 replays nothing, and an agent that started off in code says so; a stopped agent says, from
 `offBeforeStop` on `AdminAgent` and `AgentState`, whether releasing the kill switch switches it back
@@ -969,18 +978,6 @@ true for a locked value. To compare a shipped package with this host without an 
 with `PackageAgentLinks` per agent, each part's link with `hash` and `changedLocally`); neither audits,
 and a package the host never imported fails with `assistant-package-not-found` (SPM-353). The mock API
 plays the same rules and starts with the packages of `admin.agentPackages` imported.
-
-For an application that keeps its packages in a repository, the export dialog offers "A folder of files
-(ZIP)" next to "One JSON file": `exportAgentPackageFiles` (`AgentPackageFilesExport` with the `zip`, the
-`fileName` the server named and the `warnings`) downloads the package as `agent-package-{id}.zip`, with
-`package.json` and the instructions as Markdown, the rule scripts as JavaScript and the other parts as JSON
-files (`NH_ASSISTANT_AGENT_PACKAGE_FILES_LAYOUT`). The import dialog takes such a ZIP of at most
-`NH_ASSISTANT_AGENT_PACKAGE_MAX_ZIP_BYTES` next to a JSON file: `readAgentPackageFiles(zip)`
-(`AgentPackageFilesRead`) has the server read it into the package, which the dialog checks and imports
-as one written as JSON, and names the parts a person edited by hand (`AgentPackageEditedPart`, a change of
-`AgentPackageEditedPartChange`); a ZIP that holds no package folder fails with
-`assistant-package-files-invalid` (SPM-420). The transport sends a `Blob` body as it is, with its own type.
-The mock API writes and reads the same folder layout and ZIP.
 
 The agent-run components refresh themselves: `NhAssistantLiveService.agentWork$` emits the
 hub's `AgentWorkChanged` for every run, proposal or feedback change on a subject the user
@@ -1940,8 +1937,8 @@ shows its source with the reason (SPM-336).
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
   - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)
   - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)
-- SPM-420 — An operator keeps the two desks of SPM-321 as a folder of files in a repository and imports the folder from its ZIP
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackageCommand.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackageCommand.cs)
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackagesComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackagesComposition.cs)
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
-  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantAgentRunSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantAgentRunSamplesTests.cs)
+- SPM-419 — The administration shows what starts the agents when across agents: every trigger with its next tick, live or shadow, what keeps it from firing and its last run
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs)
+  - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)

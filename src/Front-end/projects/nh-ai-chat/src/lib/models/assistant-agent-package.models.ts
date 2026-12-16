@@ -54,7 +54,7 @@ export const NH_ASSISTANT_PACKAGE_LOCK_FIELDS: Readonly<Record<AgentPackagePartK
     'maxConcurrentRuns', 'maxRunsPerSubjectPerDay', 'maxTokensPerRun', 'triageProfile', 'ruleHandler', 'files', 'alertKinds',
     'memorySchema'
   ],
-  skill: ['description', 'instructions', 'tools', 'profile', 'ruleHandler', 'maxTokensPerRun', 'dailyBudget', 'approvalPolicy', 'dataClassification', 'files'],
+  skill: ['description', 'instructions', 'tools', 'profile', 'ruleHandler', 'maxTokensPerRun', 'dailyBudget', 'approvalPolicy', 'dataClassification', 'files', 'resultSchema'],
   trigger: ['skill', 'source', 'event', 'filters', 'cron', 'timeZone', 'subjectSet', 'message', 'conflict', 'debounceSeconds', 'subjectType', 'subjectField'],
   consultation: [
     'description', 'instructions', 'minimumRole', 'askerPolicy', 'routes', 'proposalRole', 'proposalPolicy', 'toolSelectors', 'limits',
@@ -202,6 +202,11 @@ export interface PackageSkill {
   maxFileTokensPerTurn?: number | null;
   /** For a new skill: it starts off. */
   startsOff?: boolean | null;
+  /**
+   * The JSON Schema of the typed result the skill's runs end with (AO-11): written only when the skill holds
+   * one. Left out removes the importing host's schema.
+   */
+  resultSchema?: string | null;
 }
 
 /** The live version of a data trigger; its id stays on import. */

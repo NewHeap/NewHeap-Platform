@@ -224,6 +224,20 @@ public sealed class AssistantRun
     public string? ResultsJson { get; set; }
 
     /// <summary>
+    /// The typed result the run ended with (AO-11): a JSON object that fits the result schema of the skill
+    /// the run ended in, at most the run result characters of the limits in effect; <see langword="null"/>
+    /// for a run in a skill without a result schema and while the run has not completed.
+    /// </summary>
+    public string? ResultJson { get; set; }
+
+    /// <summary>
+    /// The run's end still has to be signalled to the application's <c>INhAssistantAgentRunEndedHandler</c>s
+    /// (AO-11): set with the end itself while the application registers one, and cleared once the signal is
+    /// queued. The maintenance queues the signal of an end whose queuing was lost.
+    /// </summary>
+    public bool EndSignalPending { get; set; }
+
+    /// <summary>
     /// The personal MCP servers the run's turns left out because a person's consent to background use
     /// or connection was missing, or because the run acted for someone other than the person who
     /// asked: a JSON array of the server's id and display name and the skip code, one entry per

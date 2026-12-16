@@ -65,7 +65,10 @@ A script reads its run through frozen values and works through platform function
   raised it no more, never on a run on the whole application;
 - `await propose({ tool, input, rationale })`, the rules' path of `NhAssistantRuleContext.ProposeAsync`;
 - `done(summary)`, `handOver(reason)` or `useSkill(skillId, reason)` once; text the script returns is
-  its summary otherwise.
+  its summary otherwise. In a skill with a result schema (AO-11) the script ends with
+  `done(summary, result)`, an object the run checks against the schema when it completes; a dry run and a
+  candidate in shadow record it with the code a live run would fail with (`ResultCode`), and a result that is
+  no object stops the script.
 
 Every tool call runs through the step runtime as a step of the rule script's call in the run, with the
 run's grants and accountability and the decision the same call gets on its own: a write that needs
@@ -201,6 +204,11 @@ executable reference, SPM-412 for the working memory.
   - [src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs](../../examples/SampleProjectManagement/src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs)
+- SPM-418 — The procurement flow starts the planner's delivery estimate as a step with typed input, learns that the run ended without polling and continues on its typed result
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProcurementFlowComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProcurementFlowComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantProcurementFlowSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantProcurementFlowSamplesTests.cs)
+  - [src/Front-end/projects/management/public/i18n/en.json](../../examples/SampleProjectManagement/src/Front-end/projects/management/public/i18n/en.json)
 
 ---
 

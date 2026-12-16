@@ -10,7 +10,7 @@ Human-readable reference generated from the same rules as the NewHeap consumer s
 
 ## Run assistant agents on their own from events, with subject threads, deferred proposals, consultations, proposal feedback, revalidation and rule runs
 
-Start agents from committed application events or from people, run them headless as background operations, keep one thread per agent and subject whose access follows the application's own roles, let people decide the agent's proposals later under a named approval policy, also through the application's own channels, let other assistants consult an agent with the asking person's rights, learn from why people reject its proposals, close proposals that people overtook by hand, run agents by fixed rules without a model, never pile up the same proposal, pause, stop, switch off and resume agents from code and the administration, deploy agents and skills that start off, brief agents about their subject within a token ceiling per run, let one agent act as a role with skills, let agents hand work to each other, evaluate shadow variants against the live agent, put an agent or a skill in shadow and change its technical account at runtime, add skills and triggers to an agent as data without a deploy, let agents created in the administration run with the rights of the account they answer to, say what every agent works on, run agents for the whole application, app-wide or per division, place a run's proposals at the objects they concern, keep every run's result with a history that follows the access of what it is about, group agents on boards that show their latest results and what is new, keep the application's own typed data about agents as metadata, let the application execute approved proposals of its own tools and report how they went, take the instructions of data skills and agents created in the administration from the application's own text assets, let administrators connect agents with hand-offs and try shadow variants as data within ceilings in code and promote a variant onto its live agent, change agent definitions from code and read agents as they are in effect, move agents between hosts as versioned agent packages whose locked parts every save keeps, also as a folder of files an application keeps in its repository, and group the approval inbox by the parent of each proposal's subject with what is new since the last visit, counted and filtered per kind of action, and decide a whole filter of it at once after an overview.
+Start agents from committed application events or from people, run them headless as background operations, keep one thread per agent and subject whose access follows the application's own roles, let people decide the agent's proposals later under a named approval policy, also through the application's own channels, let other assistants consult an agent with the asking person's rights, learn from why people reject its proposals, close proposals that people overtook by hand, run agents by fixed rules without a model, never pile up the same proposal, pause, stop, switch off and resume agents from code and the administration, deploy agents and skills that start off, brief agents about their subject within a token ceiling per run, let one agent act as a role with skills, let agents hand work to each other, evaluate shadow variants against the live agent, put an agent or a skill in shadow and change its technical account at runtime, add skills and triggers to an agent as data without a deploy, let agents created in the administration run with the rights of the account they answer to, say what every agent works on, run agents for the whole application, app-wide or per division, place a run's proposals at the objects they concern, keep every run's result with a history that follows the access of what it is about, group agents on boards that show their latest results and what is new, keep the application's own typed data about agents as metadata, let the application execute approved proposals of its own tools and report how they went, take the instructions of data skills and agents created in the administration from the application's own text assets, let administrators connect agents with hand-offs and try shadow variants as data within ceilings in code and promote a variant onto its live agent, change agent definitions from code and read agents as they are in effect, move agents between hosts as versioned agent packages whose locked parts every save keeps, and group the approval inbox by the parent of each proposal's subject with what is new since the last visit, counted and filtered per kind of action, and decide a whole filter of it at once after an overview.
 
 ## Chat and thread file downloads
 
@@ -874,6 +874,45 @@ coalesced several events records only the first event's key, and a redelivered e
 delivery. It is a server API for the application: it checks no person's access, so show its result
 only to people the application lets see the agent's work, and pass the caller's tenant to leave other
 tenants' work out (the whole application's work only for a tenant that takes part, `UseSingleTenant`).
+An application whose own flow uses an agent as a step (AO-11) starts it with
+`INhAssistantAgentTriggers.StartAsync(NhAssistantAgentStart)`: the agent and subject, the skill
+(`SkillId`), a payload for its rules (`Payload`, serialized as JSON with the web defaults, at most the
+payload characters of the limits in effect, otherwise rejected with `assistant-agent-start-payload-too-large`
+and nothing queued), an idempotency key (`IdempotencyKey`, up to 200 characters) and optionally the person on
+whose behalf it starts and a message for the model. Each start is a run of its own under the reserved trigger
+`NhAssistantTriggerIds.ApplicationStep` (kind `step`) and records the key as its event key; a second start with
+the same key for the same agent answers `deduplicated` with the first start's run, thread and input, whatever
+subject, skill or payload it names. The start is the application's own work: an agent or skill that is off
+ignores it, a paused one lets it wait, a skill the agent does not declare is rejected with
+`assistant-skill-not-found`, and inside the application's transaction it is deferred until the commit. A code
+rule reads the payload with `GetPayload<T>()`, a rule script as `inputs[0].payload`; a model reads the message.
+The platform adds no flow engine: the order of steps, people and waiting stay with the application.
+A skill declares the typed result its runs end with: in code `ResultSchema<TResult>()` on the skill builder,
+which generates the schema the model and the administration read and checks a result by reading it strictly
+as the type (no unknown property, every required constructor parameter, no null where the type allows none);
+as data `NhAssistantDataSkillRequest.ResultSchema`, the subset of JSON Schema a memory schema uses, at most
+`NhAssistantAgentConfigurationLimits.MaxResultSchemaLength` characters (`resultSchema: invalid` or
+`too-long`; left out keeps the live version's schema, an empty text removes it). A code rule ends with
+`NhAssistantRuleResult.Done(...).WithResult(result)`, a rule script with `done(summary, result)`, and a model
+gives the result as the JSON object its final answer ends with, which the run asks for with the schema as the
+last instruction of its turn. When the run completes, the result of its last turn is checked against the
+schema of the skill it ended in and kept with the run (`NhAssistantAgentRunFacts.ResultJson`,
+`GetResult<TResult>()`, the run result's `ResultJson`); a missing result fails the run with
+`assistant-run-result-missing` and one that does not fit, or is longer than the run result characters, with
+`assistant-run-result-invalid`, both of failure class `validation` and never retried. A skill without a
+schema keeps no result and ends as before. A shadow run checks and keeps its result as a live run does, and a
+dry run or a candidate in shadow records the result with the code a live run would fail with
+(`NhAssistantRuleScriptEndDto.Result`, `ResultCode`). Register an `INhAssistantAgentRunEndedHandler` with
+`AddRunEndedHandler<THandler>()` so the flow need not poll: it is called after a run's end is committed,
+with the run's facts as the lookup reads them then (status, failure code, typed result, skill, event key,
+`Shadow`), at least once with the run id as the key, through a background operation per end of
+`AddAssistantAgentRuns` that calls every handler again when one throws. The end marks the run in the same update
+(`EndSignalPending`), so the maintenance queues a signal whose queuing was lost. Without a filter a handler
+learns of every run of every agent; give it one, as `AddRunEndedHandler<THandler>(filter =>
+filter.ForAgents(agentId).ForApplicationSteps())` (`NhAssistantRunEndedFilterBuilder`: `ForAgents`,
+`ForTriggerKinds`, `ForApplicationSteps`), and it learns only of those runs, while an end no handler wants is
+neither marked nor queued. A handler still checks the event key of its own step, returns for an end it already
+handled, and decides whether it acts on shadow work. The lookup stays.
 To read what a run did, call `INhAssistantAgentRunLookup.FindRunAsync(runId, tenantId)` with the run a
 receipt or the event lookup named: the `NhAssistantAgentRunFacts` give its agent, subject and thread,
 whether it is shadow work, its trigger with the trigger's kind, version and candidate flag, how it worked
@@ -1855,71 +1894,6 @@ Every object of a part is read as strictly as the package itself. A part's hash 
 canonical JSON: the part as the format writes it without null values, object properties ordered by
 name, no white space (`NhAssistantAgentPackageFormat.HashOf`).
 
-Keep packages in the application's repository as a folder of files, so a review reads instructions as
-Markdown and rule scripts as JavaScript instead of escaped strings (AO-13, SPM-420). The platform does
-nothing with version control; the folder is only another form of the same package.
-`NhAssistantAgentPackageFiles.ToFiles(package)` returns the folder as `NhAssistantAgentPackageFile` path
-and content pairs, ordered by path, and `FromFiles(files)` reads it back into the package
-(`NhAssistantAgentPackageFromFiles`). The layout (`Layout` `newheap.assistant.agent-package-files`,
-`LayoutVersion` 1):
-
-```text
-package.json                                   the layout, format, package, agents, groups, locks, hashes
-agents/{agentId}/agent.json                    the definition, its instructions in instructions.md
-agents/{agentId}/run-settings.json             the run settings, a memory schema in memory-schema.json
-agents/{agentId}/rules.json                    the agent's own rule script: its writes, the script in rules.js
-agents/{agentId}/skills/{skillId}/skill.json   a skill, its instructions in instructions.md
-agents/{agentId}/skills/{skillId}/rules.json   the skill's rule script, the script in rules.js
-agents/{agentId}/triggers/{triggerId}.json     a trigger, a webhook trigger without its secret
-agents/{agentId}/consultations/{type}/consultation.json   a consultation, its instructions in instructions.md
-agents/{agentId}/hand-offs/{type}.json         a hand-off the agent accepts
-agents/{agentId}/metadata/{name}.json          a metadata value
-```
-
-`package.json` is the package with every part replaced by a reference to its file,
-`{ "$file": "agents/{agentId}/agent.json" }`, and a part names its texts the same way, relative to its own
-folder (`{ "$file": "instructions.md" }`). The conversion follows the format's records rather than a fixed
-list: a value of an object type is a part with a file of its own and a list or map of them a file per
-item, so a part the layout does not name yet travels as a JSON file named after its property and key,
-such as `agents/{agentId}/subject-sets/{id}.json`; a part's `instructions` and `script` and every text
-property whose name ends with `Schema` (a skill's result schema too) become files of their own. A text
-with a carriage return or a byte order mark stays in its part's JSON, because a checkout may change it.
-Files are UTF-8 without a byte order mark, with `\n` line endings, two spaces of indentation and a final
-newline; the same package always gives the same files, and `FromFiles` gives the export's JSON back byte
-for byte. Reading takes Windows line endings and a byte order mark as the same text.
-
-`package.json` records every part's hash. A part whose files a person changed, added or removed no longer
-has its recorded hash: `FromFiles` accepts it with its fresh hash and names it in `EditedParts`
-(`NhAssistantPackageEditedPart` with `changed`, `added` or `removed` of
-`NhAssistantPackageEditedPartChanges`), so the import shows it and never takes a stale hash on trust; the
-package's hashes are always those of its files. Reading is strict: every path relative and inside the
-folder, each file once (also where case is ignored), every file a part names present, and every file
-named by `package.json` or a part, hidden files such as `.gitkeep` and the `__MACOSX` folder excepted,
-or `assistant-package-files-invalid`; then the package is read as `NhAssistantAgentPackageFormat.Read`
-reads one (`assistant-package-format-unsupported`, also for a newer layout version). More than
-`MaxFiles` (5,000) files or `MaxTotalBytes` (2 MiB) of files are `assistant-package-too-large`.
-
-`ToZip` writes the folder as a ZIP, its entries ordered by path with a fixed time, and `ReadZip` reads one
-within bounds: at most `MaxZipBytes` (4 MiB), 5,000 entries and 2 MiB of files, counted while they are
-read, so a ZIP bomb is refused (`assistant-package-too-large`); an entry whose path leaves the folder (an
-absolute path, `..`, a drive) is refused before anything is read (`assistant-package-files-invalid`), and
-a folder zipped as one top folder reads as the folder. `FromZip` is `ReadZip` and `FromFiles`.
-
-Over HTTP, behind the administration policy, `POST admin/agent-packages/export-files`
-(`NhAssistantAgentPackageRoutes.ExportFiles`) exports as `POST admin/agent-packages/export` does, with
-the same options, warnings header and audit, and answers `agent-package-{packageId}.zip`;
-`POST admin/agent-packages/read-files` (`ReadFiles`) takes the ZIP as the request body
-(`application/zip`, `application/x-zip-compressed` or `application/octet-stream`; another content type is
-`assistant-package-files-invalid`) and answers `NhAssistantAgentPackageFilesReadDto`: the package as the
-format writes it and the edited parts. It changes and audits nothing; preview and import the package with
-the existing endpoints, whose checks and locks apply unchanged.
-
-Convert in the application's own command line, not with a tool the platform ships: a command of the
-host that runs before the host is built calls the library, as the sample's `agent-package to-files
-<package.json> <folder>` and `agent-package to-json <folder> <package.json>` do
-(`SampleAgentPackageCommand`). Writing a folder removes the files of parts the package no longer has, and
-reading it back reports the parts edited by hand.
-
 Give an agent continuity with `Memory<TMemory>(schemaVersion)`: the model reads and
 changes a working memory per thread through the internal `memory_get` and
 `memory_update` functions with JSON Merge Patch. Every version must deserialize into
@@ -2261,6 +2235,29 @@ switch on its agent's Rollout, which the page reports through `locationChange`. 
 `NhAssistantAdminTab` exhaustively handles `without-approval`. The mock API answers a fixed example, or the scenario's
 `admin.withoutApproval.report`.
 
+See what starts the agents when across agents (AO-12, SPM-419). `GET admin/schedule` serves `INhAssistantScheduleReport`
+behind the administration policy: every trigger in effect of every agent, in code and defined as data, read through the
+registration's snapshot that every fire reads, so a source the report does not know is listed by its name. Each trigger
+(`NhAssistantScheduleTriggerDto`) has its agent, skill, `source` and `origin` (`code` or `data`), whether its runs work
+in shadow now with the reason (`NhAssistantScheduleShadowReasons`: `candidate`, `trigger`, `agent`, `skill`), the
+candidate version of a data trigger marked with its version, `blockedBy` when something keeps it from firing now
+(`NhAssistantScheduleBlocks`: agent work off or the assistant disabled on the host, the agent off in code, stopped,
+paused or off, its skill stopped, paused or off), for an event trigger the event (a trigger in code by the name its
+event type is registered under with `AddTriggerEvent`, else the type's name), for a schedule its cron, time zone,
+subject set and `nextTick`, the next minute after the application's clock in the schedule's time zone as Hangfire
+computes it with the cron parser it carries, for a webhook its address `triggers/{id}`, and `lastRun`, the newest run
+it started for its own agent (a candidate: of its own version) with its status, time, outcome, subject and the run and
+conversation to open it with. The report says whether this host runs the schedules (`runsSchedules`; the hosts whose
+Hangfire servers run them tick at the next tick), whether agents work on it and how many data triggers are out of
+effect. Schedules come first by their next tick, then events, webhooks and other sources by agent and id; filters
+`agentId`, `source`, `mode` (`live` or `shadow`) and `maxTriggers` (1 to 1,000, 200 by default) with the `total` that
+matches; a refused filter answers `400 assistant-run-filter-invalid` with the refused fields. The administration shows
+it as the section "Schedule" of `nh-assistant-admin` (`schedule` of `NhAssistantAdminTab`,
+`NhAssistantAdminScheduleComponent`, `NhAssistantAdminApiService.getSchedule`): schedules by their next tick, events
+grouped by their event, webhooks with their address and any other source by its name; a last run opens as in the runs
+view and `openTrigger` opens a trigger on its agent's Build. A host that switches over `NhAssistantAdminTab`
+exhaustively handles `schedule`. The mock API answers a fixed example, or the scenario's `admin.schedule`.
+
 Let a rule run a routine write alone only where the agent opts in (AO-2, SPM-409). A rule script's writes use the
 switches when its ceiling says so (`UseRuleScriptsAsData(scripts => scripts.ForAgent(id, agent =>
 agent.AllowWithoutApproval()))`, or `ForAgentsCreatedInAdministration`), a code rule's proposals when the agent's
@@ -2540,6 +2537,12 @@ only what an application needs: every raised limit costs storage, and a longer s
 the model and the people who review it.
 
 ## Avoid
+- Polling `FindRunAsync` in a loop to learn that a step of the application's flow ended, a trigger event per
+  step of a flow, or reading a typed outcome out of a run's Markdown result; start the step with an
+  `NhAssistantAgentStart`, give its skill a result schema and continue in an `INhAssistantAgentRunEndedHandler`
+  whose filter names the agents and trigger kinds it handles, that returns for an end it handled before and
+  checks what it acts on (AO-11, SPM-418).
+- A flow engine in the platform: the order of steps, people and waiting stay with the application.
 - An approval policy selector that writes, calls a remote service without a deadline or chooses a weaker
   policy when the approver directory answers `Complete: false`; return `null` and keep the policy code
   resolved when the answer is not certain.
@@ -2863,7 +2866,12 @@ that the kill switch still stops the agent (`AssistantWithoutApprovalTests`, SPM
 its own", assert that `GET admin/without-approval/report` answers `403` without the admin policy, answers what
 `INhAssistantWithoutApprovalReport` answers for the same query, narrows to an agent, a tool, a period and
 `maxRuns`, and refuses every invalid filter at once with `400 assistant-run-filter-invalid`
-(`AssistantWithoutApprovalReportEndpointTests`, SPM-413).
+(`AssistantWithoutApprovalReportEndpointTests`, SPM-413). For the view "Schedule", assert on both providers
+with a test clock that `GET admin/schedule` answers `403` without the admin policy, answers what
+`INhAssistantScheduleReport` answers, lists code and data triggers with their next tick in their time zone, a data
+trigger in shadow and a candidate with the last run of its own version, a stopped and a paused agent and agent work
+off as `blockedBy`, narrows to an agent, a source and a mode within `maxTriggers` with the total, lists nothing for a
+source nothing uses and refuses every invalid filter at once (`AssistantScheduleReportEndpointTests`, SPM-419).
 
 For subject access, remove a member after they opened the thread and assert on both providers
 that the refresh removes their subject-joined participant row while an invitation stays, and that
@@ -3303,10 +3311,7 @@ changed on the host as changed locally and still returns the package after every
 and that `ReadAsync` equals the parts and hashes of an export of the same agents and writes no audit.
 SPM-321 and SPM-331 are the executable references. Over HTTP assert that `POST admin/agent-packages/read`
 and `GET admin/agent-packages/{packageId}` answer the same, refuse people who do not administer and audit
-nothing (SPM-353). For a package as a folder of files, assert that an exported package goes to files and
-back byte for byte, that the same package gives the same files, that a hand-edited file is reported with
-its fresh hash, that a ZIP above its bounds or with an entry outside the folder is refused, and that both
-endpoints refuse people who do not administer (SPM-420). For a promotion with `UncarriedParts = Relink`, assert that the uncarried parts keep
+nothing (SPM-353). For a promotion with `UncarriedParts = Relink`, assert that the uncarried parts keep
 their locks and the hash of their link, are reported `kept-linked` and are held by the new package version
 (SPM-352). For `ProposeCandidatesAsync`, assert a candidate per live skill on an older version, a skill a
 package locks reported `locked` while the others are proposed, `already-proposed` on a repeat and that a
@@ -3788,8 +3793,13 @@ SPM-316 and SPM-317 are the executable references.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWebhookTriggerSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWebhookTriggerSamplesTests.cs)
   - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantWebhookTriggersAsData.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantWebhookTriggersAsData.cs)
-- SPM-420 — An operator keeps the two desks of SPM-321 as a folder of files in a repository and imports the folder from its ZIP
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackageCommand.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackageCommand.cs)
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackagesComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackagesComposition.cs)
+- SPM-418 — The procurement flow starts the planner's delivery estimate as a step with typed input, learns that the run ended without polling and continues on its typed result
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProcurementFlowComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProcurementFlowComposition.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
-  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantAgentRunSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantAgentRunSamplesTests.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantProcurementFlowSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantProcurementFlowSamplesTests.cs)
+  - [src/Front-end/projects/management/public/i18n/en.json](../../examples/SampleProjectManagement/src/Front-end/projects/management/public/i18n/en.json)
+- SPM-419 — The administration shows what starts the agents when across agents: every trigger with its next tick, live or shadow, what keeps it from firing and its last run
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs)
+  - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)

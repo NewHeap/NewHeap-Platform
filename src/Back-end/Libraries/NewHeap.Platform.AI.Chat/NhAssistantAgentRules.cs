@@ -72,7 +72,8 @@ public sealed class NhAssistantRuleResult
         return new NhAssistantRuleResult(Summary, HandOverReason, SkillId, LocalizedSummary)
         {
             Alerts = [.. Alerts, .. alerts],
-            AlertsToResolve = AlertsToResolve
+            AlertsToResolve = AlertsToResolve,
+            ResultJson = ResultJson
         };
     }
 
@@ -101,7 +102,52 @@ public sealed class NhAssistantRuleResult
         return new NhAssistantRuleResult(Summary, HandOverReason, SkillId, LocalizedSummary)
         {
             Alerts = Alerts,
-            AlertsToResolve = [.. AlertsToResolve, .. keys]
+            AlertsToResolve = [.. AlertsToResolve, .. keys],
+            ResultJson = ResultJson
+        };
+    }
+
+    /// <summary>
+    /// The typed result the rules end the run with (AO-11), as JSON; see <see cref="WithResult"/>.
+    /// <see langword="null"/> without one.
+    /// </summary>
+    public string? ResultJson { get; private init; }
+
+    /// <summary>
+    /// The same result that also ends the run with the typed result <paramref name="result"/> (AO-11),
+    /// serialized with the web defaults, for a skill that declares a result schema
+    /// (<c>ResultSchema&lt;TResult&gt;()</c> in code, or a schema of a skill defined as data). The run checks it
+    /// against that schema when it completes and keeps it, so the application's flow continues on it
+    /// (<c>NhAssistantAgentRunFacts.ResultJson</c>); one that does not fit fails the run with
+    /// <c>assistant-run-result-invalid</c>. A skill without a schema keeps no result. Only a run that the
+    /// rules end with <see cref="Done(string)"/> has one; a hand-over or a skill route continues the run.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The result hands the run over or routes it to a skill.</exception>
+    /// <exception cref="ArgumentException">The result is no JSON object.</exception>
+    public NhAssistantRuleResult WithResult(object result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (HandsOver)
+        {
+            throw new InvalidOperationException("Only rules that end the run with Done end it with a result.");
+        }
+
+        var json = result is JsonElement element
+            ? element.GetRawText()
+            : JsonSerializer.Serialize(result, result.GetType(), JsonSerializerOptions.Web);
+        using (var document = JsonDocument.Parse(json))
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                throw new ArgumentException("A run's result is a JSON object.", nameof(result));
+            }
+        }
+
+        return new NhAssistantRuleResult(Summary, HandOverReason, SkillId, LocalizedSummary)
+        {
+            Alerts = Alerts,
+            AlertsToResolve = AlertsToResolve,
+            ResultJson = json
         };
     }
 

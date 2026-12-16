@@ -141,6 +141,12 @@ internal static class NhAssistantRuleScriptRuntime
             NhAssistantRuleScriptEndKind.UseSkill => NhAssistantRuleResult.UseSkill(end.SkillId!, end.Text),
             _ => NhAssistantRuleResult.Done(end.Text)
         };
+        if (end is { Kind: NhAssistantRuleScriptEndKind.Done, ResultJson: { } resultJson })
+        {
+            // AO-11: the typed result of done(summary, result), checked when the run completes.
+            using var document = System.Text.Json.JsonDocument.Parse(resultJson);
+            result = result.WithResult(document.RootElement.Clone());
+        }
         if (outcome.Alerts.Count > 0)
         {
             result = result.WithAlerts([.. outcome.Alerts]);
@@ -156,10 +162,16 @@ internal static class NhAssistantRuleScriptRuntime
     /// <summary>
     /// The record of what a version did on one subject without effects.
     /// </summary>
+    /// <param name="resultSkill">The skill the run works in, whose result schema the typed result of
+    /// <c>done(summary, result)</c> is checked against as a live run would check it (AO-11);
+    /// <see langword="null"/> for the agent's own rules.</param>
+    /// <param name="maxResultCharacters">The run result characters of the limits in effect.</param>
     public static NhAssistantRuleScriptSubjectRunDto RecordOf(
         NhAiSubjectInfo subject,
         NhAssistantRuleScriptOutcome outcome,
-        NhAssistantRuleScriptRecording recording)
+        NhAssistantRuleScriptRecording recording,
+        NhAssistantSkillOptions? resultSkill = null,
+        int maxResultCharacters = NhAssistantLimitOptions.DefaultMaxRunResultCharacters)
     {
         return new NhAssistantRuleScriptSubjectRunDto(
             subject.Subject.Type,
@@ -170,7 +182,7 @@ internal static class NhAssistantRuleScriptRuntime
             outcome.Message,
             outcome.Line,
             outcome.Column,
-            outcome.End is { } end ? new NhAssistantRuleScriptEndDto(EndName(end.Kind), end.Text, end.SkillId) : null,
+            outcome.End is { } end ? EndOf(end, resultSkill, maxResultCharacters) : null,
             outcome.Calls
                 .Select(call => new NhAssistantRuleScriptCallDto(call.Sequence, call.Tool, call.ToolId, call.Outcome, call.Code, call.Write))
                 .ToArray(),
@@ -217,6 +229,27 @@ internal static class NhAssistantRuleScriptRuntime
             [],
             [],
             []);
+    }
+
+    /// <summary>
+    /// The end a script chose as its record shows it, with its typed result and what a live run would make
+    /// of it (AO-11): the code it would fail with, or none when it fits or the skill keeps no result.
+    /// </summary>
+    private static NhAssistantRuleScriptEndDto EndOf(NhAssistantRuleScriptEnd end, NhAssistantSkillOptions? resultSkill, int maxResultCharacters)
+    {
+        var dto = new NhAssistantRuleScriptEndDto(EndName(end.Kind), end.Text, end.SkillId);
+        if (end.Kind != NhAssistantRuleScriptEndKind.Done)
+        {
+            return dto;
+        }
+
+        var check = Runs.NhAssistantRunTypedResults.Check(resultSkill, end.ResultJson, maxResultCharacters);
+        return dto with
+        {
+            Result = end.ResultJson is null ? null : NhAssistantContent.Bound(end.ResultJson, MaxRecordedInputCharacters),
+            ResultCode = check.Code,
+            ResultMessage = check.Message
+        };
     }
 
     public static string EndName(NhAssistantRuleScriptEndKind kind)

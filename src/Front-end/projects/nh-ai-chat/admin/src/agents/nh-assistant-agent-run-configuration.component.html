@@ -390,6 +390,14 @@
                   <span class="badge">{{ 'nh-assistant.admin.agents.source-code' | translate }}</span>
                 </div>
                 <p class="muted">{{ skillDescriptionKeys(config.agentId, skill.skillId) | nhAssistantTranslate: skill.description }}</p>
+                @if (skill.resultSchema; as schema) {
+                  <!-- The typed result the code declares (AO-11): read-only. -->
+                  <details class="subsection" [attr.data-code-skill-result]="skill.skillId">
+                    <summary>{{ 'nh-assistant.admin.run-config.skills.result.code' | translate }}</summary>
+                    <p class="muted">{{ 'nh-assistant.admin.run-config.skills.result.code-hint' | translate }}</p>
+                    <pre class="mono" tabindex="0">{{ readableSchema(schema) }}</pre>
+                  </details>
+                }
                 @if (sections() !== null) {
                   @if (skillState(skill.skillId); as state) {
                     <!-- The skill's status and today's use, with the changes it allows now. -->
@@ -461,6 +469,9 @@
                     <span class="mono" data-skill-asset [attr.title]="asset.hash">{{ 'nh-assistant.admin.instruction-assets.reference' | translate: { asset: asset.assetId, version: asset.version } }}</span>
                   }
                   <span>{{ (skill.tools.length === 1 ? 'nh-assistant.admin.agents.tool-count-one' : 'nh-assistant.admin.agents.tool-count') | translate: { count: skill.tools.length } }}</span>
+                  @if (skill.resultSchema) {
+                    <span data-skill-result-schema>{{ 'nh-assistant.admin.run-config.skills.result.title' | translate }}</span>
+                  }
                   <span [attr.title]="accountTitle(skill.changedBy)">{{ 'nh-assistant.admin.run-config.changed' | translate: { user: nameOf(skill.changedBy), date: (skill.changedAt | date: 'medium') } }}</span>
                 </div>
                 @if (skill.candidate; as candidate) {

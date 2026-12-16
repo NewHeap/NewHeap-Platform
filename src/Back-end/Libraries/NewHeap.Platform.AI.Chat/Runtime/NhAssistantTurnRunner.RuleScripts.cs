@@ -210,7 +210,13 @@ internal sealed partial class NhAssistantTurnRunner
             };
 
             var outcome = await engine.RunAsync(run, cancellationToken);
-            var record = NhAssistantRuleScriptRuntime.RecordOf(agentTurn.Subject, outcome, recording);
+            // AO-11: a typed result is checked against the skill's schema as the live run checks its own.
+            var record = NhAssistantRuleScriptRuntime.RecordOf(
+                agentTurn.Subject,
+                outcome,
+                recording,
+                version.SkillId.Length > 0 && agentTurn.Options.Skills.TryGetValue(version.SkillId, out var resultSkill) ? resultSkill : null,
+                limits.MaxRunResultCharacters);
             await services.GetRequiredService<NhAssistantRuleScriptStore>().AddRunRecordAsync(
                 new AssistantRuleScriptRunRecord
                 {

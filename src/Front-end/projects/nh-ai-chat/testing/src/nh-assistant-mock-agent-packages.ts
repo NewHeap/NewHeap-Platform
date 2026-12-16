@@ -164,7 +164,7 @@ const formatShapes: Readonly<Record<string, { required: readonly string[]; optio
     optional: [
       'instructions', 'instructionsAsset', 'tools', 'profile', 'ruleHandler', 'maxTokensPerRun', 'dailyToolCalls', 'dailyTokens',
       'approvalPolicy', 'dataClassification', 'acceptsFiles', 'maxFileBytes', 'maxFilePages', 'maxFilesPerTurn', 'maxFileTokensPerTurn',
-      'startsOff'
+      'startsOff', 'resultSchema'
     ]
   },
   trigger: {
@@ -1084,6 +1084,8 @@ export class NhAssistantMockAgentPackages {
         return this.context.call('PUT', `${agentPath}/skills/${encodeURIComponent(key)}`, {
           ...skill,
           tools: skill['tools'] ?? [],
+          // The package's result schema replaces the host's: left out removes it (AO-11).
+          resultSchema: skill['resultSchema'] ?? '',
           expectedVersion: current?.version ?? null,
           ...(current ? { apply: mode } : startsOff === true ? { startsOff: true } : {})
         });
@@ -1610,7 +1612,9 @@ function skillOf(skill: AgentRunConfiguration['dataSkills'][number]): Record<str
     maxFileBytes: skill.maxFileBytes ?? null,
     maxFilePages: skill.maxFilePages ?? null,
     maxFilesPerTurn: skill.maxFilesPerTurn ?? null,
-    maxFileTokensPerTurn: skill.maxFileTokensPerTurn ?? null
+    maxFileTokensPerTurn: skill.maxFileTokensPerTurn ?? null,
+    // Written only with a schema, so the hash of a skill without one stays as it was (AO-11).
+    ...(skill.resultSchema ? { resultSchema: skill.resultSchema } : {})
   };
 }
 

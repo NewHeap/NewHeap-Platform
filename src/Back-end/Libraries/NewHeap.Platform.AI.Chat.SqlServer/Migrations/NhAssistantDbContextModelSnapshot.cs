@@ -892,6 +892,10 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("ResultSchemaJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("RuleHandlerName")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -3580,6 +3584,9 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<bool>("EndSignalPending")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -3632,6 +3639,10 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Result")
+                        .HasMaxLength(100000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ResultJson")
                         .HasMaxLength(100000)
                         .HasColumnType("nvarchar(max)");
 
@@ -3705,6 +3716,8 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                     b.HasIndex("ReplayOfRunId");
 
                     b.HasIndex("ConversationId", "CreatedAt");
+
+                    b.HasIndex("EndSignalPending", "EndedAt");
 
                     b.HasIndex("Status", "CreatedAt");
 

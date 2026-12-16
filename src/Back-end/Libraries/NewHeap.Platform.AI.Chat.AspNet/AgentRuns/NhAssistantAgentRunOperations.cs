@@ -63,6 +63,12 @@ public sealed record NhAssistantFireTriggerRequest(
     /// before the commit fires nothing.
     /// </summary>
     public int? TriggerCandidateVersion { get; init; }
+
+    /// <summary>
+    /// The skill a typed start names (AO-11, <see cref="NhAssistantTriggerIds.ApplicationStep"/>);
+    /// <see langword="null"/> for a trigger, whose skill is read once the transaction committed.
+    /// </summary>
+    public string? SkillId { get; init; }
 }
 
 public static class NhAssistantAgentRunOperationTypes
@@ -73,6 +79,11 @@ public static class NhAssistantAgentRunOperationTypes
     public const string RevalidateProposals = "nh-ai-revalidate-proposals";
     public const string FireTrigger = "nh-ai-fire-trigger";
     public const string Replay = "nh-ai-agent-replay";
+
+    /// <summary>
+    /// Signals the end of a run to the application's <see cref="INhAssistantAgentRunEndedHandler"/>s (AO-11).
+    /// </summary>
+    public const string RunEnded = "nh-ai-agent-run-ended";
 
     public static bool IsAgentOperation(string operationType)
     {
@@ -168,6 +179,13 @@ public static class NhAssistantBackgroundOperationBuilderExtensions
                 .WithRetry(3)
                 .WithSoftTimeout(TimeSpan.FromMinutes(5))
                 .RequireIdempotency(NhBackgroundOperationIdempotency.IdempotentWithKey));
+        // AO-11: the signal of a run's end, queued only for an application that registers a handler.
+        operations.Add<NhAssistantRunEndedRequest, NhAssistantRunEndedOperation>(
+            NhAssistantAgentRunOperationTypes.RunEnded,
+            operation => Place(operation, queue)
+                .WithRetry(5)
+                .WithSoftTimeout(TimeSpan.FromMinutes(5))
+                .RequireIdempotency(NhBackgroundOperationIdempotency.IdempotentWithKey));
         return operations;
     }
 
@@ -196,7 +214,7 @@ public sealed class NhAssistantAgentRunOperationsBuilder
 
     /// <summary>
     /// Places every operation of the assistant on <paramref name="queue"/>: agent runs, proposal
-    /// executions, proposal revalidations, deferred trigger fires and replays
+    /// executions, proposal revalidations, deferred trigger fires, replays and the signals of runs that ended
     /// (<see cref="NhAssistantAgentRunOperationTypes"/>). The process's Hangfire server serves the queue
     /// on its own. Operations queued before keep the queue they were queued on, so keep serving it until
     /// they ended.
@@ -380,6 +398,7 @@ internal sealed class NhAssistantAgentRunOperation(
     IOptions<RequestLocalizationOptions> localization,
     IOptionsMonitor<NhAssistantOptions> assistantOptions,
     ILogger<NhAssistantAgentRunOperation> logger,
+    NhAssistantLimitResolver limits,
     TimeProvider? timeProvider = null,
     NhBackgroundOperationPersistence? attempts = null) : INhBackgroundOperationHandler<NhAssistantAgentRunRequest>
 {
@@ -651,10 +670,10 @@ internal sealed class NhAssistantAgentRunOperation(
             new NhAssistantAgentTurnRequest(agentTurn, inputs.Select(ToInput).ToArray()),
             cancellationToken);
         await RecordUsageAsync(run.Id, result, cancellationToken);
-        await KeepAnswerAsync(run.Id, run.ConversationId, result, cancellationToken);
+        var answer = await KeepAnswerAsync(run.Id, run.ConversationId, result, cancellationToken);
         // Personal MCP servers the turn left out are recorded on the run and their person is told.
         await connectionNotices.RecordAsync(run.Id, agentTurn.Thread, result.MissingMcpConnections, cancellationToken);
-        return result;
+        return result with { Answer = answer };
     }
 
     /// <summary>
@@ -748,9 +767,9 @@ internal sealed class NhAssistantAgentRunOperation(
             cancellationToken);
         await context.Checkpoints.SetAsync<NhAssistantRunWait?>(WaitCheckpointKey, null, cancellationToken: cancellationToken);
         await RecordUsageAsync(agentTurn.RunId!.Value, result, cancellationToken);
-        await KeepAnswerAsync(agentTurn.RunId!.Value, agentTurn.Thread.ConversationId, result, cancellationToken);
+        var answer = await KeepAnswerAsync(agentTurn.RunId!.Value, agentTurn.Thread.ConversationId, result, cancellationToken);
         await connectionNotices.RecordAsync(agentTurn.RunId!.Value, agentTurn.Thread, result.MissingMcpConnections, cancellationToken);
-        return new NhAssistantResumedTurn(result, wait.ApprovalId);
+        return new NhAssistantResumedTurn(result with { Answer = answer }, wait.ApprovalId);
     }
 
     /// <summary>
@@ -762,8 +781,9 @@ internal sealed class NhAssistantAgentRunOperation(
     /// Keeps the answer of a turn that completed as part of the run's result (K13): people read the
     /// run's full answer, while its summary stays small for the agent's memory. A turn that waits,
     /// failed or was cancelled adds nothing; its run ends with a status and a failure code instead.
+    /// Returns the turn's answer, for the typed result of a model's turn (AO-11).
     /// </summary>
-    private async Task KeepAnswerAsync(
+    private async Task<string?> KeepAnswerAsync(
         Guid runId,
         Guid conversationId,
         NhAssistantAgentTurnResult result,
@@ -771,10 +791,10 @@ internal sealed class NhAssistantAgentRunOperation(
     {
         if (result.Outcome != NhAssistantTurnStatuses.Completed || result.TurnId is not { } turnId)
         {
-            return;
+            return null;
         }
 
-        await results.AppendTurnAsync(runId, conversationId, turnId, result.LocalizedAnswer, cancellationToken);
+        return await results.AppendTurnAsync(runId, conversationId, turnId, result.LocalizedAnswer, cancellationToken);
     }
 
     /// <param name="waitedApprovalId">The inline proposal a resumed turn waited for; <see langword="null"/>
@@ -838,6 +858,14 @@ internal sealed class NhAssistantAgentRunOperation(
                 return TaskResult.Succeeded();
 
             case NhAssistantTurnStatuses.Completed:
+                if (await KeepTypedResultAsync(run, agentTurn, result, cancellationToken) is { } resultFailure)
+                {
+                    // AO-11: a skill with a result schema completes only with a result that fits it.
+                    await ending.FailAsync(run, agentTurn.Thread, NhAssistantRunFailureClasses.Validation, resultFailure, result.TurnId);
+                    await ending.NotifyWaitingProposalsAsync(run, agentTurn.Thread);
+                    return TaskResult.Failed(resultFailure, "assistant.run-result-invalid");
+                }
+
                 await ending.EndAsync(run, agentTurn.Thread, NhAssistantRunStatuses.Completed, null, null, result.TurnId);
                 await ending.NotifyWaitingProposalsAsync(run, agentTurn.Thread);
                 return TaskResult.Succeeded();
@@ -879,6 +907,43 @@ internal sealed class NhAssistantAgentRunOperation(
                 await ending.FailAsync(run, agentTurn.Thread, failureClass, result.ErrorCode ?? NhAssistantErrorCodes.TurnFailed, result.TurnId);
                 return TaskResult.Failed(result.ErrorCode ?? NhAssistantErrorCodes.TurnFailed, "assistant.run-failed");
         }
+    }
+
+    /// <summary>
+    /// Keeps the typed result of a run that completed in a skill with a result schema (AO-11): what its rules
+    /// ended the last turn with, or the JSON object the model's last answer ends with, checked against the
+    /// schema of the skill the run ended in and bounded by the run result characters of the limits in effect.
+    /// Returns the code the run fails with when the result is missing or does not fit, and
+    /// <see langword="null"/> when it was kept or the skill keeps no result.
+    /// </summary>
+    private async Task<string?> KeepTypedResultAsync(
+        AssistantRun run,
+        NhAssistantAgentTurnContext agentTurn,
+        NhAssistantAgentTurnResult result,
+        CancellationToken cancellationToken)
+    {
+        var skill = agentTurn.SkillId is { } skillId && agentTurn.Options.Skills.TryGetValue(skillId, out var ended) ? ended : null;
+        if (skill is not { HasResultSchema: true })
+        {
+            return null;
+        }
+
+        var candidate = result.RuleResultJson
+            ?? (result.Kind == NhAssistantRunKinds.Rule ? null : NhAssistantRunTypedResults.FromAnswer(result.Answer));
+        var check = NhAssistantRunTypedResults.Check(skill, candidate, limits.Current.MaxRunResultCharacters);
+        if (check.Code is { } code)
+        {
+            logger.LogWarning(
+                "Agent run {RunId} in skill {SkillId} fails with {Code}: {Reason}",
+                run.Id,
+                skill.Id,
+                code,
+                check.Message);
+            return code;
+        }
+
+        await runs.SetRunResultJsonAsync(run.Id, check.Json, cancellationToken);
+        return null;
     }
 
     internal static string Classify(string? errorCode)

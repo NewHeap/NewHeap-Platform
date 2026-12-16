@@ -19,13 +19,15 @@ import {
   NhAssistantAdminWithoutApprovalReportComponent,
   NhAssistantWithoutApprovalSwitchTarget
 } from './without-approval/nh-assistant-admin-without-approval-report.component';
+import { NhAssistantAdminScheduleComponent, NhAssistantScheduleTriggerTarget } from './schedule/nh-assistant-admin-schedule.component';
 
 let nextId = 0;
 
 /**
  * The assistant administration page with the sections Agents, Kinds of action (how people decide
  * each kind of action over all agents, with candidates for running without approval), Ran on its own
- * (what ran without approval over all agents, AO-12), Alerts (the kinds of alert in code with their
+ * (what ran without approval over all agents, AO-12), Schedule (what starts the agents when over all
+ * agents, AO-12), Alerts (the kinds of alert in code with their
  * numbers and settings), Tools & connections (the MCP servers and, when the server has them, the HTTP
  * connections) and Application context, which also
  * holds the application's default preferences. The host routes to it and guards the route with its
@@ -35,7 +37,8 @@ let nextId = 0;
  * It opens on `initialTab`, Agents unless the host chooses otherwise. A host that keeps the section
  * and the open agent in its URL binds them to `location` and follows `locationChange`, which reports
  * every navigation of the administrator: a section, an agent's page and its tab, or the list. A
- * switch opened from Ran on its own opens its agent's Rollout, reported the same way.
+ * switch opened from Ran on its own opens its agent's Rollout, and a trigger opened from Schedule its
+ * agent's Build, where the run configuration changes, reported the same way.
  */
 @Component({
   selector: 'nh-assistant-admin',
@@ -52,7 +55,8 @@ let nextId = 0;
     NhAssistantAdminProposalKindsComponent,
     NhAssistantAdminAlertKindsComponent,
     NhAssistantWithoutApprovalActionComponent,
-    NhAssistantAdminWithoutApprovalReportComponent
+    NhAssistantAdminWithoutApprovalReportComponent,
+    NhAssistantAdminScheduleComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './nh-assistant-admin.component.html',
@@ -71,7 +75,7 @@ export class NhAssistantAdminComponent {
   readonly locationChange = output<NhAssistantAdminLocation>();
 
   readonly id = `nh-assistant-admin-${nextId++}`;
-  readonly tabs: readonly NhAssistantAdminTab[] = ['agents', 'proposal-kinds', 'without-approval', 'alert-kinds', 'mcp-servers', 'context'];
+  readonly tabs: readonly NhAssistantAdminTab[] = ['agents', 'proposal-kinds', 'without-approval', 'schedule', 'alert-kinds', 'mcp-servers', 'context'];
   readonly activeTab = signal<NhAssistantAdminTab | null>(null);
   readonly ready = signal(false);
   /** An agent page opened from another section, such as a switch in Ran on its own; a new location wins. */
@@ -115,10 +119,15 @@ export class NhAssistantAdminComponent {
    * and moves the focus to the Agents tab, as showing the MCP servers does.
    */
   openSwitch(target: NhAssistantWithoutApprovalSwitchTarget): void {
-    this.activeTab.set('agents');
-    this.openedAgent.set({ agentId: target.agentId, agentTab: 'rollout' });
-    this.locationChange.emit({ tab: 'agents', agentId: target.agentId, agentTab: 'rollout' });
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`#${this.id}-tab-agents`)?.focus(), { injector: this.injector });
+    this.openAgent(target.agentId, 'rollout');
+  }
+
+  /**
+   * Opens the trigger the administrator chose in Schedule on its agent's Build, whose run configuration
+   * lists and changes the agent's triggers, and moves the focus to the Agents tab, as opening a switch does.
+   */
+  openTrigger(target: NhAssistantScheduleTriggerTarget): void {
+    this.openAgent(target.agentId, 'build');
   }
 
   /** The agents section reports where the administrator went in it. */
@@ -133,6 +142,14 @@ export class NhAssistantAdminComponent {
   showMcpServers(): void {
     this.select('mcp-servers');
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`#${this.id}-tab-mcp-servers`)?.focus(), { injector: this.injector });
+  }
+
+  /** Opens an agent's page at a tab from another section, reports it and moves the focus to the Agents tab. */
+  private openAgent(agentId: string, agentTab: NhAssistantAgentTab): void {
+    this.activeTab.set('agents');
+    this.openedAgent.set({ agentId, agentTab });
+    this.locationChange.emit({ tab: 'agents', agentId, agentTab });
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`#${this.id}-tab-agents`)?.focus(), { injector: this.injector });
   }
 
   /** Arrow keys, Home and End move between tabs as the ARIA tabs pattern describes. */

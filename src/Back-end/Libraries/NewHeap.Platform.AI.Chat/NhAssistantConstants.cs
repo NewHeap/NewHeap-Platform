@@ -1605,6 +1605,25 @@ public static class NhAssistantErrorCodes
     public const string MemoryNotConfigured = "assistant-memory-not-configured";
     public const string MemoryInvalid = "assistant-memory-invalid";
     public const string MemoryConflict = "assistant-memory-conflict";
+
+    /// <summary>
+    /// A run in a skill with a result schema (AO-11) completed without its typed result: the rules ended
+    /// without one, or the model's final answer held no JSON object. The run fails with this code.
+    /// </summary>
+    public const string RunResultMissing = "assistant-run-result-missing";
+
+    /// <summary>
+    /// The typed result a run in a skill with a result schema ended with (AO-11) does not fit the schema, or
+    /// is longer than the run result characters of the limits in effect. The run fails with this code.
+    /// </summary>
+    public const string RunResultInvalid = "assistant-run-result-invalid";
+
+    /// <summary>
+    /// The payload of a typed start of an agent (<c>NhAssistantAgentStart</c>, AO-11) is longer as JSON than
+    /// the payload of a trigger may be (<see cref="NhAssistantLimitOptions.MaxInputPayloadCharacters"/>);
+    /// the start is rejected and nothing is queued.
+    /// </summary>
+    public const string AgentStartPayloadTooLarge = "assistant-agent-start-payload-too-large";
     public const string ArtifactInvalid = "assistant-artifact-invalid";
     public const string ArtifactOutsideTurn = "assistant-artifact-outside-turn";
     public const string ArtifactNotFound = "assistant-artifact-not-found";

@@ -474,7 +474,24 @@ public sealed record NhAssistantRuleScriptSubjectRunDto(
 /// <summary>
 /// The end a script chose: <c>done</c>, <c>hand-over</c> or <c>use-skill</c>.
 /// </summary>
-public sealed record NhAssistantRuleScriptEndDto(string Kind, string Text, string? SkillId);
+public sealed record NhAssistantRuleScriptEndDto(string Kind, string Text, string? SkillId)
+{
+    /// <summary>
+    /// The typed result of <c>done(summary, result)</c> as JSON, bounded (AO-11); <see langword="null"/>
+    /// without one.
+    /// </summary>
+    public string? Result { get; init; }
+
+    /// <summary>
+    /// The code a live run would fail with because of its result: <c>assistant-run-result-missing</c> when a
+    /// skill with a result schema ends without one, <c>assistant-run-result-invalid</c> when it does not fit;
+    /// <see langword="null"/> when it fits or the skill keeps no result.
+    /// </summary>
+    public string? ResultCode { get; init; }
+
+    /// <summary>Why, in English, naming the place where the result does not fit its schema.</summary>
+    public string? ResultMessage { get; init; }
+}
 
 /// <summary>
 /// One tool call of a script, as its outcome names it.

@@ -401,6 +401,120 @@ export interface WithoutApprovalReportFilter {
 /** The most runs `GET admin/without-approval/report` lists. */
 export const NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_RUNS = 1000;
 
+/**
+ * Where a trigger comes from: an application event, a schedule tick or a signed webhook call. Another source
+ * a newer server adds arrives by its own name, so a view shows it by that name.
+ */
+export type ScheduleTriggerSource = 'event' | 'schedule' | 'webhook' | (string & {});
+
+/**
+ * What keeps a trigger from firing now, in the order a fire checks it: this host (`assistant-disabled`,
+ * `agent-work-off`), the agent (`agent-not-found`, `agent-configured-off`, `agent-stopped`, `agent-paused`,
+ * `agent-off`) or the skill it names (`skill-stopped`, `skill-paused`, `skill-off`). A paused agent or skill
+ * lets events wait and skips ticks.
+ */
+export type ScheduleTriggerBlock =
+  | 'assistant-disabled'
+  | 'agent-work-off'
+  | 'agent-not-found'
+  | 'agent-configured-off'
+  | 'agent-stopped'
+  | 'agent-paused'
+  | 'agent-off'
+  | 'skill-stopped'
+  | 'skill-paused'
+  | 'skill-off';
+
+/**
+ * Why a trigger's runs work in the agent's shadow thread: the candidate version of a data trigger, a data
+ * trigger in shadow, an agent in shadow (or a shadow variant), or the skill it names in shadow.
+ */
+export type ScheduleShadowReason = 'candidate' | 'trigger' | 'agent' | 'skill';
+
+/** The newest run a trigger started, to open as the runs view opens a run. */
+export interface ScheduleTriggerRun {
+  runId: string;
+  conversationId: string;
+  status: string;
+  failureCode: string | null;
+  /** The run worked in the agent's shadow thread. */
+  shadow: boolean;
+  createdAt: string;
+  endedAt: string | null;
+  subjectType: string;
+  subjectId: string;
+  subjectDisplayName: string | null;
+  proposalCount: number;
+  /** The version of the data trigger that started it; `null` for a trigger in code. */
+  triggerVersion: number | null;
+}
+
+/** One trigger in effect, or the candidate version of a trigger defined as data, which fires next to it. */
+export interface ScheduleTrigger {
+  agentId: string;
+  triggerId: string;
+  source: ScheduleTriggerSource;
+  origin: 'code' | 'data';
+  /** The skill its runs work in; `null` lets the agent's rules or triage choose. */
+  skillId: string | null;
+  /** Its runs work in the agent's shadow thread now; `shadowReason` says why. */
+  shadow: boolean;
+  shadowReason: ScheduleShadowReason | null;
+  /** The candidate version of a data trigger, which fires in shadow next to the live version. */
+  candidate: boolean;
+  /** The version of a data trigger; `null` for one in code. */
+  version: number | null;
+  /** What keeps it from firing now; `null` when it fires. */
+  blockedBy: ScheduleTriggerBlock | null;
+  /** The subject type it names up front: an object type, or `nh-system` for the whole application. */
+  subjectType: string | null;
+  /** For an event trigger: the trigger event, or the event's name in code. */
+  event: string | null;
+  /** For a schedule: its cron expression in `timeZone`. */
+  cron: string | null;
+  timeZone: string | null;
+  /** For a schedule defined as data: the subject set it starts the agent for. */
+  subjectSet: string | null;
+  /** For a schedule: the next minute it ticks after `now`, in UTC; `null` for a cron that never ticks. */
+  nextTick: string | null;
+  /** For a webhook: its address relative to the assistant's endpoints, `triggers/{triggerId}`. */
+  webhookPath: string | null;
+  /** The newest run it started; `null` before its first run. */
+  lastRun: ScheduleTriggerRun | null;
+}
+
+/**
+ * Response of `GET admin/schedule` (AO-12, "Schedule"): what starts the agents when, across agents.
+ */
+export interface ScheduleReport {
+  /** The application's clock when the report was read, from which every next tick counts. */
+  now: string;
+  /** This host runs the schedules (`NewHeap:AI:Assistant:RunSchedules`). */
+  runsSchedules: boolean;
+  /** Agents work on this host now. */
+  agentWork: boolean;
+  /** How many triggers match the filters; `triggers` lists at most `maxTriggers` of them. */
+  total: number;
+  /** Schedules first by their next tick, then the other sources by agent and id. */
+  triggers: ScheduleTrigger[];
+  /** Triggers defined as data that no longer fit the code: they fire nothing and are not listed. */
+  outOfEffect: number;
+}
+
+/** The filters of `getSchedule`. */
+export interface ScheduleReportFilter {
+  agentId?: string;
+  /** `event`, `schedule`, `webhook` or another source by its name. */
+  source?: string;
+  /** Triggers whose runs work `live` or in `shadow`, candidates included. */
+  mode?: 'live' | 'shadow';
+  /** How many triggers to list, from 1 to 1,000; 200 by default. */
+  maxTriggers?: number;
+}
+
+/** The most triggers `GET admin/schedule` lists. */
+export const NH_ASSISTANT_SCHEDULE_MAX_TRIGGERS = 1000;
+
 /** The mode of a switch that lets an agent's model raise alerts of a kind (FB87-9). */
 export type AlertModelMode = 'off' | 'shadow' | 'live';
 
@@ -1929,6 +2043,12 @@ export const NH_ASSISTANT_MAX_RUN_ALERT_KINDS = 20;
 export const NH_ASSISTANT_MAX_MEMORY_SCHEMA_LENGTH = 8_000;
 
 /**
+ * The longest JSON Schema of the typed result a version of a data skill holds, in characters
+ * (`NhAssistantAgentConfigurationLimits.MaxResultSchemaLength`, AO-11).
+ */
+export const NH_ASSISTANT_MAX_RESULT_SCHEMA_LENGTH = 8_000;
+
+/**
  * The application's ceiling of webhook triggers defined as data (`UseWebhookTriggersAsData`, AO-10): the
  * agents in code that may get one, whether every agent created in the administration may, and the limits
  * of every call.
@@ -2316,6 +2436,11 @@ export interface CodeSkill {
   startsOff?: boolean;
   /** The skill accepts files in code (`AcceptsFiles()`); missing on older servers. */
   acceptsFiles?: boolean;
+  /**
+   * The JSON Schema of the typed result its runs end with, generated from the type of
+   * `ResultSchema<TResult>()` in code (AO-11); read-only, `null` or missing without one.
+   */
+  resultSchema?: string | null;
 }
 
 /** A trigger registered in code; it cannot change here. */
@@ -2457,6 +2582,11 @@ export interface DataSkill extends LowerFileLimits {
    * fields, which the administration shows read-only; missing when it is not linked, and on a candidate.
    */
   package?: PackagePartLink | null;
+  /**
+   * The JSON Schema of the typed result a run in the skill ends with (AO-11), for an application whose own
+   * flow starts the skill as a step; `null` or missing for a skill whose runs end with text only.
+   */
+  resultSchema?: string | null;
 }
 
 /** How a change of a skill takes effect: at once, or as a candidate in shadow next to the live version. */
@@ -2500,6 +2630,13 @@ export interface DataSkillRequest extends LowerFileLimits {
    * invalid` and `instructionsAsset: invalid`.
    */
   instructionsAsset?: InstructionAssetReference | null;
+  /**
+   * The JSON Schema of the typed result a run in the skill ends with (AO-11): at most
+   * `NH_ASSISTANT_MAX_RESULT_SCHEMA_LENGTH` characters, an object schema within the subset the platform
+   * enforces for a memory schema (`resultSchema: invalid` or `too-long`). Left out or `null` keeps the
+   * schema of the live version; an empty text removes it.
+   */
+  resultSchema?: string | null;
 }
 
 export type DataSkillVersionStatus = 'live' | 'candidate' | 'superseded' | 'discarded';

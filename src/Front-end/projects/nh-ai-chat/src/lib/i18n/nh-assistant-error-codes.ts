@@ -181,6 +181,10 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   'assistant-memory-not-configured',
   'assistant-memory-invalid',
   'assistant-memory-conflict',
+  // An agent as a step of the application's flow (AO-11)
+  'assistant-run-result-missing',
+  'assistant-run-result-invalid',
+  'assistant-agent-start-payload-too-large',
   'assistant-artifact-invalid',
   'assistant-artifact-outside-turn',
   'assistant-artifact-not-found',

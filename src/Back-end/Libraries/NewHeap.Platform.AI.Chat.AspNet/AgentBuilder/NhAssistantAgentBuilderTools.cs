@@ -262,7 +262,7 @@ internal static class NhAssistantAgentBuilderTools
         Write(
             SaveSkill,
             "builder_save_skill",
-            "Adds a data skill or saves its next version, after the administrator approves it in the chat. A change names only what changes: a field it leaves out keeps the live value and null clears it; a new skill needs its description. A new skill starts in shadow; a change of a skill applies live or, with apply shadow, becomes its candidate next to the live version. expectedVersion is the live version the change is made on, left out for a new skill.",
+            "Adds a data skill or saves its next version, after the administrator approves it in the chat. A change names only what changes: a field it leaves out keeps the live value and null clears it; a new skill needs its description. A new skill starts in shadow; a change of a skill applies live or, with apply shadow, becomes its candidate next to the live version. expectedVersion is the live version the change is made on, left out for a new skill. resultSchema gives the skill a typed result for an application whose own flow starts it as a step: its rules end with done(summary, result) and its model ends its final answer with that JSON object.",
             Schema.Object([
                 ("agentId", Schema.Id("The agent's id."), true),
                 ("skillId", Schema.Id("The skill's id, lowercase dash-case."), true),
@@ -279,6 +279,7 @@ internal static class NhAssistantAgentBuilderTools
                 ("apply", Schema.Choice("For a change: live (default) or shadow, as a candidate.", [NhAssistantSkillApplyModes.Live, NhAssistantSkillApplyModes.Shadow]), false),
                 ("dataClassification", Schema.Nullable(Schema.Choice("The classification of the data its model calls carry; null for the agent's.", Classifications)), false),
                 ("acceptsFiles", Schema.Flag("A run in the skill reads files, when its agent accepts them too."), false),
+                ("resultSchema", Schema.Nullable(Schema.Map("The JSON Schema of the typed result every run in the skill ends with, an object schema such as {\"type\":\"object\",\"properties\":{\"verdict\":{\"type\":\"string\",\"enum\":[\"on-time\",\"late\"]}},\"required\":[\"verdict\"],\"additionalProperties\":false}, at most 8,000 characters, with type, properties, required, additionalProperties, items, enum, const, format (date-time, date, uuid), uniqueItems and the bounds of lengths, counts and numbers. null removes it.")), false),
                 ("reason", Schema.Reason(), false)
             ]),
             (handler, call, token) => handler.SaveSkillAsync(call, token)),

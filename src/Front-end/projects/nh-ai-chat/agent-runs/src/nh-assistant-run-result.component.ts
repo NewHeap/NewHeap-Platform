@@ -116,6 +116,8 @@ export class NhAssistantRunResultComponent {
   readonly rights = signal<ReadonlyMap<string, AgentProposalDecisionRight> | null>(null);
   /** Whether the reader may decide at least one of the run's proposals: only then can they select. */
   readonly decidable = computed(() => [...(this.rights()?.values() ?? [])].some(right => right.canDecide));
+  /** The run's typed result (AO-11), indented for reading; the text as it came when it is no JSON. */
+  readonly typedResult = computed(() => formatTypedResult(this.detail()?.resultJson));
   readonly duration = computed(() => {
     const run = this.detail()?.run;
     return run ? durationOf(run.startedAt, run.endedAt) : null;
@@ -245,4 +247,20 @@ function durationOf(startedAt: string | null, endedAt: string | null): RunDurati
   return seconds < 120
     ? { key: 'nh-assistant.agent-runs.result.duration-seconds', value: seconds }
     : { key: 'nh-assistant.agent-runs.result.duration-minutes', value: Math.round(seconds / 60) };
+}
+
+/**
+ * A run's typed result (AO-11) as people read it: the JSON indented by two spaces, or the text as it came
+ * when it does not parse; `null` without one. It is shown as text, never rendered.
+ */
+export function formatTypedResult(resultJson: string | null | undefined): string | null {
+  if (!resultJson) {
+    return null;
+  }
+
+  try {
+    return JSON.stringify(JSON.parse(resultJson), null, 2);
+  } catch {
+    return resultJson;
+  }
 }
