@@ -9,7 +9,9 @@ namespace NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 
 /// <summary>
 /// The agent package endpoints for administrators (PK12): export, preview, import and unlink, and the
-/// reads of agents' parts and of an installed package without an export or audit (FB34).
+/// reads of agents' parts and of an installed package without an export or audit (FB34); the export as
+/// the ZIP of a folder of files and the read of such a ZIP into a package for the preview and the import
+/// (AO-13).
 /// </summary>
 internal static class NhAssistantAgentPackageEndpoints
 {
@@ -17,6 +19,12 @@ internal static class NhAssistantAgentPackageEndpoints
     /// The largest request body of a preview or an import: the package and its options.
     /// </summary>
     private const long MaxRequestBytes = NhAssistantAgentPackageFormat.MaxBytes + 65_536;
+
+    /// <summary>The content type of the ZIP of a package folder.</summary>
+    private const string ZipContentType = "application/zip";
+
+    /// <summary>The content types a ZIP of a package folder may come with: browsers name a ZIP either way.</summary>
+    private static readonly string[] ZipContentTypes = [ZipContentType, "application/x-zip-compressed", "application/octet-stream"];
 
     /// <summary>
     /// Maps the endpoints into the administration group, which already requires the admin policy.
@@ -64,6 +72,25 @@ internal static class NhAssistantAgentPackageEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces<NhAssistantErrorDto>(StatusCodes.Status403Forbidden)
             .Produces<NhAssistantErrorDto>(StatusCodes.Status404NotFound);
+        admin.MapPost(Relative(NhAssistantAgentPackageRoutes.ExportFiles), ExportFilesAsync)
+            .WithName("NhAssistantAdminExportAgentPackageFiles")
+            .WithSummary("Export agents as an agent package folder in a ZIP")
+            .WithDescription("Exports exactly the agents in agentIds as POST admin/agent-packages/export does, with the same options, warnings header and audit (AdminAgentPackageExported), and answers with agent-package-{packageId}.zip (application/zip): the package as a folder of files (layout newheap.assistant.agent-package-files, version 1) that an application can keep in a repository. package.json holds the package's id, version and format version, its agents with their groups and locks, every part's SHA-256 and a reference to each part's file; per agent under agents/{agentId}/ the definition agent.json with instructions.md, run-settings.json with memory-schema.json, rules.js with rules.json, skills/{skillId}/skill.json with instructions.md and the skill's rules.js and rules.json, triggers/{triggerId}.json, consultations/{subjectType}/consultation.json with instructions.md, hand-offs/{subjectType}.json and metadata/{name}.json. The same package always gives the same files. An unknown agent answers 404, invalid options 400 with field errors, a package above 1 MB 413.")
+            .Produces(StatusCodes.Status200OK, contentType: "application/zip")
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status403Forbidden)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status404NotFound)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status413PayloadTooLarge);
+        admin.MapPost(Relative(NhAssistantAgentPackageRoutes.ReadFiles), ReadFilesAsync)
+            .WithName("NhAssistantAdminReadAgentPackageFiles")
+            .WithSummary("Read the ZIP of an agent package folder into its package")
+            .WithDescription("Takes the ZIP of a package folder as the request body (Content-Type application/zip, application/x-zip-compressed or application/octet-stream; at most 4 MiB, 5,000 entries and 2 MiB of files), with its files at the root or in one folder that holds package.json, and answers the package with every part's hash computed from the files, ready for POST admin/agent-packages/preview and import, and the parts whose files no longer have the hash package.json records (editedParts: changed, added or removed), which a person edited by hand. Changes, imports and audits nothing. Another content type, no ZIP, an entry whose path leaves the folder (an absolute path, .. or a drive), a file named twice, a missing file a part names, a file no part names (hidden files and __MACOSX excepted) or a file that is no UTF-8 text or no JSON answers 400 assistant-package-files-invalid; a ZIP or folder above its bounds or a package above 1 MB or 20 agents 413 assistant-package-too-large; a newer layout version or a package the format does not read 400 assistant-package-format-unsupported.")
+            .Produces<NhAssistantAgentPackageFilesReadDto>()
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status403Forbidden)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status413PayloadTooLarge);
         admin.MapGet(Relative(NhAssistantAgentPackageRoutes.Package), GetPackageAsync)
             .WithName("NhAssistantAdminGetAgentPackage")
             .WithSummary("Get a package this host imported")
@@ -99,7 +126,20 @@ internal static class NhAssistantAgentPackageEndpoints
             : NhAssistantAdminEndpoints.Json(package, NhAssistantAgentPackageJsonSerializerContext.Default.NhAssistantInstalledAgentPackageDto);
     }
 
-    private static async Task<IResult> ExportAsync(HttpContext httpContext, INhAssistantAgentPackages packages)
+    private static Task<IResult> ExportAsync(HttpContext httpContext, INhAssistantAgentPackages packages)
+    {
+        return ExportAsAsync(httpContext, packages, asFiles: false);
+    }
+
+    private static Task<IResult> ExportFilesAsync(HttpContext httpContext, INhAssistantAgentPackages packages)
+    {
+        return ExportAsAsync(httpContext, packages, asFiles: true);
+    }
+
+    /// <summary>
+    /// One export, downloaded as the package's JSON or as the ZIP of its folder of files (AO-13).
+    /// </summary>
+    private static async Task<IResult> ExportAsAsync(HttpContext httpContext, INhAssistantAgentPackages packages, bool asFiles)
     {
         var actor = await NhAssistantAdminEndpoints.ActorAsync(httpContext);
         if (actor is null)
@@ -122,10 +162,45 @@ internal static class NhAssistantAgentPackageEndpoints
         httpContext.Response.Headers[NhAssistantAgentPackageRoutes.WarningsHeader] = JsonSerializer.Serialize(
             export.Warnings.ToArray(),
             NhAssistantAgentPackageJsonSerializerContext.Default.NhAssistantAgentPackageWarningDtoArray);
-        return TypedResults.File(
-            Encoding.UTF8.GetBytes(NhAssistantAgentPackageFormat.Write(export.Package)),
-            "application/json",
-            "agent-package-" + export.Package.Package.Id + ".json");
+        var name = "agent-package-" + export.Package.Package.Id;
+        return asFiles
+            ? TypedResults.File(NhAssistantAgentPackageFiles.ToZip(export.Package), ZipContentType, name + ".zip")
+            : TypedResults.File(Encoding.UTF8.GetBytes(NhAssistantAgentPackageFormat.Write(export.Package)), "application/json", name + ".json");
+    }
+
+    /// <summary>
+    /// The package of a folder's ZIP and the parts edited by hand (AO-13). It reads only the body: the
+    /// preview and the import that follow check the package against the host.
+    /// </summary>
+    private static async Task<IResult> ReadFilesAsync(HttpContext httpContext, CancellationToken cancellationToken)
+    {
+        // A content type a cross-site form cannot send, as the JSON endpoints require JSON.
+        var contentType = httpContext.Request.ContentType?.Split(';')[0].Trim();
+        if (contentType is null || !ZipContentTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
+        {
+            return NhAssistantHttpErrors.Error(NhAssistantErrorCodes.PackageFilesInvalid);
+        }
+        if (httpContext.Request.ContentLength > NhAssistantAgentPackageFiles.MaxZipBytes)
+        {
+            return NhAssistantHttpErrors.Error(NhAssistantErrorCodes.PackageTooLarge);
+        }
+
+        var zip = await NhAssistantWebhookEndpoints.ReadBodyAsync(httpContext.Request, NhAssistantAgentPackageFiles.MaxZipBytes, cancellationToken);
+        if (zip is null)
+        {
+            return NhAssistantHttpErrors.Error(NhAssistantErrorCodes.PackageTooLarge);
+        }
+
+        var read = NhAssistantAgentPackageFiles.FromZip(zip);
+        if (!read.Success)
+        {
+            return NhAssistantAdminEndpoints.Failure(read);
+        }
+
+        var package = JsonSerializer.SerializeToElement(read.Data!.Package, NhAssistantAgentPackageFormatJsonSerializerContext.Default.NhAssistantAgentPackage);
+        return NhAssistantAdminEndpoints.Json(
+            new NhAssistantAgentPackageFilesReadDto(package, read.Data.EditedParts),
+            NhAssistantAgentPackageJsonSerializerContext.Default.NhAssistantAgentPackageFilesReadDto);
     }
 
     private static async Task<IResult> PreviewAsync(HttpContext httpContext, INhAssistantAgentPackages packages)

@@ -346,6 +346,9 @@ internal static class NhAssistantHttpErrors
         // package the host never imported.
         Add(statuses, StatusCodes.Status400BadRequest,
             NhAssistantErrorCodes.PackageFormatUnsupported);
+        // Agent packages as a folder of files (AO-13): a folder or ZIP that cannot be read.
+        Add(statuses, StatusCodes.Status400BadRequest,
+            NhAssistantErrorCodes.PackageFilesInvalid);
         Add(statuses, StatusCodes.Status413PayloadTooLarge,
             NhAssistantErrorCodes.PackageTooLarge);
         Add(statuses, StatusCodes.Status409Conflict,

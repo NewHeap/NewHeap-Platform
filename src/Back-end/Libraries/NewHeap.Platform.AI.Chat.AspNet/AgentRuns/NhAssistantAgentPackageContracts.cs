@@ -580,6 +580,18 @@ public sealed record NhAssistantAgentPackageReadRequest(IReadOnlyList<string>? A
 public sealed record NhAssistantAgentPackageReadDto(IReadOnlyList<NhAssistantPackageAgent> Agents);
 
 /// <summary>
+/// The answer of <c>POST admin/agent-packages/read-files</c> (AO-13): the package of a folder's ZIP, ready
+/// for <c>POST admin/agent-packages/preview</c> and <c>import</c>, and the parts edited by hand.
+/// </summary>
+/// <param name="Package">The package as <see cref="NhAssistantAgentPackageFormat.Write"/> writes it, with
+/// every part's hash computed from the files.</param>
+/// <param name="EditedParts">The parts whose files no longer have the hash the folder's
+/// <c>package.json</c> records (<see cref="NhAssistantAgentPackageFromFiles.EditedParts"/>).</param>
+public sealed record NhAssistantAgentPackageFilesReadDto(
+    JsonElement Package,
+    IReadOnlyList<NhAssistantPackageEditedPart> EditedParts);
+
+/// <summary>
 /// The body of <c>POST admin/agents/{id}/package/unlink</c>.
 /// </summary>
 /// <param name="Part">The part key to unlink; <see langword="null"/> unlinks the whole agent.</param>
@@ -616,6 +628,19 @@ public static class NhAssistantAgentPackageRoutes
     public const string Package = "admin/agent-packages/{packageId}";
 
     /// <summary>
+    /// Exports agents as a package as <see cref="Export"/> does, and answers with the ZIP of its folder of
+    /// files (<see cref="NhAssistantAgentPackageFiles"/>, AO-13).
+    /// </summary>
+    public const string ExportFiles = "admin/agent-packages/export-files";
+
+    /// <summary>
+    /// Reads the ZIP of a package folder into the package and the parts edited by hand
+    /// (<see cref="NhAssistantAgentPackageFilesReadDto"/>, AO-13), for <see cref="Preview"/> and
+    /// <see cref="Import"/>; it changes and audits nothing.
+    /// </summary>
+    public const string ReadFiles = "admin/agent-packages/read-files";
+
+    /// <summary>
     /// The response header of the export download that lists the references to agents outside the
     /// selection (<see cref="NhAssistantAgentPackageExportDto.Warnings"/>) as a JSON array. A browser on
     /// another origin reads it only when the host's CORS policy exposes it, for example with
@@ -642,4 +667,5 @@ public static class NhAssistantAgentPackageRoutes
 [JsonSerializable(typeof(NhAssistantAgentPackageReadRequest))]
 [JsonSerializable(typeof(NhAssistantAgentPackageReadDto))]
 [JsonSerializable(typeof(NhAssistantInstalledAgentPackageDto))]
+[JsonSerializable(typeof(NhAssistantAgentPackageFilesReadDto))]
 public sealed partial class NhAssistantAgentPackageJsonSerializerContext : JsonSerializerContext;

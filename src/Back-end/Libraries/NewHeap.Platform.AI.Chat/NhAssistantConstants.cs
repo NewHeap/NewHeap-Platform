@@ -1390,6 +1390,14 @@ public static class NhAssistantErrorCodes
     public const string PackageNotFound = "assistant-package-not-found";
 
     /// <summary>
+    /// The folder of an agent package (AO-13), or the ZIP that holds it, cannot be read: it is no ZIP,
+    /// it has no <c>package.json</c> of the folder layout, a path leaves the folder, a file is named twice,
+    /// a file a part names is missing, a file is named by no part, or a file is no UTF-8 text or no JSON.
+    /// Nothing was read; the failure's message names the file.
+    /// </summary>
+    public const string PackageFilesInvalid = "assistant-package-files-invalid";
+
+    /// <summary>
     /// The skill has no candidate version to promote, discard or compare.
     /// </summary>
     public const string SkillCandidateNotFound = "assistant-skill-candidate-not-found";
