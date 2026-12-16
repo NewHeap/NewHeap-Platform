@@ -2196,6 +2196,29 @@ switch on its agent's Rollout, which the page reports through `locationChange`. 
 `NhAssistantAdminTab` exhaustively handles `without-approval`. The mock API answers a fixed example, or the scenario's
 `admin.withoutApproval.report`.
 
+See what starts the agents when across agents (AO-12, SPM-419). `GET admin/schedule` serves `INhAssistantScheduleReport`
+behind the administration policy: every trigger in effect of every agent, in code and defined as data, read through the
+registration's snapshot that every fire reads, so a source the report does not know is listed by its name. Each trigger
+(`NhAssistantScheduleTriggerDto`) has its agent, skill, `source` and `origin` (`code` or `data`), whether its runs work
+in shadow now with the reason (`NhAssistantScheduleShadowReasons`: `candidate`, `trigger`, `agent`, `skill`), the
+candidate version of a data trigger marked with its version, `blockedBy` when something keeps it from firing now
+(`NhAssistantScheduleBlocks`: agent work off or the assistant disabled on the host, the agent off in code, stopped,
+paused or off, its skill stopped, paused or off), for an event trigger the event (a trigger in code by the name its
+event type is registered under with `AddTriggerEvent`, else the type's name), for a schedule its cron, time zone,
+subject set and `nextTick`, the next minute after the application's clock in the schedule's time zone as Hangfire
+computes it with the cron parser it carries, for a webhook its address `triggers/{id}`, and `lastRun`, the newest run
+it started for its own agent (a candidate: of its own version) with its status, time, outcome, subject and the run and
+conversation to open it with. The report says whether this host runs the schedules (`runsSchedules`; the hosts whose
+Hangfire servers run them tick at the next tick), whether agents work on it and how many data triggers are out of
+effect. Schedules come first by their next tick, then events, webhooks and other sources by agent and id; filters
+`agentId`, `source`, `mode` (`live` or `shadow`) and `maxTriggers` (1 to 1,000, 200 by default) with the `total` that
+matches; a refused filter answers `400 assistant-run-filter-invalid` with the refused fields. The administration shows
+it as the section "Schedule" of `nh-assistant-admin` (`schedule` of `NhAssistantAdminTab`,
+`NhAssistantAdminScheduleComponent`, `NhAssistantAdminApiService.getSchedule`): schedules by their next tick, events
+grouped by their event, webhooks with their address and any other source by its name; a last run opens as in the runs
+view and `openTrigger` opens a trigger on its agent's Build. A host that switches over `NhAssistantAdminTab`
+exhaustively handles `schedule`. The mock API answers a fixed example, or the scenario's `admin.schedule`.
+
 Let a rule run a routine write alone only where the agent opts in (AO-2, SPM-409). A rule script's writes use the
 switches when its ceiling says so (`UseRuleScriptsAsData(scripts => scripts.ForAgent(id, agent =>
 agent.AllowWithoutApproval()))`, or `ForAgentsCreatedInAdministration`), a code rule's proposals when the agent's
@@ -2798,7 +2821,12 @@ that the kill switch still stops the agent (`AssistantWithoutApprovalTests`, SPM
 its own", assert that `GET admin/without-approval/report` answers `403` without the admin policy, answers what
 `INhAssistantWithoutApprovalReport` answers for the same query, narrows to an agent, a tool, a period and
 `maxRuns`, and refuses every invalid filter at once with `400 assistant-run-filter-invalid`
-(`AssistantWithoutApprovalReportEndpointTests`, SPM-413).
+(`AssistantWithoutApprovalReportEndpointTests`, SPM-413). For the view "Schedule", assert on both providers
+with a test clock that `GET admin/schedule` answers `403` without the admin policy, answers what
+`INhAssistantScheduleReport` answers, lists code and data triggers with their next tick in their time zone, a data
+trigger in shadow and a candidate with the last run of its own version, a stopped and a paused agent and agent work
+off as `blockedBy`, narrows to an agent, a source and a mode within `maxTriggers` with the total, lists nothing for a
+source nothing uses and refuses every invalid filter at once (`AssistantScheduleReportEndpointTests`, SPM-419).
 
 For subject access, remove a member after they opened the thread and assert on both providers
 that the refresh removes their subject-joined participant row while an invitation stays, and that
