@@ -64,7 +64,9 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-http-path-invalid',
     'assistant-http-query-invalid',
     'assistant-http-method-invalid',
-    'assistant-rule-script-subjects-invalid'
+    'assistant-rule-script-subjects-invalid',
+    'assistant-subject-source-not-found',
+    'assistant-subject-set-field-invalid'
   ],
   401: [
     'assistant-webhook-signature-invalid',
@@ -127,7 +129,8 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-file-not-found',
     'assistant-bulk-decision-not-found',
     'assistant-rule-script-version-not-found',
-    'assistant-http-connection-not-found'
+    'assistant-http-connection-not-found',
+    'assistant-subject-set-not-found'
   ],
   409: [
     'assistant-conversation-busy',
@@ -216,7 +219,11 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-rule-script-dry-run',
     'assistant-webhook-replayed',
     'assistant-webhook-triggers-not-allowed',
-    'assistant-webhook-secret-fetched'
+    'assistant-webhook-secret-fetched',
+    'assistant-subject-set-in-code',
+    'assistant-subject-set-in-use',
+    'assistant-subject-set-unreadable',
+    'assistant-subject-set-conflict'
   ],
   413: [
     'assistant-webhook-payload-too-large',

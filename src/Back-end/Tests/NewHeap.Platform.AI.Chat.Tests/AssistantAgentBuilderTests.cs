@@ -271,7 +271,7 @@ public sealed class AssistantAgentBuilderTests(AssistantDatabaseFixture database
     {
         var catalog = new NhAssistantAgentBuilderToolCatalog();
 
-        Assert.Equal(27, catalog.Descriptors.Count);
+        Assert.Equal(28, catalog.Descriptors.Count);
         Assert.All(catalog.Descriptors, descriptor =>
         {
             Assert.StartsWith(NhAssistantAgentBuilderIds.ToolIdPrefix, descriptor.Id, StringComparison.Ordinal);
@@ -833,6 +833,15 @@ public sealed class AssistantAgentBuilderTests(AssistantDatabaseFixture database
             "array" when schema["items"] is System.Text.Json.Nodes.JsonObject { } items && items["type"]!.GetValue<string>() == "string" =>
                 new System.Text.Json.Nodes.JsonArray(Enumerable.Range(0, int.Parse(schema["maxItems"]!.ToJsonString(), CultureInfo.InvariantCulture))
                     .Select(_ => (System.Text.Json.Nodes.JsonNode?)new string('y', int.Parse(items["maxLength"]!.ToJsonString(), CultureInfo.InvariantCulture)))
+                    .ToArray()),
+            // An array of objects whose properties the schema names, such as a subject set's filters: as many
+            // of the longest such objects as it allows.
+            "array" when schema["items"] is System.Text.Json.Nodes.JsonObject { } items
+                         && items["properties"] is System.Text.Json.Nodes.JsonObject properties
+                         && schema["maxItems"] is not null =>
+                new System.Text.Json.Nodes.JsonArray(Enumerable.Range(0, int.Parse(schema["maxItems"]!.ToJsonString(), CultureInfo.InvariantCulture))
+                    .Select(_ => (System.Text.Json.Nodes.JsonNode?)new System.Text.Json.Nodes.JsonObject(properties
+                        .Select(property => new KeyValuePair<string, System.Text.Json.Nodes.JsonNode?>(property.Key, LongestValue((System.Text.Json.Nodes.JsonObject)property.Value!)))))
                     .ToArray()),
             "array" => new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["type"] = "project", ["id"] = new string('z', 256) }),
             "object" => new System.Text.Json.Nodes.JsonObject { ["entry"] = new string('v', 600) },

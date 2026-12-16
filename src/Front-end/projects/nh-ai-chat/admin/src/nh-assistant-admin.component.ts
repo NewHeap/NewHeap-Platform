@@ -12,6 +12,7 @@ import { NhAssistantAdminMcpServersComponent } from './mcp/nh-assistant-admin-mc
 import { NhAssistantAdminHttpConnectionsComponent } from './http/nh-assistant-admin-http-connections.component';
 import { NhAssistantAdminProposalKindsComponent } from './proposal-kinds/nh-assistant-admin-proposal-kinds.component';
 import { NhAssistantAdminAlertKindsComponent } from './alert-kinds/nh-assistant-admin-alert-kinds.component';
+import { NhAssistantAdminSubjectSetsComponent } from './subject-sets/nh-assistant-admin-subject-sets.component';
 import { NhAssistantWithoutApprovalActionComponent } from './agents/page/nh-assistant-without-approval-action.component';
 import { NhAssistantAdminLocation, NhAssistantAdminTab, NhAssistantAgentTab } from './nh-assistant-admin-location';
 import { startNhAssistantAdminTranslations } from './i18n/nh-assistant-admin-translations';
@@ -28,7 +29,8 @@ let nextId = 0;
  * each kind of action over all agents, with candidates for running without approval), Ran on its own
  * (what ran without approval over all agents, AO-12), Schedule (what starts the agents when over all
  * agents, AO-12), Alerts (the kinds of alert in code with their
- * numbers and settings), Tools & connections (the MCP servers and, when the server has them, the HTTP
+ * numbers and settings), Subject sets (sets of objects composed over the application's gateway resources
+ * that data schedules start agents for, AO-9), Tools & connections (the MCP servers and, when the server has them, the HTTP
  * connections) and Application context, which also
  * holds the application's default preferences. The host routes to it and guards the route with its
  * admin permission; the component additionally shows a no-access state unless the server reports
@@ -54,6 +56,7 @@ let nextId = 0;
     NhAssistantAdminHttpConnectionsComponent,
     NhAssistantAdminProposalKindsComponent,
     NhAssistantAdminAlertKindsComponent,
+    NhAssistantAdminSubjectSetsComponent,
     NhAssistantWithoutApprovalActionComponent,
     NhAssistantAdminWithoutApprovalReportComponent,
     NhAssistantAdminScheduleComponent
@@ -75,7 +78,7 @@ export class NhAssistantAdminComponent {
   readonly locationChange = output<NhAssistantAdminLocation>();
 
   readonly id = `nh-assistant-admin-${nextId++}`;
-  readonly tabs: readonly NhAssistantAdminTab[] = ['agents', 'proposal-kinds', 'without-approval', 'schedule', 'alert-kinds', 'mcp-servers', 'context'];
+  readonly tabs: readonly NhAssistantAdminTab[] = ['agents', 'proposal-kinds', 'without-approval', 'schedule', 'alert-kinds', 'subject-sets', 'mcp-servers', 'context'];
   readonly activeTab = signal<NhAssistantAdminTab | null>(null);
   readonly ready = signal(false);
   /** An agent page opened from another section, such as a switch in Ran on its own; a new location wins. */

@@ -228,6 +228,13 @@ public static class NhAssistantServiceCollectionExtensions
             services.TryAddSingleton<NhAssistantWebhookSecretFactory>();
             services.TryAddScoped<INhAssistantWebhookTriggerSecrets, NhAssistantWebhookTriggerSecrets>();
             services.TryAddScoped<NhAssistantDataWebhookReceiver>();
+            // AO-9: subject sets composed in the administration over the gateway resources code declares,
+            // read with the agent's own delegated gateway reads at every tick.
+            services.TryAddScoped<NhAssistantSubjectSets>();
+            services.TryAddScoped<INhAssistantSubjectSets>(provider => provider.GetRequiredService<NhAssistantSubjectSets>());
+            services.TryAddScoped<INhAssistantDataSubjectSetReader, NhAssistantGatewaySubjectSetReader>();
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, NhAssistantGatewaySubjectSourceCheck>());
+            NhAiAspNetStartupChecks.Register(services);
             // Hand-offs as data within UseHandOffsAsData and the shadow variants of an agent.
             services.TryAddScoped<NhAssistantDataHandOffs>();
             services.TryAddScoped<INhAssistantDataHandOffs>(provider => provider.GetRequiredService<NhAssistantDataHandOffs>());

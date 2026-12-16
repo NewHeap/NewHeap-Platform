@@ -33,10 +33,11 @@ export const NH_ASSISTANT_AGENT_PACKAGE_MAX_AGENTS = 20;
 
 /**
  * The kinds of part of an agent in a package. A part key is `agent`, `runSettings`, or
- * `{kind}:{id}` for a skill or trigger id, the subject type of a consultation or hand-off and the
- * name of an entry of agent metadata, such as `skill:triage`.
+ * `{kind}:{id}` for a skill or trigger id, the subject type of a consultation or hand-off, the
+ * name of an entry of agent metadata and the name of a subject set as data that the agent's triggers
+ * name (AO-9), such as `skill:triage` or `subjectSet:operations.active-projects`.
  */
-export type AgentPackagePartKind = 'agent' | 'runSettings' | 'skill' | 'trigger' | 'consultation' | 'handOff' | 'metadata';
+export type AgentPackagePartKind = 'agent' | 'runSettings' | 'skill' | 'trigger' | 'consultation' | 'handOff' | 'metadata' | 'subjectSet';
 
 /** The lock of a whole part, instead of a list of its fields. */
 export const NH_ASSISTANT_PACKAGE_LOCK_ALL = '*';
@@ -61,7 +62,8 @@ export const NH_ASSISTANT_PACKAGE_LOCK_FIELDS: Readonly<Record<AgentPackagePartK
     'allowRequests', 'requestsOnly', 'exposeToMcp', 'dataClassification'
   ],
   handOff: ['sources', 'description', 'notifySource', 'maxPerSubjectPerDay'],
-  metadata: ['value']
+  metadata: ['value'],
+  subjectSet: ['description', 'source', 'filters', 'orderBy', 'maxSubjectsPerTick']
 };
 
 /**
@@ -116,6 +118,38 @@ export interface PackageAgent {
   locks?: Record<string, string[]> | null;
   /** The SHA-256 of each part's canonical JSON by part key, lowercase hex; optional for a package a tool writes. */
   hashes?: Record<string, string> | null;
+  /**
+   * The subject sets as data its data triggers name (AO-9), part `subjectSet:{name}`: never the objects they
+   * list. An import refuses a set whose source the host does not declare (`assistant-subject-source-not-found`)
+   * or that the host has with another definition the package did not bring (`assistant-subject-set-conflict`).
+   */
+  subjectSets?: PackageSubjectSet[] | null;
+}
+
+/** A subject set as data in a package (AO-9): its definition over a source the importing host must declare. */
+export interface PackageSubjectSet {
+  /** The set's name: dash-case segments joined by dots. */
+  name: string;
+  description: string;
+  /** The name of the gateway source it reads. */
+  source: string;
+  /** The most subjects a tick starts, within the source's maximum on the importing host. */
+  maxSubjectsPerTick: number;
+  filters?: PackageSubjectSetFilter[] | null;
+  orderBy?: PackageSubjectSetOrder[] | null;
+}
+
+/** A filter of a subject set in a package; `value` is left out for an operator without one. */
+export interface PackageSubjectSetFilter {
+  key: string;
+  operator: string;
+  value?: string | null;
+}
+
+/** An order of a subject set in a package. */
+export interface PackageSubjectSetOrder {
+  key: string;
+  direction: 'asc' | 'desc';
 }
 
 /**

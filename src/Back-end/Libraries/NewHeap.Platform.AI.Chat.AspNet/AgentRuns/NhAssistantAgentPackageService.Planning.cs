@@ -22,6 +22,8 @@ internal sealed partial class NhAssistantAgentPackageService
 
     private NhAssistantRunConfigurationValidator Validator => services.GetRequiredService<NhAssistantRunConfigurationValidator>();
 
+    private NhAssistantSubjectSets SubjectSets => services.GetRequiredService<NhAssistantSubjectSets>();
+
     private async Task<(TaskResult? Failure, NhAssistantPackagePlan? Plan)> PlanAsync(
         NhAssistantAgentPackage package,
         NhAssistantAgentPackageImportOptions options,
@@ -249,6 +251,7 @@ internal sealed partial class NhAssistantAgentPackageService
         PlanMetadata(plan, agent, options);
         await PlanRunSettingsAsync(plan, agent, options, stored, actorId, reason, cancellationToken);
         await PlanSkillsAsync(plan, agent, options, stored, actorId, reason, cancellationToken);
+        PlanSubjectSets(plan, agent, options, stored, actorId, reason);
         PlanTriggers(plan, agent, options, stored, actorId, reason);
         PlanConsultations(plan, agent, options, stored, actorId, reason);
         PlanHandOffs(plan, agent, options, stored, actorId, reason);
@@ -747,6 +750,94 @@ internal sealed partial class NhAssistantAgentPackageService
             Decide(agent, part, current, row, current is null ? null : NhAssistantPackageFields.Of(current), NhAssistantPackageFields.Of(row!), hashes, options);
             part.AsCandidate = part.Outcome == NhAssistantPackagePartOutcomes.Changed && options.Apply == NhAssistantSkillApplyModes.Shadow;
         }
+    }
+
+    /// <summary>
+    /// The subject sets as data the agent's triggers name (AO-9), each checked as a save checks it against this
+    /// host's sources and the fields their gateway resources offer: a set whose source this host does not declare
+    /// is refused with <c>assistant-subject-source-not-found</c>. A set the host does not have is created; one it
+    /// has with the same definition stays and is linked; one with another definition changes only when the
+    /// agent's link says the package brought it or the import relinks the part, and is otherwise refused with
+    /// <c>assistant-subject-set-conflict</c>, because a set belongs to the application and the import never
+    /// overwrites one it did not bring. Two agents of the package that carry a set carry the same definition.
+    /// </summary>
+    private void PlanSubjectSets(
+        NhAssistantPackagePlan plan,
+        NhAssistantPlannedAgent agent,
+        NhAssistantAgentPackageImportOptions options,
+        NhAssistantStoredRunConfiguration stored,
+        string actorId,
+        string reason)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var subjectSet in agent.Source.SubjectSets ?? [])
+        {
+            var name = subjectSet?.Name ?? string.Empty;
+            var part = new NhAssistantPlannedPart(agent.Id, NhAssistantPackagePartKinds.SubjectSet, name)
+            {
+                Link = agent.Links.FirstOrDefault(link => link.PartKind == NhAssistantPackagePartKinds.SubjectSet && link.PartKey == name)
+            };
+            plan.Parts.Add(part);
+            if (subjectSet is null || !NhAssistantBlockNames.IsValid(name) || !seen.Add(name))
+            {
+                part.Refuse(NhAssistantValidationErrors.Failed("subjectSets", NhAssistantFieldErrors.Invalid));
+                continue;
+            }
+
+            var current = stored.SubjectSets.FirstOrDefault(item => item.Name == name);
+            part.Current = current;
+            if (SubjectSets.Prepare(name, NhAssistantAgentPackageParts.RequestOf(subjectSet, current?.Version, reason), actorId, out var row) is { } refused)
+            {
+                part.Refuse(refused);
+                continue;
+            }
+
+            var fields = NhAssistantPackageFields.Of(row!);
+            part.Row = row;
+            part.Fields = fields;
+            part.ExpectedVersion = current?.Version;
+            if (current is null)
+            {
+                part.Outcome = NhAssistantPackagePartOutcomes.Created;
+            }
+            else if (SameFields(NhAssistantPackageFields.Of(current), fields))
+            {
+                part.Outcome = NhAssistantPackagePartOutcomes.Unchanged;
+            }
+            else if (part.Link is not null || Relinks(options, agent.Id, part.Part))
+            {
+                part.ChangedLocally = part.Link is not null
+                                      && !string.Equals(part.Link.Hash, NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.SubjectSetOf(current)), StringComparison.Ordinal);
+                part.Outcome = NhAssistantPackagePartOutcomes.Changed;
+            }
+            else
+            {
+                part.Refuse(SubjectSetConflict());
+                continue;
+            }
+
+            var other = plan.Parts.FirstOrDefault(item => !ReferenceEquals(item, part)
+                                                          && item.Kind == NhAssistantPackagePartKinds.SubjectSet
+                                                          && item.Key == name
+                                                          && item.Fields is not null);
+            if (other is not null && !SameFields(other.Fields!, fields))
+            {
+                part.Refuse(SubjectSetConflict());
+            }
+        }
+    }
+
+    private static bool SameFields(IReadOnlyDictionary<string, string> current, IReadOnlyDictionary<string, string> next)
+    {
+        return current.Count == next.Count
+               && current.All(item => next.TryGetValue(item.Key, out var value) && string.Equals(value, item.Value, StringComparison.Ordinal));
+    }
+
+    private static TaskResult SubjectSetConflict()
+    {
+        return TaskResult.Failed(
+            NhAssistantErrorCodes.SubjectSetConflict,
+            "This host has a subject set of that name with another definition that the package did not bring.");
     }
 
     private void PlanConsultations(

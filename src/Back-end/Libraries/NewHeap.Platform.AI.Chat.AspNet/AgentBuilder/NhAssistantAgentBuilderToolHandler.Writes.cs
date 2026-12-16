@@ -325,6 +325,49 @@ internal sealed partial class NhAssistantAgentBuilderToolHandler
         return Outcome(saved, data => new { agentId, trigger = data });
     }
 
+    /// <summary>
+    /// Saves a subject set of the application (AO-9), which belongs to no agent: what the call leaves out keeps
+    /// the live version's value, as the card says.
+    /// </summary>
+    public async Task<TaskResult<JsonNode>> SaveSubjectSetAsync(NhAssistantAgentBuilderCall call, CancellationToken cancellationToken)
+    {
+        var input = call.Input;
+        if (Required(input, "name") is { } missing)
+        {
+            return missing;
+        }
+
+        var name = input.Text("name")!;
+        var sets = services.GetRequiredService<INhAssistantSubjectSets>();
+        var current = (await sets.GetAsync(cancellationToken)).Sets
+            .FirstOrDefault(set => string.Equals(set.Name, name, StringComparison.Ordinal));
+        var request = new NhAssistantSubjectSetRequest(
+            Pick(input, "description", current?.Description),
+            Pick(input, "source", current?.Source),
+            input.Objects("filters")?.Select(FilterOf).ToArray() ?? current?.Filters,
+            input.Objects("orderBy")?.Select(OrderOf).ToArray() ?? current?.OrderBy,
+            PickInt(input, "maxSubjectsPerTick", current?.MaxSubjectsPerTick),
+            input.Int("expectedVersion"),
+            input.Text("reason"));
+        var saved = await sets.SaveAsync(name, request, call.Person, cancellationToken);
+        return Outcome(saved, data => new { subjectSet = data });
+    }
+
+    private static NhAssistantSubjectSetFilter FilterOf(JsonElement item)
+    {
+        return new NhAssistantSubjectSetFilter(TextOf(item, "key") ?? string.Empty, TextOf(item, "operator") ?? string.Empty, TextOf(item, "value"));
+    }
+
+    private static NhAssistantSubjectSetOrder OrderOf(JsonElement item)
+    {
+        return new NhAssistantSubjectSetOrder(TextOf(item, "key") ?? string.Empty, TextOf(item, "direction") ?? string.Empty);
+    }
+
+    private static string? TextOf(JsonElement item, string name)
+    {
+        return item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    }
+
     public async Task<TaskResult<JsonNode>> SaveRuleScriptAsync(NhAssistantAgentBuilderCall call, CancellationToken cancellationToken)
     {
         var input = call.Input;

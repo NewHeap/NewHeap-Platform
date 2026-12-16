@@ -461,6 +461,19 @@ internal static class NhAssistantHttpErrors
             NhAssistantErrorCodes.WebhookRateLimited);
         Add(statuses, StatusCodes.Status403Forbidden,
             NhAssistantErrorCodes.WebhookTriggerNotAllowed);
+        // Subject sets as data (AO-9): an unknown set, a name of a set in code, a set a trigger names, a
+        // source or field the gateway does not offer, an agent that cannot read a set, and a package's set
+        // that differs from the host's set of the same name.
+        Add(statuses, StatusCodes.Status404NotFound,
+            NhAssistantErrorCodes.SubjectSetNotFound);
+        Add(statuses, StatusCodes.Status409Conflict,
+            NhAssistantErrorCodes.SubjectSetInCode,
+            NhAssistantErrorCodes.SubjectSetInUse,
+            NhAssistantErrorCodes.SubjectSetUnreadable,
+            NhAssistantErrorCodes.SubjectSetConflict);
+        Add(statuses, StatusCodes.Status400BadRequest,
+            NhAssistantErrorCodes.SubjectSourceNotFound,
+            NhAssistantErrorCodes.SubjectSetFieldInvalid);
         return statuses.ToFrozenDictionary(StringComparer.Ordinal);
     }
 

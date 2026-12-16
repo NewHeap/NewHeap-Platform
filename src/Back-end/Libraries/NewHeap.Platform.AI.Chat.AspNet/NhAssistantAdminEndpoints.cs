@@ -189,6 +189,7 @@ internal static class NhAssistantAdminEndpoints
         // AO-12: what starts the agents when, the view "Schedule".
         AgentRuns.NhAssistantScheduleEndpoints.MapAdmin(admin);
         AgentRuns.NhAssistantHandOffsAsDataEndpoints.MapAdmin(admin);
+        AgentRuns.NhAssistantSubjectSetEndpoints.MapAdmin(admin);
         AgentRuns.NhAssistantAgentPackageEndpoints.MapAdmin(admin);
         AgentRuns.NhAssistantRunHistoryEndpoints.MapAdmin(admin);
         AgentRuns.NhAssistantAgentRunEndpoints.MapAdmin(admin);

@@ -213,6 +213,28 @@ internal static class NhAssistantAgentPackageParts
     }
 
     /// <summary>
+    /// A subject set as data as the package carries it (AO-9): its definition, without filters or an order
+    /// when it has none.
+    /// </summary>
+    public static NhAssistantPackageSubjectSet SubjectSetOf(AssistantSubjectSetDefinition row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var filters = (NhAssistantSubjectSetQuery.ReadFilters(row.FiltersJson) ?? [])
+            .Select(filter => new NhAssistantPackageSubjectSetFilter(filter.Key, filter.Operator, filter.Value))
+            .ToArray();
+        var orderBy = (NhAssistantSubjectSetQuery.ReadOrder(row.OrderByJson) ?? [])
+            .Select(order => new NhAssistantPackageSubjectSetOrder(order.Key, order.Direction))
+            .ToArray();
+        return new NhAssistantPackageSubjectSet(
+            row.Name,
+            row.Description,
+            row.SourceName,
+            row.MaxSubjectsPerTick,
+            filters.Length == 0 ? null : filters,
+            orderBy.Length == 0 ? null : orderBy);
+    }
+
+    /// <summary>
     /// A stored value of agent metadata as the package carries it.
     /// </summary>
     public static JsonElement MetadataOf(string valueJson)
@@ -432,6 +454,21 @@ internal static class NhAssistantAgentPackageParts
             part.Description,
             part.NotifySource,
             part.MaxPerSubjectPerDay,
+            expectedVersion,
+            reason);
+    }
+
+    public static NhAssistantSubjectSetRequest RequestOf(
+        NhAssistantPackageSubjectSet part,
+        int? expectedVersion,
+        string reason)
+    {
+        return new NhAssistantSubjectSetRequest(
+            part.Description,
+            part.Source,
+            (part.Filters ?? []).Select(filter => filter is null ? null! : new NhAssistantSubjectSetFilter(filter.Key, filter.Operator, filter.Value)).ToArray(),
+            (part.OrderBy ?? []).Select(order => order is null ? null! : new NhAssistantSubjectSetOrder(order.Key, order.Direction)).ToArray(),
+            part.MaxSubjectsPerTick,
             expectedVersion,
             reason);
     }

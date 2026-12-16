@@ -32,6 +32,7 @@ import {
   requireText,
   runConfigLimits,
   subjectSetOptions,
+  isDataSubjectSet,
   systemSubjectType,
   timeZoneOptions,
   toNumber,
@@ -179,7 +180,9 @@ export class NhAssistantTriggerFormComponent extends RunConfigForm implements On
   readonly offersWebhookApplication = computed(() => this.offersApplication() && !this.perDivision());
   readonly webhookTarget = computed<WebhookTarget>(() => this.offersWebhookApplication() ? this.webhookChoice() : 'object');
   readonly events = computed(() => eventOptions(this.catalog(), this.worksOn()));
-  readonly subjectSets = computed(() => subjectSetOptions(this.catalog()));
+  readonly subjectSets = computed(() => subjectSetOptions(this.catalog(), this.worksOn()));
+  /** AO-9: the chosen set was composed in the administration and is read with the agent's gateway reads. */
+  readonly dataSubjectSet = computed(() => isDataSubjectSet(this.catalog(), this.subjectSet()));
   /** The filters the chosen event offers, in the order the application registered them. */
   readonly eventFilters = computed<readonly RunBlock[]>(() => {
     const event = this.event();

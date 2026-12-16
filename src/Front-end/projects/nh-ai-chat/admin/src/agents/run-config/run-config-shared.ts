@@ -162,8 +162,19 @@ export function eventOptions(catalog: RunCatalog | null, worksOn?: WorksOnStatem
     .map(block => ({ value: block.name, label: block.name, description: block.description }));
 }
 
-export function subjectSetOptions(catalog: RunCatalog | null): NhSelectOption<string>[] {
-  return (catalog?.subjectSets ?? []).map(block => ({ value: block.name, label: block.name, description: block.description }));
+/**
+ * The subject sets a schedule can name: those in code, and those composed in the administration (AO-9)
+ * whose objects are of a type the agent works on.
+ */
+export function subjectSetOptions(catalog: RunCatalog | null, worksOn?: WorksOnStatement | null): NhSelectOption<string>[] {
+  return (catalog?.subjectSets ?? [])
+    .filter(block => !block.definedAsData || !block.subjectType || worksOnCovers(worksOn, block.subjectType))
+    .map(block => ({ value: block.name, label: block.name, description: block.description }));
+}
+
+/** Whether the run catalog names the subject set as one composed in the administration (AO-9). */
+export function isDataSubjectSet(catalog: RunCatalog | null, name: string): boolean {
+  return (catalog?.subjectSets ?? []).some(block => block.name === name && block.definedAsData === true);
 }
 
 /**

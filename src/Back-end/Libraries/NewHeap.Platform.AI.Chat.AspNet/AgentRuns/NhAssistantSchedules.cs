@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NewHeap.Platform.AI.Chat.Runs;
 using NewHeap.Platform.Common.Actors;
 using NewHeap.Platform.Common.Utilities;
 
@@ -82,9 +83,13 @@ internal sealed class NhAssistantScheduledTriggerJob(
         // The minute of the application's clock, as for the live version's tick.
         var tick = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, now.Offset).ToUniversalTime();
         var receipts = new List<NhAssistantTriggerReceipt>();
-        var tickSubjects = candidate.ScheduledSubjects is { } subjectsOfTick
-            ? subjectsOfTick(services, cancellationToken)
-            : SystemSubjectsAsync(candidate, cancellationToken);
+        var (tickSubjects, setRefusal) = await SubjectsOfTickAsync(candidate, cancellationToken);
+        if (setRefusal is not null)
+        {
+            receipts.Add(setRefusal);
+            return receipts;
+        }
+
         await foreach (var subject in tickSubjects)
         {
             if (receipts.Count >= candidate.MaxSubjectsPerTick)
@@ -164,9 +169,13 @@ internal sealed class NhAssistantScheduledTriggerJob(
         // deduplicates against the runs it already started.
         var tick = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, now.Offset).ToUniversalTime();
         var subjects = 0;
-        var tickSubjects = trigger.ScheduledSubjects is { } subjectsOfTick
-            ? subjectsOfTick(services, cancellationToken)
-            : SystemSubjectsAsync(trigger, cancellationToken);
+        var (tickSubjects, setRefusal) = await SubjectsOfTickAsync(trigger, cancellationToken);
+        if (setRefusal is not null)
+        {
+            receipts.Add(setRefusal);
+            return receipts;
+        }
+
         await foreach (var subject in tickSubjects)
         {
             if (subjects >= trigger.MaxSubjectsPerTick)
@@ -191,6 +200,51 @@ internal sealed class NhAssistantScheduledTriggerJob(
         }
 
         return receipts;
+    }
+
+    /// <summary>
+    /// The subjects of a tick: those of the schedule's set in code, of its subject set as data (AO-9) or of
+    /// the whole application. A subject set as data is read once, with the delegated gateway reads of the
+    /// schedule's agent; when it cannot be read, the tick starts nothing and the refusal is its receipt,
+    /// audited with its code.
+    /// </summary>
+    private async Task<(IAsyncEnumerable<NhAiSubjectRef> Subjects, NhAssistantTriggerReceipt? Refusal)> SubjectsOfTickAsync(
+        NhAssistantTriggerDefinition trigger,
+        CancellationToken cancellationToken)
+    {
+        if (trigger.DataSubjectSet is not { } set)
+        {
+            return (trigger.ScheduledSubjects is { } subjectsOfTick
+                ? subjectsOfTick(services, cancellationToken)
+                : SystemSubjectsAsync(trigger, cancellationToken), null);
+        }
+
+        var read = await services.GetRequiredService<INhAssistantDataSubjectSetReader>()
+            .ReadAsync(set, trigger.AgentId, trigger.MaxSubjectsPerTick, cancellationToken);
+        if (read.Success)
+        {
+            return (ToAsync(read.Data!), null);
+        }
+
+        var code = NhAssistantResults.CodeOf(read) ?? NhAssistantErrorCodes.SubjectSetUnreadable;
+        logger.LogWarning(
+            "Scheduled trigger {TriggerId} could not read its subject set {SetName} and started nothing ({Code}).",
+            trigger.Id,
+            set.Name,
+            code);
+        await services.GetRequiredService<NhAssistantAgentEvents>()
+            .SubjectSetRefusedAsync(trigger.AgentId, trigger.Id, set.Name, set.Version, code, cancellationToken);
+        return (ToAsync([]), new NhAssistantTriggerReceipt(trigger.Id, NhAssistantTriggerOutcomes.Rejected, null, null, code));
+    }
+
+    private static async IAsyncEnumerable<NhAiSubjectRef> ToAsync(IReadOnlyList<NhAiSubjectRef> subjects)
+    {
+        foreach (var subject in subjects)
+        {
+            yield return subject;
+        }
+
+        await Task.CompletedTask;
     }
 
     /// <summary>

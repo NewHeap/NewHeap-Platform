@@ -32,5 +32,7 @@
     <InternalsVisibleTo Include="NewHeap.Platform.AI.Chat.AGUI" />
     <!-- The agent builder's tests stand in for the gateway's resources (INhAiGatewayResources). -->
     <InternalsVisibleTo Include="NewHeap.Platform.AI.Chat.Tests" />
+    <!-- The gateway's tests read the queries of subject sets as data (AO-9) through the same seam. -->
+    <InternalsVisibleTo Include="NewHeap.Platform.AI.AspNet.Mvc.Tests" />
   </ItemGroup>
 </Project>

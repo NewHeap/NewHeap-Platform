@@ -757,7 +757,23 @@ public enum NhAssistantAuditEventKind
     /// secret stays valid for the period the code chose. <c>ObjectId</c> and <c>TriggerId</c> are the
     /// trigger. Never a secret.
     /// </summary>
-    AdminAgentWebhookSecretRotated = 221
+    AdminAgentWebhookSecretRotated = 221,
+
+    /// <summary>
+    /// An administrator saved the next version of a subject set as data or removed it (AO-9).
+    /// <see cref="NhAssistantAuditEvent.ObjectId"/> is the set's name, <see cref="NhAssistantAuditEvent.AgentVersion"/>
+    /// its version and <see cref="NhAssistantAuditEvent.ResultCode"/> <c>created</c>, <c>changed</c> or
+    /// <c>removed</c>. Never its filters or values.
+    /// </summary>
+    AdminSubjectSetDefinitionChanged = 230,
+
+    /// <summary>
+    /// A tick of a data schedule did not read the subject set as data it names, so it started nothing (AO-9).
+    /// <see cref="NhAssistantAuditEvent.AgentId"/> is the schedule's agent, <see cref="NhAssistantAuditEvent.TriggerId"/>
+    /// the schedule, <see cref="NhAssistantAuditEvent.ObjectId"/> the set and <see cref="NhAssistantAuditEvent.ResultCode"/>
+    /// the refusal, such as <c>assistant-subject-set-unreadable</c> or the gateway's code.
+    /// </summary>
+    AgentSubjectSetRefused = 231
 }
 
 /// <summary>

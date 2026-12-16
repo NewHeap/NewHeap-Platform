@@ -465,6 +465,16 @@ reviewer's weekly review by their next tick in Amsterdam on the application's cl
 the event it is registered under, the review board's webhook with its address and the last run each trigger
 started; a paused planner is marked on every trigger of its own, a run opens as in the runs view and a trigger in
 its agent's run configuration. `AssistantScheduleSamplesTests` runs it.
+A schedule's objects can come from the application's data without a developer (SPM-417):
+`SampleSubjectSetsComposition` declares the gateway's resources `project` and `project-mine` as sources of
+projects, with the id in `id` and at most 50 a tick. In the administration's Subject sets, which
+`?section=subject-sets` opens, an administrator composes the active projects of the reading account, the
+earliest deadline first, at most ten a tick, from the filters and order fields the gateway offers, previews
+them with their own rights and keeps the versions. An agent created in the administration answers to a
+technical account with gateway reads, and its daily schedule names the set as it names one in code. Each tick
+reads the set with that account's delegated gateway read, so it starts the agent on the account's active
+projects in their order and never on a project the account's rights do not list; an agent without gateway reads
+cannot name the set. `AssistantSubjectSetSamplesTests` runs it.
 The agent's work also appears on the project itself (SPM-280): the project directory shows a
 badge per project from one summary request, the project dialog shows the open proposals of
 every agent on the project with the viewer's decision rights, and opening the conversation with

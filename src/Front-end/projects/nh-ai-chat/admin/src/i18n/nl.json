@@ -11,7 +11,8 @@
         "proposal-kinds": "Soorten acties",
         "without-approval": "Zelf uitgevoerd",
         "schedule": "Planning",
-        "alert-kinds": "Attenties"
+        "alert-kinds": "Attenties",
+        "subject-sets": "Sets onderwerpen"
       },
       "loading": "Laden",
       "load-failed": "De gegevens konden niet worden geladen.",
@@ -1226,7 +1227,9 @@
             "rotate": "Geheim vernieuwen",
             "rotate-explain": "Een nieuw geheim vervangt dit; het vorige blijft nog even werken, zodat het aanroepende systeem kan overstappen.",
             "confirm-rotate": "Nu vernieuwen"
-          }
+          },
+          "subject-set-data": "Samengesteld in het beheer: elke run leest de set met de rechten van het technische account van de agent, dus de agent heeft gateway-leesrechten en een technisch account nodig.",
+          "subject-sets-compose": "Sets onderwerpen stel je samen onder Sets onderwerpen in het beheer."
         },
         "way-of-working": "Werkwijze",
         "check-fields": "Controleer de gemarkeerde velden.",
@@ -2058,7 +2061,8 @@
           "trigger": "Trigger {{name}}",
           "consultation": "Raadpleging over {{name}}",
           "hand-off": "Overdracht over {{name}}",
-          "metadata": "Veld {{name}}"
+          "metadata": "Veld {{name}}",
+          "subject-set": "Set onderwerpen {{name}}"
         },
         "outcomes": {
           "created": "Nieuw",
@@ -2228,7 +2232,10 @@
           "value": "Waarde",
           "service-account-actor-id": "Technisch account",
           "run-policy": "Wie hem mag uitvoeren",
-          "view-policy": "Wie zijn resultaten mag zien"
+          "view-policy": "Wie zijn resultaten mag zien",
+          "subject-source": "Bron van de objecten",
+          "order-by": "Volgorde",
+          "max-subjects-per-tick": "Objecten per tick"
         },
         "reset-locked": "Pakket {{package}} vergrendelt velden van de definitie. Ontkoppel ze eerst om de agent terug te zetten."
       },
@@ -2843,6 +2850,66 @@
           "save": "Bezorging opslaan",
           "reset": "De bezorging uit de code gebruiken",
           "reset-hint": "De soort volgt haar code weer, ook als de code later verandert."
+        }
+      },
+      "subject-sets": {
+        "title": "Sets onderwerpen",
+        "description": "Sets objecten waarvoor schema's agents starten, samengesteld uit de gegevens van de applicatie zonder ontwikkelaar. Elke run van een schema leest zijn set met de rechten van het technische account van de agent, zodat een agent nooit start op een object dat hij niet mag lezen.",
+        "new": "Nieuwe set onderwerpen",
+        "new-title": "Nieuwe set onderwerpen",
+        "edit-title": "{{name}} wijzigen (versie {{version}})",
+        "form-hint": "Kies een bron, de filters waaraan een object moet voldoen en de volgorde waarin een run ze neemt. Een schema noemt de set als zijn onderwerpen; opslaan maakt de volgende versie, die schema's vanaf hun volgende run lezen.",
+        "name": "Naam",
+        "name-hint": "Kleine letters, cijfers en streepjes, in delen gescheiden door punten, zoals projects.active. Schema's noemen de set hiermee.",
+        "description-label": "Wat de set selecteert",
+        "source": "Bron",
+        "source-hint": "Somt objecten van type {{type}} op, herkend aan {{field}}; een run start er hoogstens {{max}}.",
+        "filters": "Filters",
+        "filters-hint": "Een object moet aan elk filter voldoen. Zonder filters selecteert de set elk object van de bron dat de agent mag lezen.",
+        "field": "Veld",
+        "operator": "Operator",
+        "value": "Waarde",
+        "add-filter": "Filter toevoegen",
+        "remove-filter": "Filter verwijderen",
+        "order": "Volgorde",
+        "order-hint": "De volgorde waarin een run de objecten neemt; het eerste veld telt eerst. Zonder volgorde geldt de eigen volgorde van de bron.",
+        "direction": "Richting",
+        "ascending": "Oplopend",
+        "descending": "Aflopend",
+        "add-order": "Volgordeveld toevoegen",
+        "remove-order": "Volgordeveld verwijderen",
+        "max": "Meeste objecten per run",
+        "max-hint": "Een run van een schema start de agent op hoogstens zoveel objecten, de eerste in de volgorde; de rest wacht op de volgende run.",
+        "reason": "Reden (optioneel)",
+        "preview": "Voorbeeld",
+        "previewing": "Bezig met lezen",
+        "preview-title": "Wat de set nu selecteert",
+        "preview-count": "{{count}} objecten voldoen; een run start er hoogstens {{max}}.",
+        "preview-uncounted": "De bron telt zijn objecten niet; een run start er hoogstens {{max}}.",
+        "preview-rights": "Gelezen met je eigen rechten. Een schema leest met de rechten van het technische account van zijn agent en kan dus minder objecten selecteren.",
+        "preview-empty": "Er voldoet nu geen object voor jou.",
+        "sources": "Bronnen:",
+        "source-unavailable": "niet beschikbaar",
+        "no-sources": "De applicatie declareert geen bronnen voor sets onderwerpen. Een ontwikkelaar declareert een bron in code, voor een resource van de API-gateway van de applicatie.",
+        "empty": "Nog geen sets onderwerpen. Stel er een samen om een schema agents te laten starten voor de objecten die hij selecteert.",
+        "version": "Versie {{version}}",
+        "in-effect": "Van kracht",
+        "of-source": "{{source}} ({{type}})",
+        "at-most": "hoogstens {{max}} per run",
+        "ordered-by": "geordend op {{field}} {{direction}}",
+        "changed": "Gewijzigd op {{date}} door {{actor}}.",
+        "used-by": "Genoemd door {{triggers}} triggers.",
+        "versions": "Versies",
+        "in-use-hint": "Een trigger noemt deze set; wijzig eerst de trigger.",
+        "statuses": {
+          "live": "live",
+          "superseded": "eerder"
+        },
+        "problems": {
+          "unknown-subject-source": "De applicatie declareert zijn bron niet meer.",
+          "conflicts-with-code": "Een set onderwerpen in de code heeft deze naam.",
+          "invalid": "De opgeslagen set is niet geldig.",
+          "unknown": "Niet van kracht."
         }
       }
     }

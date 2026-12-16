@@ -1096,6 +1096,13 @@ public sealed record NhAssistantRunBlockDto(string Name, string Description)
     /// <see langword="null"/> for the other building blocks.
     /// </summary>
     public IReadOnlyList<NhAssistantRunBlockDto>? Filters { get; init; }
+
+    /// <summary>
+    /// For a subject set: an administrator composed it over a gateway resource (AO-9,
+    /// <c>admin/subject-sets</c>) instead of code registering it with <c>AddSubjectSet</c>; its
+    /// <see cref="SubjectType"/> is the type of its source. A data schedule names both alike.
+    /// </summary>
+    public bool DefinedAsData { get; init; }
 }
 
 /// <param name="ToolSelectors">The agent's own tool selectors; a data skill's tools stay within
@@ -2016,7 +2023,7 @@ internal sealed class NhAssistantAgentConfiguration(
                     Filters = item.Filters.Select(filter => new NhAssistantRunBlockDto(filter.Name, filter.Description)).ToArray()
                 })
                 .ToArray(),
-            registration.SubjectSets.Values.OrderBy(item => item.Name, StringComparer.Ordinal).Select(item => new NhAssistantRunBlockDto(item.Name, item.Description)).ToArray(),
+            SubjectSetsOf(registration),
             registration.RuleHandlers.Values.OrderBy(item => item.Name, StringComparer.Ordinal).Select(item => new NhAssistantRunBlockDto(item.Name, item.Description)).ToArray(),
             policies.Select(policy => policy.Id).ToArray(),
             profiles)
@@ -4287,6 +4294,12 @@ internal sealed class NhAssistantAgentConfiguration(
         {
             NhAssistantRunConfigurationProblems.UnknownSkill => NhAssistantValidationErrors.Failed("skill", NhAssistantFieldErrors.NotFound),
             NhAssistantRunConfigurationProblems.UnknownEvent => NhAssistantValidationErrors.Failed("event", NhAssistantFieldErrors.NotFound),
+            // AO-9: a subject set as data lists objects of a type the agent does not work on.
+            NhAssistantRunConfigurationProblems.NotWorkedOn when schedule && row!.SubjectSetName is not null => NhAssistantValidationErrors.Failed("subjectSet", NhAssistantFieldErrors.Invalid),
+            // AO-9: a subject set as data is read with the agent's own delegated gateway reads, which it lacks.
+            NhAssistantRunConfigurationProblems.SubjectSetUnreadable => new NhAssistantValidationErrors()
+                .Add("subjectSet", NhAssistantFieldErrors.Invalid)
+                .ToResult(NhAssistantErrorCodes.SubjectSetUnreadable, "The agent cannot read a subject set as data: it needs gateway reads and a technical account."),
             // A schedule without a subject set runs for the whole application, which the agent does
             // not work on: it needs a subject set.
             NhAssistantRunConfigurationProblems.NotWorkedOn when schedule => NhAssistantValidationErrors.Failed("subjectSet", NhAssistantFieldErrors.Required),
@@ -4300,6 +4313,24 @@ internal sealed class NhAssistantAgentConfiguration(
                 .ToResult(NhAssistantErrorCodes.TriggerFilterNotFound, "The trigger event has no such filter."),
             _ => NhAssistantValidationErrors.Failed("triggerId", NhAssistantFieldErrors.Invalid)
         };
+    }
+
+    /// <summary>
+    /// The subject sets a data schedule can name: those registered in code and the subject sets as data in
+    /// effect (AO-9), each with the subject type of its source, ordered by name.
+    /// </summary>
+    private static NhAssistantRunBlockDto[] SubjectSetsOf(NhAssistantRegistrationState registration)
+    {
+        var code = registration.SubjectSets.Values
+            .Select(item => new NhAssistantRunBlockDto(item.Name, item.Description));
+        var data = (registration.Snapshot?.DataSubjectSets.Values ?? [])
+            .Where(item => !registration.SubjectSets.ContainsKey(item.Name))
+            .Select(item => new NhAssistantRunBlockDto(item.Name, item.Description)
+            {
+                SubjectType = item.Source.SubjectType,
+                DefinedAsData = true
+            });
+        return code.Concat(data).OrderBy(item => item.Name, StringComparer.Ordinal).ToArray();
     }
 
     private static string? Blank(string? value)

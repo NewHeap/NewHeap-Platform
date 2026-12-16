@@ -1292,6 +1292,52 @@ public static class NhAssistantErrorCodes
     public const string TriggerFilterNotFound = "assistant-trigger-filter-not-found";
 
     /// <summary>
+    /// No subject set as data has the name, or it was removed (AO-9). A data schedule that names an unknown
+    /// set answers with the field error <c>subjectSet: not-found</c> instead.
+    /// </summary>
+    public const string SubjectSetNotFound = "assistant-subject-set-not-found";
+
+    /// <summary>
+    /// The name belongs to a subject set registered in code with <c>AddSubjectSet</c>; a set as data takes
+    /// another name (AO-9).
+    /// </summary>
+    public const string SubjectSetInCode = "assistant-subject-set-in-code";
+
+    /// <summary>
+    /// A data trigger in effect, live or candidate, names the subject set; change or remove the trigger
+    /// first (AO-9).
+    /// </summary>
+    public const string SubjectSetInUse = "assistant-subject-set-in-use";
+
+    /// <summary>
+    /// The subject set names a source that code does not declare with <c>AddGatewaySubjectSource</c>, or
+    /// whose gateway resource the API bridge gateway does not publish with a <c>query</c> operation (AO-9).
+    /// The field error <c>source: not-found</c> goes with it.
+    /// </summary>
+    public const string SubjectSourceNotFound = "assistant-subject-source-not-found";
+
+    /// <summary>
+    /// A filter or order of the subject set names a field, operator or direction that the gateway does not
+    /// offer for the source's resource (AO-9). Field errors name each one, such as <c>filters[0].key:
+    /// not-found</c> or <c>orderBy[1].key: not-found</c>.
+    /// </summary>
+    public const string SubjectSetFieldInvalid = "assistant-subject-set-field-invalid";
+
+    /// <summary>
+    /// The agent cannot read the subject set as data (AO-9): a set is read with the agent's own delegated
+    /// gateway reads, which need <c>AllowGatewayReads</c> and a technical account the agent answers to. A save
+    /// of a data schedule that names the set and a tick of it are refused with this code.
+    /// </summary>
+    public const string SubjectSetUnreadable = "assistant-subject-set-unreadable";
+
+    /// <summary>
+    /// An agent package carries a subject set as data that this host has under the same name with another
+    /// definition, which no package linked to the agent brought (AO-9). The import never overwrites a set it
+    /// did not bring: an administrator renames one of them, or makes the host's set the package's.
+    /// </summary>
+    public const string SubjectSetConflict = "assistant-subject-set-conflict";
+
+    /// <summary>
     /// A trigger defined as data names the skill; change or remove the trigger first.
     /// </summary>
     public const string SkillInUse = "assistant-skill-in-use";

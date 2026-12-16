@@ -4,7 +4,7 @@
  * ("Schedule"), the kinds of alert the application declares, its connections to MCP servers and the
  * application context.
  */
-export type NhAssistantAdminTab = 'context' | 'agents' | 'proposal-kinds' | 'without-approval' | 'schedule' | 'alert-kinds' | 'mcp-servers';
+export type NhAssistantAdminTab = 'context' | 'agents' | 'proposal-kinds' | 'without-approval' | 'schedule' | 'alert-kinds' | 'subject-sets' | 'mcp-servers';
 
 /**
  * The tabs of one agent's page: its overview, what it is built of, what of it is not live yet and

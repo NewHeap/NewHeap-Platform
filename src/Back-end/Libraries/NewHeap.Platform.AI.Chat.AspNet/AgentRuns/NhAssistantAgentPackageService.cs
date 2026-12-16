@@ -372,11 +372,20 @@ internal sealed partial class NhAssistantAgentPackageService(
             .OrderBy(item => item.SkillId, StringComparer.Ordinal)
             .Select(NhAssistantAgentPackageParts.SkillOf)
             .ToArray();
-        var triggers = (await runConfiguration.ListTriggersAsync(row.Id, cancellationToken))
+        var triggerRows = (await runConfiguration.ListTriggersAsync(row.Id, cancellationToken))
             .Where(item => item.Status == NhAssistantSkillDefinitionStatuses.Live)
             .OrderBy(item => item.Id, StringComparer.Ordinal)
-            .Select(NhAssistantAgentPackageParts.TriggerOf)
             .ToArray();
+        var triggers = triggerRows.Select(NhAssistantAgentPackageParts.TriggerOf).ToArray();
+        // The subject sets as data its live triggers name travel with it, never the objects they list (AO-9).
+        var setNames = triggerRows.Select(item => item.SubjectSetName).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var subjectSets = setNames.Count == 0
+            ? []
+            : (await runConfiguration.ListLiveSubjectSetsAsync(cancellationToken))
+                .Where(item => setNames.Contains(item.Name))
+                .OrderBy(item => item.Name, StringComparer.Ordinal)
+                .Select(NhAssistantAgentPackageParts.SubjectSetOf)
+                .ToArray();
         var consultations = (await runConfiguration.ListConsultationsAsync(row.Id, cancellationToken))
             .Select(NhAssistantAgentPackageParts.ConsultationOf)
             .ToArray();
@@ -403,7 +412,11 @@ internal sealed partial class NhAssistantAgentPackageService(
             handOffs.Length == 0 ? null : handOffs,
             metadata.Count == 0 ? null : metadata,
             groups.Count == 0 ? null : groups);
-        return ruleScripts.Length == 0 ? exported : exported with { RuleScripts = ruleScripts };
+        return exported with
+        {
+            RuleScripts = ruleScripts.Length == 0 ? null : ruleScripts,
+            SubjectSets = subjectSets.Length == 0 ? null : subjectSets
+        };
     }
 
     /// <summary>
@@ -497,6 +510,10 @@ internal sealed partial class NhAssistantAgentPackageService(
         foreach (var ruleScript in agent.RuleScripts ?? [])
         {
             hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.RuleScript, ruleScript.Skill)] = NhAssistantAgentPackageFormat.HashOf(ruleScript);
+        }
+        foreach (var subjectSet in agent.SubjectSets ?? [])
+        {
+            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.SubjectSet, subjectSet.Name)] = NhAssistantAgentPackageFormat.HashOf(subjectSet);
         }
 
         return hashes;

@@ -1,0 +1,318 @@
+@if (editing() !== undefined) {
+  <form class="section stack card" data-subject-set-form novalidate [attr.aria-labelledby]="id + '-form-title'" (submit)="$event.preventDefault(); save()">
+    <h3 [id]="id + '-form-title'">
+      @if (editing(); as current) {
+        {{ 'nh-assistant.admin.subject-sets.edit-title' | translate: { name: current.name, version: current.version } }}
+      } @else {
+        {{ 'nh-assistant.admin.subject-sets.new-title' | translate }}
+      }
+    </h3>
+    <p class="muted">{{ 'nh-assistant.admin.subject-sets.form-hint' | translate }}</p>
+
+    @if (editing() === null) {
+      <div class="field">
+        <label [for]="id + '-name'">{{ 'nh-assistant.admin.subject-sets.name' | translate }}</label>
+        <input type="text" class="mono" autocomplete="off" data-subject-set-name [attr.maxlength]="limits.name" [id]="id + '-name'" [value]="name()"
+          [attr.aria-invalid]="fieldError('name') ? true : null"
+          [attr.aria-describedby]="id + '-name-hint'"
+          (input)="name.set(value($event))" />
+        <p class="hint" [id]="id + '-name-hint'">{{ 'nh-assistant.admin.subject-sets.name-hint' | translate }}</p>
+        @if (fieldError('name'); as key) {
+          <p class="field-error"><nh-assistant-icon name="warning" />{{ key | translate }}</p>
+        }
+      </div>
+    }
+
+    <div class="field">
+      <label [for]="id + '-description'">{{ 'nh-assistant.admin.subject-sets.description-label' | translate }}</label>
+      <input type="text" autocomplete="off" data-subject-set-description [attr.maxlength]="limits.description" [id]="id + '-description'" [value]="description()"
+        [attr.aria-invalid]="fieldError('description') ? true : null"
+        (input)="description.set(value($event))" />
+      @if (fieldError('description'); as key) {
+        <p class="field-error"><nh-assistant-icon name="warning" />{{ key | translate: { max: limits.description } }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label [for]="id + '-source'">{{ 'nh-assistant.admin.subject-sets.source' | translate }}</label>
+      <select data-subject-set-source [id]="id + '-source'" [value]="source()"
+        [attr.aria-invalid]="fieldError('source') ? true : null"
+        [attr.aria-describedby]="id + '-source-hint'"
+        (change)="setSource(value($event))">
+        @for (option of availableSources(); track option.name) {
+          <option [value]="option.name" [selected]="option.name === source()">{{ option.title ?? option.name }} ({{ option.subjectType }})</option>
+        }
+      </select>
+      <p class="hint" [id]="id + '-source-hint'">
+        @if (chosenSource(); as chosen) {
+          {{ 'nh-assistant.admin.subject-sets.source-hint' | translate: { type: chosen.subjectType, field: chosen.idField, max: chosen.maxSubjectsPerTick } }}
+        }
+      </p>
+      @if (fieldError('source'); as key) {
+        <p class="field-error"><nh-assistant-icon name="warning" />{{ key | translate }}</p>
+      }
+    </div>
+
+    <fieldset class="group" data-subject-set-filters>
+      <legend>{{ 'nh-assistant.admin.subject-sets.filters' | translate }}</legend>
+      <p class="hint">{{ 'nh-assistant.admin.subject-sets.filters-hint' | translate }}</p>
+      @for (row of filters(); track $index; let index = $index) {
+        <div class="grid" data-subject-set-filter>
+          <div class="field">
+            <label [for]="id + '-filter-key-' + index">{{ 'nh-assistant.admin.subject-sets.field' | translate }}</label>
+            <select [id]="id + '-filter-key-' + index" (change)="setFilter(index, { key: value($event) })"
+              [attr.aria-invalid]="fieldError('filters[' + index + '].key') ? true : null">
+              @for (field of chosenSource()?.filterFields ?? []; track field.key) {
+                <option [value]="field.key" [selected]="field.key === row.key">{{ field.key }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label [for]="id + '-filter-operator-' + index">{{ 'nh-assistant.admin.subject-sets.operator' | translate }}</label>
+            <select [id]="id + '-filter-operator-' + index" (change)="setFilter(index, { operator: value($event) })"
+              [attr.aria-invalid]="fieldError('filters[' + index + '].operator') ? true : null">
+              @for (operator of fieldOf(row.key)?.operators ?? []; track operator) {
+                <option [value]="operator" [selected]="operator === row.operator">{{ operator }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label [for]="id + '-filter-value-' + index">{{ 'nh-assistant.admin.subject-sets.value' | translate }}</label>
+            @if (fieldOf(row.key)?.enumValues; as values) {
+              <select [id]="id + '-filter-value-' + index" (change)="setFilter(index, { value: value($event) })"
+                [attr.aria-invalid]="fieldError('filters[' + index + '].value') ? true : null">
+                @for (choice of values; track choice) {
+                  <option [value]="choice" [selected]="choice === row.value">{{ choice }}</option>
+                }
+              </select>
+            } @else {
+              <input type="text" autocomplete="off" [attr.maxlength]="limits.value" [id]="id + '-filter-value-' + index" [value]="row.value"
+                [attr.aria-invalid]="fieldError('filters[' + index + '].value') ? true : null"
+                (input)="setFilter(index, { value: value($event) })" />
+            }
+          </div>
+          <button class="secondary icon-only" type="button" [attr.aria-label]="'nh-assistant.admin.subject-sets.remove-filter' | translate" [title]="'nh-assistant.admin.subject-sets.remove-filter' | translate" (click)="removeFilter(index)">
+            <nh-assistant-icon name="trash" />
+          </button>
+        </div>
+      }
+      <button class="secondary" type="button" data-subject-set-add-filter
+        [disabled]="!chosenSource() || (chosenSource()?.filterFields?.length ?? 0) === 0 || filters().length >= limits.filters"
+        (click)="addFilter()">
+        <nh-assistant-icon name="plus" />{{ 'nh-assistant.admin.subject-sets.add-filter' | translate }}
+      </button>
+    </fieldset>
+
+    <fieldset class="group" data-subject-set-order>
+      <legend>{{ 'nh-assistant.admin.subject-sets.order' | translate }}</legend>
+      <p class="hint">{{ 'nh-assistant.admin.subject-sets.order-hint' | translate }}</p>
+      @for (row of order(); track $index; let index = $index) {
+        <div class="grid" data-subject-set-order-row>
+          <div class="field">
+            <label [for]="id + '-order-key-' + index">{{ 'nh-assistant.admin.subject-sets.field' | translate }}</label>
+            <select [id]="id + '-order-key-' + index" (change)="setOrder(index, { key: value($event) })"
+              [attr.aria-invalid]="fieldError('orderBy[' + index + '].key') ? true : null">
+              @for (field of chosenSource()?.orderFields ?? []; track field) {
+                <option [value]="field" [selected]="field === row.key">{{ field }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label [for]="id + '-order-direction-' + index">{{ 'nh-assistant.admin.subject-sets.direction' | translate }}</label>
+            <select [id]="id + '-order-direction-' + index" (change)="setOrder(index, { direction: value($event) === 'desc' ? 'desc' : 'asc' })">
+              <option value="asc" [selected]="row.direction === 'asc'">{{ 'nh-assistant.admin.subject-sets.ascending' | translate }}</option>
+              <option value="desc" [selected]="row.direction === 'desc'">{{ 'nh-assistant.admin.subject-sets.descending' | translate }}</option>
+            </select>
+          </div>
+          <button class="secondary icon-only" type="button" [attr.aria-label]="'nh-assistant.admin.subject-sets.remove-order' | translate" [title]="'nh-assistant.admin.subject-sets.remove-order' | translate" (click)="removeOrder(index)">
+            <nh-assistant-icon name="trash" />
+          </button>
+        </div>
+      }
+      <button class="secondary" type="button" data-subject-set-add-order
+        [disabled]="!chosenSource() || order().length >= limits.orderFields || order().length >= (chosenSource()?.orderFields?.length ?? 0)"
+        (click)="addOrder()">
+        <nh-assistant-icon name="plus" />{{ 'nh-assistant.admin.subject-sets.add-order' | translate }}
+      </button>
+    </fieldset>
+
+    <div class="grid">
+      <div class="field">
+        <label [for]="id + '-max'">{{ 'nh-assistant.admin.subject-sets.max' | translate }}</label>
+        <input type="number" min="1" [attr.max]="chosenSource()?.maxSubjectsPerTick ?? null" data-subject-set-max [id]="id + '-max'" [value]="maxSubjects()"
+          [attr.aria-invalid]="fieldError('maxSubjectsPerTick') ? true : null"
+          [attr.aria-describedby]="id + '-max-hint'"
+          (input)="maxSubjects.set(value($event))" />
+        <p class="hint" [id]="id + '-max-hint'">{{ 'nh-assistant.admin.subject-sets.max-hint' | translate }}</p>
+        @if (fieldError('maxSubjectsPerTick'); as key) {
+          <p class="field-error"><nh-assistant-icon name="warning" />{{ key | translate: { min: 1, max: chosenSource()?.maxSubjectsPerTick ?? 1 } }}</p>
+        }
+      </div>
+      <div class="field">
+        <label [for]="id + '-reason'">{{ 'nh-assistant.admin.subject-sets.reason' | translate }}</label>
+        <input type="text" autocomplete="off" [attr.maxlength]="limits.reason" [id]="id + '-reason'" [value]="reason()" (input)="reason.set(value($event))" />
+        @if (fieldError('reason'); as key) {
+          <p class="field-error"><nh-assistant-icon name="warning" />{{ key | translate: { max: limits.reason } }}</p>
+        }
+      </div>
+    </div>
+
+    @if (error(); as failure) {
+      <p class="message error" role="alert" data-subject-set-error><nh-assistant-icon name="warning" />{{ errorKeys() | nhAssistantTranslate: failure.code }}</p>
+    }
+
+    @if (preview(); as result) {
+      <section class="group" data-subject-set-preview [attr.aria-labelledby]="id + '-preview-title'">
+        <h4 [id]="id + '-preview-title'">{{ 'nh-assistant.admin.subject-sets.preview-title' | translate }}</h4>
+        <p data-subject-set-preview-count>
+          @if (result.count !== null) {
+            {{ 'nh-assistant.admin.subject-sets.preview-count' | translate: { count: result.count, max: result.maxSubjectsPerTick } }}
+          } @else {
+            {{ 'nh-assistant.admin.subject-sets.preview-uncounted' | translate: { max: result.maxSubjectsPerTick } }}
+          }
+        </p>
+        <p class="hint">{{ 'nh-assistant.admin.subject-sets.preview-rights' | translate }}</p>
+        @if (result.subjects.length === 0) {
+          <p class="state" data-subject-set-preview-empty>{{ 'nh-assistant.admin.subject-sets.preview-empty' | translate }}</p>
+        } @else {
+          <ol data-subject-set-preview-list>
+            @for (subject of result.subjects; track subject.id) {
+              <li>{{ subject.displayName ?? subject.id }} <span class="mono muted">{{ subject.id }}</span></li>
+            }
+          </ol>
+        }
+      </section>
+    }
+
+    <div class="actions">
+      <button class="secondary" type="button" data-subject-set-preview-run [disabled]="previewing() || saving()" (click)="runPreview()">
+        <nh-assistant-icon name="page" />{{ (previewing() ? 'nh-assistant.admin.subject-sets.previewing' : 'nh-assistant.admin.subject-sets.preview') | translate }}
+      </button>
+      <button class="primary" type="submit" data-subject-set-save [disabled]="saving()">
+        {{ (saving() ? 'nh-assistant.admin.saving' : 'nh-assistant.admin.save') | translate }}
+      </button>
+      <button class="secondary" type="button" (click)="cancel()">{{ 'nh-assistant.admin.cancel' | translate }}</button>
+    </div>
+  </form>
+} @else {
+  <section class="section" data-subject-sets [attr.aria-labelledby]="id + '-title'" [attr.aria-busy]="loading()">
+    <header class="section-header">
+      <div>
+        <h3 [id]="id + '-title'">{{ 'nh-assistant.admin.subject-sets.title' | translate }}</h3>
+        <p class="muted">{{ 'nh-assistant.admin.subject-sets.description' | translate }}</p>
+      </div>
+      <button class="primary" type="button" data-subject-set-new [disabled]="loading() || loadFailed() || availableSources().length === 0" (click)="create()">
+        <nh-assistant-icon name="plus" />{{ 'nh-assistant.admin.subject-sets.new' | translate }}
+      </button>
+    </header>
+
+    @if (error(); as failure) {
+      <p class="message error" role="alert"><nh-assistant-icon name="warning" />{{ errorKeys() | nhAssistantTranslate: failure.code }}</p>
+    }
+
+    @if (loading()) {
+      <p class="state" role="status">{{ 'nh-assistant.admin.loading' | translate }}</p>
+    } @else if (loadFailed()) {
+      <div class="state" role="alert">
+        <p>{{ 'nh-assistant.admin.load-failed' | translate }}</p>
+        <button class="secondary" type="button" (click)="load()">{{ 'nh-assistant.admin.retry' | translate }}</button>
+      </div>
+    } @else {
+      @if (sources().length === 0) {
+        <p class="state" data-subject-sets-no-sources>{{ 'nh-assistant.admin.subject-sets.no-sources' | translate }}</p>
+      } @else {
+        <p class="muted" data-subject-set-sources>
+          {{ 'nh-assistant.admin.subject-sets.sources' | translate }}
+          @for (option of sources(); track option.name; let last = $last) {
+            <span class="mono">{{ option.name }}</span>
+            @if (!option.available) {
+              <span class="badge warning">{{ 'nh-assistant.admin.subject-sets.source-unavailable' | translate }}</span>
+            }{{ last ? '' : ', ' }}
+          }
+        </p>
+      }
+
+      @if (sets().length === 0) {
+        @if (sources().length > 0) {
+          <p class="state" data-subject-sets-empty>{{ 'nh-assistant.admin.subject-sets.empty' | translate }}</p>
+        }
+      } @else {
+        <ul class="cards">
+          @for (set of sets(); track set.name) {
+            <li class="card" data-subject-set [class.inactive]="!set.inEffect">
+              <div class="card-header">
+                <strong class="mono">{{ set.name }}</strong>
+                <span class="badge">{{ 'nh-assistant.admin.subject-sets.version' | translate: { version: set.version } }}</span>
+                @if (set.inEffect) {
+                  <span class="badge success">{{ 'nh-assistant.admin.subject-sets.in-effect' | translate }}</span>
+                } @else {
+                  <span class="badge danger" data-subject-set-problem>{{ ('nh-assistant.admin.subject-sets.problems.' + (set.problem ?? 'unknown')) | translate }}</span>
+                }
+              </div>
+              <span>{{ set.description }}</span>
+              <div class="meta">
+                <span>{{ 'nh-assistant.admin.subject-sets.of-source' | translate: { source: set.source, type: set.subjectType ?? '?' } }}</span>
+                <span>{{ 'nh-assistant.admin.subject-sets.at-most' | translate: { max: set.maxSubjectsPerTick } }}</span>
+                @for (filter of set.filters; track $index) {
+                  <span class="mono">{{ filter.key }} {{ filter.operator }} {{ filter.value ?? '' }}</span>
+                }
+                @for (item of set.orderBy; track item.key) {
+                  <span class="mono">{{ 'nh-assistant.admin.subject-sets.ordered-by' | translate: { field: item.key, direction: item.direction } }}</span>
+                }
+              </div>
+              <p class="muted">
+                {{ 'nh-assistant.admin.subject-sets.changed' | translate: { date: (set.changedAt | date: 'medium'), actor: set.changedBy } }}
+                @if (set.usedBy.length > 0) {
+                  <span data-subject-set-used-by>{{ 'nh-assistant.admin.subject-sets.used-by' | translate: { triggers: set.usedBy.length } }}</span>
+                }
+              </p>
+
+              @if (versionsOf() === set.name) {
+                <div class="group" data-subject-set-versions>
+                  @if (versions(); as list) {
+                    <ol>
+                      @for (version of list; track version.version) {
+                        <li>
+                          {{ 'nh-assistant.admin.subject-sets.version' | translate: { version: version.version } }}
+                          <span class="badge" [class.success]="version.status === 'live'">{{ ('nh-assistant.admin.subject-sets.statuses.' + version.status) | translate }}</span>
+                          {{ version.createdAt | date: 'medium' }} · {{ version.createdBy }}
+                          <span class="muted">{{ 'nh-assistant.admin.subject-sets.at-most' | translate: { max: version.maxSubjectsPerTick } }}</span>
+                          @if (version.reason) { <span class="muted block">{{ version.reason }}</span> }
+                        </li>
+                      }
+                    </ol>
+                  } @else {
+                    <p class="state" role="status">{{ 'nh-assistant.admin.loading' | translate }}</p>
+                  }
+                </div>
+              }
+
+              <div class="card-actions">
+                <button class="secondary" type="button" data-subject-set-edit [disabled]="!sourceOf(set)?.available" (click)="edit(set)">
+                  <nh-assistant-icon name="edit" />{{ 'nh-assistant.admin.edit' | translate }}
+                </button>
+                <button class="secondary" type="button" data-subject-set-versions-toggle [attr.aria-expanded]="versionsOf() === set.name" (click)="toggleVersions(set)">
+                  <nh-assistant-icon name="list" />{{ 'nh-assistant.admin.subject-sets.versions' | translate }}
+                </button>
+                @if (confirmingRemove() === set.name) {
+                  <button class="danger" type="button" data-subject-set-confirm-remove (click)="remove(set)">{{ 'nh-assistant.admin.confirm-delete' | translate }}</button>
+                  <button class="secondary" type="button" (click)="confirmingRemove.set(null)">{{ 'nh-assistant.admin.cancel' | translate }}</button>
+                } @else {
+                  <button class="danger" type="button" data-subject-set-remove
+                    [disabled]="set.usedBy.length > 0"
+                    [attr.aria-describedby]="set.usedBy.length > 0 ? id + '-in-use-' + set.name : null"
+                    (click)="confirmingRemove.set(set.name)">
+                    <nh-assistant-icon name="trash" />{{ 'nh-assistant.admin.delete' | translate }}
+                  </button>
+                  @if (set.usedBy.length > 0) {
+                    <span class="muted" [id]="id + '-in-use-' + set.name">{{ 'nh-assistant.admin.subject-sets.in-use-hint' | translate }}</span>
+                  }
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+}

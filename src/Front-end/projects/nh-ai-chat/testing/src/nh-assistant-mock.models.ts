@@ -1,4 +1,6 @@
 import {
+  SubjectSet,
+  SubjectSource,
   AgentCompositionChannel,
   AgentCompositionFeature,
   CompositionCeiling,
@@ -648,6 +650,23 @@ export interface NhAssistantMockAdminScenario {
    * connections, and the administration leaves their section out.
    */
   httpConnections?: NhAssistantMockHttpConnectionSetup;
+  /**
+   * Subject sets composed in the administration (AO-9): the gateway resources code declares as sources, the
+   * sets that exist before the mock starts and, per source, the objects a preview reads. `admin/subject-sets`
+   * then keeps sets with their versions as the server does, and the run catalog lists the sets in effect.
+   * Without it there is no source and no set, as on a server whose code declares none.
+   */
+  subjectSets?: NhAssistantMockSubjectSetSetup;
+}
+
+/** Subject sets composed in the administration in the mock (AO-9). */
+export interface NhAssistantMockSubjectSetSetup {
+  /** The sources code declares, by resource name; the rest of each source takes the server's defaults. */
+  sources: (Pick<SubjectSource, 'name' | 'subjectType'> & Partial<SubjectSource>)[];
+  /** Sets that exist before the mock starts, each as its version 1. */
+  sets?: (Pick<SubjectSet, 'name' | 'description' | 'source'> & Partial<Pick<SubjectSet, 'filters' | 'orderBy' | 'maxSubjectsPerTick'>>)[];
+  /** The objects the administrator may read, per source, as the gateway lists them; a preview filters and orders them. */
+  objects?: Record<string, Record<string, unknown>[]>;
 }
 
 /** HTTP connections in the mock (AO-8). */

@@ -701,3 +701,59 @@ public sealed class AssistantWebhookDelivery
 
     public DateTimeOffset ReceivedAt { get; set; }
 }
+
+/// <summary>
+/// One version of a subject set an administrator composed over a gateway resource that code declares as a
+/// source (AO-9): the source, filters and order the gateway offers for it, and the most subjects per tick.
+/// Versions are append-only: the live version is in effect, earlier versions and the versions of a removed
+/// set are the history. One row per set name and version.
+/// </summary>
+public sealed class AssistantSubjectSetDefinition
+{
+    /// <summary>
+    /// The set's name, which a data schedule names as it names a set registered with <c>AddSubjectSet</c>.
+    /// </summary>
+    public string Name { get; set; } = string.Empty;
+
+    public int Version { get; set; }
+
+    /// <summary>
+    /// <see cref="NhAssistantSkillDefinitionStatuses.Live"/> or <see cref="NhAssistantSkillDefinitionStatuses.Superseded"/>.
+    /// </summary>
+    public string Status { get; set; } = NhAssistantSkillDefinitionStatuses.Live;
+
+    public string Description { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The source code declared with <c>AddGatewaySubjectSource</c>: the name of its gateway resource.
+    /// </summary>
+    public string SourceName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The filters as a JSON array of <c>{ key, operator, value }</c>; <see langword="null"/> for none.
+    /// </summary>
+    public string? FiltersJson { get; set; }
+
+    /// <summary>
+    /// The order as a JSON array of <c>{ key, direction }</c>; <see langword="null"/> for the resource's own.
+    /// </summary>
+    public string? OrderByJson { get; set; }
+
+    /// <summary>
+    /// The most subjects a tick starts, at most the source's maximum.
+    /// </summary>
+    public int MaxSubjectsPerTick { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public string CreatedBy { get; set; } = string.Empty;
+
+    /// <summary>
+    /// When the status last changed and by whom: when a later version superseded it or the set was removed.
+    /// </summary>
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public string UpdatedBy { get; set; } = string.Empty;
+
+    public string? Reason { get; set; }
+}

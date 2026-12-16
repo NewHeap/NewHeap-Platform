@@ -16,7 +16,7 @@ import {
 export interface PackagePart {
   key: string;
   kind: AgentPackagePartKind;
-  /** The skill or trigger id, the subject type or the metadata name; `null` for the agent and its run settings. */
+  /** The skill or trigger id, the subject type, the metadata name or the subject set's name; `null` for the agent and its run settings. */
   name: string | null;
 }
 
@@ -32,7 +32,7 @@ export interface PackageLockView {
   changedLocally: boolean;
 }
 
-const kinds: readonly AgentPackagePartKind[] = ['agent', 'runSettings', 'skill', 'trigger', 'consultation', 'handOff', 'metadata'];
+const kinds: readonly AgentPackagePartKind[] = ['agent', 'runSettings', 'skill', 'subjectSet', 'trigger', 'consultation', 'handOff', 'metadata'];
 
 /** The part a key names, or `null` for a key of an unknown kind. */
 export function packagePartOf(key: string): PackagePart | null {
@@ -98,9 +98,14 @@ export function packagePartLabelKey(part: PackagePart): string {
   return `nh-assistant.admin.packages.parts.${dashCase(part.kind)}`;
 }
 
-/** The translation key of a field's name in a lock. */
-export function packageFieldLabelKey(field: string): string {
-  return `nh-assistant.admin.packages.fields.${dashCase(field)}`;
+/**
+ * The translation key of a field's name in a lock; the `source` of a subject set (AO-9) is the source of its
+ * objects, not when a trigger starts.
+ */
+export function packageFieldLabelKey(field: string, kind?: AgentPackagePartKind | null): string {
+  return kind === 'subjectSet' && field === 'source'
+    ? 'nh-assistant.admin.packages.fields.subject-source'
+    : `nh-assistant.admin.packages.fields.${dashCase(field)}`;
 }
 
 /** A camelCase name as a dash-case segment of a translation key. */

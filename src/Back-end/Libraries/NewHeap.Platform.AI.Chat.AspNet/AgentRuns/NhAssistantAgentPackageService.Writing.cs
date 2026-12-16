@@ -26,6 +26,7 @@ internal sealed partial class NhAssistantAgentPackageService
         var triggers = stored.Triggers.ToList();
         var consultations = stored.Consultations.ToList();
         var handOffs = stored.HandOffs.ToList();
+        var subjectSets = stored.SubjectSets.ToList();
         if (plan.Promotion is { } promotion)
         {
             // The promotion deletes the variant with everything that belongs to it (FB11).
@@ -88,6 +89,13 @@ internal sealed partial class NhAssistantAgentPackageService
                     handOff.Version = (part.ExpectedVersion ?? 0) + 1;
                     handOffs.Add(handOff);
                     break;
+                case AssistantSubjectSetDefinition subjectSet:
+                    // The set as the import leaves it, so the triggers that name it resolve (AO-9).
+                    subjectSets.RemoveAll(item => item.Name == part.Key);
+                    subjectSet.Version = (part.ExpectedVersion ?? 0) + 1;
+                    subjectSet.Status = NhAssistantSkillDefinitionStatuses.Live;
+                    subjectSets.Add(subjectSet);
+                    break;
             }
         }
 
@@ -98,7 +106,8 @@ internal sealed partial class NhAssistantAgentPackageService
             Skills = skills,
             Triggers = triggers,
             Consultations = consultations,
-            HandOffs = handOffs
+            HandOffs = handOffs,
+            SubjectSets = subjectSets
         };
 
         // The assets the package names are asked for as every load asks for them (IA6).
@@ -182,6 +191,21 @@ internal sealed partial class NhAssistantAgentPackageService
                 foreach (var problem in own.Where(item => item.Kind == NhAssistantRunConfigurationProblems.HandOffKind && item.Id == part.Key))
                 {
                     part.Refuse(HandOffs.FieldErrorOf(problem.Code, part.AgentId, part.Key));
+                }
+
+                break;
+            case NhAssistantPackagePartKinds.SubjectSet:
+                // A set belongs to the application, so its problems name no agent (AO-9).
+                foreach (var problem in problems.Where(item => item.Kind == NhAssistantRunConfigurationProblems.SubjectSetKind && item.Id == part.Key))
+                {
+                    part.Refuse(problem.Code switch
+                    {
+                        NhAssistantRunConfigurationProblems.ConflictsWithCode => TaskResult.Failed(NhAssistantErrorCodes.SubjectSetInCode, "A subject set in code has the name."),
+                        NhAssistantRunConfigurationProblems.UnknownSubjectSource => new NhAssistantValidationErrors()
+                            .Add("source", NhAssistantFieldErrors.NotFound)
+                            .ToResult(NhAssistantErrorCodes.SubjectSourceNotFound, "This host does not declare the subject set's source."),
+                        _ => NhAssistantValidationErrors.Failed("subjectSets", NhAssistantFieldErrors.Invalid)
+                    });
                 }
 
                 break;
@@ -292,6 +316,7 @@ internal sealed partial class NhAssistantAgentPackageService
                 AssistantAgentConsultationDefinition row => NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.ConsultationOf(row)),
                 AssistantAgentHandOffDefinition row => NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.HandOffOf(row)),
                 AssistantRuleScriptVersion row => NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.RuleScriptOf(row)),
+                AssistantSubjectSetDefinition row => NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.SubjectSetOf(row)),
                 NhAssistantAgentMetadataCheck check when check.Json is not null => NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.MetadataOf(check.Json)),
                 _ => null
             };
@@ -435,10 +460,26 @@ internal sealed partial class NhAssistantAgentPackageService
             }
         }
 
+        // A subject set two agents carry is written once (AO-9).
+        var writtenSets = new HashSet<string>(StringComparer.Ordinal);
         foreach (var part in plan.Parts.Where(item => item.Writes))
         {
             switch (part.Row)
             {
+                case AssistantSubjectSetDefinition subjectSet:
+                    if (!writtenSets.Add(subjectSet.Name))
+                    {
+                        break;
+                    }
+
+                    var savedSet = await NhAssistantRunConfigurationStore.SaveSubjectSetAsync(context, subjectSet, part.ExpectedVersion, cancellationToken);
+                    if (!savedSet.Succeeded)
+                    {
+                        return false;
+                    }
+
+                    part.SavedVersion = savedSet.Value!.Version;
+                    break;
                 case AssistantAgentRunConfiguration settings:
                     var savedSettings = await NhAssistantRunConfigurationStore.SaveRunSettingsAsync(context, settings, part.ExpectedVersion, cancellationToken);
                     if (!savedSettings.Succeeded)
@@ -816,6 +857,10 @@ internal sealed partial class NhAssistantAgentPackageService
                 break;
             case AssistantAgentHandOffDefinition:
                 await events.HandOffDefinitionChangedAsync(part.AgentId, part.Key, part.SavedVersion ?? 1, change, actorId, cancellationToken);
+                break;
+            case AssistantSubjectSetDefinition when part.SavedVersion is { } setVersion:
+                // Audited once, by the agent whose part wrote it (AO-9).
+                await events.SubjectSetDefinitionChangedAsync(part.Key, setVersion, change, actorId, cancellationToken);
                 break;
         }
     }

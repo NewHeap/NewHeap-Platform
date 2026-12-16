@@ -28,6 +28,7 @@ public sealed class AssistantAgentPackageFilesTests
     private const string IntakeRules = "const projects = await read('projects.search', { status: 'draft' });\nfor (const project of projects) {\n  await write('projects.complete-task', { projectId: project.id });\n}\nreturn { handled: projects.length };";
     private const string ResultSchema = "{\n  \"type\": \"object\",\n  \"required\": [\"urgency\"],\n  \"properties\": { \"urgency\": { \"type\": \"string\" } }\n}";
     private const string WindowsInstructions = "Start the project.\r\nExplain why.";
+    private const string ActiveProjects = "operations.active-projects";
 
     [Fact]
     public void A_package_goes_to_files_and_back_byte_for_byte()
@@ -51,6 +52,7 @@ public sealed class AssistantAgentPackageFilesTests
     public void The_folder_holds_instructions_as_markdown_rule_scripts_as_javascript_and_parts_as_json()
     {
         var files = Folder(NhAssistantAgentPackageFiles.ToFiles(Package()));
+        JsonNode intakeFiles() => Json(files["package.json"])["agents"]![0]!;
 
         Assert.Equal(
             [
@@ -69,6 +71,7 @@ public sealed class AssistantAgentPackageFilesTests
                 "agents/project-intake-desk/skills/triage/rules.js",
                 "agents/project-intake-desk/skills/triage/rules.json",
                 "agents/project-intake-desk/skills/triage/skill.json",
+                "agents/project-intake-desk/subject-sets/operations.active-projects.json",
                 "agents/project-intake-desk/triggers/daily-round.json",
                 "agents/project-intake-desk/triggers/intake-webhook.json",
                 "agents/project-kickoff-desk/agent.json",
@@ -104,6 +107,14 @@ public sealed class AssistantAgentPackageFilesTests
         Assert.Equal("projects.complete-task", rules["writes"]![0]!.GetValue<string>());
         Assert.Equal("memory-schema.json", Json(files["agents/project-intake-desk/run-settings.json"])["memorySchema"]!["$file"]!.GetValue<string>());
 
+        // A subject set (AO-9) is a JSON file named after it, with its filters and order in it; a filter
+        // without a value leaves the value out and reads back the same.
+        var subjectSet = Json(files["agents/project-intake-desk/subject-sets/operations.active-projects.json"]);
+        Assert.Equal(("project", 10), (subjectSet["source"]!.GetValue<string>(), subjectSet["maxSubjectsPerTick"]!.GetValue<int>()));
+        Assert.Equal(["status", "deadline"], subjectSet["filters"]!.AsArray().Select(filter => filter!["key"]!.GetValue<string>()).ToArray());
+        Assert.Null(subjectSet["filters"]![1]!["value"]);
+        Assert.Equal("agents/project-intake-desk/subject-sets/operations.active-projects.json", intakeFiles()["subjectSets"]![0]!["$file"]!.GetValue<string>());
+
         // A webhook trigger carries its subject mapping, never a secret.
         var webhook = Json(files["agents/project-intake-desk/triggers/intake-webhook.json"]);
         Assert.Equal(("webhook", "project", "data.projectId"), (webhook["source"]!.GetValue<string>(), webhook["subjectType"]!.GetValue<string>(), webhook["subjectField"]!.GetValue<string>()));
@@ -127,7 +138,7 @@ public sealed class AssistantAgentPackageFilesTests
         Assert.Equal("project-desks", intake["groups"]![0]!.GetValue<string>());
         Assert.Equal("instructions", intake["locks"]!["agent"]![0]!.GetValue<string>());
         Assert.Equal(
-            ["agent", "consultation:project", "metadata:cost-center", "metadata:priority", "ruleScript", "ruleScript:triage", "runSettings", "skill:triage", "trigger:daily-round", "trigger:intake-webhook"],
+            ["agent", "consultation:project", "metadata:cost-center", "metadata:priority", "ruleScript", "ruleScript:triage", "runSettings", "skill:triage", "subjectSet:operations.active-projects", "trigger:daily-round", "trigger:intake-webhook"],
             intake["hashes"]!.AsObject().Select(property => property.Key).ToArray());
         Assert.Equal("{\n  \"code\": \"CC-100\"\n}\n", files["agents/project-intake-desk/metadata/cost-center.json"]);
         Assert.Equal("3\n", files["agents/project-intake-desk/metadata/priority.json"]);
@@ -332,7 +343,7 @@ public sealed class AssistantAgentPackageFilesTests
             Skills: [new NhAssistantPackageSkill("triage", "Sorts new projects.", TriageInstructions, Tools: ["projects.search"]) { ResultSchema = ResultSchema }],
             Triggers:
             [
-                new NhAssistantPackageTrigger("daily-round", NhAssistantDataTriggerSources.Schedule, Skill: "triage", Cron: "0 7 * * 1-5", TimeZone: "Europe/Amsterdam", Message: "Do the daily round."),
+                new NhAssistantPackageTrigger("daily-round", NhAssistantDataTriggerSources.Schedule, Skill: "triage", Cron: "0 7 * * 1-5", TimeZone: "Europe/Amsterdam", SubjectSet: ActiveProjects, Message: "Do the daily round."),
                 new NhAssistantPackageTrigger("intake-webhook", NhAssistantDataTriggerSources.Webhook, Message: "A project arrived from the portal.")
                 {
                     SubjectType = "project",
@@ -352,6 +363,17 @@ public sealed class AssistantAgentPackageFilesTests
             [
                 new NhAssistantPackageRuleScript(IntakeRules, Writes: ["projects.complete-task"]),
                 new NhAssistantPackageRuleScript("return { handled: 0 };", "triage")
+            ],
+            // The subject set as data its daily round names (AO-9): a part of its own, never the objects it lists.
+            SubjectSets =
+            [
+                new NhAssistantPackageSubjectSet(
+                    ActiveProjects,
+                    "Active projects, the earliest deadline first.",
+                    "project",
+                    10,
+                    [new NhAssistantPackageSubjectSetFilter("status", "==", "Active"), new NhAssistantPackageSubjectSetFilter("deadline", "IS NOT")],
+                    [new NhAssistantPackageSubjectSetOrder("deadline", "asc")])
             ]
         };
         var kickoff = new NhAssistantPackageAgent(

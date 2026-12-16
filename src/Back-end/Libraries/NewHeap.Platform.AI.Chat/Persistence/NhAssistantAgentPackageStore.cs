@@ -120,6 +120,23 @@ internal sealed class NhAssistantAgentPackageStore(NhAssistantDbContextFactory c
     }
 
     /// <summary>
+    /// The links of one part over every agent, ordered by agent: of a subject set as data (AO-9), which
+    /// every agent of a package whose triggers name it carries.
+    /// </summary>
+    public async Task<IReadOnlyList<AssistantAgentPackageLink>> ListLinksOfPartAsync(
+        string partKind,
+        string partKey,
+        CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        var links = await context.AgentPackageLinks
+            .AsNoTracking()
+            .Where(item => item.PartKind == partKind && item.PartKey == partKey)
+            .ToListAsync(cancellationToken);
+        return links.OrderBy(item => item.AgentId, StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>
     /// Whether the agent belongs to a package or has a linked part.
     /// </summary>
     public async Task<bool> IsLinkedAsync(string agentId, CancellationToken cancellationToken)

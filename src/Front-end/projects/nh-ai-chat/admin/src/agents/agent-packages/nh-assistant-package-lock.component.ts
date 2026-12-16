@@ -22,7 +22,7 @@ import {
   ɵNhAssistantTranslatePipe as NhAssistantTranslatePipe,
   ɵtoNhAssistantError as toNhAssistantError
 } from '@newheap/platform-ai-chat';
-import { PackageLockView, packageFieldLabelKey } from './package-parts';
+import { PackageLockView, packageFieldLabelKey, packagePartOf } from './package-parts';
 
 /** The longest reason the server stores with an unlink. */
 const maxUnlinkReason = 500;
@@ -73,7 +73,7 @@ export class NhAssistantPackageLockComponent {
   /** The locked fields by their names in the reader's language. */
   readonly fieldNames = computed(() => (this.lock()?.fields ?? [])
     .map(field => {
-      const key = packageFieldLabelKey(field);
+      const key = packageFieldLabelKey(field, packagePartOf(this.part() ?? '')?.kind);
       const text = this.translate.instant(key) as string;
       return text && text !== key ? text : field;
     })

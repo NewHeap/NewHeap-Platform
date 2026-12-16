@@ -121,7 +121,10 @@
                     [invalid]="fieldError('subjectSet') !== null"
                     [describedBy]="describedBy(id + '-set-hint', 'subjectSet', id + '-set-error')"
                     (valueChange)="subjectSet.set($event ?? ''); touch('subjectSet')" />
-                  <p class="hint" [id]="id + '-set-hint'">{{ 'nh-assistant.admin.run-config.triggers.subject-set-hint' | translate }}</p>
+                  <p class="hint" [id]="id + '-set-hint'">{{ 'nh-assistant.admin.run-config.triggers.subject-set-hint' | translate }} {{ 'nh-assistant.admin.run-config.triggers.subject-sets-compose' | translate }}</p>
+                  @if (dataSubjectSet()) {
+                    <p class="hint" data-subject-set-data>{{ 'nh-assistant.admin.run-config.triggers.subject-set-data' | translate }}</p>
+                  }
                   @if (errorKey('subjectSet'); as key) {
                     <p class="field-error" [id]="id + '-set-error'"><nh-assistant-icon name="warning" />{{ key | translate: fieldError('subjectSet')?.params }}</p>
                   }

@@ -200,6 +200,8 @@ internal sealed partial class NhAssistantAgentBuilderToolHandler(
             toolsLeftOut = Math.Max(0, matching.Length - MaxCatalogTools),
             run.TriggerEvents,
             run.SubjectSets,
+            // AO-9: the gateway resources a subject set may be composed over, with what each offers.
+            subjectSources = (await services.GetRequiredService<INhAssistantSubjectSets>().GetAsync(cancellationToken)).Sources,
             run.SubjectTypes,
             run.RuleHandlers,
             approvalPolicies = run.ApprovalPolicySummaries.Count > 0 ? (object)run.ApprovalPolicySummaries : run.ApprovalPolicies,

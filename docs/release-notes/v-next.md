@@ -438,3 +438,71 @@ writes and reads the same folder layout and ZIP, with the server's refusals.
 | Breaking change | Required action |
 | --- | --- |
 | `NH_ASSISTANT_SERVER_ERROR_CODES` has `assistant-package-files-invalid`. | Add its text when your application overrides the library's texts (`translations: 'host'`). |
+
+## NewHeap.Platform.AI.Common, NewHeap.Platform.AI.AspNet.Mvc, NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: subject sets composed in the administration (AO-9)
+
+`NhAssistantBuilder.AddGatewaySubjectSource(resource, subjectType, idField, maxSubjectsPerTick)` declares that a
+resource of the API bridge gateway lists objects of a registered subject type, with their id in a result field
+(`id` by default) and at most `maxSubjectsPerTick` (100 by default, `NhAssistantSubjectSetLimits.HardMaxSubjectsPerTick`
+500) per tick; startup checks it against the gateway once the pipeline is configured. Administrators, and the agent
+builder for them after an approval (`builder_save_subject_set`, with the sources in `builder_read_catalog`'s
+`subjectSources`), then compose subject sets over it as data through `INhAssistantSubjectSets` and `admin/subject-sets`:
+filters and an order the gateway offers for the resource (`NhAssistantSubjectSetFilter`, `NhAssistantSubjectSetOrder`)
+and a maximum per tick within the source's. Sets have append-only versions (`GET admin/subject-sets/{name}/versions`),
+are audited as `AdminSubjectSetDefinitionChanged`, and a data schedule names one as `subjectSet` exactly as it names a
+set of `AddSubjectSet`; the run catalog lists them with `NhAssistantRunBlockDto.DefinedAsData` and their subject type.
+Every tick reads the set through the gateway's own `query` in the agent's scope, with the delegated gateway read of
+the technical account the agent answers to, so an agent never starts on an object that account may not read; an agent
+without gateway reads or a technical account cannot use a set (`assistant-subject-set-unreadable` at save and at a
+tick, which then starts nothing, audited as `AgentSubjectSetRefused`). `POST admin/subject-sets/preview` reads what a
+definition selects now with the administrator's own rights, with the count and at most 20 objects. Refusals have their
+codes: `assistant-subject-source-not-found`, `assistant-subject-set-field-invalid` (with a field error per filter or
+order), `assistant-subject-set-in-code`, `assistant-subject-set-in-use` and `assistant-subject-set-not-found`. The
+gateway's internal seam for NewHeap's own code gains the resource's query shape and its `query` with the current
+reader. Without `AddGatewaySubjectSource` nothing changes.
+
+An agent package carries the sets as data its agent's live triggers name, as the part `subjectSet:{name}`
+(`NhAssistantPackageAgent.SubjectSets` with `NhAssistantPackageSubjectSet`, `NhAssistantPackageSubjectSetFilter` and
+`NhAssistantPackageSubjectSetOrder`, `NhAssistantPackagePartKinds.SubjectSet`): its name, description, source name,
+filters, order and maximum per tick, never the objects it lists; as a folder of files it is
+`agents/{agentId}/subject-sets/{name}.json`. The preview reports the part; the import checks it as a save does,
+creates it before the triggers that name it, keeps a set the host has with the same definition and changes one only
+when an earlier version of the package brought it or the import relinks it. A set whose source the host does not
+declare is refused with `assistant-subject-source-not-found`, a set the host has with another definition the
+package did not bring with the new code `assistant-subject-set-conflict` (409); then nothing of the package is
+imported. A package may lock the set's `description`, `source`, `filters`, `orderBy` and `maxSubjectsPerTick`
+(`NhAssistantPackageLockFields.SubjectSet`), which every save of the set keeps; a locked set cannot be removed
+(`assistant-package-locked`) until it is unlinked.
+
+| Breaking change | Required action |
+| --- | --- |
+| The `SubjectSetDefinitions` migrations add the table `AssistantSubjectSetDefinition` on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
+| `NhAssistantAuditEventKind` has the new members `AdminSubjectSetDefinitionChanged` (230) and `AgentSubjectSetRefused` (231). | Add them to an exhaustive mapping of audit kinds in a business audit sink. |
+| The agent builder has the tool `builder_save_subject_set`, and its instructions are version 5 of their asset. | Nothing, unless an application pins the builder's tool list or the hash of its instructions. |
+| An export of an agent whose live triggers name a subject set as data now carries the set (`subjectSets` with the part `subjectSet:{name}` in its hashes); a host before this version refuses such a package as an unknown property. | Import such packages on hosts of this version; an agent without data sets exports as before. |
+| `NhAssistantErrorCodes.SubjectSetConflict` (`assistant-subject-set-conflict`, 409) is new. | Add its text where your application overrides the texts of server codes. |
+
+## @newheap/platform-ai-chat: subject sets in the administration (AO-9)
+
+`nh-assistant-admin` has the section "Subject sets" after "Alerts" (`NhAssistantAdminSubjectSetsComponent`,
+`nh-assistant-admin-subject-sets`): the sources the application declares with the fields the gateway offers, the sets
+with their filters, order, maximum, the triggers that name them and whether they are in effect, a form that composes
+a set from the source's filter and order fields, a preview with the administrator's own rights and the count, the
+versions of a set and its removal after an in-page confirmation. The trigger form and the work setup offer a set
+composed here only to an agent that works on its objects and say that it is read with the agent's gateway reads.
+Models `SubjectSets`, `SubjectSource`, `SubjectSourceField`, `SubjectSet`, `SubjectSetFilter`, `SubjectSetOrder`,
+`SubjectSetUse`, `SubjectSetVersion`, `SubjectSetRequest`, `SubjectSetPreview` and `SubjectSetPreviewSubject`,
+`RunBlock.definedAsData` and the constant `NH_ASSISTANT_SUBJECT_SET_LIMITS`; `NhAssistantAdminApiService.getSubjectSets`,
+`getSubjectSetVersions`, `saveSubjectSet`, `removeSubjectSet` and `previewSubjectSet`; English and Dutch texts and the
+messages of the seven new server codes. The mock API takes `admin.subjectSets` with sources, sets and the objects a
+preview reads, and its run catalog lists the sets. Agent packages carry the sets an agent's triggers name
+(`PackageAgent.subjectSets`, `PackageSubjectSet`, `PackageSubjectSetFilter`, `PackageSubjectSetOrder`, the part kind
+`subjectSet` with its lockable fields in `NH_ASSISTANT_PACKAGE_LOCK_FIELDS`); the export dialog offers them for locks
+and the import preview names them. The mock's agent packages export, preview, import and lock them as the server
+does, and keep the subject sets in a preview's or failed import's snapshot.
+
+| Breaking change | Required action |
+|---|---|
+| `NhAssistantAdminTab` has the new section `subject-sets`, which `nh-assistant-admin` shows after `alert-kinds`. | Add a case to an exhaustive `switch` over `NhAssistantAdminTab`, for example where a host keeps the section in its URL. |
+| `AgentPackagePartKind` has the new kind `subjectSet`, and `NH_ASSISTANT_PACKAGE_LOCK_FIELDS` its entry. | Add the kind to an exhaustive `switch` or `Record` over `AgentPackagePartKind`. |
+| The mock API's package preview keeps a refused part's own code next to its field errors, as the server does (only a plain validation failure has none). | Expect the code in a spec that compares a refused part with field errors whole. |

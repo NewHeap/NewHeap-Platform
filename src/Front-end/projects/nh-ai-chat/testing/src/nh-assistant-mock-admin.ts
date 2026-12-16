@@ -38,6 +38,7 @@ import { mockSchedule } from './nh-assistant-mock-schedule';
 import { NhAssistantMockAlertModel } from './nh-assistant-mock-alert-model';
 import { NhAssistantMockRuleScripts } from './nh-assistant-mock-rule-scripts';
 import { NhAssistantMockHttpConnections } from './nh-assistant-mock-http-connections';
+import { NhAssistantMockSubjectSets } from './nh-assistant-mock-subject-sets';
 import { mockSystemSubjectType } from './nh-assistant-mock-works-on';
 
 export type { NhAssistantMockResult } from './nh-assistant-mock-admin-shared';
@@ -80,6 +81,7 @@ export class NhAssistantMockAdmin {
   private readonly ruleScripts: NhAssistantMockRuleScripts;
   /** The HTTP connections of the governed HTTP tools, when the scenario has them (AO-8). */
   private readonly httpConnections: NhAssistantMockHttpConnections;
+  private readonly subjectSets: NhAssistantMockSubjectSets;
   /** The application's text assets for instructions. */
   readonly instructionAssets: NhAssistantMockInstructionAssets;
   /** Whether the caller may change an agent's rights (`UseAgentRightsPolicy`). */
@@ -167,6 +169,13 @@ export class NhAssistantMockAdmin {
       hasServer: serverId => this.mcp.hasServer(serverId),
       rightsRefusal: changes => this.agentRights.refusal(changes)
     }, now);
+    // AO-9: subject sets composed over the sources the scenario's code declares; the run catalog lists them.
+    this.subjectSets = new NhAssistantMockSubjectSets(admin.subjectSets, {
+      codeSets: () => this.runConfiguration.codeSubjectSets(),
+      usesOf: name => this.runConfiguration.subjectSetUses(name),
+      displayNameOf: () => null
+    }, now);
+    this.runConfiguration.useDataSubjectSets(() => this.subjectSets.catalogBlocks());
     // What the application already holds: the caller's rights only count for what the caller changes.
     this.agentRights.withoutChecks(() => this.presetRunConfigurations(admin.agents ?? []));
   }
@@ -257,11 +266,12 @@ export class NhAssistantMockAdmin {
   }
 
   /**
-   * A copy of the agents and their run configuration, consultations and hand-offs; the returned
+   * A copy of the agents and their run configuration, consultations and hand-offs, and of the subject sets
+   * as data (AO-9); the returned
    * function puts it back, for an import of an agent package that fails as a whole and for its preview.
    */
   snapshot(): () => void {
-    const restores = [this.agents.snapshot(), this.runConfiguration.snapshot(), this.handOffs.snapshot()];
+    const restores = [this.agents.snapshot(), this.runConfiguration.snapshot(), this.handOffs.snapshot(), this.subjectSets.snapshot()];
     return () => {
       for (const restore of restores) {
         restore();
@@ -474,6 +484,8 @@ export class NhAssistantMockAdmin {
         return this.mcp.serversEndpoint(method, id, action, child, body, segments.length);
       case 'http-connections':
         return this.httpConnections.handle(method, segments.slice(1), body);
+      case 'subject-sets':
+        return this.subjectSets.handle(method, segments.slice(1), body, query);
       case 'mcp-auth-modes':
         return this.mcp.authModesEndpoint(method, segments.length);
       default:

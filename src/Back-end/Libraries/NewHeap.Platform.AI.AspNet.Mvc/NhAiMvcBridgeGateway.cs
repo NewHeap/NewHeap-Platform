@@ -861,7 +861,7 @@ internal static class NhAiMvcBridgeGatewayFunctions
             JsonSerializer.SerializeToElement(Describe(resource, services, gateway), AIJsonUtilities.DefaultOptions));
     }
 
-    private static async Task<TaskResult<NhAiBridgeResponse>> QueryAsync(
+    internal static async Task<TaskResult<NhAiBridgeResponse>> QueryAsync(
         NhAiToolDescriptor gatewayDescriptor,
         NhAiMvcBridgeGatewayModel gateway,
         IServiceProvider services,
@@ -1084,7 +1084,7 @@ internal static class NhAiMvcBridgeGatewayFunctions
         return available;
     }
 
-    private static NhAiBridgeResourceDescription Describe(
+    internal static NhAiBridgeResourceDescription Describe(
         NhAiBridgeGatewayResource resource,
         IServiceProvider services,
         NhAiMvcBridgeGatewayModel gateway)
