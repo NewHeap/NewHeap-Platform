@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using NewHeap.Platform.AI.Chat.Entities;
 using NewHeap.Platform.AI.Chat.Persistence;
 using NewHeap.Platform.AI.Chat.Runs;
@@ -111,7 +112,51 @@ public sealed record NhAssistantAgentRunFacts(
     bool ResultTruncated,
     DateTimeOffset CreatedAt,
     DateTimeOffset? StartedAt,
-    DateTimeOffset? EndedAt);
+    DateTimeOffset? EndedAt)
+{
+    /// <summary>
+    /// The typed result the run ended with (AO-11): a JSON object that fits the result schema of
+    /// <see cref="SkillId"/>, which the run checked before it completed; <see langword="null"/> for a run in a
+    /// skill without a result schema and for a run that did not complete. A result that did not fit failed
+    /// the run with <c>assistant-run-result-invalid</c>, a missing one with <c>assistant-run-result-missing</c>.
+    /// It is model or rule output: check what the application acts on as it checks any input.
+    /// </summary>
+    public string? ResultJson { get; init; }
+
+    /// <summary>
+    /// The skill the run ended in, whose result schema <see cref="ResultJson"/> fits; <see langword="null"/>
+    /// for the agent's own tools.
+    /// </summary>
+    public string? SkillId { get; init; }
+
+    /// <summary>
+    /// The version of the data skill the run ended in; <see langword="null"/> for a skill in code.
+    /// </summary>
+    public int? SkillVersion { get; init; }
+
+    /// <summary>
+    /// The event key the run was started with: the trigger's dedupe key, or the idempotency key of a typed
+    /// start (<see cref="NhAssistantAgentStart.IdempotencyKey"/>), by which an application finds its step;
+    /// <see langword="null"/> without one.
+    /// </summary>
+    public string? TriggerEventKey { get; init; }
+
+    /// <summary>
+    /// The tenant of the agent's thread; <see langword="null"/> for the whole application's work.
+    /// </summary>
+    public string? TenantId { get; init; }
+
+    /// <summary>
+    /// <see cref="ResultJson"/> read as <typeparamref name="TResult"/> with the web defaults, such as the type
+    /// a skill in code declares with <c>ResultSchema&lt;TResult&gt;()</c>; <see langword="null"/> without a
+    /// result.
+    /// </summary>
+    public TResult? GetResult<TResult>()
+        where TResult : class
+    {
+        return ResultJson is null ? null : JsonSerializer.Deserialize<TResult>(ResultJson, JsonSerializerOptions.Web);
+    }
+}
 
 /// <summary>
 /// An event in an agent's thread and the run that took it.
@@ -229,7 +274,14 @@ internal sealed class NhAssistantAgentRunLookup(
             truncated,
             run.CreatedAt,
             run.StartedAt,
-            run.EndedAt);
+            run.EndedAt)
+        {
+            ResultJson = run.ResultJson,
+            SkillId = run.SkillId,
+            SkillVersion = run.SkillVersion,
+            TriggerEventKey = run.TriggerEventKey,
+            TenantId = thread.TenantId
+        };
     }
 
     private async Task<NhAssistantTriggerEventRun> DescribeAsync(

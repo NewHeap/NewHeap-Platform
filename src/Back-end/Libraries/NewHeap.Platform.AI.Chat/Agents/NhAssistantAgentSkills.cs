@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Microsoft.Extensions.AI;
+
 namespace NewHeap.Platform.AI.Chat;
 
 /// <summary>
@@ -92,6 +95,32 @@ public sealed class NhAssistantSkillOptions
     /// The name a skill defined as data gives its rule handler.
     /// </summary>
     public string? RuleHandlerName { get; internal set; }
+
+    /// <summary>
+    /// The type of the typed result a run in the skill ends with, declared in code with
+    /// <see cref="NhAssistantSkillBuilder.ResultSchema{TResult}"/> (AO-11); <see langword="null"/> for a skill
+    /// in code without one and for a skill defined as data, whose schema is <see cref="ResultSchema"/>.
+    /// </summary>
+    public Type? ResultType { get; internal set; }
+
+    /// <summary>
+    /// The JSON Schema of the typed result a run in the skill ends with (AO-11): generated from
+    /// <see cref="ResultType"/> for a skill in code, or the schema a version of a data skill holds;
+    /// <see langword="null"/> for a skill whose runs end with text only.
+    /// </summary>
+    public string? ResultSchema => ResultType is { } type
+        ? _generatedResultSchema ??= AIJsonUtilities.CreateJsonSchema(type).GetRawText()
+        : ResultSchemaDefinition?.Json;
+
+    /// <summary>
+    /// Whether runs in the skill end with a typed result (AO-11).
+    /// </summary>
+    public bool HasResultSchema => ResultType is not null || ResultSchemaDefinition is not null;
+
+    /// <summary>The checked result schema of a skill defined as data.</summary>
+    internal Runs.NhAssistantMemorySchema? ResultSchemaDefinition { get; set; }
+
+    private string? _generatedResultSchema;
 
     internal void SetToolSelectors(IEnumerable<string> selectors)
     {
@@ -286,6 +315,25 @@ public sealed class NhAssistantSkillBuilder
     public NhAssistantSkillBuilder StartsOff()
     {
         _options.StartsOff = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Lets every run in the skill end with a typed result of <typeparamref name="TResult"/> (AO-11), for an
+    /// application whose own flow uses the agent as a step (<c>INhAssistantAgentTriggers.StartAsync</c> with
+    /// an <c>NhAssistantAgentStart</c>). A code rule ends with <c>NhAssistantRuleResult.Done(...).WithResult(result)</c>,
+    /// a rule script with <c>done(summary, result)</c>, and a model gives the result as the JSON object its
+    /// final answer ends with, which the run asks for with the schema generated from the type. The result is
+    /// checked by reading it strictly as <typeparamref name="TResult"/>: a property the type does not have, a
+    /// missing required constructor parameter or a <see langword="null"/> where the type does not allow one
+    /// fails the run with <c>assistant-run-result-invalid</c>, and a run that ends without one fails with
+    /// <c>assistant-run-result-missing</c>. The run keeps it as JSON, which
+    /// <c>NhAssistantAgentRunFacts.GetResult&lt;TResult&gt;()</c> reads.
+    /// </summary>
+    public NhAssistantSkillBuilder ResultSchema<TResult>()
+        where TResult : class
+    {
+        _options.ResultType = typeof(TResult);
         return this;
     }
 }

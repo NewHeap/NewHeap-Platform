@@ -64,6 +64,79 @@ public interface INhAssistantAgentTriggers
         string initiatorActorId,
         string? message,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Starts an agent as a step of the application's own flow (AO-11): on a subject, in the skill
+    /// <see cref="NhAssistantAgentStart.SkillId"/> names, with <see cref="NhAssistantAgentStart.Payload"/> for
+    /// its rules and an idempotency key. Each start is a run of its own (trigger
+    /// <see cref="NhAssistantTriggerIds.ApplicationStep"/>), which ends with the typed result of a skill that
+    /// declares a result schema; an <c>INhAssistantAgentRunEndedHandler</c> learns when it ended, and
+    /// <see cref="INhAssistantAgentRunLookup.FindRunAsync"/> reads it. The start is the application's own work:
+    /// an agent or skill that is off ignores it (<see cref="NhAssistantTriggerReasons.AgentOff"/>,
+    /// <see cref="NhAssistantTriggerReasons.SkillOff"/>), a paused one lets it wait
+    /// (<see cref="NhAssistantTriggerOutcomes.Waiting"/>). A skill the agent does not declare is rejected with
+    /// <c>assistant-skill-not-found</c>, a payload longer than the payload of a trigger may be with
+    /// <c>assistant-agent-start-payload-too-large</c>. A second start with the same idempotency key for the
+    /// same agent answers <see cref="NhAssistantTriggerOutcomes.Deduplicated"/> with the first start's run,
+    /// thread and input, whatever it names. Inside the application's transaction the start is deferred until
+    /// the commit, as in <see cref="PublishAsync{TEvent}"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException">The start names no agent or subject, a skill id that is not
+    /// dash-case, an empty initiator or an idempotency key that is empty or longer than
+    /// <see cref="NhAssistantAgentStart.MaxIdempotencyKeyLength"/>.</exception>
+    Task<NhAssistantTriggerReceipt> StartAsync(
+        NhAssistantAgentStart start,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// A start of an agent as a step of the application's own flow (AO-11), for
+/// <see cref="INhAssistantAgentTriggers.StartAsync(NhAssistantAgentStart, CancellationToken)"/>. The platform
+/// adds no flow engine: the order of steps, people and waiting stay with the application, which continues on
+/// the run's typed result once its end is signalled.
+/// </summary>
+/// <param name="AgentId">The agent that works on the step.</param>
+/// <param name="Subject">What the step is about: the subject of the agent's thread.</param>
+public sealed record NhAssistantAgentStart(string AgentId, NhAiSubjectRef Subject)
+{
+    /// <summary>The longest idempotency key.</summary>
+    public const int MaxIdempotencyKeyLength = 200;
+
+    /// <summary>
+    /// The skill of the agent the run works in, whose result schema its typed result fits;
+    /// <see langword="null"/> lets the agent's rules or triage choose, as for an event without a skill.
+    /// </summary>
+    public string? SkillId { get; init; }
+
+    /// <summary>
+    /// The typed input of the step for the agent's rules: serialized as JSON with the web defaults (a
+    /// <see cref="System.Text.Json.JsonElement"/> as it is), at most the payload characters of the limits in
+    /// effect (<see cref="NhAssistantLimitOptions.MaxInputPayloadCharacters"/>). A code rule reads it with
+    /// <see cref="NhAssistantRuleInput.GetPayload{TPayload}"/>, a rule script as <c>inputs[0].payload</c>; a
+    /// model reads <see cref="Message"/>.
+    /// </summary>
+    public object? Payload { get; init; }
+
+    /// <summary>
+    /// The application's key of the step, at most <see cref="MaxIdempotencyKeyLength"/> characters, such as
+    /// the id of its flow and step: the same key for the same agent starts one run, and the run records it
+    /// as its event key (<see cref="NhAssistantAgentRunFacts.TriggerEventKey"/>). <see langword="null"/> starts
+    /// a run each time.
+    /// </summary>
+    public string? IdempotencyKey { get; init; }
+
+    /// <summary>
+    /// The person on whose behalf the application starts the step, when there is one: the run's initiator,
+    /// as for an event trigger's <c>Initiator</c>. The application checked that the person may have the
+    /// agent work on the subject. <see langword="null"/> for the application's own work.
+    /// </summary>
+    public string? InitiatorActorId { get; init; }
+
+    /// <summary>
+    /// What the agent reads as the step's message, such as the question the step answers; a default text
+    /// when left out.
+    /// </summary>
+    public string? Message { get; init; }
 }
 
 /// <param name="TriggerId">The trigger that fired.</param>
@@ -690,6 +763,110 @@ internal sealed class NhAssistantAgentTriggers(
         }
 
         return await FireOrDeferAsync(fire, cancellationToken);
+    }
+
+    /// <summary>
+    /// The message of a typed start that names none.
+    /// </summary>
+    internal const string DefaultStepMessage = "Work on this step of the application's flow.";
+
+    public async Task<NhAssistantTriggerReceipt> StartAsync(
+        NhAssistantAgentStart start,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(start);
+        ArgumentException.ThrowIfNullOrWhiteSpace(start.AgentId, nameof(start));
+        ArgumentNullException.ThrowIfNull(start.Subject, nameof(start));
+        if (start.SkillId is not null && !NhAiSubjectRef.IsValidType(start.SkillId))
+        {
+            throw new ArgumentException("A skill id is a dash-case identifier.", nameof(start));
+        }
+        if (start.IdempotencyKey is { } key
+            && (string.IsNullOrWhiteSpace(key) || key.Length > NhAssistantAgentStart.MaxIdempotencyKeyLength))
+        {
+            throw new ArgumentException(
+                $"An idempotency key has 1 to {NhAssistantAgentStart.MaxIdempotencyKeyLength} characters.",
+                nameof(start));
+        }
+        if (start.InitiatorActorId is not null && string.IsNullOrWhiteSpace(start.InitiatorActorId))
+        {
+            throw new ArgumentException("An initiator is an actor id.", nameof(start));
+        }
+
+        var fire = new NhAssistantTriggerFire(
+            NhAssistantTriggerIds.ApplicationStep,
+            start.AgentId,
+            start.Subject,
+            start.InitiatorActorId,
+            string.IsNullOrWhiteSpace(start.Message) ? DefaultStepMessage : start.Message.Trim(),
+            start.IdempotencyKey,
+            // Every step is a run of its own: it never joins or replaces the work of another one.
+            NhAssistantTriggerConflict.Queue,
+            TimeSpan.Zero)
+        {
+            SkillId = start.SkillId
+        };
+        if (await RefusalOfAsync(start.AgentId, refusePaused: false, cancellationToken) is { } refusal)
+        {
+            if (!NhAssistantAgentWorkGate.IsHostRefusal(refusal))
+            {
+                await events.TriggerAsync(start.AgentId, null, fire.TriggerId, null, start.Subject, start.InitiatorActorId, refusal, accepted: false, cancellationToken, start.SkillId);
+            }
+
+            return Rejected(fire, null, refusal);
+        }
+
+        var refused = StepRefusal(start, out var payloadJson);
+        if (refused is not null)
+        {
+            var receipt = Rejected(fire, null, refused);
+            await AuditFireAsync(fire, receipt, cancellationToken);
+            return receipt;
+        }
+        if (start.IdempotencyKey is { } idempotencyKey
+            && await services.GetRequiredService<INhAssistantAgentRunLookup>()
+                .FindByEventAsync(start.AgentId, NhAssistantTriggerIds.ApplicationStep, idempotencyKey, cancellationToken: cancellationToken) is { } first)
+        {
+            // The first start with the key, in whatever thread it went: its run, thread and input.
+            var repeated = new NhAssistantTriggerReceipt(
+                fire.TriggerId,
+                NhAssistantTriggerOutcomes.Deduplicated,
+                first.RunId,
+                first.ConversationId,
+                NhAssistantTriggerReasons.Deduplicated)
+            {
+                InputId = first.InputId
+            };
+            await AuditFireAsync(fire, repeated, cancellationToken);
+            return repeated;
+        }
+
+        return await FireOrDeferAsync(fire with { PayloadJson = payloadJson }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Why a typed start is refused before anything is queued: a skill its agent does not declare, or a
+    /// payload over the limit in effect (AO-6); <paramref name="payloadJson"/> is the payload as JSON.
+    /// </summary>
+    private string? StepRefusal(NhAssistantAgentStart start, out string? payloadJson)
+    {
+        payloadJson = null;
+        if (start.SkillId is { } skillId
+            && !(registration.AgentRuns.TryGetValue(start.AgentId, out var options) && options.Skills.ContainsKey(skillId)))
+        {
+            return NhAssistantErrorCodes.SkillNotFound;
+        }
+        if (start.Payload is not { } payload)
+        {
+            return null;
+        }
+
+        payloadJson = payload is JsonElement element
+            ? element.GetRawText()
+            : JsonSerializer.Serialize(payload, payload.GetType(), JsonSerializerOptions.Web);
+        return payloadJson.Length > NhAssistantLimitResolver.CurrentOf(services).MaxInputPayloadCharacters
+            ? NhAssistantErrorCodes.AgentStartPayloadTooLarge
+            : null;
     }
 
     /// <summary>
@@ -1408,7 +1585,8 @@ internal sealed class NhAssistantAgentTriggers(
             {
                 PayloadJson = request.PayloadJson,
                 InputId = request.InputId,
-                SkillId = registration.Triggers.TryGetValue(request.TriggerId, out var trigger) ? SkillFor(trigger, request.AgentId) : null,
+                SkillId = request.SkillId
+                    ?? (registration.Triggers.TryGetValue(request.TriggerId, out var trigger) ? SkillFor(trigger, request.AgentId) : null),
                 // Only StartAsync defers a start a person asks for; the application checked it before
                 // its transaction committed.
                 StartClearance = NhAssistantTriggerIds.IsAskedByPerson(request.TriggerId) && request.InitiatorActorId is { } initiator
@@ -1604,7 +1782,9 @@ internal sealed class NhAssistantAgentTriggers(
                 fire.Debounce,
                 fire.PayloadJson)
             {
-                TriggerCandidateVersion = fire.TriggerCandidate ? fire.TriggerVersion : null
+                TriggerCandidateVersion = fire.TriggerCandidate ? fire.TriggerVersion : null,
+                // A typed start names its skill itself (AO-11); a trigger's skill is read again after the commit.
+                SkillId = fire.TriggerId == NhAssistantTriggerIds.ApplicationStep ? fire.SkillId : null
             },
             new NhBackgroundOperationEnqueueOptions
             {

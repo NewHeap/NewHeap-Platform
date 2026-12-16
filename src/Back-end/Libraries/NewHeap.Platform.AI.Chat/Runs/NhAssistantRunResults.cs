@@ -300,9 +300,10 @@ internal sealed class NhAssistantRunResultWriter(NhAssistantRunStore runs, NhAss
     /// Appends the answer of <paramref name="turnId"/> to the run's result, and
     /// <paramref name="localizedAnswer"/>, the same answer per culture, to its results per culture. A
     /// turn without text adds nothing. A run's turns run one after another in its own operation, so
-    /// nothing else writes the result meanwhile.
+    /// nothing else writes the result meanwhile. Returns the turn's answer, whole, for the typed result of a
+    /// model's turn (AO-11); <see langword="null"/> for a turn without text.
     /// </summary>
-    public async Task AppendTurnAsync(
+    public async Task<string?> AppendTurnAsync(
         Guid runId,
         Guid conversationId,
         Guid turnId,
@@ -317,13 +318,13 @@ internal sealed class NhAssistantRunResultWriter(NhAssistantRunStore runs, NhAss
                 .Where(text => text.Length > 0));
         if (answer.Length == 0)
         {
-            return;
+            return null;
         }
 
         var run = await runs.FindRunAsync(runId, cancellationToken);
         if (run is null)
         {
-            return;
+            return answer;
         }
 
         var maxCharacters = (limits?.Current ?? NhAssistantLimitValues.Defaults).MaxRunResultCharacters;
@@ -339,9 +340,10 @@ internal sealed class NhAssistantRunResultWriter(NhAssistantRunStore runs, NhAss
             && string.Equals(result, run.Result, StringComparison.Ordinal)
             && string.Equals(resultsJson, run.ResultsJson, StringComparison.Ordinal))
         {
-            return;
+            return answer;
         }
 
         await runs.SetRunResultAsync(runId, result, truncated, resultsJson, cancellationToken);
+        return answer;
     }
 }
