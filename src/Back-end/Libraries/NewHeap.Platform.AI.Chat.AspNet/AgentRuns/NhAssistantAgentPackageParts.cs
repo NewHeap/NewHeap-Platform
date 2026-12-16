@@ -136,7 +136,13 @@ internal static class NhAssistantAgentPackageParts
             row.SubjectSetName,
             row.Message,
             row.Conflict,
-            schedule ? null : row.DebounceSeconds);
+            schedule ? null : row.DebounceSeconds)
+        {
+            // Written only for a webhook with a subject type, so every other trigger keeps its hash; the
+            // secret never travels (AO-10).
+            SubjectType = row.SubjectType,
+            SubjectField = row.SubjectField
+        };
     }
 
     public static NhAssistantPackageConsultation ConsultationOf(AssistantAgentConsultationDefinition row)
@@ -375,7 +381,9 @@ internal static class NhAssistantAgentPackageParts
             reason,
             part.Filters)
         {
-            Apply = asCandidate ? NhAssistantSkillApplyModes.Shadow : null
+            Apply = asCandidate ? NhAssistantSkillApplyModes.Shadow : null,
+            SubjectType = part.SubjectType,
+            SubjectField = part.SubjectField
         };
     }
 

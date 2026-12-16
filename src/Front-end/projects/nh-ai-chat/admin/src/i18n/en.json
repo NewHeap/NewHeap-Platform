@@ -916,7 +916,9 @@
           "region-not-permitted": "This model profile may not run in the region the application works in, nor may its fallbacks. Choose a profile that permits the region.",
           "memory-schema-json": "This is not valid JSON.",
           "memory-schema-object": "A memory schema describes an object: its root has \"type\": \"object\".",
-          "memory-schema-unsupported": "The platform does not enforce this schema. Use only the keywords the hint names, with valid values."
+          "memory-schema-unsupported": "The platform does not enforce this schema. Use only the keywords the hint names, with valid values.",
+          "field-path": "Use property names of letters, digits, _ and -, joined by dots, such as project.id.",
+          "webhook-application-not-worked-on": "The agent does not work on the whole application app-wide. Choose a kind of object, or let the agent work on the whole application first."
         },
         "settings": {
           "title": "Run settings",
@@ -1093,6 +1095,8 @@
           "source": "Starts on",
           "source-event": "An event of the application",
           "source-schedule": "A schedule",
+          "source-webhook": "Webhook",
+          "source-webhook-hint": "A signed call of another system starts it, at an address of its own.",
           "event": "Event",
           "debounce": "Wait for more events (seconds)",
           "cron": "Schedule (cron)",
@@ -1178,6 +1182,36 @@
             "paired": "Since {{date}} both started a run on {{count}} of the same events, only the live version on {{liveOnly}} and only the candidate on {{candidateOnly}}.",
             "promoted": "The candidate is the live version of the trigger now.",
             "none": "none"
+          },
+          "webhook": {
+            "title": "Webhook address and secret",
+            "stays": "A webhook stays a webhook: its address and secret belong to it. Remove it and add a new trigger to start it another way.",
+            "limits": "Every call is signed, at most {{bytes}} bytes, at most {{calls}} calls per minute and at most {{seconds}} seconds off the server's clock; its body reaches the agent's rules as the payload, at most {{payload}} characters of JSON.",
+            "target": "What does a call start the agent on?",
+            "target-object": "The object a field of the call names",
+            "target-object-hint": "One run per object, such as the project the call is about.",
+            "target-application-hint": "One run per call, about the application as a whole.",
+            "subject-type": "Kind of object",
+            "subject-field": "Field with the object's id",
+            "subject-field-hint": "The path of the field in the call's JSON body, property names joined by dots, such as project.id.",
+            "subject-value": "{{type}} from the field {{field}}",
+            "message-hint": "What every run receives. The call's body never becomes the message; it reaches rules as the payload.",
+            "debounce-hint": "Calls about the same object within this many seconds join one run. 0 starts a run for every call.",
+            "address": "Address",
+            "copy-address": "Copy the address",
+            "copy-secret": "Copy the secret",
+            "copied": "Copied.",
+            "signing": "The calling system posts JSON to this address with X-NH-Timestamp (Unix seconds), X-NH-Delivery (a unique id per call) and X-NH-Signature: sha256= followed by the HMAC-SHA256 of {timestamp}.{deliveryId}.{body} with the secret, in lowercase hex.",
+            "to-fetch": "Secret waits to be fetched",
+            "created": "Secret made {{date}}",
+            "rotated": "Rotated {{date}}",
+            "previous-valid": "The previous secret still works until {{date}}.",
+            "secret-once": "This secret is shown only now. Store it in the calling system's secret store; nobody can read it here again.",
+            "stored": "I stored it",
+            "fetch": "Fetch the secret",
+            "rotate": "Rotate the secret",
+            "rotate-explain": "A new secret replaces this one; the previous one keeps working for a while, so the calling system can switch.",
+            "confirm-rotate": "Rotate now"
           }
         },
         "way-of-working": "Way of working",
@@ -2030,6 +2064,7 @@
         },
         "changed-locally": "Changed locally",
         "changed-locally-hint": "Someone changed it here since it was imported; the import overwrites that change.",
+        "webhook-secret-to-fetch": "This webhook gets a new secret here: a package never carries one. Fetch it with the trigger and give it to the calling system.",
         "export-dialog": {
           "title": "Export agents as a package",
           "close": "Close",
@@ -2380,7 +2415,6 @@
             "changed": "Version {{version}}, switched by {{user}} on {{date}}",
             "contract-changed": "The kind's template changed since it was switched, so it is off. Try it in shadow again first."
           }
-
         },
         "activity": {
           "label": "Show",

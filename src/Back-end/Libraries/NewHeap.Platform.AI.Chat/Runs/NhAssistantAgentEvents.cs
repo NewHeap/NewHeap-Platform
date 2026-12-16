@@ -1232,6 +1232,33 @@ internal sealed class NhAssistantAgentEvents(
     }
 
     /// <summary>
+    /// The secret of a webhook trigger defined as data was fetched or rotated (AO-10): content-free, never
+    /// the secret.
+    /// </summary>
+    public Task WebhookSecretChangedAsync(
+        string agentId,
+        string triggerId,
+        bool rotated,
+        string actorId,
+        CancellationToken cancellationToken)
+    {
+        return RecordAsync(
+            new NhAssistantAuditEvent(
+                rotated ? NhAssistantAuditEventKind.AdminAgentWebhookSecretRotated : NhAssistantAuditEventKind.AdminAgentWebhookSecretFetched,
+                Guid.Empty,
+                Guid.Empty,
+                actorId,
+                agentId,
+                0,
+                DateTimeOffset.UtcNow)
+            {
+                ObjectId = triggerId,
+                TriggerId = triggerId
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
     /// An administrator saved or removed a subject set as data (AO-9): the set's name and version, never
     /// its filters.
     /// </summary>

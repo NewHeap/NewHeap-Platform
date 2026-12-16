@@ -56,6 +56,11 @@ interface ImportRow {
   /** What the part changes of the agent's rights, in the reader's language; `null` when it changes none. */
   rightsChanges: string | null;
   /**
+   * A webhook trigger the import creates gets a new secret on this host, which an administrator must fetch:
+   * a package never carries one (AO-10).
+   */
+  webhookSecretToFetch: boolean;
+  /**
    * The import may take over the host's agent with the package's id (`relink` naming the whole
    * agent): it is created here and belongs to no package, or the import takes it over already.
    */
@@ -438,6 +443,7 @@ export class NhAssistantAgentPackageImportDialogComponent {
       fields: Object.entries(part.errors ?? {}).map(([field, codes]) => ({ field, codes: [...codes] })),
       locked: this.lockedText(part.lockedFields),
       rightsChanges: this.rightsText(part.rightsChanges ?? []),
+      webhookSecretToFetch: part.webhookSecretToFetch === true,
       takeOver: part.part === 'agent' && (this.isRelinked(part.agentId, null) || refusal?.takeOver === true)
     };
   }

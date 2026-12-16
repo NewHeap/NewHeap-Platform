@@ -1,0 +1,85 @@
+<section class="subsection stack" data-webhook [attr.aria-labelledby]="id + '-title'">
+  <h5 [id]="id + '-title'">{{ 'nh-assistant.admin.run-config.triggers.webhook.title' | translate }}</h5>
+  <div class="field">
+    <span class="label" [id]="id + '-address-label'">{{ 'nh-assistant.admin.run-config.triggers.webhook.address' | translate }}</span>
+    <div class="inline">
+      <code class="mono" data-webhook-address [attr.aria-labelledby]="id + '-address-label'">{{ address() }}</code>
+      <button class="secondary" type="button" data-copy-address
+        [attr.aria-label]="'nh-assistant.admin.run-config.triggers.webhook.copy-address' | translate"
+        [attr.title]="'nh-assistant.admin.run-config.triggers.webhook.copy-address' | translate"
+        (click)="copy('address')">
+        <nh-assistant-icon name="copy" />
+      </button>
+      @if (copied() === 'address') {
+        <span class="muted" role="status">{{ 'nh-assistant.admin.run-config.triggers.webhook.copied' | translate }}</span>
+      }
+    </div>
+    <p class="hint">{{ 'nh-assistant.admin.run-config.triggers.webhook.signing' | translate }}</p>
+  </div>
+
+  @if (webhook(); as state) {
+    <div class="meta" data-webhook-secret-state>
+      @if (state.secretToFetch) {
+        <span class="badge warning" data-secret-to-fetch>{{ 'nh-assistant.admin.run-config.triggers.webhook.to-fetch' | translate }}</span>
+      } @else if (state.secretCreatedAt) {
+        <span>{{ 'nh-assistant.admin.run-config.triggers.webhook.created' | translate: { date: (state.secretCreatedAt | date: 'medium') } }}</span>
+      }
+      @if (state.secretRotatedAt) {
+        <span data-secret-rotated>{{ 'nh-assistant.admin.run-config.triggers.webhook.rotated' | translate: { date: (state.secretRotatedAt | date: 'medium') } }}</span>
+      }
+      @if (state.previousSecretValidUntil) {
+        <span data-previous-secret>{{ 'nh-assistant.admin.run-config.triggers.webhook.previous-valid' | translate: { date: (state.previousSecretValidUntil | date: 'medium') } }}</span>
+      }
+    </div>
+  }
+
+  @if (secret(); as shown) {
+    <!-- Shown once: the server gives it out to nobody again. -->
+    <div class="message warning stack" role="status" data-webhook-secret>
+      <p><nh-assistant-icon name="lock" /><strong>{{ 'nh-assistant.admin.run-config.triggers.webhook.secret-once' | translate }}</strong></p>
+      <div class="inline">
+        <code class="mono" data-webhook-secret-value>{{ shown.secret }}</code>
+        <button class="secondary" type="button" data-copy-secret
+          [attr.aria-label]="'nh-assistant.admin.run-config.triggers.webhook.copy-secret' | translate"
+          [attr.title]="'nh-assistant.admin.run-config.triggers.webhook.copy-secret' | translate"
+          (click)="copy('secret')">
+          <nh-assistant-icon name="copy" />
+        </button>
+        @if (copied() === 'secret') {
+          <span class="muted">{{ 'nh-assistant.admin.run-config.triggers.webhook.copied' | translate }}</span>
+        }
+      </div>
+      @if (shown.previousSecretValidUntil) {
+        <p class="muted">{{ 'nh-assistant.admin.run-config.triggers.webhook.previous-valid' | translate: { date: (shown.previousSecretValidUntil | date: 'medium') } }}</p>
+      }
+      <div class="actions">
+        <button class="primary" type="button" data-close-secret (click)="close()">
+          <nh-assistant-icon name="check" />{{ 'nh-assistant.admin.run-config.triggers.webhook.stored' | translate }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <div class="card-actions">
+    @if (webhook()?.secretToFetch && secret() === null) {
+      <button class="primary" type="button" data-fetch-secret [disabled]="busy()" (click)="fetch()">
+        <nh-assistant-icon name="lock" />{{ 'nh-assistant.admin.run-config.triggers.webhook.fetch' | translate }}
+      </button>
+    }
+    @if (confirmingRotation()) {
+      <span class="muted" data-rotate-explain>{{ 'nh-assistant.admin.run-config.triggers.webhook.rotate-explain' | translate }}</span>
+      <button class="danger" type="button" data-confirm-rotate [disabled]="busy()" (click)="rotate()">{{ 'nh-assistant.admin.run-config.triggers.webhook.confirm-rotate' | translate }}</button>
+      <button class="secondary" type="button" (click)="confirmingRotation.set(false)">{{ 'nh-assistant.admin.cancel' | translate }}</button>
+    } @else {
+      <button class="secondary" type="button" data-rotate-secret [disabled]="busy()" (click)="confirmingRotation.set(true)">
+        <nh-assistant-icon name="refresh" />{{ 'nh-assistant.admin.run-config.triggers.webhook.rotate' | translate }}
+      </button>
+    }
+    @if (busy()) {
+      <span class="muted" role="status">{{ 'nh-assistant.admin.loading' | translate }}</span>
+    }
+  </div>
+  @if (error()) {
+    <p class="form-error" role="alert" data-webhook-error><nh-assistant-icon name="warning" />{{ errorKeys() | nhAssistantTranslate: error()!.code }}</p>
+  }
+</section>

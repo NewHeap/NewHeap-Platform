@@ -181,7 +181,9 @@ public static class NhAssistantPackageLockFields
         "subjectSet",
         "message",
         "conflict",
-        "debounceSeconds"
+        "debounceSeconds",
+        "subjectType",
+        "subjectField"
     ];
 
     /// <summary>The fields of a consultation defined as data.</summary>

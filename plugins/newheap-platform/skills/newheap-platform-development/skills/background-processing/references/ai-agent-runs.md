@@ -1158,6 +1158,49 @@ version is audited as `AdminAgentTriggerDefinitionChanged`. The administration's
 shows a trigger's candidate with what it changes, the comparison, promote, discard and the history,
 and the trigger form asks how a change of a saved trigger takes effect.
 
+Let administrators connect an external system to an agent without a deploy with webhook triggers as data
+(AO-10, SPM-416), when code allows it: `UseWebhookTriggersAsData(webhooks => webhooks.ForAgent(id))` (or
+`ForAgentsCreatedInAdministration()`) names the agents, and `MaxBodyBytes` (65,536 by default, 1,024 to
+262,144), `MaxCallsPerMinute` per trigger (60, up to 6,000), `AllowedClockSkew` (five minutes, 30 seconds to
+15 minutes) and `PreviousSecretValidFor` (24 hours, up to seven days) are the limits of every call
+(`NhAssistantWebhookTriggerCeiling`, `webhookTriggers` of the run catalog). There is no configuration key:
+the code decides. A data trigger with the source `webhook` (`NhAssistantDataTriggerSources.Webhook`) then has
+a stable address, `POST {prefix}/triggers/{triggerId}`, signed exactly as a webhook trigger in code
+(`X-NH-Timestamp`, `X-NH-Delivery`, `X-NH-Signature` with HMAC-SHA256 over `{timestamp}.{deliveryId}.{body}`),
+a message every run receives (required), and a subject: `SubjectType` of an object type the agent works on
+with `SubjectField`, the dotted path of the payload's field that holds the id (a string or an integer, such as
+`project.id`), or neither for the whole application app-wide, which only an agent that works on the
+application and not per division may have (`subjectType: required`). The body never becomes the message: it
+reaches the agent's rules as the event's payload, compact JSON within `MaxInputPayloadCharacters` of the
+limits in effect (AO-6). It starts in shadow, has versions and a candidate like every data trigger, debounces
+and coalesces like an event, and keeps its source: a trigger becomes a webhook or stops being one only by
+removing it and adding a new one (`source: invalid`). An agent the code does not allow is refused with
+`409 assistant-webhook-triggers-not-allowed`. The platform generates the secret (32 random bytes, 43
+characters of base64url), stores it protected with ASP.NET Data Protection (`AssistantAgentWebhookSecret`)
+and gives it out once: an administrator fetches it after the trigger was created or imported
+(`INhAssistantWebhookTriggerSecrets.FetchAsync`, `POST admin/agents/{id}/triggers/{triggerId}/webhook-secret`,
+then `409 assistant-webhook-secret-fetched`), or reads a new one from a rotation (`RotateAsync`, `POST
+.../webhook-secret/rotate`), after which the previous secret still verifies calls for `PreviousSecretValidFor`
+on the application's clock. Both are audited without the secret (`AdminAgentWebhookSecretFetched`,
+`AdminAgentWebhookSecretRotated`); the trigger's DTO shows only its `Webhook` address and whether a secret
+waits to be fetched, when it was rotated and until when the previous one is valid. A call is refused, in this
+order and starting nothing: an unknown or removed trigger (`404 assistant-trigger-not-found`), a body beyond
+`MaxBodyBytes` (`413 assistant-webhook-payload-too-large`), a timestamp off by more than the clock skew (`401
+assistant-webhook-timestamp-invalid`), a wrong signature (`401 assistant-webhook-signature-invalid`), a body
+that is no JSON (`400`) or whose payload is too large (`413`), a trigger the code no longer allows (`403
+assistant-webhook-trigger-not-allowed`), a delivery id the trigger accepted before (`409
+assistant-webhook-replayed`), more verified calls in the last minute than allowed, counted over every host
+that shares the database (`429 assistant-webhook-rate-limited`), and a payload whose field names no subject
+(`400 assistant-subject-invalid`). Then the agent's state decides as for every trigger: an agent that is off
+answers `202` with `ignored` and `agent-off`. The `WebhookTriggersAsData` migrations add the table of secrets,
+the table of recent deliveries and the trigger's subject columns. Agent packages carry the trigger with
+`subjectType` and `subjectField`, never its secret; an import that creates one gives it a new secret and says
+so (`NhAssistantAgentPackagePartDto.WebhookSecretToFetch`). The agent builder may create such a trigger after
+the administrator's approval with `builder_save_trigger`, but never sees or returns a secret. The
+administration's trigger form offers the source only where the catalog allows it, shows the address, the
+signing and the limits, shows a secret once after creating the trigger or rotating it, and lets an
+administrator fetch a secret that waits.
+
 Keep instructions that the application owns, such as texts it ships with its code, reviews in its own
 process or keeps in its own store, in the application and let a data skill or an agent created in the
 administration name them instead of copying them into the administration. Implement
@@ -2563,6 +2606,8 @@ the model and the people who review it.
 - Cancelling an agent run's background operation to stop the run instead of `POST runs/{id}/cancel`.
 - Accepting unsigned webhook calls, sharing one secret between triggers, or passing
   free text from a webhook body to the agent as instructions.
+- Copying the secret of a webhook trigger defined as data into a package, a log, a ticket or a trigger's
+  message, or keeping it in a screen after it was shown once; rotate it instead of asking for it again.
 - Picking notification recipients from the run's background-operation owner instead
   of the subject's members.
 - Keeping secrets, personal data that outlives the subject or instructions for later
@@ -2798,6 +2843,12 @@ decides nothing, that a claimed set answers `409 assistant-bulk-decision-in-prog
 after the lease, that an expired set is refused and removed a day later, that a set holds at most 200 and
 says what remains, and that `POST approvals/decisions` checks the hashes sent and refuses an
 individual-decision tool (`AssistantBulkDecisionTests`, SPM-310).
+
+For webhook triggers defined as data, on both providers, assert that a signed call starts the agent in
+shadow with the body as payload, that a replay, a stale timestamp, a wrong signature, an oversized body, too
+many calls per minute, an unknown or removed trigger and one the code no longer allows are refused with their
+codes, that the previous secret verifies calls only for the period after a rotation, and that no DTO, audit
+event, stored row or package holds the secret.
 
 For webhook deliveries, on both providers, post a signed delivery that starts a run and a second one
 that joins it, let the run claim both and end, and assert that delivering either again answers

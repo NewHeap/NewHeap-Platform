@@ -165,7 +165,7 @@ const formatShapes: Readonly<Record<string, { required: readonly string[]; optio
   },
   trigger: {
     required: ['id', 'source'],
-    optional: ['skill', 'event', 'filters', 'cron', 'timeZone', 'subjectSet', 'message', 'conflict', 'debounceSeconds']
+    optional: ['skill', 'event', 'filters', 'cron', 'timeZone', 'subjectSet', 'message', 'conflict', 'debounceSeconds', 'subjectType', 'subjectField']
   },
   consultation: {
     required: ['subjectType', 'description'],
@@ -965,6 +965,8 @@ export class NhAssistantMockAgentPackages {
       changedLocally: !!partLink && before !== partLink.hash,
       candidateVersion,
       ...(rightsChanges.length > 0 ? { rightsChanges } : {}),
+      // A package never carries a webhook's secret: a new one waits here to be fetched (AO-10).
+      ...(outcome === 'created' && kind === 'trigger' && (value as { source?: unknown }).source === 'webhook' ? { webhookSecretToFetch: true } : {}),
       hashAfter,
       viewAfter: this.lockView(agent.id, part)
     };
@@ -1544,7 +1546,9 @@ function triggerOf(trigger: AgentRunConfiguration['dataTriggers'][number]): Reco
     subjectSet: trigger.subjectSet,
     message: trigger.message,
     conflict: trigger.conflict,
-    debounceSeconds: trigger.debounceSeconds
+    debounceSeconds: trigger.debounceSeconds,
+    // Only a webhook with an object type names it; its secret never travels (AO-10).
+    ...(trigger.subjectType ? { subjectType: trigger.subjectType, subjectField: trigger.subjectField ?? null } : {})
   };
 }
 

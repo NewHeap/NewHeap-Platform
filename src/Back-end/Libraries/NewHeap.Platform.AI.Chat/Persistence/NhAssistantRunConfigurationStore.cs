@@ -709,11 +709,12 @@ internal sealed partial class NhAssistantRunConfigurationStore(NhAssistantDbCont
         AssistantAgentTriggerDefinition trigger,
         int? expectedVersion,
         CancellationToken cancellationToken,
-        bool candidate = false)
+        bool candidate = false,
+        AssistantAgentWebhookSecret? webhookSecret = null)
     {
         await using var context = contextFactory.CreateDbContext();
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var saved = await SaveTriggerAsync(context, trigger, expectedVersion, candidate, cancellationToken);
+        var saved = await SaveTriggerAsync(context, trigger, expectedVersion, candidate, cancellationToken, webhookSecret);
         if (!saved.Succeeded)
         {
             return saved;
@@ -729,16 +730,25 @@ internal sealed partial class NhAssistantRunConfigurationStore(NhAssistantDbCont
     }
 
     /// <summary>
-    /// The transactional path of <see cref="SaveTriggerAsync(AssistantAgentTriggerDefinition, int?, CancellationToken, bool)"/>:
-    /// saves in <paramref name="context"/>, inside the caller's transaction, without changing the stamp.
+    /// The transactional path of <see cref="SaveTriggerAsync(AssistantAgentTriggerDefinition, int?, CancellationToken, bool, AssistantAgentWebhookSecret?)"/>:
+    /// saves in <paramref name="context"/>, inside the caller's transaction, without changing the stamp. A
+    /// webhook trigger needs <paramref name="webhookSecret"/>, a newly generated and protected secret: a new
+    /// trigger always gets it, replacing whatever an earlier trigger of the same id left, and a new version
+    /// keeps the trigger's secret (AO-10).
     /// </summary>
     internal static async Task<NhAssistantStoreResult<AssistantAgentTriggerDefinition>> SaveTriggerAsync(
         NhAssistantDbContext context,
         AssistantAgentTriggerDefinition trigger,
         int? expectedVersion,
         bool candidate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AssistantAgentWebhookSecret? webhookSecret = null)
     {
+        if (trigger.Source == NhAssistantDataTriggerSources.Webhook && webhookSecret is null)
+        {
+            throw new InvalidOperationException($"Webhook trigger '{trigger.Id}' is saved without a secret.");
+        }
+
         var current = await context.AgentTriggerDefinitions
             .Where(item => item.Id == trigger.Id
                            && (item.Status == NhAssistantSkillDefinitionStatuses.Live
@@ -787,6 +797,11 @@ internal sealed partial class NhAssistantRunConfigurationStore(NhAssistantDbCont
         trigger.CreatedBy = trigger.UpdatedBy;
         trigger.ConcurrencyStamp = Guid.NewGuid();
         context.AgentTriggerDefinitions.Add(trigger);
+        if (trigger.Source == NhAssistantDataTriggerSources.Webhook)
+        {
+            await KeepWebhookSecretAsync(context, trigger.Id, newTrigger: live is null, webhookSecret!, cancellationToken);
+        }
+
         if (!await TrySaveAsync(context, cancellationToken))
         {
             return NhAssistantStoreResult<AssistantAgentTriggerDefinition>.Failed(NhAssistantStoreOutcome.Conflict);
@@ -967,6 +982,8 @@ internal sealed partial class NhAssistantRunConfigurationStore(NhAssistantDbCont
             version.ConcurrencyStamp = Guid.NewGuid();
         }
 
+        // A removed webhook trigger answers no call: its secret and deliveries go with it (AO-10).
+        await RemoveWebhookSecretAsync(context, triggerId, cancellationToken);
         if (!await TrySaveAsync(context, cancellationToken))
         {
             return NhAssistantStoreResult<AssistantAgentTriggerDefinition>.Failed(NhAssistantStoreOutcome.Conflict);

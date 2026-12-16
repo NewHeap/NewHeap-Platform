@@ -1110,6 +1110,7 @@ internal sealed class NhAssistantAgentBuilderPresenter(NhAssistantRegistrationSt
             ["message"] = ("Message", "Bericht"),
             ["conflict"] = ("While a run is active", "Terwijl een run loopt"),
             ["debounceSeconds"] = ("Coalesces events for seconds", "Bundelt gebeurtenissen seconden"),
+            ["subjectField"] = ("Field with the subject's id", "Veld met het id van het onderwerp"),
             ["script"] = ("Script", "Script"),
             ["writes"] = ("Writes", "Schrijfacties"),
             ["expectedRevision"] = ("Revision", "Revisie"),

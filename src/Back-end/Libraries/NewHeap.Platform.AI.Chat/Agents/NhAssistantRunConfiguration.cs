@@ -278,8 +278,9 @@ public static class NhAssistantRunConfigurationProblems
     public const string UnknownSource = "unknown-source";
 
     /// <summary>
-    /// The ceiling in code no longer allows the hand-off (<c>UseHandOffsAsData</c>) or the shadow
-    /// variant (<c>UseShadowVariantsAsData</c>), or the application no longer calls it.
+    /// The ceiling in code no longer allows the hand-off (<c>UseHandOffsAsData</c>), the shadow
+    /// variant (<c>UseShadowVariantsAsData</c>) or the webhook trigger (<c>UseWebhookTriggersAsData</c>),
+    /// or the application no longer calls it.
     /// </summary>
     public const string OutsideCeiling = "outside-ceiling";
 
@@ -922,7 +923,9 @@ internal sealed partial class NhAssistantRunConfigurationValidator(
             || trigger.DebounceSeconds is < 0 or > NhAssistantAgentConfigurationLimits.MaxDebounceSeconds
             || filters is null
             // Filters belong to trigger events; a schedule has none.
-            || (filters.Count > 0 && trigger.Source != NhAssistantDataTriggerSources.Event))
+            || (filters.Count > 0 && trigger.Source != NhAssistantDataTriggerSources.Event)
+            // Only a webhook maps a field of its payload to the subject.
+            || (trigger.Source != NhAssistantDataTriggerSources.Webhook && (trigger.SubjectType is not null || trigger.SubjectField is not null)))
         {
             return NhAssistantRunConfigurationProblems.Invalid;
         }
@@ -986,6 +989,8 @@ internal sealed partial class NhAssistantRunConfigurationValidator(
                 return IsValidCron(trigger.Cron) && TryFindTimeZone(trigger.TimeZone, out _)
                     ? null
                     : NhAssistantRunConfigurationProblems.InvalidSchedule;
+            case NhAssistantDataTriggerSources.Webhook:
+                return ValidateWebhook(trigger, options);
             default:
                 return NhAssistantRunConfigurationProblems.Invalid;
         }
@@ -1000,6 +1005,43 @@ internal sealed partial class NhAssistantRunConfigurationValidator(
     {
         ArgumentNullException.ThrowIfNull(options);
         return options.AllowGatewayReads && options.Accountability == NhAiAgentAccountability.ServiceAccount;
+    }
+
+    /// <summary>
+    /// The problem of a webhook trigger defined as data (AO-10): the code's ceiling must allow it for the
+    /// agent, its message is required, and its subject is an object type the agent works on, read from a
+    /// field of the payload, or the whole application app-wide, as a webhook names no division.
+    /// </summary>
+    private string? ValidateWebhook(AssistantAgentTriggerDefinition trigger, NhAssistantAgentRunOptions options)
+    {
+        if (!registration.AllowsWebhookTriggers(trigger.AgentId))
+        {
+            return NhAssistantRunConfigurationProblems.OutsideCeiling;
+        }
+        if (string.IsNullOrWhiteSpace(trigger.Message)
+            || trigger.Message.Length > NhAssistantAgentConfigurationLimits.MaxTriggerMessageLength)
+        {
+            return NhAssistantRunConfigurationProblems.Invalid;
+        }
+        if (trigger.SubjectType is not { } subjectType)
+        {
+            if (trigger.SubjectField is not null)
+            {
+                return NhAssistantRunConfigurationProblems.Invalid;
+            }
+
+            return options.WorksOn.Application && !options.WorksOn.PerDivision
+                ? null
+                : NhAssistantRunConfigurationProblems.NotWorkedOn;
+        }
+        if (!NhAiSubjectRef.IsValidType(subjectType)
+            || NhAiSubjectRef.IsReservedType(subjectType)
+            || !NhAssistantWebhookSubjectFields.IsValid(trigger.SubjectField))
+        {
+            return NhAssistantRunConfigurationProblems.Invalid;
+        }
+
+        return options.WorksOn.Covers(subjectType) ? null : NhAssistantRunConfigurationProblems.NotWorkedOn;
     }
 
     /// <summary>
@@ -1922,6 +1964,11 @@ internal sealed partial class NhAssistantRunConfigurations(
             };
         }
 
+        if (row.Source == NhAssistantDataTriggerSources.Webhook)
+        {
+            return ToWebhookTrigger(row, conflict, shadow, candidate);
+        }
+
         // A schedule without a subject set runs for the whole application; a set registered in code goes
         // first, a subject set as data (AO-9) is read with the agent's own delegated gateway reads.
         var subjects = row.SubjectSetName is { } setName && registration.SubjectSets.TryGetValue(setName, out var codeSet) ? codeSet : null;
@@ -1947,6 +1994,45 @@ internal sealed partial class NhAssistantRunConfigurations(
             MaxSubjectsPerTick = dataSet?.MaxSubjectsPerTick ?? NhAssistantSubjectSetLimits.DefaultMaxSubjectsPerTick,
             DataVersion = row.Version,
             BlockName = row.SubjectSetName,
+            Shadow = shadow,
+            Candidate = candidate
+        };
+    }
+
+    /// <summary>
+    /// The trigger of a stored webhook version (AO-10): its subject is read from the mapped field of the
+    /// verified body, or is the whole application app-wide; every run receives the stored message, never
+    /// text of the body, and the body reaches rules as the event's payload. A delivery id starts at most
+    /// one run. Its secret is not part of the definition: the endpoint reads it from the store.
+    /// </summary>
+    private static NhAssistantTriggerDefinition ToWebhookTrigger(
+        AssistantAgentTriggerDefinition row,
+        NhAssistantTriggerConflict conflict,
+        bool shadow,
+        bool candidate)
+    {
+        var subjectType = row.SubjectType;
+        var subjectField = row.SubjectField;
+        var message = row.Message!;
+        Func<JsonElement, NhAiSubjectRef?> subjectOf = subjectType is null
+            ? _ => NhAiSystemSubjects.Global
+            : body => NhAssistantWebhookSubjectFields.Read(body, subjectField!) is { } id ? new NhAiSubjectRef(subjectType, id) : null;
+        return new NhAssistantTriggerDefinition
+        {
+            Id = row.Id,
+            Source = NhAssistantTriggerSource.Webhook,
+            AgentId = row.AgentId,
+            Subject = evt => subjectOf(((NhAssistantWebhookDelivery)evt).Body)
+                ?? throw new InvalidOperationException("The webhook call names no subject."),
+            SubjectType = subjectType ?? NhAiSubjectRef.SystemType,
+            Message = _ => message,
+            Dedupe = evt => "delivery:" + ((NhAssistantWebhookDelivery)evt).DeliveryId,
+            Payload = evt => ((NhAssistantWebhookDelivery)evt).Body,
+            Conflict = conflict,
+            Debounce = TimeSpan.FromSeconds(row.DebounceSeconds),
+            SkillId = row.SkillId,
+            WebhookSubject = subjectOf,
+            DataVersion = row.Version,
             Shadow = shadow,
             Candidate = candidate
         };

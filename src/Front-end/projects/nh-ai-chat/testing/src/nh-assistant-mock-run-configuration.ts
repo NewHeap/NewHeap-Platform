@@ -20,7 +20,9 @@ import {
   SkillComparison,
   RunAlertKind,
   ToolCatalogEntry,
-  TriggerComparison
+  TriggerComparison,
+  WebhookTriggerCeiling,
+  WebhookTriggerSecret
 } from '@newheap/platform-ai-chat';
 import { NhAssistantMockAccounts } from './nh-assistant-mock-accounts';
 import { NhAssistantMockAgentRights, mockRunSettingsRights, mockSkillRights } from './nh-assistant-mock-agent-rights';
@@ -56,6 +58,21 @@ export interface NhAssistantMockRunAgents {
 interface StoredSkillVersion extends DataSkill {
   status: DataSkillVersionStatus;
 }
+
+/**
+ * The secret of a webhook trigger defined as data (AO-10): given out once, after the trigger was created
+ * or by a rotation, which keeps the previous one valid for the ceiling's period.
+ */
+interface StoredWebhookSecret {
+  secret: string;
+  fetched: boolean;
+  createdAt: string;
+  rotatedAt: string | null;
+  previousValidUntil: string | null;
+}
+
+/** The path of a webhook payload's field with the subject's id, as the server checks it. */
+const webhookFieldPath = /^[A-Za-z0-9_-]{1,64}(?:\.[A-Za-z0-9_-]{1,64}){0,7}$/;
 
 /** One version of a data trigger in the mock's history: the live one, a candidate or history. */
 interface StoredTriggerVersion extends DataTrigger {
@@ -105,6 +122,10 @@ export class NhAssistantMockRunConfiguration {
   private readonly triggers = new Map<string, DataTrigger>();
   /** Every version of every data trigger by trigger id, live and candidate included, oldest first. */
   private readonly triggerVersions = new Map<string, StoredTriggerVersion[]>();
+  /** The secrets of webhook triggers defined as data by trigger id (AO-10). */
+  private readonly webhookSecrets = new Map<string, StoredWebhookSecret>();
+  /** The application's ceiling of webhook triggers as data; `null` while they exist in code only. */
+  private readonly webhookCeiling: WebhookTriggerCeiling | null;
   private readonly consultations: NhAssistantMockConsultations;
   private readonly catalog: RunCatalog;
   private readonly codeTriggers: (CodeTrigger & { agentId: string })[];
@@ -161,8 +182,11 @@ export class NhAssistantMockRunConfiguration {
       instructionAssets: instructionAssets.supported,
       compositionCeiling: scenario.compositionsAsData ?? null,
       // Every kind the application registers, which the run settings of an agent created here may list.
-      alertKinds: scenario.runCatalog?.alertKinds ?? [...alertKinds]
+      alertKinds: scenario.runCatalog?.alertKinds ?? [...alertKinds],
+      // The server leaves the ceiling of webhook triggers out while there is none (AO-10).
+      ...(scenario.webhookTriggersAsData ? { webhookTriggers: scenario.webhookTriggersAsData } : {})
     };
+    this.webhookCeiling = scenario.webhookTriggersAsData ?? null;
     this.codeTriggers = (scenario.codeTriggers ?? []).map(trigger => ({
       ...trigger,
       skillId: trigger.skillId ?? null,
@@ -194,7 +218,7 @@ export class NhAssistantMockRunConfiguration {
    * back, for an import of an agent package that fails as a whole and for its preview.
    */
   snapshot(): () => void {
-    const restoreOwn = mockSnapshot(this.settings, this.skills, this.triggers, this.triggerVersions);
+    const restoreOwn = mockSnapshot(this.settings, this.skills, this.triggers, this.triggerVersions, this.webhookSecrets);
     const restoreConsultations = this.consultations.snapshot();
     return () => {
       restoreOwn();
@@ -252,6 +276,9 @@ export class NhAssistantMockRunConfiguration {
       }
       return segments.length === 2 ? this.skill(method, agent, id, body, query) : null;
     }
+    if (area === 'triggers' && id !== undefined && action === 'webhook-secret' && (segments.length === 3 || (segments.length === 4 && child === 'rotate'))) {
+      return agent ? this.webhookSecret(method, agent, id, child === 'rotate') : failure('assistant-agent-not-found');
+    }
     if (area === 'triggers' && id !== undefined && (segments.length === 3 && action === 'versions' || segments.length === 4 && action === 'candidate')) {
       if (!agent) {
         return failure('assistant-agent-not-found');
@@ -279,7 +306,7 @@ export class NhAssistantMockRunConfiguration {
       .filter(trigger => this.ownerOf(trigger) === agent.id)
       .map(trigger => {
         const problem = this.triggerProblem(agent, trigger);
-        const live = problem ? { ...withoutOwner(trigger), inEffect: false, problem } : withoutOwner(trigger);
+        const live = problem ? { ...this.present(trigger), inEffect: false, problem } : this.present(trigger);
         const candidate = this.candidateOf(trigger.triggerId);
         return { ...live, candidate: candidate ? this.candidateDto(agent, candidate) : null };
       });
@@ -362,6 +389,15 @@ export class NhAssistantMockRunConfiguration {
    * agent that does not work on it.
    */
   private triggerProblem(agent: AdminAgent, trigger: DataTrigger): string | null {
+    if (trigger.source === 'webhook') {
+      // The code no longer allowing it keeps it out of effect, as does a subject the agent no longer works on.
+      if (!this.allowsWebhooks(agent)) {
+        return 'outside-ceiling';
+      }
+      return trigger.subjectType
+        ? mockWorksOnCovers(agent, trigger.subjectType) ? null : 'not-worked-on'
+        : mockWorksOnCovers(agent, mockSystemSubjectType) && agent.perDivision !== true ? null : 'not-worked-on';
+    }
     if (trigger.source === 'event') {
       const event = this.catalog.triggerEvents.find(item => item.name === trigger.event);
       if (event?.subjectType && !mockWorksOnCovers(agent, event.subjectType)) {
@@ -692,11 +728,12 @@ export class NhAssistantMockRunConfiguration {
       if (!versionMatches(query, existing.version)) {
         return failure('assistant-version-conflict');
       }
-      // Out of effect; its versions stay as history.
+      // Out of effect; its versions stay as history. A webhook's secret goes with it.
       for (const version of this.triggerVersions.get(triggerId) ?? []) {
         version.status = version.status === 'live' ? 'superseded' : version.status === 'candidate' ? 'discarded' : version.status;
       }
       this.triggers.delete(triggerId);
+      this.webhookSecrets.delete(triggerId);
       return { status: 204 };
     }
     if (method !== 'PUT') {
@@ -705,12 +742,51 @@ export class NhAssistantMockRunConfiguration {
 
     const request = (body ?? {}) as DataTriggerRequest;
     const schedule = request.source === 'schedule';
+    const webhook = request.source === 'webhook';
+    if (webhook && !this.allowsWebhooks(agent)) {
+      return failure('assistant-webhook-triggers-not-allowed');
+    }
     const errors: Record<string, string[]> = {};
     if (!dashCase.test(triggerId)) {
       errors['triggerId'] = ['invalid'];
     }
-    if (request.source !== 'event' && request.source !== 'schedule') {
+    if (request.source !== 'event' && request.source !== 'schedule' && request.source !== 'webhook') {
       errors['source'] = [request.source ? 'invalid' : 'required'];
+    } else if (existing && (existing.source === 'webhook') !== webhook) {
+      // A webhook stays a webhook: its address and secret belong to the trigger.
+      errors['source'] = ['invalid'];
+    }
+    const subjectType = webhook ? text(request.subjectType) : null;
+    const subjectField = webhook ? text(request.subjectField) : null;
+    if (webhook) {
+      const message = text(request.message);
+      if (message === null) {
+        errors['message'] = ['required'];
+      } else if (message.length > maxMessage) {
+        errors['message'] = ['too-long'];
+      }
+      if (subjectType === null) {
+        // Without an object type the webhook runs for the whole application, app-wide.
+        if (!mockWorksOnCovers(agent, mockSystemSubjectType) || agent.perDivision === true) {
+          errors['subjectType'] = ['required'];
+        }
+        if (subjectField !== null) {
+          errors['subjectField'] = ['invalid'];
+        }
+      } else {
+        if (!this.agents.knownSubjectTypes().includes(subjectType) || subjectType.startsWith('nh-')) {
+          errors['subjectType'] = ['not-found'];
+        } else if (!mockWorksOnCovers(agent, subjectType)) {
+          errors['subjectType'] = ['invalid'];
+        }
+        if (subjectField === null) {
+          errors['subjectField'] = ['required'];
+        } else if (subjectField.length > 200 || !webhookFieldPath.test(subjectField)) {
+          errors['subjectField'] = ['invalid'];
+        }
+      }
+    } else if (text(request.subjectType) !== null || text(request.subjectField) !== null) {
+      errors[text(request.subjectType) !== null ? 'subjectType' : 'subjectField'] = ['invalid'];
     }
     if (request.conflict && !conflicts.includes(request.conflict)) {
       errors['conflict'] = ['invalid'];
@@ -750,7 +826,7 @@ export class NhAssistantMockRunConfiguration {
     }
     // The filters in the order chosen, each once; only an event trigger takes them.
     const filters = [...new Set((request.filters ?? []).map(name => (typeof name === 'string' ? name.trim() : '')))];
-    if (filters.length > maxTriggerFilters || filters.some(name => name.length > 64 || !filterName.test(name)) || (schedule && filters.length > 0)) {
+    if (filters.length > maxTriggerFilters || filters.some(name => name.length > 64 || !filterName.test(name)) || (request.source !== 'event' && filters.length > 0)) {
       errors['filters'] = ['invalid'];
     }
     // A new trigger has no live version to evaluate a candidate next to.
@@ -777,11 +853,11 @@ export class NhAssistantMockRunConfiguration {
       triggerId,
       skillId: skill,
       source: request.source,
-      event: schedule ? null : text(request.event),
+      event: request.source === 'event' ? text(request.event) : null,
       cron: schedule ? text(request.cron) : null,
       timeZone: schedule ? text(request.timeZone) : null,
       subjectSet: schedule ? text(request.subjectSet) : null,
-      message: schedule ? text(request.message) : null,
+      message: schedule || webhook ? text(request.message) : null,
       conflict: request.conflict ?? (schedule ? 'ignore' : 'coalesce'),
       debounceSeconds: schedule ? 0 : request.debounceSeconds ?? 120,
       // A candidate always fires in shadow; a new version keeps the trigger's mode.
@@ -792,10 +868,15 @@ export class NhAssistantMockRunConfiguration {
       reason: text(request.reason),
       inEffect: true,
       problem: null,
-      filters: schedule ? [] : filters,
+      filters: request.source === 'event' ? filters : [],
       createdAt: this.now(),
-      createdBy: 'current-user'
+      createdBy: 'current-user',
+      ...(webhook && subjectType !== null ? { subjectType, subjectField } : {})
     };
+    if (webhook && !this.webhookSecrets.has(triggerId)) {
+      // A new webhook gets a secret of its own, which waits to be fetched once.
+      this.webhookSecrets.set(triggerId, { secret: mockWebhookSecret(), fetched: false, createdAt: this.now(), rotatedAt: null, previousValidUntil: null });
+    }
     for (const version of history) {
       if (version.status === 'candidate') {
         version.status = 'discarded';
@@ -812,7 +893,72 @@ export class NhAssistantMockRunConfiguration {
       return { status: 200, body: this.candidateDto(agent, this.candidateOf(triggerId)!) };
     }
     this.triggers.set(triggerId, Object.assign(saved, { [ownerKey]: agent.id }));
-    return { status: 200, body: withoutOwner(saved) };
+    return { status: 200, body: this.present(saved) };
+  }
+
+  /** Whether the ceiling of webhook triggers as data allows them for the agent. */
+  private allowsWebhooks(agent: AdminAgent): boolean {
+    const ceiling = this.webhookCeiling;
+    return ceiling !== null && (ceiling.agents.includes(agent.id) || (agent.source === 'admin' && ceiling.agentsCreatedInAdministration));
+  }
+
+  /** A data trigger as the server shows it: a webhook with its address and the state of its secret, never the secret. */
+  private present(trigger: DataTrigger): DataTrigger {
+    const shown = withoutOwner(trigger);
+    if (trigger.source !== 'webhook') {
+      return shown;
+    }
+    const secret = this.webhookSecrets.get(trigger.triggerId);
+    return {
+      ...shown,
+      webhook: {
+        path: `triggers/${trigger.triggerId}`,
+        secretToFetch: secret !== undefined && !secret.fetched,
+        secretCreatedAt: secret?.createdAt ?? null,
+        secretRotatedAt: secret?.rotatedAt ?? null,
+        previousSecretValidUntil: secret?.previousValidUntil ?? null
+      }
+    };
+  }
+
+  /**
+   * `POST admin/agents/{id}/triggers/{triggerId}/webhook-secret`: gives the secret out once;
+   * `.../webhook-secret/rotate`: replaces it with a new one, given out at once, and keeps the previous one
+   * valid for the ceiling's period.
+   */
+  private webhookSecret(method: string, agent: AdminAgent, triggerId: string, rotate: boolean): MockResult {
+    if (method !== 'POST') {
+      return { status: 405 };
+    }
+    const trigger = this.triggers.get(triggerId);
+    const secret = this.webhookSecrets.get(triggerId);
+    if (!trigger || this.ownerOf(trigger) !== agent.id || trigger.source !== 'webhook' || !secret) {
+      return failure('assistant-trigger-not-found');
+    }
+    if (!rotate) {
+      if (secret.fetched) {
+        return failure('assistant-webhook-secret-fetched');
+      }
+      secret.fetched = true;
+      return { status: 200, body: this.secretDto(triggerId, secret, null) };
+    }
+
+    const now = this.now();
+    const keepFor = (this.webhookCeiling?.previousSecretValidForSeconds ?? 86_400) * 1000;
+    const previousValidUntil = keepFor > 0 ? new Date(new Date(now).getTime() + keepFor).toISOString() : null;
+    const rotated: StoredWebhookSecret = { secret: mockWebhookSecret(), fetched: true, createdAt: now, rotatedAt: now, previousValidUntil };
+    this.webhookSecrets.set(triggerId, rotated);
+    return { status: 200, body: this.secretDto(triggerId, rotated, previousValidUntil) };
+  }
+
+  private secretDto(triggerId: string, secret: StoredWebhookSecret, previousValidUntil: string | null): WebhookTriggerSecret {
+    return {
+      triggerId,
+      secret: secret.secret,
+      path: `triggers/${triggerId}`,
+      createdAt: secret.createdAt,
+      previousSecretValidUntil: previousValidUntil
+    };
   }
 
   /** `admin/agents/{id}/triggers/{triggerId}/candidate/{promote|discard|comparison}`. */
@@ -867,7 +1013,7 @@ export class NhAssistantMockRunConfiguration {
     const promoted: DataTrigger = { ...definition, shadow: live.shadow, changedAt: this.now(), changedBy: 'current-user' };
     candidate.shadow = live.shadow;
     this.triggers.set(triggerId, Object.assign(promoted, { [ownerKey]: agent.id }));
-    return { status: 200, body: withoutOwner(promoted) };
+    return { status: 200, body: this.present(promoted) };
   }
 
   /** Every version of a data trigger of the agent, newest first, with its definition. */
@@ -890,7 +1036,8 @@ export class NhAssistantMockRunConfiguration {
         debounceSeconds: version.debounceSeconds,
         createdAt: version.createdAt ?? version.changedAt,
         createdBy: version.createdBy ?? version.changedBy,
-        reason: version.reason
+        reason: version.reason,
+        ...(version.subjectType ? { subjectType: version.subjectType, subjectField: version.subjectField ?? null } : {})
       }));
   }
 
@@ -925,7 +1072,7 @@ export class NhAssistantMockRunConfiguration {
     existing.changedAt = this.now();
     existing.changedBy = 'current-user';
     existing.reason = typeof request.reason === 'string' && request.reason.trim().length > 0 ? request.reason.trim() : null;
-    return { status: 200, body: withoutOwner(existing) };
+    return { status: 200, body: this.present(existing) };
   }
 
   /**
@@ -1159,4 +1306,11 @@ function hashText(text: string): string {
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return `fnv1a:${hash.toString(16).padStart(8, '0')}`;
+}
+
+/** A new webhook secret as the server makes it: 32 random bytes as 43 characters of base64url. */
+function mockWebhookSecret(): string {
+  const bytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }

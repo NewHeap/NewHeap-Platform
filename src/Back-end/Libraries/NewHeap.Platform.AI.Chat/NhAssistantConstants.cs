@@ -1645,6 +1645,42 @@ public static class NhAssistantErrorCodes
     /// The body of a webhook call is larger than the webhook accepts.
     /// </summary>
     public const string WebhookPayloadTooLarge = "assistant-webhook-payload-too-large";
+
+    /// <summary>
+    /// A call of a webhook trigger defined as data (AO-10) has no timestamp, or one further off the host's
+    /// clock than the ceiling allows (<c>AllowedClockSkew</c>). Nothing started.
+    /// </summary>
+    public const string WebhookTimestampInvalid = "assistant-webhook-timestamp-invalid";
+
+    /// <summary>
+    /// A verified call of a webhook trigger defined as data repeats a delivery id the trigger already
+    /// accepted. Nothing started.
+    /// </summary>
+    public const string WebhookReplayed = "assistant-webhook-replayed";
+
+    /// <summary>
+    /// A verified call of a webhook trigger defined as data is one more than the ceiling allows the
+    /// trigger in a minute (<c>MaxCallsPerMinute</c>). Nothing started; the caller tries again later.
+    /// </summary>
+    public const string WebhookRateLimited = "assistant-webhook-rate-limited";
+
+    /// <summary>
+    /// A verified call reached a webhook trigger defined as data that the code no longer allows
+    /// (<c>UseWebhookTriggersAsData</c>): the trigger is out of effect. Nothing started.
+    /// </summary>
+    public const string WebhookTriggerNotAllowed = "assistant-webhook-trigger-not-allowed";
+
+    /// <summary>
+    /// A save or an import of a data trigger with the source <c>webhook</c> for an agent the code does not
+    /// let have one (<c>UseWebhookTriggersAsData</c>). Nothing was saved.
+    /// </summary>
+    public const string WebhookTriggersNotAllowed = "assistant-webhook-triggers-not-allowed";
+
+    /// <summary>
+    /// The secret of a webhook trigger defined as data was fetched already: a secret is given out once.
+    /// Rotate it for a new one.
+    /// </summary>
+    public const string WebhookSecretFetched = "assistant-webhook-secret-fetched";
     public const string TriggerNotFound = "assistant-trigger-not-found";
 
     /// <summary>

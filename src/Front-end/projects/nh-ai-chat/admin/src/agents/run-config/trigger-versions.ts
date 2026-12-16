@@ -1,7 +1,8 @@
 import { DataTrigger, DataTriggerVersion, TriggerConflict } from '@newheap/platform-ai-chat';
+import { systemSubjectType } from './run-config-shared';
 
 /** A part of a trigger's definition that a candidate changes. */
-export type TriggerField = 'source' | 'event' | 'filters' | 'debounce' | 'cron' | 'time-zone' | 'subject-set' | 'message' | 'skill' | 'conflict';
+export type TriggerField = 'source' | 'event' | 'filters' | 'debounce' | 'cron' | 'time-zone' | 'subject-set' | 'subject-type' | 'subject-field' | 'message' | 'skill' | 'conflict';
 
 /**
  * One difference between the live version of a trigger and its candidate, with the values as stored:
@@ -16,6 +17,9 @@ export interface TriggerChange {
 /** The definition of a trigger version, as both a trigger and an entry of its history carry it. */
 type TriggerDefinition = Pick<DataTrigger, 'source' | 'event' | 'cron' | 'timeZone' | 'subjectSet' | 'message' | 'skillId' | 'conflict' | 'debounceSeconds'> & {
   filters?: readonly string[] | null;
+  /** For a webhook: the object type of its subject and the payload's field with the subject's id. */
+  subjectType?: string | null;
+  subjectField?: string | null;
 };
 
 /** The translation key of a field's label in the trigger form. */
@@ -27,6 +31,8 @@ export const triggerFieldKeys: Record<TriggerField, string> = {
   cron: 'nh-assistant.admin.run-config.triggers.cron',
   'time-zone': 'nh-assistant.admin.run-config.triggers.time-zone',
   'subject-set': 'nh-assistant.admin.run-config.triggers.subject-set',
+  'subject-type': 'nh-assistant.admin.run-config.triggers.webhook.subject-type',
+  'subject-field': 'nh-assistant.admin.run-config.triggers.webhook.subject-field',
   message: 'nh-assistant.admin.run-config.triggers.message',
   skill: 'nh-assistant.admin.run-config.triggers.skill',
   conflict: 'nh-assistant.admin.run-config.triggers.conflict'
@@ -40,15 +46,18 @@ export const triggerFieldKeys: Record<TriggerField, string> = {
 export function triggerChanges(live: TriggerDefinition, candidate: TriggerDefinition): TriggerChange[] {
   const event = live.source === 'event' || candidate.source === 'event';
   const schedule = live.source === 'schedule' || candidate.source === 'schedule';
+  const webhook = live.source === 'webhook' || candidate.source === 'webhook';
   const values: [TriggerField, string | null, string | null, boolean][] = [
     ['source', live.source, candidate.source, true],
     ['event', live.event, candidate.event, event],
     ['filters', joined(live.filters), joined(candidate.filters), event],
-    ['debounce', debounceOf(live), debounceOf(candidate), event],
+    ['debounce', debounceOf(live), debounceOf(candidate), event || webhook],
     ['cron', live.cron, candidate.cron, schedule],
     ['time-zone', live.timeZone, candidate.timeZone, schedule],
     ['subject-set', live.subjectSet, candidate.subjectSet, schedule],
-    ['message', live.message, candidate.message, schedule],
+    ['subject-type', live.subjectType ?? null, candidate.subjectType ?? null, webhook],
+    ['subject-field', live.subjectField ?? null, candidate.subjectField ?? null, webhook],
+    ['message', live.message, candidate.message, schedule || webhook],
     ['skill', live.skillId, candidate.skillId, true],
     ['conflict', live.conflict, candidate.conflict, true]
   ];
@@ -59,6 +68,10 @@ export function triggerChanges(live: TriggerDefinition, candidate: TriggerDefini
 
 /** The short definition of a version in the history: what starts it and when. */
 export function versionSummary(version: DataTriggerVersion): string {
+  if (version.source === 'webhook') {
+    // What its subject is: a field of the payload, or the whole application.
+    return version.subjectType ? `${version.subjectType} (${version.subjectField ?? ''})` : systemSubjectType;
+  }
   if (version.source === 'schedule') {
     return [version.cron, version.timeZone ?? 'UTC', version.subjectSet].filter(part => !!part).join(' ');
   }
@@ -76,5 +89,5 @@ function joined(filters: readonly string[] | null | undefined): string | null {
 }
 
 function debounceOf(definition: TriggerDefinition): string | null {
-  return definition.source === 'event' ? String(definition.debounceSeconds) : null;
+  return definition.source === 'event' || definition.source === 'webhook' ? String(definition.debounceSeconds) : null;
 }

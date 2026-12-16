@@ -747,6 +747,19 @@ public enum NhAssistantAuditEventKind
     AdminHttpConnectionTested = 213,
 
     /// <summary>
+    /// An administrator fetched the secret of a webhook trigger defined as data (AO-10), which is given out
+    /// once. <c>ObjectId</c> and <c>TriggerId</c> are the trigger. Never the secret.
+    /// </summary>
+    AdminAgentWebhookSecretFetched = 220,
+
+    /// <summary>
+    /// An administrator rotated the secret of a webhook trigger defined as data (AO-10); the previous
+    /// secret stays valid for the period the code chose. <c>ObjectId</c> and <c>TriggerId</c> are the
+    /// trigger. Never a secret.
+    /// </summary>
+    AdminAgentWebhookSecretRotated = 221,
+
+    /// <summary>
     /// An administrator saved the next version of a subject set as data or removed it (AO-9).
     /// <see cref="NhAssistantAuditEvent.ObjectId"/> is the set's name, <see cref="NhAssistantAuditEvent.AgentVersion"/>
     /// its version and <see cref="NhAssistantAuditEvent.ResultCode"/> <c>created</c>, <c>changed</c> or

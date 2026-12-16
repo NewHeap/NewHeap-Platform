@@ -221,6 +221,11 @@ public static class NhAssistantServiceCollectionExtensions
             // schedules and the background refresh of the snapshot.
             services.TryAddScoped<NhAssistantAgentConfiguration>();
             services.TryAddScoped<INhAssistantAgentConfiguration>(provider => provider.GetRequiredService<NhAssistantAgentConfiguration>());
+            // Webhook triggers as data (AO-10): their secrets, protected and given out once, and the
+            // endpoint's checks of their calls.
+            services.TryAddSingleton<NhAssistantWebhookSecretFactory>();
+            services.TryAddScoped<INhAssistantWebhookTriggerSecrets, NhAssistantWebhookTriggerSecrets>();
+            services.TryAddScoped<NhAssistantDataWebhookReceiver>();
             // AO-9: subject sets composed in the administration over the gateway resources code declares,
             // read with the agent's own delegated gateway reads at every tick.
             services.TryAddScoped<NhAssistantSubjectSets>();

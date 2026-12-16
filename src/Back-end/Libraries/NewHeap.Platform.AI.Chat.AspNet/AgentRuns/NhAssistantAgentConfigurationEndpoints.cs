@@ -207,6 +207,68 @@ internal static class NhAssistantAgentConfigurationEndpoints
             .Produces<NhAssistantErrorDto>(StatusCodes.Status400BadRequest)
             .Produces<NhAssistantErrorDto>(StatusCodes.Status404NotFound)
             .Produces<NhAssistantErrorDto>(StatusCodes.Status409Conflict);
+        admin.MapPost("agents/{id}/triggers/{triggerId}/webhook-secret", FetchWebhookSecretAsync)
+            .WithName("NhAssistantAdminFetchWebhookSecret")
+            .WithSummary("Fetch the secret of a webhook trigger defined as data, once")
+            .WithDescription("Gives out the secret a webhook trigger defined as data got when it was created or imported, once: keep it in the calling system's secret store. It appears in no other response, audit, log or agent package. A secret that was fetched before answers 409 assistant-webhook-secret-fetched: rotate it for a new one. Without such a webhook trigger 404.")
+            .Produces<NhAssistantWebhookSecretDto>()
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status400BadRequest)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status404NotFound)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status409Conflict);
+        admin.MapPost("agents/{id}/triggers/{triggerId}/webhook-secret/rotate", RotateWebhookSecretAsync)
+            .WithName("NhAssistantAdminRotateWebhookSecret")
+            .WithSummary("Rotate the secret of a webhook trigger defined as data")
+            .WithDescription("Replaces the secret with a new one that the response gives out once; the previous secret still verifies calls until previousSecretValidUntil (the period UseWebhookTriggersAsData chose, 24 hours by default), so the calling system can switch without losing calls. Without such a webhook trigger 404; a secret that changed in the meantime 409.")
+            .Produces<NhAssistantWebhookSecretDto>()
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status400BadRequest)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status404NotFound)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status409Conflict);
+    }
+
+    private static async Task<IResult> FetchWebhookSecretAsync(
+        string id,
+        string triggerId,
+        HttpContext httpContext,
+        INhAssistantWebhookTriggerSecrets secrets)
+    {
+        var actor = await NhAssistantAdminEndpoints.ActorAsync(httpContext);
+        if (actor is null)
+        {
+            return NhAssistantAdminEndpoints.ContextUnavailable();
+        }
+
+        var result = await secrets.FetchAsync(id, triggerId, actor, httpContext.RequestAborted);
+        return SecretResult(httpContext, result);
+    }
+
+    private static async Task<IResult> RotateWebhookSecretAsync(
+        string id,
+        string triggerId,
+        HttpContext httpContext,
+        INhAssistantWebhookTriggerSecrets secrets)
+    {
+        var actor = await NhAssistantAdminEndpoints.ActorAsync(httpContext);
+        if (actor is null)
+        {
+            return NhAssistantAdminEndpoints.ContextUnavailable();
+        }
+
+        var result = await secrets.RotateAsync(id, triggerId, actor, httpContext.RequestAborted);
+        return SecretResult(httpContext, result);
+    }
+
+    /// <summary>
+    /// A response that gives out a secret is never kept by a cache on its way.
+    /// </summary>
+    private static IResult SecretResult(HttpContext httpContext, NewHeap.Platform.Common.Models.TaskResult<NhAssistantWebhookSecretDto> result)
+    {
+        if (!result.Success)
+        {
+            return NhAssistantAdminEndpoints.Failure(result);
+        }
+
+        httpContext.Response.Headers.CacheControl = "no-store";
+        return NhAssistantAdminEndpoints.Json(result.Data!, NhAssistantAgentRunJsonSerializerContext.Default.NhAssistantWebhookSecretDto);
     }
 
     private static async Task<IResult> GetCatalog(

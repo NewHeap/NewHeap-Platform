@@ -442,6 +442,13 @@ run reads the supplier for real and records the send without sending it. A host 
 private network, a redirect to another host, a full address in a path, a too-large answer and an HTML page are
 refused with their codes, and nothing refused reaches a server. `AssistantHttpConnectionSamplesTests` runs it
 against a stub API on loopback.
+The review board's verdict can also arrive through a webhook an administrator defines (SPM-416):
+`SampleWebhookTriggersComposition` lets administrators give the intake reviewer webhook triggers within limits
+code sets (16 KiB bodies, 30 calls per minute, five minutes of clock skew, a day for the previous secret after
+a rotation). The administrator maps the payload's `project.id` to the project and gives a message every run
+receives; the platform generates the secret and gives it out once. A call signed with it starts the reviewer
+in shadow with the verdict as payload for its rules; a replay, a stale timestamp and a wrong signature start
+nothing. `AssistantWebhookTriggerSamplesTests` runs it.
 The agent's work also appears on the project itself (SPM-280): the project directory shows a
 badge per project from one summary request, the project dialog shows the open proposals of
 every agent on the project with the viewer's decision rights, and opening the conversation with
