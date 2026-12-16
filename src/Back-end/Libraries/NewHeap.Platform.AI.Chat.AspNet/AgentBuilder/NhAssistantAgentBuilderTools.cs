@@ -30,6 +30,7 @@ internal static class NhAssistantAgentBuilderTools
     public const string SaveConsultation = NhAssistantAgentBuilderIds.ToolIdPrefix + "save-consultation";
     public const string SaveHandOff = NhAssistantAgentBuilderIds.ToolIdPrefix + "save-hand-off";
     public const string SaveMetadata = NhAssistantAgentBuilderIds.ToolIdPrefix + "save-metadata";
+    public const string SaveSubjectSet = NhAssistantAgentBuilderIds.ToolIdPrefix + "save-subject-set";
     public const string SetLive = NhAssistantAgentBuilderIds.ToolIdPrefix + "set-live";
     public const string SetShadow = NhAssistantAgentBuilderIds.ToolIdPrefix + "set-shadow";
     public const string SetState = NhAssistantAgentBuilderIds.ToolIdPrefix + "set-state";
@@ -304,6 +305,21 @@ internal static class NhAssistantAgentBuilderTools
                 ("reason", Schema.Reason(), false)
             ]),
             (handler, call, token) => handler.SaveTriggerAsync(call, token)),
+        Write(
+            SaveSubjectSet,
+            "builder_save_subject_set",
+            "Adds a subject set of the application or saves its next version, after the administrator approves it in the chat: over a source from the catalog (subjectSources, a resource of the API gateway that lists objects of one type), the filters and order the source offers and the most subjects a tick starts. A data schedule then names it as subjectSet, as it names a set in code; every tick reads it with the gateway reads of the schedule's agent, which needs allowGatewayReads and a technical account. A change names only what changes: a field it leaves out keeps the live value. expectedVersion is the set's live version, left out for a new set.",
+            Schema.Object([
+                ("name", Schema.Text("The set's name, lowercase dash-case segments joined by dots.", 100), true),
+                ("expectedVersion", Schema.Integer("The set's live version; leave it out for a new set."), false),
+                ("description", Schema.Text("What the set selects; needed for a new set.", NhAssistantSubjectSetLimits.MaxDescriptionLength), false),
+                ("source", Schema.Id("A source from the catalog's subjectSources; needed for a new set."), false),
+                ("filters", Schema.SetFilters(), false),
+                ("orderBy", Schema.SetOrder(), false),
+                ("maxSubjectsPerTick", Schema.Integer("The most subjects a tick starts, 1 to the source's maximum; needed for a new set."), false),
+                ("reason", Schema.Reason(), false)
+            ]),
+            (handler, call, token) => handler.SaveSubjectSetAsync(call, token)),
         Write(
             SaveRuleScript,
             "builder_save_rule_script",
@@ -655,6 +671,51 @@ internal static class NhAssistantAgentBuilderTools
                 ["type"] = "string",
                 ["enum"] = new JsonArray(values.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray()),
                 ["description"] = description
+            };
+        }
+
+        /// <summary>The filters of a subject set: a filter field, one of its operators and a value.</summary>
+        public static JsonObject SetFilters()
+        {
+            return new JsonObject
+            {
+                ["type"] = "array",
+                ["maxItems"] = NhAssistantSubjectSetLimits.MaxFilters,
+                ["items"] = new JsonObject
+                {
+                    ["type"] = "object",
+                    ["properties"] = new JsonObject
+                    {
+                        ["key"] = Text("A filter field of the source.", NhAssistantSubjectSetLimits.MaxFieldLength),
+                        ["operator"] = Text("One of the field's operators.", NhAssistantSubjectSetLimits.MaxFieldLength),
+                        ["value"] = NullableText("The value to compare with.", NhAssistantSubjectSetLimits.MaxFilterValueLength)
+                    },
+                    ["required"] = new JsonArray("key", "operator"),
+                    ["additionalProperties"] = false
+                },
+                ["description"] = "The filters, all of which an object must match; an empty list selects every object the agent may read."
+            };
+        }
+
+        /// <summary>The order of a subject set: an order field of the source and its direction.</summary>
+        public static JsonObject SetOrder()
+        {
+            return new JsonObject
+            {
+                ["type"] = "array",
+                ["maxItems"] = NhAssistantSubjectSetLimits.MaxOrderFields,
+                ["items"] = new JsonObject
+                {
+                    ["type"] = "object",
+                    ["properties"] = new JsonObject
+                    {
+                        ["key"] = Text("An order field of the source.", NhAssistantSubjectSetLimits.MaxFieldLength),
+                        ["direction"] = Choice("asc or desc.", [NhAssistantSubjectSetDirections.Ascending, NhAssistantSubjectSetDirections.Descending])
+                    },
+                    ["required"] = new JsonArray("key", "direction"),
+                    ["additionalProperties"] = false
+                },
+                ["description"] = "The order in which a tick takes the objects, first field first; an empty list keeps the resource's own."
             };
         }
 

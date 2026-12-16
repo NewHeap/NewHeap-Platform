@@ -398,6 +398,59 @@ public sealed class AssistantAgentBuilderAdministrationTests(AssistantDatabaseFi
         Assert.Contains("message", FunctionResult(model, model.FunctionResults.Count - 1).GetRawText(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task The_builder_saves_a_subject_set_only_after_an_approval_and_a_change_keeps_what_it_leaves_out()
+    {
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall("builder_save_subject_set", new
+            {
+                input = new
+                {
+                    name = "recent-changes",
+                    description = "Orders whose status changed since December.",
+                    source = "order-status-change",
+                    filters = new[] { new { key = "changedAt", @operator = "gte", value = "2026-12-01" } },
+                    orderBy = new[] { new { key = "changedAt", direction = "desc" } },
+                    maxSubjectsPerTick = 5
+                }
+            })
+            .RespondWithText("Saved after your approval.")
+            .RespondWithFunctionCall("builder_save_subject_set", new { input = new { name = "recent-changes", expectedVersion = 1, maxSubjectsPerTick = 10 } })
+            .RespondWithText("Only the maximum changed.");
+        await using var app = await StartAsync(
+            model,
+            AssistantTestProvider.PostgreSql,
+            gateway: true,
+            configure: services => services.AddSingleton(new TestSubjects()),
+            more: assistant => assistant
+                .AddSubjectType<TestSubjectResolver>()
+                .AddGatewaySubjectSource("order-status-change", "project", "orderId", maxSubjectsPerTick: 20));
+        using var administrator = app.CreateClient(Admin, admin: true);
+        var conversation = await CreateConversationAsync(administrator, Builder);
+
+        // AO-9: nothing is saved until the administrator approves the card.
+        var asked = await SendAsync(administrator, conversation, "Make a set of the orders that changed since December.");
+        var approval = Assert.Single(asked, evt => evt.Name == "approval.required").Data;
+        Assert.Matches("subject set recent-changes|set onderwerpen recent-changes", approval.GetProperty("presentation").GetProperty("summary").GetString());
+        Assert.Empty(await SetsAsync(app));
+        await DecideAsync(administrator, conversation, approval, "approve");
+        var saved = Assert.Single(await SetsAsync(app));
+        Assert.Equal((1, "order-status-change", "project", 5), (saved.Version, saved.Source, saved.SubjectType, saved.MaxSubjectsPerTick));
+
+        var changed = await SendAsync(administrator, conversation, "Let it take ten a tick.");
+        await DecideAsync(administrator, conversation, Assert.Single(changed, evt => evt.Name == "approval.required").Data, "approve");
+        var now = Assert.Single(await SetsAsync(app));
+        Assert.Equal((2, 10, "Orders whose status changed since December."), (now.Version, now.MaxSubjectsPerTick, now.Description));
+        Assert.Equal(("changedAt", "gte", "2026-12-01"), (now.Filters[0].Key, now.Filters[0].Operator, now.Filters[0].Value));
+        Assert.Equal(("changedAt", "desc"), (now.OrderBy[0].Key, now.OrderBy[0].Direction));
+    }
+
+    private static async Task<IReadOnlyList<NhAssistantSubjectSetDto>> SetsAsync(AssistantWebApplication app)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<INhAssistantSubjectSets>().GetAsync()).Sets;
+    }
+
     [Theory]
     [InlineData(AssistantTestProvider.SqlServer)]
     [InlineData(AssistantTestProvider.PostgreSql)]
@@ -729,6 +782,19 @@ public sealed class AssistantAgentBuilderAdministrationTests(AssistantDatabaseFi
                 {
                     new { resource = "order-status-change", title = "Order status changes", summary = "When an order's status changed.", operations = new[] { "query" } }
                 })));
+            }
+
+            /// <summary>AO-9: the shape of the resource a subject set may be composed over.</summary>
+            public NhAiGatewayQueryShape? ShapeOf(string resource)
+            {
+                return resource == "order-status-change"
+                    ? new NhAiGatewayQueryShape(
+                        resource,
+                        "Order status changes",
+                        [new NhAiGatewayFilterField("changedAt", "date", ["gte", "lt"], null)],
+                        ["changedAt"],
+                        ["orderId", "changedAt"])
+                    : null;
             }
 
             public Task<TaskResult<JsonElement>> DescribeAsync(string resource, CancellationToken cancellationToken)

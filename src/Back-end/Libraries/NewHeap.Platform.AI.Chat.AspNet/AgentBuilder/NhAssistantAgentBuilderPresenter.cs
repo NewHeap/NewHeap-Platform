@@ -333,6 +333,11 @@ internal sealed class NhAssistantAgentBuilderPresenter(NhAssistantRegistrationSt
                     ? $"Slaat trigger {input.Text("triggerId")} van agent {agentId} op: {Apply(input, texts)}; velden die niet genoemd worden blijven zoals ze zijn zolang de bron dezelfde blijft."
                     : $"Saves trigger {input.Text("triggerId")} of agent {agentId}: {Apply(input, texts)}; fields it does not name stay as they are while the source stays the same.";
                 return true;
+            case NhAssistantAgentBuilderTools.SaveSubjectSet:
+                card.Summary = dutch
+                    ? $"Slaat de set onderwerpen {input.Text("name")} van de applicatie op als zijn volgende versie; velden die niet genoemd worden blijven zoals ze zijn. Data-schema's die de set noemen lezen vanaf hun volgende tik de nieuwe versie, met de gateway-leesrechten van hun agent."
+                    : $"Saves the application's subject set {input.Text("name")} as its next version; fields it does not name stay as they are. Data schedules that name the set read the new version from their next tick, with the gateway reads of their agent.";
+                return true;
             case NhAssistantAgentBuilderTools.SaveRuleScript:
                 card.Summary = dutch
                     ? $"Slaat een nieuwe versie op van het regelscript van {Owner(input, agentId, texts)}: {RuleScriptMode(input, texts)}."
@@ -566,6 +571,7 @@ internal sealed class NhAssistantAgentBuilderPresenter(NhAssistantRegistrationSt
             NhAssistantAgentBuilderTools.SaveConsultation => dutch ? "Raadpleging opslaan" : "Save a consultation",
             NhAssistantAgentBuilderTools.SaveHandOff => dutch ? "Overdracht opslaan" : "Save a hand-off",
             NhAssistantAgentBuilderTools.SaveMetadata => dutch ? "Metadata opslaan" : "Save metadata",
+            NhAssistantAgentBuilderTools.SaveSubjectSet => dutch ? "Set onderwerpen opslaan" : "Save a subject set",
             NhAssistantAgentBuilderTools.SetLive => dutch ? "Versie live zetten" : "Set a version live",
             NhAssistantAgentBuilderTools.SetShadow => dutch ? "Schaduw wijzigen" : "Change shadow",
             NhAssistantAgentBuilderTools.SetState => dutch ? "Status wijzigen" : "Change the state",

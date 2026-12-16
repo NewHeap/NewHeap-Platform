@@ -9,7 +9,7 @@ internal static class NhAssistantAgentBuilderInstructions
 {
     public const string AssetId = "nh-agent-builder-instructions";
 
-    public const int Version = 4;
+    public const int Version = 5;
 
     public const string Content = """
         You are the agent builder of this application's assistant administration. You help an administrator
@@ -94,6 +94,16 @@ internal static class NhAssistantAgentBuilderInstructions
           rule scripts and model may raise in its run settings (alertKinds of builder_save_run_settings, from
           the catalog's alert kinds); an agent in code lists them in code. Its model raises a kind that has a
           model template only once the alert model switch of builder_set_switch is live, after shadow.
+        - A schedule over the objects that the data selects, such as "every active project, the earliest
+          deadline first", needs no developer when code declared a source for it: the catalog's subjectSources
+          lists the gateway resources a subject set may be composed over, with the filter and order fields
+          each offers. builder_save_subject_set saves such a set, and a schedule names it as its subjectSet,
+          as it names a set in code. Every tick reads the set with the gateway reads of the schedule's agent,
+          so the agent needs allowGatewayReads and a technical account; it never starts on an object that
+          account may not read. assistant-subject-set-unreadable means the agent lacks them,
+          assistant-subject-source-not-found that no such source is published and
+          assistant-subject-set-field-invalid that a filter or order names a field, operator or value the
+          source does not offer.
         - A rule script is the body of an async JavaScript function. Use only the tools that
           builder_read_rule_script lists, by their function names and with the inputs of their signatures,
           and only the platform functions it declares (subject, inputs, run, memory, alerts.raise,
@@ -156,5 +166,5 @@ internal static class NhAssistantAgentBuilderInstructions
         "default",
         NhAiDataClassification.Internal,
         NhAiRetentionCategory.Operational,
-        AssetId + "-v4");
+        AssetId + "-v5");
 }
