@@ -874,6 +874,45 @@ coalesced several events records only the first event's key, and a redelivered e
 delivery. It is a server API for the application: it checks no person's access, so show its result
 only to people the application lets see the agent's work, and pass the caller's tenant to leave other
 tenants' work out (the whole application's work only for a tenant that takes part, `UseSingleTenant`).
+An application whose own flow uses an agent as a step (AO-11) starts it with
+`INhAssistantAgentTriggers.StartAsync(NhAssistantAgentStart)`: the agent and subject, the skill
+(`SkillId`), a payload for its rules (`Payload`, serialized as JSON with the web defaults, at most the
+payload characters of the limits in effect, otherwise rejected with `assistant-agent-start-payload-too-large`
+and nothing queued), an idempotency key (`IdempotencyKey`, up to 200 characters) and optionally the person on
+whose behalf it starts and a message for the model. Each start is a run of its own under the reserved trigger
+`NhAssistantTriggerIds.ApplicationStep` (kind `step`) and records the key as its event key; a second start with
+the same key for the same agent answers `deduplicated` with the first start's run, thread and input, whatever
+subject, skill or payload it names. The start is the application's own work: an agent or skill that is off
+ignores it, a paused one lets it wait, a skill the agent does not declare is rejected with
+`assistant-skill-not-found`, and inside the application's transaction it is deferred until the commit. A code
+rule reads the payload with `GetPayload<T>()`, a rule script as `inputs[0].payload`; a model reads the message.
+The platform adds no flow engine: the order of steps, people and waiting stay with the application.
+A skill declares the typed result its runs end with: in code `ResultSchema<TResult>()` on the skill builder,
+which generates the schema the model and the administration read and checks a result by reading it strictly
+as the type (no unknown property, every required constructor parameter, no null where the type allows none);
+as data `NhAssistantDataSkillRequest.ResultSchema`, the subset of JSON Schema a memory schema uses, at most
+`NhAssistantAgentConfigurationLimits.MaxResultSchemaLength` characters (`resultSchema: invalid` or
+`too-long`; left out keeps the live version's schema, an empty text removes it). A code rule ends with
+`NhAssistantRuleResult.Done(...).WithResult(result)`, a rule script with `done(summary, result)`, and a model
+gives the result as the JSON object its final answer ends with, which the run asks for with the schema as the
+last instruction of its turn. When the run completes, the result of its last turn is checked against the
+schema of the skill it ended in and kept with the run (`NhAssistantAgentRunFacts.ResultJson`,
+`GetResult<TResult>()`, the run result's `ResultJson`); a missing result fails the run with
+`assistant-run-result-missing` and one that does not fit, or is longer than the run result characters, with
+`assistant-run-result-invalid`, both of failure class `validation` and never retried. A skill without a
+schema keeps no result and ends as before. A shadow run checks and keeps its result as a live run does, and a
+dry run or a candidate in shadow records the result with the code a live run would fail with
+(`NhAssistantRuleScriptEndDto.Result`, `ResultCode`). Register an `INhAssistantAgentRunEndedHandler` with
+`AddRunEndedHandler<THandler>()` so the flow need not poll: it is called after a run's end is committed,
+with the run's facts as the lookup reads them then (status, failure code, typed result, skill, event key,
+`Shadow`), at least once with the run id as the key, through a background operation per end of
+`AddAssistantAgentRuns` that calls every handler again when one throws. The end marks the run in the same update
+(`EndSignalPending`), so the maintenance queues a signal whose queuing was lost. Without a filter a handler
+learns of every run of every agent; give it one, as `AddRunEndedHandler<THandler>(filter =>
+filter.ForAgents(agentId).ForApplicationSteps())` (`NhAssistantRunEndedFilterBuilder`: `ForAgents`,
+`ForTriggerKinds`, `ForApplicationSteps`), and it learns only of those runs, while an end no handler wants is
+neither marked nor queued. A handler still checks the event key of its own step, returns for an end it already
+handled, and decides whether it acts on shadow work. The lookup stays.
 To read what a run did, call `INhAssistantAgentRunLookup.FindRunAsync(runId, tenantId)` with the run a
 receipt or the event lookup named: the `NhAssistantAgentRunFacts` give its agent, subject and thread,
 whether it is shadow work, its trigger with the trigger's kind, version and candidate flag, how it worked
@@ -2498,6 +2537,12 @@ only what an application needs: every raised limit costs storage, and a longer s
 the model and the people who review it.
 
 ## Avoid
+- Polling `FindRunAsync` in a loop to learn that a step of the application's flow ended, a trigger event per
+  step of a flow, or reading a typed outcome out of a run's Markdown result; start the step with an
+  `NhAssistantAgentStart`, give its skill a result schema and continue in an `INhAssistantAgentRunEndedHandler`
+  whose filter names the agents and trigger kinds it handles, that returns for an end it handled before and
+  checks what it acts on (AO-11, SPM-418).
+- A flow engine in the platform: the order of steps, people and waiting stay with the application.
 - An approval policy selector that writes, calls a remote service without a deadline or chooses a weaker
   policy when the approver directory answers `Complete: false`; return `null` and keep the policy code
   resolved when the answer is not certain.
@@ -3748,6 +3793,11 @@ SPM-316 and SPM-317 are the executable references.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWebhookTriggerSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWebhookTriggerSamplesTests.cs)
   - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantWebhookTriggersAsData.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantWebhookTriggersAsData.cs)
+- SPM-418 — The procurement flow starts the planner's delivery estimate as a step with typed input, learns that the run ended without polling and continues on its typed result
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProcurementFlowComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProcurementFlowComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantProcurementFlowSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantProcurementFlowSamplesTests.cs)
+  - [src/Front-end/projects/management/public/i18n/en.json](../../examples/SampleProjectManagement/src/Front-end/projects/management/public/i18n/en.json)
 - SPM-419 — The administration shows what starts the agents when across agents: every trigger with its next tick, live or shadow, what keeps it from firing and its last run
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs)

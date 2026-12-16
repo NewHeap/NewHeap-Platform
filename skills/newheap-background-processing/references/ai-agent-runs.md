@@ -907,9 +907,12 @@ dry run or a candidate in shadow records the result with the code a live run wou
 with the run's facts as the lookup reads them then (status, failure code, typed result, skill, event key,
 `Shadow`), at least once with the run id as the key, through a background operation per end of
 `AddAssistantAgentRuns` that calls every handler again when one throws. The end marks the run in the same update
-(`EndSignalPending`), so the maintenance queues a signal whose queuing was lost. Every run of every agent
-signals: a handler ignores what is not its own and returns for an end it already handled, and decides whether
-it acts on shadow work. The lookup stays.
+(`EndSignalPending`), so the maintenance queues a signal whose queuing was lost. Without a filter a handler
+learns of every run of every agent; give it one, as `AddRunEndedHandler<THandler>(filter =>
+filter.ForAgents(agentId).ForApplicationSteps())` (`NhAssistantRunEndedFilterBuilder`: `ForAgents`,
+`ForTriggerKinds`, `ForApplicationSteps`), and it learns only of those runs, while an end no handler wants is
+neither marked nor queued. A handler still checks the event key of its own step, returns for an end it already
+handled, and decides whether it acts on shadow work. The lookup stays.
 To read what a run did, call `INhAssistantAgentRunLookup.FindRunAsync(runId, tenantId)` with the run a
 receipt or the event lookup named: the `NhAssistantAgentRunFacts` give its agent, subject and thread,
 whether it is shadow work, its trigger with the trigger's kind, version and candidate flag, how it worked
@@ -2537,7 +2540,8 @@ the model and the people who review it.
 - Polling `FindRunAsync` in a loop to learn that a step of the application's flow ended, a trigger event per
   step of a flow, or reading a typed outcome out of a run's Markdown result; start the step with an
   `NhAssistantAgentStart`, give its skill a result schema and continue in an `INhAssistantAgentRunEndedHandler`
-  that ignores other runs, returns for an end it handled before and checks what it acts on (AO-11, SPM-418).
+  whose filter names the agents and trigger kinds it handles, that returns for an end it handled before and
+  checks what it acts on (AO-11, SPM-418).
 - A flow engine in the platform: the order of steps, people and waiting stay with the application.
 - An approval policy selector that writes, calls a remote service without a deadline or chooses a weaker
   policy when the approver directory answers `Complete: false`; return `null` and keep the policy code
