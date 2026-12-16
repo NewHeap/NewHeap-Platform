@@ -277,6 +277,130 @@ export interface WithoutApprovalVersion {
 /** The most runs without approval per agent, tool and day an administrator may set (AO-5). */
 export const NH_ASSISTANT_WITHOUT_APPROVAL_MAX_RUNS_PER_DAY = 10000;
 
+/**
+ * How a run without approval ended (AO-5): `pending` while it runs or the application has not reported
+ * yet, `succeeded`, `failed` (the tool failed, or the application refused it or reported it not done),
+ * `stale` (a guard closed it before the hand-off), `uncertain` (a person resolves it) or `refused` (refused
+ * before the tool ran, for its rights or a budget). Failed, stale and uncertain count toward a fallback.
+ */
+export type WithoutApprovalOutcome = 'pending' | 'succeeded' | 'failed' | 'stale' | 'uncertain' | 'refused';
+
+/** What made a run without approval: the agent's model, its live rule script or a code rule (AO-2). */
+export type WithoutApprovalSource = 'model' | 'rule-script' | 'rule';
+
+/** The runs without approval of one agent and one tool on one day, by outcome. */
+export interface WithoutApprovalReportDay {
+  agentId: string;
+  toolId: string;
+  /** The day on the application's clock, as `yyyy-MM-dd`. */
+  day: string;
+  runs: number;
+  succeeded: number;
+  failed: number;
+  stale: number;
+  uncertain: number;
+  refused: number;
+  pending: number;
+}
+
+/**
+ * One run without approval: a call a live switch let run, or a proposal of a tool the application executes
+ * that the switch approved (AO-3).
+ */
+export interface WithoutApprovalReportRun {
+  id: string;
+  agentId: string;
+  toolId: string;
+  /** The day on the application's clock, as `yyyy-MM-dd`. */
+  day: string;
+  /** The run's number on its day for the agent and the tool, from 1. */
+  number: number;
+  /** The version of the switch that let it run. */
+  switchVersion: number;
+  source: WithoutApprovalSource;
+  /** The application executes the tool: the switch approved its proposal, `approvalId`. */
+  executedByApplication: boolean;
+  ranAt: string;
+  outcome: WithoutApprovalOutcome;
+  /** The failure code, or the application's code of its report. */
+  outcomeCode: string | null;
+  closedAt: string | null;
+  /** The agent's thread of the call. */
+  conversationId: string;
+  invocationId: string;
+  /** The proposal the switch approved, for a tool the application executes. */
+  approvalId: string | null;
+  /** The agent run of the call. */
+  runId: string | null;
+  /** The hash and number of the live rule script version whose write it was. */
+  ruleScriptHash: string | null;
+  ruleScriptVersion: number | null;
+}
+
+/** A switch that is not off, as it was set; the setting, a changed contract or rule script may read it lower. */
+export interface WithoutApprovalReportSwitch {
+  agentId: string;
+  toolId: string;
+  version: number;
+  setMode: WithoutApprovalMode;
+  changedBy: string;
+  changedAt: string;
+  /** The lower of the administrator's and the application's daily maximum; `null` without either. */
+  maxRunsPerDayInEffect: number | null;
+  /** Why the platform set the version itself, such as `repeated-failures`. */
+  reasonCode: WithoutApprovalReasonCode | null;
+}
+
+/** A switch the platform returned to shadow by itself (AO-5). */
+export interface WithoutApprovalFallback {
+  agentId: string;
+  toolId: string;
+  /** The version the fallback wrote. */
+  version: number;
+  reasonCode: WithoutApprovalReasonCode;
+  at: string;
+  /** The live version it replaced. */
+  liveVersion: number;
+}
+
+/**
+ * Response of `GET admin/without-approval/report` (AO-12, "Ran on its own"): what ran without approval
+ * across agents in a period.
+ */
+export interface WithoutApprovalReport {
+  /** The application's setting in effect now. */
+  setting: WithoutApprovalSetting;
+  /** The first and the last day of the period, as `yyyy-MM-dd`. */
+  from: string;
+  to: string;
+  /** Per agent, tool and day the runs and how they ended, newest day first. */
+  days: WithoutApprovalReportDay[];
+  /** The newest runs first, at most `maxRuns`. */
+  runs: WithoutApprovalReportRun[];
+  /** The period had more runs than `runs` lists. */
+  runsTruncated: boolean;
+  /** The switches that are not off now. */
+  switches: WithoutApprovalReportSwitch[];
+  /** The switches the platform returned to shadow within the period, newest first. */
+  fallbacks: WithoutApprovalFallback[];
+}
+
+/**
+ * The period and filters of `getWithoutApprovalReport`: the last 30 days up to today by default, at most
+ * 366 days; days as `yyyy-MM-dd` on the application's clock.
+ */
+export interface WithoutApprovalReportFilter {
+  from?: string;
+  to?: string;
+  agentId?: string;
+  toolId?: string;
+  /** How many of the newest runs to list, from 1 to 1,000; 200 by default. */
+  maxRuns?: number;
+}
+
+/** The most runs `GET admin/without-approval/report` lists. */
+export const NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_RUNS = 1000;
+
 /** The mode of a switch that lets an agent's model raise alerts of a kind (FB87-9). */
 export type AlertModelMode = 'off' | 'shadow' | 'live';
 

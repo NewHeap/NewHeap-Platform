@@ -10,6 +10,7 @@ import {
 } from '@newheap/platform-ai-chat';
 import { NhAssistantMockResult, mockFailure as failure } from './nh-assistant-mock-admin-shared';
 import { NhAssistantMockWithoutApprovalSetup, NhAssistantMockWithoutApprovalSwitch } from './nh-assistant-mock.models';
+import { mockWithoutApprovalReport } from './nh-assistant-mock-without-approval-report';
 
 const modes: readonly WithoutApprovalMode[] = ['off', 'shadow', 'live'];
 const maxReason = 500;
@@ -74,6 +75,14 @@ export class NhAssistantMockWithoutApproval {
         : failure('assistant-not-found');
     }
     return null;
+  }
+
+  /**
+   * `GET admin/without-approval/report` (AO-12): the scenario's report or the fixed example over the first of
+   * `agents`, under the scenario's setting, narrowed to the request's filters.
+   */
+  report(method: string, agents: AdminAgent[], query: URLSearchParams): NhAssistantMockResult {
+    return mockWithoutApprovalReport(method, agents, this.setting, this.scenario?.report, query, this.now());
   }
 
   private list(agentId: string): NhAssistantMockResult {
