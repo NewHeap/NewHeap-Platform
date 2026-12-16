@@ -1240,6 +1240,38 @@ administration's trigger form offers the source only where the catalog allows it
 signing and the limits, shows a secret once after creating the trigger or rotating it, and lets an
 administrator fetch a secret that waits.
 
+Let administrators choose which objects a data schedule works on without a developer with subject sets
+composed in the administration (AO-9, SPM-417), over sources code declares: `AddGatewaySubjectSource(resource,
+subjectType, idField = "id", maxSubjectsPerTick = 100)` names a resource of the API bridge gateway that lists
+objects of a registered subject type, the result field that holds their id (a dotted path is allowed) and the
+most objects a set over it may start per tick (1 to `NhAssistantSubjectSetLimits.HardMaxSubjectsPerTick`, 500).
+Call it after the bridge is registered; a startup check refuses a source whose subject type is unknown, whose
+gateway does not publish the resource or whose id field is not among the resource's result fields. There is
+no configuration key: the code decides the sources and their maximum. An administrator then composes a set in
+`admin/subject-sets` (`INhAssistantSubjectSets`): a name of lowercase letters, digits, dots and dashes that is
+no set in code (`409 assistant-subject-set-in-code`), a source (`400 assistant-subject-source-not-found`),
+at most ten filters on fields the gateway's query shape offers with their operators and enum values, at most
+three order fields the shape offers, and a required maximum per tick within the source's; anything else is
+refused with `400 assistant-subject-set-field-invalid` and a field error such as `filters[0].operator`. A set
+has append-only versions (`expectedVersion`, `GET admin/subject-sets/{name}/versions`), each audited as
+`AdminSubjectSetDefinitionChanged`; removing it is refused while a live or candidate trigger names it (`409
+assistant-subject-set-in-use`). A data schedule names it as `subjectSet` exactly as a set of `AddSubjectSet`;
+the run catalog lists it with `DefinedAsData` and the subject type of its source, so the trigger form offers it
+only to an agent that works on those objects (`subjectSet: invalid` otherwise). A change takes effect when the
+run configuration reloads, at the next tick. Every tick reads the set through the gateway's own `query` in the
+agent's invocation scope with `AllowGatewayReads`, as the technical account the agent answers to
+(`ServiceAccount`): the delegated gateway read lists only what that account may read through the resource, so
+the agent never starts on an object the account's rights do not list, and nothing reads it with a person's
+or the platform's rights. An agent without gateway reads or without a technical account cannot use a set:
+saving its trigger is refused with `409 assistant-subject-set-unreadable`, and a tick whose read fails starts
+nothing and answers `rejected` with the code, audited as `AgentSubjectSetRefused`. `POST
+admin/subject-sets/preview` reads a definition with the administrator's own rights through the same resource
+and returns the count and at most 20 objects with their display names (`MaxPreviewSubjects`). The
+`SubjectSetDefinitions` migrations add the table `AssistantSubjectSetDefinition`. The agent builder may compose
+and save a set after the administrator's approval with `builder_save_subject_set`, and lists the sources in
+its catalog's `subjectSources`. Agent packages do not carry sets yet: a package trigger that names a set as data
+imports only on a host that has a set of that name.
+
 Keep instructions that the application owns, such as texts it ships with its code, reviews in its own
 process or keeps in its own store, in the application and let a data skill or an agent created in the
 administration name them instead of copying them into the administration. Implement
@@ -2676,6 +2708,10 @@ the model and the people who review it.
   free text from a webhook body to the agent as instructions.
 - Copying the secret of a webhook trigger defined as data into a package, a log, a ticket or a trigger's
   message, or keeping it in a screen after it was shown once; rotate it instead of asking for it again.
+- Reading a subject set as data with a person's, an administrator's or the platform's rights, or listing the
+  objects of a schedule in code by a query that skips the gateway's rights, instead of the agent's own
+  delegated gateway read; or declaring a gateway source whose resource lists objects the agent's technical
+  account may read but must not work on.
 - Picking notification recipients from the run's background-operation owner instead
   of the subject's members.
 - Keeping secrets, personal data that outlives the subject or instructions for later
@@ -2922,6 +2958,13 @@ shadow with the body as payload, that a replay, a stale timestamp, a wrong signa
 many calls per minute, an unknown or removed trigger and one the code no longer allows are refused with their
 codes, that the previous secret verifies calls only for the period after a rotation, and that no DTO, audit
 event, stored row or package holds the secret.
+
+For subject sets composed in the administration, on both providers, assert that a tick starts the agent on
+exactly the objects the set's filters, order and maximum select, never on an object the agent's technical
+account may not read through the resource, that an undeclared source, a filter or order field the resource
+does not offer and an agent without gateway reads are refused with their codes at save and at a tick, that a
+change is the next version, that the preview reads with the administrator's own rights within its bound and
+with the count, and that a person without the administration's policy is refused every endpoint.
 
 For webhook deliveries, on both providers, post a signed delivery that starts a run and a second one
 that joins it, let the run claim both and end, and assert that delivering either again answers
@@ -3793,6 +3836,11 @@ SPM-316 and SPM-317 are the executable references.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWebhookTriggerSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWebhookTriggerSamplesTests.cs)
   - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantWebhookTriggersAsData.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantWebhookTriggersAsData.cs)
+- SPM-417 — An administrator composes a subject set over a gateway resource, and a data schedule starts only on the projects its agent's own reads list
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleSubjectSetsComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleSubjectSetsComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantSubjectSetSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantSubjectSetSamplesTests.cs)
+  - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)
 - SPM-418 — The procurement flow starts the planner's delivery estimate as a step with typed input, learns that the run ended without polling and continues on its typed result
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProcurementFlowComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProcurementFlowComposition.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)

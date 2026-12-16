@@ -254,6 +254,16 @@ fails with `api-bridge-forbidden` before a request is sent. Only the person whos
 used sees its result, whatever the agent's elevated reads allow; other thread readers see
 `restricted`, because endpoint policies do not capture the rows a controller filters per person.
 
+The assistant's subject sets composed in the administration (AO-9, SPM-417) read a gateway resource
+without a model: `AddGatewaySubjectSource(resource, subjectType, idField)` of `nh-ai-agent-runs` names
+the resource, the administration offers the filter fields, operators, enum values and order fields of
+its published query shape (after the describer and redaction, read without a person's rights, as
+`describe-resource` shows it), and a tick or a preview calls the gateway's own `query` with the current
+reader: the agent's delegated gateway read for a tick, the administrator's own credentials for a preview.
+So the resource's own policies, trusted query bindings and the rows the controller filters per person
+decide which objects a set lists; keep a resource that a set may read as narrow as the objects an agent
+may work on, and never offer a set a collection that bypasses the gateway.
+
 A read that gets no usable credential fails with its cause as the code
 (`NhAiDelegatedReadFailureCodes`), which the model, the run's tool call, the administration and the
 agent builder show, and the host logs one content-free warning per cause (events 6 to 9 of

@@ -783,6 +783,16 @@ filters on agent, source and live or shadow within a bound with the count. A las
 `nh-assistant-run-result` as in the runs view, its conversation in the panel, and `openTrigger`
 (`NhAssistantScheduleTriggerTarget`) asks the page to open the trigger on its agent's Build, which it reports
 through `locationChange`; a host that switches over `NhAssistantAdminTab` exhaustively handles `schedule`. The
+section Subject sets (`NhAssistantAdminTab` `subject-sets`, after Alerts, `nh-assistant-admin-subject-sets`
+over `getSubjectSets`, `getSubjectSetVersions`, `saveSubjectSet`, `removeSubjectSet` and `previewSubjectSet`,
+AO-9, SPM-417) lists the sources the server declares with the fields their gateway resource offers and the sets
+composed over them, with the triggers that use each; it composes a set only from a source's filter fields,
+operators, enum values and order fields, keeps the maximum per tick within the source's, previews what a
+definition selects with the administrator's own rights and the count, shows the versions and removes a set
+after an in-page confirmation, refusals showing their field errors and codes in English and Dutch. The trigger
+form and the work setup offer a set composed there only to an agent that works on its subject type
+(`RunBlock.definedAsData`) and say that a tick reads it with the agent's gateway reads; a host that switches
+over `NhAssistantAdminTab` exhaustively handles `subject-sets`. The
 same page pauses, stops, switches off
 and resumes an agent and each skill (an agent or skill that is off offers "Switch on", which
 replays nothing, and an agent that started off in code says so; a stopped agent says, from
@@ -1941,4 +1951,9 @@ shows its source with the reason (SPM-336).
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs)
+  - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)
+- SPM-417 — An administrator composes a subject set over a gateway resource, and a data schedule starts only on the projects its agent's own reads list
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleSubjectSetsComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleSubjectSetsComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantSubjectSetSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantSubjectSetSamplesTests.cs)
   - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)
