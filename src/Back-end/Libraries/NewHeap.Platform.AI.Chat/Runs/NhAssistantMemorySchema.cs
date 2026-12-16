@@ -105,7 +105,7 @@ internal sealed class NhAssistantMemorySchema
         JsonElement root;
         try
         {
-            using var document = JsonDocument.Parse(trimmed, new JsonDocumentOptions { MaxDepth = MaxDepth * 2 + 4 });
+            using var document = JsonDocument.Parse(trimmed, new JsonDocumentOptions { MaxDepth = MaxDepth * 2 + 8 });
             root = document.RootElement.Clone();
         }
         catch (JsonException exception)
