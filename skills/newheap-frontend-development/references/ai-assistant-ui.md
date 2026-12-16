@@ -792,7 +792,10 @@ definition selects with the administrator's own rights and the count, shows the 
 after an in-page confirmation, refusals showing their field errors and codes in English and Dutch. The trigger
 form and the work setup offer a set composed there only to an agent that works on its subject type
 (`RunBlock.definedAsData`) and say that a tick reads it with the agent's gateway reads; a host that switches
-over `NhAssistantAdminTab` exhaustively handles `subject-sets`. The
+over `NhAssistantAdminTab` exhaustively handles `subject-sets`. Agent packages carry the sets as data an agent's
+triggers name (`PackageAgent.subjectSets`, `PackageSubjectSet`, part kind `subjectSet` of `AgentPackagePartKind`
+with its lockable fields in `NH_ASSISTANT_PACKAGE_LOCK_FIELDS`): the export dialog offers them for locks, and the
+import preview names a set whose source the host lacks or that differs from the host's set. The
 same page pauses, stops, switches off
 and resumes an agent and each skill (an agent or skill that is off offers "Switch on", which
 replays nothing, and an agent that started off in code says so; a stopped agent says, from

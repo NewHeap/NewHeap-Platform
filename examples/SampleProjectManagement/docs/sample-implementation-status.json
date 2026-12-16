@@ -5063,7 +5063,8 @@
       "../../src/Front-end/projects/nh-ai-chat/admin/src/subject-sets/nh-assistant-admin-subject-sets.component.html",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/models/assistant-subject-set.models.ts",
       "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-subject-sets.ts",
-      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-subject-sets-admin.spec.ts"
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-subject-sets-admin.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-package-subject-sets.spec.ts"
     ],
     "SPM-418": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProcurementFlowComposition.cs",

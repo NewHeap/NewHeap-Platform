@@ -1269,8 +1269,21 @@ admin/subject-sets/preview` reads a definition with the administrator's own righ
 and returns the count and at most 20 objects with their display names (`MaxPreviewSubjects`). The
 `SubjectSetDefinitions` migrations add the table `AssistantSubjectSetDefinition`. The agent builder may compose
 and save a set after the administrator's approval with `builder_save_subject_set`, and lists the sources in
-its catalog's `subjectSources`. Agent packages do not carry sets yet: a package trigger that names a set as data
-imports only on a host that has a set of that name.
+its catalog's `subjectSources`. An agent package carries the sets as data that the agent's live triggers name,
+as the part `subjectSet:{name}` (`NhAssistantPackageAgent.SubjectSets`, `NhAssistantPackageSubjectSet` with
+`NhAssistantPackageSubjectSetFilter` and `NhAssistantPackageSubjectSetOrder`): the name, description, source
+name, filters, order and maximum, never the objects the set lists; as a folder of files it is
+`agents/{agentId}/subject-sets/{name}.json`. The import checks a set as a save checks it on the importing host
+and creates it before the triggers that name it, keeps a set the host has with the same definition and links
+it, and changes one only when the agent's link says an earlier version of the package brought it or the import
+relinks the part. A set whose source the host does not declare is refused with `400
+assistant-subject-source-not-found` (`source: not-found`), and a set the host has with another definition that
+the package did not bring with `409 assistant-subject-set-conflict`, never overwritten; the trigger that names a
+refused set is refused with it, and nothing of the package is imported. A set is the application's, so every
+agent whose triggers name it carries it, with the same definition, and the import writes it once. A package locks
+its `description`, `source`, `filters`, `orderBy` and `maxSubjectsPerTick`; every save of the set, by an
+administrator, the agent builder or another import, keeps a locked field, and a locked set cannot be removed
+(`409 assistant-package-locked`) until an administrator unlinks it from every agent that carries it.
 
 Keep instructions that the application owns, such as texts it ships with its code, reviews in its own
 process or keeps in its own store, in the application and let a data skill or an agent created in the
@@ -1829,7 +1842,7 @@ wrote with `NhAssistantAgentPackageFormat.Read`: an unknown property, a missing 
 or a newer version is refused (`assistant-package-format-unsupported`), and a package above 1 MB or
 with more than 20 agents too (`assistant-package-too-large`). `PreviewImportAsync` (`POST
 admin/agent-packages/preview`) reports per part (`agent`, `runSettings`, `skill:{id}`,
-`trigger:{id}`, `consultation:{type}`, `handOff:{type}`, `metadata:{name}`) whether the import
+`trigger:{id}`, `consultation:{type}`, `handOff:{type}`, `metadata:{name}`, `subjectSet:{name}`) whether the import
 creates, changes or keeps it unchanged, keeps it local because an administrator unlinked it
 (`kept-local`), leaves it behind because the package no longer contains it (`left-behind`), or
 refuses it with the field errors of its save, after one check of the whole package against the host
@@ -2773,6 +2786,8 @@ the model and the people who review it.
   free text from a webhook body to the agent as instructions.
 - Copying the secret of a webhook trigger defined as data into a package, a log, a ticket or a trigger's
   message, or keeping it in a screen after it was shown once; rotate it instead of asking for it again.
+- Letting a package import overwrite a subject set the host composed itself, or copying the objects a set lists
+  into a package instead of its definition.
 - Reading a subject set as data with a person's, an administrator's or the platform's rights, or listing the
   objects of a schedule in code by a query that skips the gateway's rights, instead of the agent's own
   delegated gateway read; or declaring a gateway source whose resource lists objects the agent's technical
@@ -3029,7 +3044,10 @@ exactly the objects the set's filters, order and maximum select, never on an obj
 account may not read through the resource, that an undeclared source, a filter or order field the resource
 does not offer and an agent without gateway reads are refused with their codes at save and at a tick, that a
 change is the next version, that the preview reads with the administrator's own rights within its bound and
-with the count, and that a person without the administration's policy is refused every endpoint.
+with the count, and that a person without the administration's policy is refused every endpoint. For a
+package, assert that an export carries the set its trigger names and no other, that an import creates it, keeps
+an equal one, changes one it brought, refuses an unknown source and another definition with their codes and
+imports nothing then, and that a locked field holds for every save and the removal of the set.
 
 For webhook deliveries, on both providers, post a signed delivery that starts a run and a second one
 that joins it, let the run claim both and end, and assert that delivering either again answers

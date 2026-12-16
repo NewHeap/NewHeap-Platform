@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.5",
   "backEnd": {
-    "hash": "1392e432310dedec491b018399936dec52b65e87736d81cb9922a0b9d57d7a4c",
-    "declarationCount": 15221,
+    "hash": "e9c018df7725f387970a799fccae04f4a65f94f3e4042f73da4e945b0d60bd4c",
+    "declarationCount": 15232,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -5067,6 +5067,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "public IReadOnlyList<NhAssistantPackageSubjectSet>? SubjectSets { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
         "declaration": "public sealed record NhAssistantPackageAgentDefinition( string? DisplayName = null, string? Description = null, string? Instructions = null, NhAssistantInstructionAssetReference? InstructionsAsset = null, IReadOnlyList<string>? ToolSelectors = null, string? RequiredPolicy = null, string? Autonomy = null, bool? OfferedInChat = null, IReadOnlyList<string>? WorksOnSubjectTypes = null, bool? WorksOnAllSubjects = null, bool? WorksOnApplication = null, bool? PerDivision = null, string? RunPolicy = null, string? ViewPolicy = null, string? Profile = null, string? DataClassification = null, bool? StartsOff = null, bool? StartsInShadow = null, string? ShadowOf = null)"
       },
       {
@@ -5128,6 +5132,18 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
         "declaration": "public sealed record NhAssistantPackageHandOff( string SubjectType, IReadOnlyList<string> Sources, string? Description = null, bool NotifySource = false, int? MaxPerSubjectPerDay = null);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "public sealed record NhAssistantPackageSubjectSet( string Name, string Description, string Source, int MaxSubjectsPerTick, IReadOnlyList<NhAssistantPackageSubjectSetFilter>? Filters = null, IReadOnlyList<NhAssistantPackageSubjectSetOrder>? OrderBy = null);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "public sealed record NhAssistantPackageSubjectSetFilter(string Key, string Operator, string? Value = null);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "public sealed record NhAssistantPackageSubjectSetOrder(string Key, string Direction);"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
@@ -5471,7 +5487,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFormat.cs",
-        "declaration": "[JsonSerializable(typeof(NhAssistantAgentPackage))] [JsonSerializable(typeof(NhAssistantPackageAgentDefinition))] [JsonSerializable(typeof(NhAssistantPackageRunSettings))] [JsonSerializable(typeof(NhAssistantPackageSkill))] [JsonSerializable(typeof(NhAssistantPackageTrigger))] [JsonSerializable(typeof(NhAssistantPackageConsultation))] [JsonSerializable(typeof(NhAssistantPackageHandOff))] [JsonSerializable(typeof(NhAssistantPackageRuleScript))] [JsonSerializable(typeof(JsonElement))] public sealed partial class NhAssistantAgentPackageFormatJsonSerializerContext : JsonSerializerContext;"
+        "declaration": "[JsonSerializable(typeof(NhAssistantAgentPackage))] [JsonSerializable(typeof(NhAssistantPackageAgentDefinition))] [JsonSerializable(typeof(NhAssistantPackageRunSettings))] [JsonSerializable(typeof(NhAssistantPackageSkill))] [JsonSerializable(typeof(NhAssistantPackageTrigger))] [JsonSerializable(typeof(NhAssistantPackageConsultation))] [JsonSerializable(typeof(NhAssistantPackageHandOff))] [JsonSerializable(typeof(NhAssistantPackageRuleScript))] [JsonSerializable(typeof(NhAssistantPackageSubjectSet))] [JsonSerializable(typeof(JsonElement))] public sealed partial class NhAssistantAgentPackageFormatJsonSerializerContext : JsonSerializerContext;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageLinks.cs",
@@ -5519,6 +5535,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageParts.cs",
+        "declaration": "public static NhAssistantPackageSubjectSet SubjectSetOf(AssistantSubjectSetDefinition row) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageParts.cs",
         "declaration": "public static JsonElement MetadataOf(string valueJson) {"
       },
       {
@@ -5552,6 +5572,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageParts.cs",
         "declaration": "public static NhAssistantDataHandOffRequest RequestOf( NhAssistantPackageHandOff part, int? expectedVersion, string reason) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageParts.cs",
+        "declaration": "public static NhAssistantSubjectSetRequest RequestOf( NhAssistantPackageSubjectSet part, int? expectedVersion, string reason) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackagePlan.cs",
@@ -16379,11 +16403,15 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentPackageLocks.cs",
+        "declaration": "public const string SubjectSet = \"subjectSet\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentPackageLocks.cs",
         "declaration": "public const string WholeAgent = \"*\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentPackageLocks.cs",
-        "declaration": "public static IReadOnlyList<string> KeyedKinds { get; } = [Skill, Trigger, Consultation, HandOff, Metadata, RuleScript];"
+        "declaration": "public static IReadOnlyList<string> KeyedKinds { get; } = [Skill, Trigger, Consultation, HandOff, Metadata, RuleScript, SubjectSet];"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentPackageLocks.cs",
@@ -16432,6 +16460,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentPackageLocks.cs",
         "declaration": "public static IReadOnlyList<string> Metadata { get; } = [\"value\"];"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentPackageLocks.cs",
+        "declaration": "public static IReadOnlyList<string> SubjectSet { get; } ="
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentPackageLocks.cs",
@@ -18152,6 +18184,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantPackageFields.cs",
         "declaration": "public static IReadOnlyDictionary<string, string> Of(AssistantAgentHandOffDefinition row) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantPackageFields.cs",
+        "declaration": "public static IReadOnlyDictionary<string, string> Of(AssistantSubjectSetDefinition row) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantPackageFields.cs",
@@ -27447,6 +27483,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string SubjectSetConflict = \"assistant-subject-set-conflict\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string SkillInUse = \"assistant-skill-in-use\";"
       },
       {
@@ -31204,6 +31244,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAgentPackageStore.cs",
         "declaration": "public async Task<AssistantAgentPackageLink?> FindLinkAsync( string agentId, string partKind, string partKey, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAgentPackageStore.cs",
+        "declaration": "public async Task<IReadOnlyList<AssistantAgentPackageLink>> ListLinksOfPartAsync( string partKind, string partKey, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAgentPackageStore.cs",
@@ -65657,7 +65701,10 @@
       "NhAssistantSubjectSetPreviewSubjectDto",
       "AssistantSubjectSetDefinition",
       "NhAssistantAuditEventKind.AdminSubjectSetDefinitionChanged",
-      "NhAssistantAuditEventKind.AgentSubjectSetRefused"
+      "NhAssistantAuditEventKind.AgentSubjectSetRefused",
+      "NhAssistantPackageSubjectSet",
+      "NhAssistantPackageSubjectSetFilter",
+      "NhAssistantPackageSubjectSetOrder"
     ],
     "nh-ai-alerts": [
       "AddAlertKind",
@@ -67335,7 +67382,10 @@
       "saveSubjectSet",
       "removeSubjectSet",
       "previewSubjectSet",
-      "NhAssistantMockSubjectSetSetup"
+      "NhAssistantMockSubjectSetSetup",
+      "PackageSubjectSet",
+      "PackageSubjectSetFilter",
+      "PackageSubjectSetOrder"
     ],
     "nh-background-operation-suspension": [
       "INhBackgroundOperationSuspensionContext",
