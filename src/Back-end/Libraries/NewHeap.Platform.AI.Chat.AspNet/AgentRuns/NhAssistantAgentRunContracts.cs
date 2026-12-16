@@ -1295,7 +1295,6 @@ public sealed record NhAssistantResolveExecutionRequest(
 [JsonSerializable(typeof(NhAssistantInstructionAssetTextDto))]
 [JsonSerializable(typeof(NhAssistantDataTriggerRequest))]
 [JsonSerializable(typeof(NhAssistantWebhookSecretDto))]
-[JsonSerializable(typeof(NhAssistantWebhookSecretRotationRequest))]
 [JsonSerializable(typeof(NhAssistantDataConsultationDto))]
 [JsonSerializable(typeof(NhAssistantDataConsultationRequest))]
 [JsonSerializable(typeof(NhAssistantAgentMetadataDto))]

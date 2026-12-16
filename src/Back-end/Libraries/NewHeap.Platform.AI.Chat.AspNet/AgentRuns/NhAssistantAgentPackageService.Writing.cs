@@ -155,14 +155,14 @@ internal sealed partial class NhAssistantAgentPackageService
                 break;
             case NhAssistantPackagePartKinds.Trigger:
                 var triggerKind = part.AsCandidate ? NhAssistantRunConfigurationProblems.TriggerCandidateKind : NhAssistantRunConfigurationProblems.TriggerKind;
-                var schedule = (part.Row as AssistantAgentTriggerDefinition)?.Source == NhAssistantDataTriggerSources.Schedule;
+                var triggerRow = part.Row as AssistantAgentTriggerDefinition;
                 foreach (var problem in own.Where(item => item.Kind == triggerKind && item.Id == part.Key))
                 {
                     part.Refuse(problem.Code switch
                     {
                         NhAssistantRunConfigurationProblems.UnknownAgent => TaskResult.Failed(NhAssistantErrorCodes.AgentNotConfigured, "The agent has no run configuration."),
                         NhAssistantRunConfigurationProblems.ConflictsWithCode => TaskResult.Failed(NhAssistantErrorCodes.TriggerInCode, "The trigger is registered in code."),
-                        _ => NhAssistantAgentConfiguration.TriggerFieldError(problem.Code, schedule)
+                        _ => NhAssistantAgentConfiguration.TriggerFieldError(problem.Code, triggerRow)
                     });
                 }
 
@@ -473,7 +473,18 @@ internal sealed partial class NhAssistantAgentPackageService
 
                     break;
                 case AssistantAgentTriggerDefinition trigger:
-                    var savedTrigger = await NhAssistantRunConfigurationStore.SaveTriggerAsync(context, trigger, part.ExpectedVersion, part.AsCandidate, cancellationToken);
+                    // A package never carries a secret: a new webhook trigger gets one of its own, which an
+                    // administrator fetches; a changed one keeps the host's (AO-10).
+                    var webhookSecret = trigger.Source == NhAssistantDataTriggerSources.Webhook
+                        ? services.GetRequiredService<NhAssistantWebhookSecretFactory>().Create(actorId)
+                        : null;
+                    var savedTrigger = await NhAssistantRunConfigurationStore.SaveTriggerAsync(
+                        context,
+                        trigger,
+                        part.ExpectedVersion,
+                        part.AsCandidate,
+                        cancellationToken,
+                        webhookSecret);
                     if (!savedTrigger.Succeeded)
                     {
                         return false;

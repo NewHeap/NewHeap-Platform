@@ -516,6 +516,14 @@ public sealed record NhAssistantRunCatalogDto(
     public NhAssistantCompositionCeilingDto? CompositionCeiling { get; init; }
 
     /// <summary>
+    /// The application's ceiling of webhook triggers defined as data (<c>UseWebhookTriggersAsData</c>,
+    /// AO-10): which agents may get a data trigger with the source <c>webhook</c> and the limits of its
+    /// calls; <see langword="null"/> while webhook triggers exist in code only.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NhAssistantWebhookTriggerCeilingDto? WebhookTriggers { get; init; }
+
+    /// <summary>
     /// Every alert kind the application registers with <c>AddAlertKind</c>, ordered by id: what the run
     /// settings of an agent created in the administration may list (FB93). NewHeap registers none of its
     /// own.
@@ -1715,9 +1723,6 @@ public sealed record NhAssistantWebhookSecretDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? PreviousSecretValidUntil);
 
-/// <param name="Reason">Why, at most 500 characters.</param>
-public sealed record NhAssistantWebhookSecretRotationRequest(string? Reason = null);
-
 /// <summary>
 /// The application's ceiling of webhook triggers defined as data (<c>UseWebhookTriggersAsData</c>, AO-10),
 /// for the administration: which agents may get one and the limits every call meets.
@@ -1763,7 +1768,16 @@ public sealed record NhAssistantDataTriggerVersionDto(
     int DebounceSeconds,
     DateTimeOffset CreatedAt,
     string CreatedBy,
-    string? Reason);
+    string? Reason)
+{
+    /// <summary>For a webhook: the object type of its subject; <see langword="null"/> for the whole application.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SubjectType { get; init; }
+
+    /// <summary>For a webhook with a subject type: the payload's field with the subject's id.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SubjectField { get; init; }
+}
 
 /// <summary>
 /// The live version of a data trigger next to its candidate, on the runs they started, with the
@@ -1866,7 +1880,12 @@ public static class NhAssistantSkillApplyModes
 
 /// <param name="Skill">The skill the runs work in; <see langword="null"/> lets the agent's rules or
 /// triage choose.</param>
-/// <param name="Source"><c>event</c> or <c>schedule</c>.</param>
+/// <param name="Source"><c>event</c>, <c>schedule</c> or, when the code allows it for the agent
+/// (<c>UseWebhookTriggersAsData</c>, otherwise <c>assistant-webhook-triggers-not-allowed</c>),
+/// <c>webhook</c>: a signed call of an external system at <c>triggers/{triggerId}</c>, with a message
+/// every run receives and the subject of <see cref="SubjectType"/> and <see cref="SubjectField"/>. A new
+/// webhook trigger gets a secret an administrator fetches once; a trigger keeps its source where a webhook
+/// is concerned (<c>source: invalid</c>).</param>
 /// <param name="Event">For an event trigger: a trigger event registered with
 /// <c>AddTriggerEvent</c>.</param>
 /// <param name="Cron">For a schedule: a five- or six-field cron expression.</param>
@@ -1875,12 +1894,13 @@ public static class NhAssistantSkillApplyModes
 /// one the schedule runs for the whole application, once per tick, or once per listed division for an
 /// agent that works per division; only an agent that works on the application may have such a
 /// schedule.</param>
-/// <param name="Message">For a schedule: what every run receives, at most 2,000 characters.</param>
+/// <param name="Message">For a schedule and a webhook: what every run receives, at most 2,000
+/// characters. A webhook's body never becomes its message; it reaches rules as the event's payload.</param>
 /// <param name="Conflict">What happens while a run on the subject is active: <c>coalesce</c>,
-/// <c>queue</c>, <c>supersede</c> or <c>ignore</c>. Events coalesce and schedules ignore by
+/// <c>queue</c>, <c>supersede</c> or <c>ignore</c>. Events and webhooks coalesce and schedules ignore by
 /// default.</param>
-/// <param name="DebounceSeconds">For an event trigger: the window in which events coalesce, at most
-/// 3,600; 120 by default.</param>
+/// <param name="DebounceSeconds">For an event trigger and a webhook: the window in which events coalesce,
+/// at most 3,600; 120 by default.</param>
 /// <param name="ExpectedVersion">The trigger's version the change was made on;
 /// <see langword="null"/> for a new trigger.</param>
 /// <param name="Reason">At most 500 characters.</param>
@@ -1910,6 +1930,22 @@ public sealed record NhAssistantDataTriggerRequest(
     /// evaluate a candidate next to (field error <c>apply</c>); it starts in shadow.
     /// </summary>
     public string? Apply { get; init; }
+
+    /// <summary>
+    /// For a webhook (AO-10): the object type, one the agent works on, whose subject
+    /// <see cref="SubjectField"/> names; <see langword="null"/> starts the agent on the whole application,
+    /// app-wide, which only an agent that works on the application and not per division may have
+    /// (<c>subjectType: required</c>). Another source takes none (<c>subjectType: invalid</c>).
+    /// </summary>
+    public string? SubjectType { get; init; }
+
+    /// <summary>
+    /// For a webhook with a <see cref="SubjectType"/>: the path of the payload's field with the subject's
+    /// id, property names joined by dots such as <c>project.id</c>, at most 200 characters and 8 names
+    /// (<c>subjectField: required</c> or <c>invalid</c>). A call whose field holds no subject id is refused
+    /// with <c>assistant-subject-invalid</c>.
+    /// </summary>
+    public string? SubjectField { get; init; }
 }
 
 internal sealed class NhAssistantAgentConfiguration(
@@ -1990,6 +2026,7 @@ internal sealed class NhAssistantAgentConfiguration(
             AgentMetadata = services.GetRequiredService<INhAssistantAgentMetadata>().ListEntries(),
             InstructionAssets = services.GetRequiredService<NhAssistantInstructionAssets>().Supported,
             CompositionCeiling = NhAssistantCompositionCeilingDto.From(registration.CompositionsAsData),
+            WebhookTriggers = NhAssistantWebhookSecretFactory.CeilingOf(registration.WebhookTriggersAsData),
             AlertKinds = registration.AlertKinds.Values
                 .OrderBy(kind => kind.Id, StringComparer.Ordinal)
                 .Select(kind => new NhAssistantRunAlertKindDto(
@@ -2210,8 +2247,18 @@ internal sealed class NhAssistantAgentConfiguration(
         skills = skills
             .Select(item => item with { Package = links.GetValueOrDefault(NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Skill, item.SkillId)) })
             .ToArray();
+        // A webhook shows its address and the state of its secret, never the secret (AO-10).
+        var webhookSecrets = await store.ListWebhookSecretsAsync(
+            triggers.Where(item => item.Source == NhAssistantDataTriggerSources.Webhook).Select(item => item.TriggerId).ToArray(),
+            cancellationToken);
         triggers = triggers
-            .Select(item => item with { Package = links.GetValueOrDefault(NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Trigger, item.TriggerId)) })
+            .Select(item => item with
+            {
+                Package = links.GetValueOrDefault(NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Trigger, item.TriggerId)),
+                Webhook = item.Source == NhAssistantDataTriggerSources.Webhook
+                    ? NhAssistantWebhookSecretFactory.ToDto(item.TriggerId, webhookSecrets.GetValueOrDefault(item.TriggerId))
+                    : null
+            })
             .ToArray();
         return new NhAssistantAgentConfigurationDto(
             agentId,
@@ -3102,11 +3149,16 @@ internal sealed class NhAssistantAgentConfiguration(
             return TaskResult<NhAssistantDataTriggerDto>.Failed(refusedRequest);
         }
 
-        var schedule = row!.Source == NhAssistantDataTriggerSources.Schedule;
+        var webhook = row!.Source == NhAssistantDataTriggerSources.Webhook;
+        if (webhook && row.SubjectType is { } subjectType && services.GetService<NhAssistantSubjectAccessService>() is { } subjects && !subjects.IsKnownType(subjectType))
+        {
+            return TaskResult<NhAssistantDataTriggerDto>.Failed(NhAssistantValidationErrors.Failed("subjectType", NhAssistantFieldErrors.NotFound));
+        }
+
         await configurations.EnsureCurrentAsync(cancellationToken);
         if (validator.ValidateTrigger(row, registration.AgentRuns) is { } problem)
         {
-            return TaskResult<NhAssistantDataTriggerDto>.Failed(TriggerFieldError(problem, schedule));
+            return TaskResult<NhAssistantDataTriggerDto>.Failed(TriggerFieldError(problem, row));
         }
 
         // Only triggers in effect count; their history does not.
@@ -3122,6 +3174,10 @@ internal sealed class NhAssistantAgentConfiguration(
 
         // A package's locks hold on every version of the trigger, a candidate included (PK9).
         var current = live.FirstOrDefault(item => item.Id == triggerId);
+        if (SourceChangeError(current, row) is { } sourceChanged)
+        {
+            return TaskResult<NhAssistantDataTriggerDto>.Failed(sourceChanged);
+        }
         if (await Locks.CheckChangeAsync(
                 agentId,
                 NhAssistantPackagePartKinds.Trigger,
@@ -3134,7 +3190,10 @@ internal sealed class NhAssistantAgentConfiguration(
         }
 
         var asCandidate = request.Apply == NhAssistantSkillApplyModes.Shadow;
-        var saved = await store.SaveTriggerAsync(row, request.ExpectedVersion, cancellationToken, asCandidate);
+        // A new webhook trigger gets a secret of its own, which an administrator fetches once; a new version
+        // keeps the trigger's secret (AO-10).
+        var secret = webhook ? WebhookSecrets.Create(actorId) : null;
+        var saved = await store.SaveTriggerAsync(row, request.ExpectedVersion, cancellationToken, asCandidate, secret);
         if (saved.Outcome == NhAssistantStoreOutcome.Rejected)
         {
             // The id belongs to a data trigger of another agent; trigger ids are unique.
@@ -3156,7 +3215,44 @@ internal sealed class NhAssistantAgentConfiguration(
         await configurations.ReloadAsync(cancellationToken);
         return TaskResult<NhAssistantDataTriggerDto>.Succeeded(asCandidate
             ? ToDto(saved.Value, configurations.Problems, NhAssistantRunConfigurationProblems.TriggerCandidateKind)
-            : ToDto(saved.Value, configurations.Problems));
+            : await WithWebhookAsync(ToDto(saved.Value, configurations.Problems), cancellationToken));
+    }
+
+    /// <summary>
+    /// The secrets of webhook triggers defined as data (AO-10), which this service creates with every new
+    /// webhook trigger.
+    /// </summary>
+    private NhAssistantWebhookSecretFactory WebhookSecrets => services.GetRequiredService<NhAssistantWebhookSecretFactory>();
+
+    /// <summary>
+    /// A change of a trigger keeps its source where a webhook is concerned: a webhook's address and secret
+    /// belong to the trigger, so one becomes a webhook or stops being one only by removing it and adding a
+    /// new trigger (<c>source: invalid</c>).
+    /// </summary>
+    internal static TaskResult? SourceChangeError(AssistantAgentTriggerDefinition? current, AssistantAgentTriggerDefinition changed)
+    {
+        if (current is null || string.Equals(current.Source, changed.Source, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return current.Source == NhAssistantDataTriggerSources.Webhook || changed.Source == NhAssistantDataTriggerSources.Webhook
+            ? NhAssistantValidationErrors.Failed("source", NhAssistantFieldErrors.Invalid)
+            : null;
+    }
+
+    /// <summary>
+    /// The trigger with its webhook address and the state of its secret, for a webhook; as it is otherwise.
+    /// </summary>
+    private async Task<NhAssistantDataTriggerDto> WithWebhookAsync(NhAssistantDataTriggerDto trigger, CancellationToken cancellationToken)
+    {
+        if (trigger.Source != NhAssistantDataTriggerSources.Webhook)
+        {
+            return trigger;
+        }
+
+        var secret = await store.FindWebhookSecretAsync(trigger.TriggerId, cancellationToken);
+        return trigger with { Webhook = NhAssistantWebhookSecretFactory.ToDto(trigger.TriggerId, secret) };
     }
 
     /// <summary>
@@ -3179,21 +3275,27 @@ internal sealed class NhAssistantAgentConfiguration(
         }
 
         var schedule = request.Source == NhAssistantDataTriggerSources.Schedule;
+        var webhook = request.Source == NhAssistantDataTriggerSources.Webhook;
         var conflict = Blank(request.Conflict) ?? (schedule ? NhAssistantTriggerConflictNames.Ignore : NhAssistantTriggerConflictNames.Coalesce);
         // The filters in the order chosen, each once.
         var filters = (request.Filters ?? [])
             .Select(name => name?.Trim() ?? string.Empty)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
+        var subjectType = Blank(request.SubjectType);
+        var subjectField = Blank(request.SubjectField);
         var errors = new NhAssistantValidationErrors()
             .Require(NhAiSubjectRef.IsValidType(triggerId) && !NhAssistantTriggerIds.IsReserved(triggerId), "triggerId", NhAssistantFieldErrors.Invalid)
-            .Require(request.Source is NhAssistantDataTriggerSources.Event or NhAssistantDataTriggerSources.Schedule, "source", request.Source is null ? NhAssistantFieldErrors.Required : NhAssistantFieldErrors.Invalid)
+            .Require(
+                request.Source is NhAssistantDataTriggerSources.Event or NhAssistantDataTriggerSources.Schedule or NhAssistantDataTriggerSources.Webhook,
+                "source",
+                request.Source is null ? NhAssistantFieldErrors.Required : NhAssistantFieldErrors.Invalid)
             .Require(NhAssistantTriggerConflictNames.TryParse(conflict, out _), "conflict", NhAssistantFieldErrors.Invalid)
             .Require(request.DebounceSeconds is null or >= 0 and <= NhAssistantAgentConfigurationLimits.MaxDebounceSeconds, "debounceSeconds", NhAssistantFieldErrors.Invalid)
             .Require(
                 filters.Length <= NhAssistantAgentConfigurationLimits.MaxTriggerFilters
                 && filters.All(NhAssistantTriggerFilterNames.IsValid)
-                && (filters.Length == 0 || !schedule),
+                && (filters.Length == 0 || request.Source == NhAssistantDataTriggerSources.Event),
                 "filters",
                 NhAssistantFieldErrors.Invalid)
             .Require(request.Apply is null or NhAssistantSkillApplyModes.Live or NhAssistantSkillApplyModes.Shadow, "apply", NhAssistantFieldErrors.Invalid)
@@ -3212,24 +3314,44 @@ internal sealed class NhAssistantAgentConfiguration(
                 .Require(!string.IsNullOrWhiteSpace(request.Message), "message", NhAssistantFieldErrors.Required)
                 .Require(request.Message is null || request.Message.Trim().Length <= NhAssistantAgentConfigurationLimits.MaxTriggerMessageLength, "message", NhAssistantFieldErrors.TooLong);
         }
+        if (webhook)
+        {
+            // The subject is read from a field of the payload, or is the whole application; the validator
+            // checks that the agent works on it.
+            errors
+                .Require(!string.IsNullOrWhiteSpace(request.Message), "message", NhAssistantFieldErrors.Required)
+                .Require(request.Message is null || request.Message.Trim().Length <= NhAssistantAgentConfigurationLimits.MaxTriggerMessageLength, "message", NhAssistantFieldErrors.TooLong)
+                .Require(subjectType is null || (NhAiSubjectRef.IsValidType(subjectType) && !NhAiSubjectRef.IsReservedType(subjectType)), "subjectType", NhAssistantFieldErrors.Invalid)
+                .Require(subjectType is null || subjectField is not null, "subjectField", NhAssistantFieldErrors.Required)
+                .Require(subjectField is null || (subjectType is not null && NhAssistantWebhookSubjectFields.IsValid(subjectField)), "subjectField", NhAssistantFieldErrors.Invalid);
+        }
+        else
+        {
+            errors
+                .Require(subjectType is null, "subjectType", NhAssistantFieldErrors.Invalid)
+                .Require(subjectField is null, "subjectField", NhAssistantFieldErrors.Invalid);
+        }
         if (!errors.IsEmpty)
         {
             return errors.ToResult();
         }
 
         var now = DateTimeOffset.UtcNow;
+        var withMessage = schedule || webhook;
         prepared = new AssistantAgentTriggerDefinition
         {
             Id = triggerId,
             AgentId = agentId,
             SkillId = Blank(request.Skill),
             Source = request.Source!,
-            EventName = schedule ? null : Blank(request.Event),
+            EventName = request.Source == NhAssistantDataTriggerSources.Event ? Blank(request.Event) : null,
             FiltersJson = NhAssistantDataTriggerFilters.Write(filters),
             Cron = schedule ? Blank(request.Cron) : null,
             TimeZone = schedule ? Blank(request.TimeZone) : null,
             SubjectSetName = schedule ? Blank(request.SubjectSet) : null,
-            Message = schedule ? request.Message!.Trim() : null,
+            Message = withMessage ? request.Message!.Trim() : null,
+            SubjectType = webhook ? subjectType : null,
+            SubjectField = webhook ? subjectField : null,
             Conflict = conflict,
             DebounceSeconds = schedule ? 0 : request.DebounceSeconds ?? DefaultDebounceSeconds,
             UpdatedAt = now,
@@ -3263,7 +3385,11 @@ internal sealed class NhAssistantAgentConfiguration(
                 item.DebounceSeconds,
                 item.CreatedAt,
                 item.CreatedBy,
-                item.Reason))
+                item.Reason)
+            {
+                SubjectType = item.SubjectType,
+                SubjectField = item.SubjectField
+            })
             .ToArray();
     }
 
@@ -3278,7 +3404,7 @@ internal sealed class NhAssistantAgentConfiguration(
         var changed = await ChangeTriggerCandidateAsync(agentId, triggerId, candidateVersion, actorId, reason, promote: true, cancellationToken);
         return changed.Failure is { } failure
             ? TaskResult<NhAssistantDataTriggerDto>.Failed(failure)
-            : TaskResult<NhAssistantDataTriggerDto>.Succeeded(ToDto(changed.Definition!, configurations.Problems));
+            : TaskResult<NhAssistantDataTriggerDto>.Succeeded(await WithWebhookAsync(ToDto(changed.Definition!, configurations.Problems), cancellationToken));
     }
 
     public async Task<TaskResult> DiscardTriggerCandidateAsync(
@@ -3494,7 +3620,7 @@ internal sealed class NhAssistantAgentConfiguration(
             await configurations.ReloadAsync(cancellationToken);
         }
 
-        return TaskResult<NhAssistantDataTriggerDto>.Succeeded(ToDto(changed.Value!, configurations.Problems));
+        return TaskResult<NhAssistantDataTriggerDto>.Succeeded(await WithWebhookAsync(ToDto(changed.Value!, configurations.Problems), cancellationToken));
     }
 
     public async Task<TaskResult<NhAssistantDataConsultationDto>> SaveConsultationAsync(
@@ -4067,8 +4193,24 @@ internal sealed class NhAssistantAgentConfiguration(
         };
     }
 
-    internal static TaskResult TriggerFieldError(string problem, bool schedule)
+    internal static TaskResult TriggerFieldError(string problem, AssistantAgentTriggerDefinition? row)
     {
+        var schedule = row?.Source == NhAssistantDataTriggerSources.Schedule;
+        if (row?.Source == NhAssistantDataTriggerSources.Webhook)
+        {
+            // AO-10: the code does not allow the agent webhooks, or the agent does not work on the
+            // subject: the object type, or without one the whole application app-wide.
+            switch (problem)
+            {
+                case NhAssistantRunConfigurationProblems.OutsideCeiling:
+                    return TaskResult.Failed(NhAssistantErrorCodes.WebhookTriggersNotAllowed, "The code does not let the agent have webhook triggers as data.");
+                case NhAssistantRunConfigurationProblems.NotWorkedOn:
+                    return NhAssistantValidationErrors.Failed(
+                        "subjectType",
+                        row.SubjectType is null ? NhAssistantFieldErrors.Required : NhAssistantFieldErrors.Invalid);
+            }
+        }
+
         return problem switch
         {
             NhAssistantRunConfigurationProblems.UnknownSkill => NhAssistantValidationErrors.Failed("skill", NhAssistantFieldErrors.NotFound),
@@ -4098,7 +4240,7 @@ internal sealed class NhAssistantAgentConfiguration(
         return source switch
         {
             NhAssistantTriggerSource.Schedule => NhAssistantDataTriggerSources.Schedule,
-            NhAssistantTriggerSource.Webhook => "webhook",
+            NhAssistantTriggerSource.Webhook => NhAssistantDataTriggerSources.Webhook,
             _ => NhAssistantDataTriggerSources.Event
         };
     }
@@ -4211,7 +4353,9 @@ internal sealed class NhAssistantAgentConfiguration(
         {
             Filters = NhAssistantDataTriggerFilters.Read(item.FiltersJson) ?? [],
             CreatedAt = item.CreatedAt,
-            CreatedBy = item.CreatedBy
+            CreatedBy = item.CreatedBy,
+            SubjectType = item.SubjectType,
+            SubjectField = item.SubjectField
         };
     }
 }

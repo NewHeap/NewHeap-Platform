@@ -294,6 +294,8 @@ internal sealed partial class NhAssistantAgentBuilderToolHandler
         }
 
         var events = string.Equals(source, "event", StringComparison.Ordinal);
+        // A webhook debounces like an event (AO-10).
+        var debounces = events || string.Equals(source, Entities.NhAssistantDataTriggerSources.Webhook, StringComparison.Ordinal);
         var request = new NhAssistantDataTriggerRequest(
             source,
             Keep("skill", current?.SkillId),
@@ -303,13 +305,18 @@ internal sealed partial class NhAssistantAgentBuilderToolHandler
             Keep("subjectSet", current?.SubjectSet),
             Keep("message", current?.Message),
             Keep("conflict", current?.Conflict),
-            input.Given("debounceSeconds") ? input.Int("debounceSeconds") : same && events ? current?.DebounceSeconds : null,
+            input.Given("debounceSeconds") ? input.Int("debounceSeconds") : same && debounces ? current?.DebounceSeconds : null,
             input.Int("expectedVersion"),
             input.Text("reason"),
             input.Texts("filters") ?? (same && events ? current?.Filters : null))
         {
-            Apply = input.Text("apply")
+            Apply = input.Text("apply"),
+            SubjectType = Keep("subjectType", current?.SubjectType),
+            SubjectField = Keep("subjectField", current?.SubjectField)
         };
+
+        // The builder never sees a webhook's secret: the result names its address and that an administrator
+        // fetches the secret in the administration.
         var saved = await Configuration.SaveTriggerAsync(agentId, triggerId, request, call.Person, cancellationToken);
         return Outcome(saved, data => new { agentId, trigger = data });
     }
