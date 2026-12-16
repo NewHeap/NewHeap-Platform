@@ -79,7 +79,10 @@ public sealed class NhAssistantRuleScriptAgentCeiling
 
     /// <summary>
     /// The most calls of writing tools one run of a script makes, whether they run or become proposals;
-    /// 0 while <see cref="Writes"/> is empty. At most <see cref="NhAssistantRuleScriptLimits.MaxWritesPerRun"/>.
+    /// 0 while <see cref="Writes"/> is empty. At most <see cref="NhAssistantLimitOptions.HardMaxRuleScriptWritesPerRun"/>,
+    /// and the host does not start when it is more than the limits of <c>ConfigureLimits</c> allow
+    /// (<see cref="NhAssistantLimitOptions.MaxRuleScriptWritesPerRun"/>). A run makes at most the lower of
+    /// this and the writes per run of the limits in effect.
     /// </summary>
     public int MaxWritesPerRun { get; internal set; }
 
@@ -184,12 +187,15 @@ public sealed class NhAssistantRuleScriptAgentCeilingBuilder
     }
 
     /// <summary>
-    /// The most writes one run of a script makes, from 1 to <see cref="NhAssistantRuleScriptLimits.MaxWritesPerRun"/>.
+    /// The most writes one run of a script makes, from 1 to <see cref="NhAssistantRuleScriptLimits.MaxWritesPerRun"/>
+    /// (16), or up to <see cref="NhAssistantLimitOptions.HardMaxRuleScriptWritesPerRun"/> (64) once
+    /// <c>ConfigureLimits</c> raised <see cref="NhAssistantLimitOptions.MaxRuleScriptWritesPerRun"/> that far;
+    /// more than the limits of <c>ConfigureLimits</c> allow stops the host at startup.
     /// </summary>
     public NhAssistantRuleScriptAgentCeilingBuilder MaxWritesPerRun(int writes)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(writes, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(writes, NhAssistantRuleScriptLimits.MaxWritesPerRun);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(writes, NhAssistantLimitOptions.HardMaxRuleScriptWritesPerRun);
         _ceiling.MaxWritesPerRun = writes;
         return this;
     }
@@ -216,23 +222,42 @@ public sealed class NhAssistantRuleScriptAgentCeilingBuilder
 /// </summary>
 public static class NhAssistantRuleScriptLimits
 {
-    /// <summary>The longest script a version stores, as the script engine accepts at all.</summary>
-    public const int MaxScriptLength = 10_000;
+    /// <summary>
+    /// The longest script a version stores by default: the default of
+    /// <see cref="NhAssistantLimitOptions.MaxScriptLength"/>, which <c>ConfigureLimits</c> may raise up to
+    /// <see cref="NhAssistantLimitOptions.HardMaxScriptLength"/>.
+    /// </summary>
+    public const int MaxScriptLength = NhAssistantLimitOptions.DefaultMaxScriptLength;
 
-    /// <summary>The most writes one run of a script may make under any ceiling.</summary>
-    public const int MaxWritesPerRun = 16;
+    /// <summary>
+    /// The most writes one run of a script may make under any ceiling by default: the default of
+    /// <see cref="NhAssistantLimitOptions.MaxRuleScriptWritesPerRun"/>, which <c>ConfigureLimits</c> may
+    /// raise up to <see cref="NhAssistantLimitOptions.HardMaxRuleScriptWritesPerRun"/>.
+    /// </summary>
+    public const int MaxWritesPerRun = NhAssistantLimitOptions.DefaultMaxRuleScriptWritesPerRun;
 
-    /// <summary>The most writing tools one version opts in to.</summary>
+    /// <summary>
+    /// The most writing tools one version opts in to. It does not follow the writes per run: a run may call
+    /// one tool more than once, and the ids of the tools must fit the stored list of the version.
+    /// </summary>
     public const int MaxWritesPerVersion = 32;
 
     /// <summary>The longest reason of a version or a change.</summary>
     public const int MaxReasonLength = 500;
 
-    /// <summary>The most subjects one dry run runs on.</summary>
-    public const int MaxDryRunSubjects = 20;
+    /// <summary>
+    /// The most subjects one dry run runs on by default: the default of
+    /// <see cref="NhAssistantLimitOptions.MaxDryRunSubjects"/>, which <c>ConfigureLimits</c> may raise up to
+    /// <see cref="NhAssistantLimitOptions.HardMaxDryRunSubjects"/>.
+    /// </summary>
+    public const int MaxDryRunSubjects = NhAssistantLimitOptions.DefaultMaxDryRunSubjects;
 
-    /// <summary>The shadow runs of one candidate the store keeps, the newest.</summary>
-    public const int MaxShadowRunsKept = 20;
+    /// <summary>
+    /// The shadow runs of one candidate the store keeps, the newest, by default: the default of
+    /// <see cref="NhAssistantLimitOptions.MaxShadowRunsKept"/>, which <c>ConfigureLimits</c> may raise up to
+    /// <see cref="NhAssistantLimitOptions.HardMaxShadowRunsKept"/>.
+    /// </summary>
+    public const int MaxShadowRunsKept = NhAssistantLimitOptions.DefaultMaxShadowRunsKept;
 
     /// <summary>The largest record of one dry run or shadow run, in characters of JSON.</summary>
     public const int MaxRecordCharacters = 200_000;

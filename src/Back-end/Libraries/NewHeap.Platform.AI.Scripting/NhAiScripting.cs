@@ -101,6 +101,29 @@ public sealed class NhAiScriptingOptions
 }
 
 /// <summary>
+/// Checks when the host starts that the script limits of every agent, of rule scripts and of the MCP
+/// exposure fit the limits of agent work that <c>ConfigureLimits</c> set (AO-6).
+/// </summary>
+internal sealed class NhAiScriptingLimitCheck(NhAiScriptingOptions options) : INhAssistantLimitCheck
+{
+    public void Check(NhAssistantLimitOptions ceiling)
+    {
+        ArgumentNullException.ThrowIfNull(ceiling);
+        options.Defaults.ValidateWithin(ceiling, "agents without limits of their own");
+        options.Mcp.ValidateWithin(ceiling, "the MCP exposure");
+        options.RuleScripts.ValidateWithin(ceiling, "rule scripts");
+        foreach (var agentId in options.AgentsWithLimits)
+        {
+            options.LimitsOf(agentId).ValidateWithin(ceiling, "agent '" + agentId + "'");
+        }
+        foreach (var agentId in options.AgentsWithRuleScriptLimits)
+        {
+            options.RuleScriptLimitsOf(agentId).ValidateWithin(ceiling, "the rule scripts of agent '" + agentId + "'");
+        }
+    }
+}
+
+/// <summary>
 /// Configures the script tool of a host (<see cref="NhAiScriptingServiceCollectionExtensions.AddNewHeapPlatformAIScripting"/>).
 /// </summary>
 public sealed class NhAiScriptingBuilder
@@ -228,6 +251,8 @@ public static class NhAiScriptingServiceCollectionExtensions
         services.TryAddSingleton<NhAiScriptToolCatalog>();
         // Rule scripts (RB-1): the assistant runs an agent's or skill's rules stored as a script on this engine.
         services.TryAddSingleton<INhAssistantRuleScriptEngine, NhAiRuleScriptEngine>();
+        // AO-6: the host does not start when a script limit set here is more than ConfigureLimits allows.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<INhAssistantLimitCheck, NhAiScriptingLimitCheck>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INhAiToolCatalog, NhAiScriptToolCatalog>(
             provider => provider.GetRequiredService<NhAiScriptToolCatalog>()));
         services.AddNewHeapPlatformAIMcpToolContributor<NhAiScriptMcpToolContributor>();

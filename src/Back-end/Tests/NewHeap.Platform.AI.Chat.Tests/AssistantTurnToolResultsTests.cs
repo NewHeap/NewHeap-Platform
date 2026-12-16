@@ -106,8 +106,8 @@ public sealed class AssistantTurnToolResultsTests(AssistantDatabaseFixture datab
         ];
         var noScripts = new HashSet<string>();
 
-        var seen = NhAssistantTurnToolResults.Search(calls, Returned, StringComparison.Ordinal, noScripts);
-        var notSeen = NhAssistantTurnToolResults.Search(calls, Invented, StringComparison.Ordinal, noScripts);
+        var seen = NhAssistantTurnToolResults.Search(calls, Returned, StringComparison.Ordinal, noScripts, NhAssistantLimits.MaxStoredJsonCharacters);
+        var notSeen = NhAssistantTurnToolResults.Search(calls, Invented, StringComparison.Ordinal, noScripts, NhAssistantLimits.MaxStoredJsonCharacters);
 
         Assert.True(seen.Found);
         Assert.False(notSeen.Found);

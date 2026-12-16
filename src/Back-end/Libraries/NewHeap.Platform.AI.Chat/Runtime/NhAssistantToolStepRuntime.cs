@@ -253,10 +253,10 @@ internal sealed class NhAssistantToolSteps(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.MaxSteps is < 1 or > NhAssistantToolStepLimits.MaxSteps)
+        if (request.MaxSteps is < 1 or > NhAssistantLimitOptions.HardMaxToolSteps)
         {
             throw new ArgumentException(
-                $"A step session runs from 1 to {NhAssistantToolStepLimits.MaxSteps} steps.",
+                $"A step session runs from 1 to {NhAssistantLimitOptions.HardMaxToolSteps} steps.",
                 nameof(request));
         }
         if (request.MaxMutationSteps < 0 || request.MaxMutationSteps > request.MaxSteps)
@@ -328,6 +328,18 @@ internal sealed class NhAssistantToolSteps(
         var tools = NhAssistantToolChains.StepToolsOf(offered, caller)
             .Where(descriptor => request.Tools?.Invoke(descriptor) ?? true)
             .ToArray();
+        // AO-6: a session runs at most the steps of the limits in effect; a further step is refused with
+        // its code, as any step beyond the request's own maximum.
+        var maxSteps = NhAssistantLimitResolver.CurrentOf(services).MaxToolSteps;
+        if (request.MaxSteps > maxSteps)
+        {
+            request = request with
+            {
+                MaxSteps = maxSteps,
+                MaxMutationSteps = Math.Min(request.MaxMutationSteps, maxSteps)
+            };
+        }
+
         var session = new NhAssistantToolStepSession(request, origin, tools, host);
         if (call is not null)
         {

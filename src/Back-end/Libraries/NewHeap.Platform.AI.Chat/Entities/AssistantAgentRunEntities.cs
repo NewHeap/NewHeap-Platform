@@ -204,14 +204,14 @@ public sealed class AssistantRun
 
     /// <summary>
     /// The run's full answer as Markdown: the final answer of each of its turns that completed, at
-    /// most <see cref="NhAssistantLimits.MaxRunResultCharacters"/> characters. It is model output,
+    /// most the run result characters of the limits in effect (<see cref="NhAssistantLimitOptions.MaxRunResultCharacters"/>). It is model output,
     /// untrusted text; <see langword="null"/> while the run has none.
     /// </summary>
     public string? Result { get; set; }
 
     /// <summary>
-    /// The answer was longer than <see cref="NhAssistantLimits.MaxRunResultCharacters"/> characters
-    /// and <see cref="Result"/> holds its beginning.
+    /// The answer was longer than the run result characters of the limits in effect and
+    /// <see cref="Result"/> holds its beginning.
     /// </summary>
     public bool ResultTruncated { get; set; }
 

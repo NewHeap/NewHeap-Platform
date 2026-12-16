@@ -113,10 +113,12 @@ public sealed class NhAssistantCompositionBuilder<TInput>
         {
             throw new ArgumentException($"The composition '{Id}' has a step '{name}' already.", nameof(name));
         }
-        if (_steps.Count >= NhAssistantToolStepLimits.MaxSteps)
+        // The limits of ConfigureLimits are checked when the host starts: a composition with more steps than
+        // they allow stops it there.
+        if (_steps.Count >= NhAssistantLimitOptions.HardMaxToolSteps)
         {
             throw new InvalidOperationException(
-                $"A composition has at most {NhAssistantToolStepLimits.MaxSteps} steps.");
+                $"A composition has at most {NhAssistantLimitOptions.HardMaxToolSteps} steps.");
         }
 
         _steps.Add(new NhAssistantCompositionStepDefinition(

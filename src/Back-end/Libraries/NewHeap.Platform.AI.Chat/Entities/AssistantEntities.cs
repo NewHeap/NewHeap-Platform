@@ -216,12 +216,14 @@ public sealed class AssistantToolInvocation
     public string? ResultCode { get; set; }
 
     /// <summary>
-    /// Model-supplied arguments, bounded to <see cref="NhAssistantLimits.MaxStoredJsonCharacters"/>.
+    /// Model-supplied arguments, bounded to the stored maximum of the limits in effect
+    /// (<see cref="NhAssistantLimitOptions.MaxStoredJsonCharacters"/>).
     /// </summary>
     public string? ArgumentsJson { get; set; }
 
     /// <summary>
-    /// Serialized tool result, bounded to <see cref="NhAssistantLimits.MaxStoredJsonCharacters"/>.
+    /// Serialized tool result, bounded to the stored maximum of the limits in effect
+    /// (<see cref="NhAssistantLimitOptions.MaxStoredJsonCharacters"/>).
     /// </summary>
     public string? ResultJson { get; set; }
 

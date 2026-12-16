@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.AI;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using NewHeap.Platform.AI.Chat;
 using NewHeap.Platform.AI.Mcp;
 
 namespace NewHeap.Platform.AI.Scripting;
@@ -35,18 +36,20 @@ internal sealed class NhAiScriptMcpToolContributor(
         var offers = tools
             .Select(descriptor => new NhAiScriptToolOffer(descriptor.ExportName, descriptor))
             .ToArray();
-        if (runner.CallableTools(offers, options.Mcp).Count == 0)
+        // The MCP limits within the limits of agent work in effect (AO-6).
+        var limits = options.Mcp.Within(NhAssistantLimitResolver.CurrentOf(contribution.Services));
+        if (runner.CallableTools(offers, limits).Count == 0)
         {
             // Without a tool to call, a script would only cost the caller a round trip.
             return ValueTask.FromResult<IReadOnlyList<McpServerTool>>([]);
         }
 
-        var scope = new NhAiScriptScope(tools, options.Mcp);
+        var scope = new NhAiScriptScope(tools, limits);
         var function = NhAiGovernedAIFunction.Create(
             NhAiScriptTool.McpDescriptor,
             new NhAiScriptFunction(contribution.Services, NhAiScriptTool.McpDescriptor, () => scope),
             contribution.Services);
-        return ValueTask.FromResult<IReadOnlyList<McpServerTool>>([new NhAiScriptMcpServerTool(function, options.Mcp)]);
+        return ValueTask.FromResult<IReadOnlyList<McpServerTool>>([new NhAiScriptMcpServerTool(function, limits)]);
     }
 }
 

@@ -17,6 +17,7 @@ import { Observable, Subscription } from 'rxjs';
 import {
   AdminAgent,
   AgentSubjectType,
+  NH_ASSISTANT_DEFAULT_LIMITS,
   NH_ASSISTANT_RULE_SCRIPT_MAX_REASON,
   NhAssistantAdminApiService,
   NhAssistantApiError,
@@ -144,6 +145,8 @@ export class NhAssistantAgentRuleScriptsComponent implements OnInit {
     const current = this.ruleScript();
     return current ? ruleScriptVersionOf(current.versions, current.candidateVersion) : null;
   });
+  /** The limits of agent work in effect on the server; today's values on an older server. */
+  readonly limits = computed(() => this.ruleScript()?.limits ?? NH_ASSISTANT_DEFAULT_LIMITS);
 
   constructor() {
     startNhAssistantAdminTranslations();

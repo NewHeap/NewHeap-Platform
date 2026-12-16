@@ -28,7 +28,7 @@
           @if (tabLeaves()) {
             <span data-rule-script-tab-leaves>{{ 'nh-assistant.admin.rule-scripts.editor.tab-leaves' | translate }}</span>
           }
-          <span class="counter" [class.error-text]="tooLong()" data-rule-script-length>{{ 'nh-assistant.admin.characters' | translate: { count: length(), max: maxLength } }}</span>
+          <span class="counter" [class.error-text]="tooLong()" data-rule-script-length>{{ 'nh-assistant.admin.characters' | translate: { count: length(), max: maxLength() } }}</span>
         </p>
         @for (code of scriptErrors(); track code) {
           <p class="field-error" [attr.data-rule-script-field-error]="'script-' + code">

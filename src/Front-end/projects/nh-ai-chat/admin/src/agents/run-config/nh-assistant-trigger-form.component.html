@@ -58,6 +58,8 @@
         @if (errorKey('event'); as key) {
           <p class="field-error" [id]="id + '-trigger-event-error'"><nh-assistant-icon name="warning" />{{ key | translate: fieldError('event')?.params }}</p>
         }
+        <!-- The limits in effect on the server: the event's payload reaches rules up to this size (AO-6). -->
+        <p class="hint" data-trigger-payload-limit>{{ 'nh-assistant.admin.run-config.triggers.payload-limit' | translate: { count: maxPayload() } }}</p>
       </div>
       <div class="field">
         <label [for]="id + '-trigger-debounce'">{{ 'nh-assistant.admin.run-config.triggers.debounce' | translate }}<nh-assistant-package-locked-mark [lock]="lockOf('debounceSeconds')" /></label>

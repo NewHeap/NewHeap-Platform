@@ -194,6 +194,16 @@ redacted for confidential and restricted tools.
 
 `NhAssistantLimits` configures tool calls per turn, message length, turn timeout,
 daily budgets, approval lifetime, offered tools, replayed history and lease duration.
+`ConfigureLimits` raises the limits of agent work above today's values, up to the hard
+maxima of `NhAssistantLimitOptions`: the steps of one composition or script call (64, up
+to 256), the length of a script (10,000, up to 40,000), the writes of one rule script run
+(16, up to 64), the subjects of a dry run (20, up to 100), the shadow runs kept per version
+(20, up to 200), the payload of a trigger for rules (4,000, up to 32,000), the stored
+arguments and results of a tool call (65,536, up to 262,144) and the result of a run
+(20,000, up to 100,000). A value outside its range, or a script that would not fit the
+stored arguments with every character escaped, stops the host at startup.
+`NewHeap:AI:Assistant:Limits` chooses within that ceiling per installation. The columns
+are as wide as the hard maxima, so changing a limit later needs no migration.
 When the tool-call limit or the daily tool budget stops the tool loop, one tool-free
 model call answers from the results gathered so far; `turn.completed` keeps
 `assistant-tool-call-limit-reached`. Replayed assistant messages carry a bounded

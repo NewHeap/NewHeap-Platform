@@ -9,9 +9,12 @@ namespace NewHeap.Platform.AI.Chat;
 public sealed class NhAssistantLimits
 {
     /// <summary>
-    /// Maximum characters stored for tool arguments or results (64 KB).
+    /// Maximum characters stored for tool arguments or results by default (64 KB): the default of
+    /// <see cref="NhAssistantLimitOptions.MaxStoredJsonCharacters"/>, which <c>ConfigureLimits</c> may raise
+    /// up to <see cref="NhAssistantLimitOptions.HardMaxStoredJsonCharacters"/>. It still bounds the working
+    /// memory of an agent's thread.
     /// </summary>
-    public const int MaxStoredJsonCharacters = 65_536;
+    public const int MaxStoredJsonCharacters = NhAssistantLimitOptions.DefaultMaxStoredJsonCharacters;
 
     /// <summary>
     /// Maximum characters of an argument or result preview shown in the UI.
@@ -55,9 +58,11 @@ public sealed class NhAssistantLimits
     public const int MaxRevalidationKeys = 256;
 
     /// <summary>
-    /// Maximum characters of the JSON payload a trigger stores with one event for rule handlers.
+    /// Maximum characters of the JSON payload a trigger stores with one event for rule handlers by
+    /// default: the default of <see cref="NhAssistantLimitOptions.MaxInputPayloadCharacters"/>, which
+    /// <c>ConfigureLimits</c> may raise up to <see cref="NhAssistantLimitOptions.HardMaxInputPayloadCharacters"/>.
     /// </summary>
-    public const int MaxInputPayloadCharacters = 4_000;
+    public const int MaxInputPayloadCharacters = NhAssistantLimitOptions.DefaultMaxInputPayloadCharacters;
 
     /// <summary>
     /// The longest reason stored with a pause, stop or resume of an agent.
@@ -65,10 +70,12 @@ public sealed class NhAssistantLimits
     public const int MaxStateReasonCharacters = 500;
 
     /// <summary>
-    /// Maximum characters of the answer a run keeps as its result (K13); a longer answer keeps its
-    /// beginning and is marked truncated. Files the run saved stay artifacts.
+    /// Maximum characters of the answer a run keeps as its result (K13) by default; a longer answer keeps
+    /// its beginning and is marked truncated. Files the run saved stay artifacts. It is the default of
+    /// <see cref="NhAssistantLimitOptions.MaxRunResultCharacters"/>, which <c>ConfigureLimits</c> may raise
+    /// up to <see cref="NhAssistantLimitOptions.HardMaxRunResultCharacters"/>.
     /// </summary>
-    public const int MaxRunResultCharacters = 20_000;
+    public const int MaxRunResultCharacters = NhAssistantLimitOptions.DefaultMaxRunResultCharacters;
 
     /// <summary>
     /// The most proposals one bulk decision of a filter decides (<c>POST approvals/bulk-decisions</c>):

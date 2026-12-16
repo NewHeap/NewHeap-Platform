@@ -3,6 +3,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
   DataTrigger,
   DataTriggerRequest,
+  NH_ASSISTANT_DEFAULT_LIMITS,
   NhAssistantAdminApiService,
   RunBlock,
   RunCatalog,
@@ -78,6 +79,11 @@ export class NhAssistantTriggerFormComponent extends RunConfigForm implements On
    * for the whole application only for an agent that works on it.
    */
   readonly worksOn = input<WorksOnStatement | null>(null);
+  /**
+   * The most characters of JSON the event's payload may have when it reaches the agent's rules: the
+   * limits in effect on the server (`RunCatalog.limits`), today's 4,000 on an older server.
+   */
+  readonly maxPayload = computed(() => this.catalog()?.limits?.maxInputPayloadCharacters ?? NH_ASSISTANT_DEFAULT_LIMITS.maxInputPayloadCharacters);
   /** The agent's skills, in code and as data, a trigger can start. */
   readonly skills = input<readonly NhSelectOption<string>[]>([]);
   /** The trigger to change; `null` adds one. */

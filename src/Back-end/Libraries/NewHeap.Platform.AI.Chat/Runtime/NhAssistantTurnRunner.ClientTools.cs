@@ -168,7 +168,7 @@ internal sealed partial class NhAssistantTurnRunner
         await state.EmitAsync(new NhAssistantTurnStartedEvent(invocation.TurnId, userMessageId, state.AssistantMessageId));
 
         var result = NhAssistantClientTools.ResultOf(report);
-        var resultJson = NhAssistantContent.SerializeResult(result);
+        var resultJson = NhAssistantContent.SerializeResult(result, NhAssistantLimitResolver.CurrentOf(services).MaxStoredJsonCharacters);
         var (status, code) = NhAssistantClientTools.CallStatusOf(report);
         var completedAt = DateTimeOffset.UtcNow;
         if (!await store.TryCloseClientToolAsync(invocation.Id, status, code, resultJson, completedAt, CancellationToken.None))
@@ -248,9 +248,11 @@ internal sealed partial class NhAssistantTurnRunner
             waiting.Id,
             NhAssistantToolCallStatuses.NotExecuted,
             NhAssistantErrorCodes.ClientToolCancelled,
-            NhAssistantContent.SerializeResult(NhAssistantClientTools.Closed(
-                NhAssistantErrorCodes.ClientToolCancelled,
-                "The turn was stopped before the person's app reported what happened.")),
+            NhAssistantContent.SerializeResult(
+                NhAssistantClientTools.Closed(
+                    NhAssistantErrorCodes.ClientToolCancelled,
+                    "The turn was stopped before the person's app reported what happened."),
+                NhAssistantLimitResolver.CurrentOf(services).MaxStoredJsonCharacters),
             DateTimeOffset.UtcNow,
             CancellationToken.None);
     }
@@ -272,9 +274,11 @@ internal sealed partial class NhAssistantTurnRunner
             invocation.Id,
             NhAssistantToolCallStatuses.Failed,
             NhAssistantErrorCodes.ClientToolExpired,
-            NhAssistantContent.SerializeResult(NhAssistantClientTools.Closed(
-                NhAssistantErrorCodes.ClientToolExpired,
-                "No result came from the person's app in time.")),
+            NhAssistantContent.SerializeResult(
+                NhAssistantClientTools.Closed(
+                    NhAssistantErrorCodes.ClientToolExpired,
+                    "No result came from the person's app in time."),
+                NhAssistantLimitResolver.CurrentOf(services).MaxStoredJsonCharacters),
             DateTimeOffset.UtcNow,
             CancellationToken.None);
         if (expired)

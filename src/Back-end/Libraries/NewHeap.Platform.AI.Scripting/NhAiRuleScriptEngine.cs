@@ -15,7 +15,10 @@ namespace NewHeap.Platform.AI.Scripting;
 /// tools of its run; a write is callable only when its version opted in to it within the ceiling, and
 /// every call runs through the run's steps with the decision it gets on its own.
 /// </summary>
-internal sealed class NhAiRuleScriptEngine(NhAiScriptingOptions options, NhAiScriptRunner runner) : INhAssistantRuleScriptEngine
+internal sealed class NhAiRuleScriptEngine(
+    NhAiScriptingOptions options,
+    NhAiScriptRunner runner,
+    NhAssistantLimitResolver? workLimits = null) : INhAssistantRuleScriptEngine
 {
     /// <summary>The summary of a script that completed without an end and without returning text.</summary>
     internal const string DefaultSummary = "The rule script ran.";
@@ -49,7 +52,7 @@ internal sealed class NhAiRuleScriptEngine(NhAiScriptingOptions options, NhAiScr
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
         ArgumentNullException.ThrowIfNull(script);
-        var stop = NhAiScriptRunner.Check(script, options.RuleScriptLimitsOf(agentId));
+        var stop = NhAiScriptRunner.Check(script, options.RuleScriptLimitsOf(agentId).Within(WorkLimits()));
         return stop is null
             ? null
             : new NhAssistantRuleScriptProblem(stop.Code, stop.Message) { Line = stop.Line, Column = stop.Column };
@@ -63,7 +66,7 @@ internal sealed class NhAiRuleScriptEngine(NhAiScriptingOptions options, NhAiScr
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(writes);
-        var limits = LimitsOf(agentId, writes.Count == 0 ? 0 : NhAssistantRuleScriptLimits.MaxWritesPerRun);
+        var limits = LimitsOf(agentId, writes.Count == 0 ? 0 : WorkLimits().MaxRuleScriptWritesPerRun);
         var environment = new NhAiScriptEnvironment
         {
             Refuse = offer => RefusalOf(offer, writes),
@@ -169,9 +172,15 @@ internal sealed class NhAiRuleScriptEngine(NhAiScriptingOptions options, NhAiScr
     /// </summary>
     private NhAiScriptLimits LimitsOf(string agentId, int maxWrites)
     {
-        var limits = options.RuleScriptLimitsOf(agentId).Clone();
+        // The agent's rule script limits within the limits of agent work in effect (AO-6).
+        var limits = options.RuleScriptLimitsOf(agentId).Within(WorkLimits()).Clone();
         limits.MaxMutationsPerScript = Math.Clamp(maxWrites, 0, limits.MaxToolCalls);
         return limits;
+    }
+
+    private NhAssistantLimitValues WorkLimits()
+    {
+        return workLimits?.Current ?? NhAssistantLimitValues.Defaults;
     }
 
     private static string? RefusalOf(NhAiScriptToolOffer offer, IReadOnlySet<string> writes)
