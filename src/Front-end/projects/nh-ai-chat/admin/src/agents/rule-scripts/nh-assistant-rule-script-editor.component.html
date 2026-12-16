@@ -256,6 +256,25 @@
           </ul>
         }
 
+        <h6>{{ 'nh-assistant.admin.rule-scripts.catalog.memory' | translate }}</h6>
+        <div class="catalog-memory" data-rule-script-memory [attr.data-rule-script-memory-kept]="seen.memorySchema ? true : null">
+          @if (seen.memorySchema; as schema) {
+            <p class="muted">{{ 'nh-assistant.admin.rule-scripts.catalog.memory-hint' | translate: { version: seen.memorySchemaVersion } }}</p>
+            <pre class="mono signature" data-rule-script-memory-schema>{{ schema }}</pre>
+          } @else {
+            <p class="muted" data-rule-script-memory-none>{{ 'nh-assistant.admin.rule-scripts.catalog.memory-none' | translate }}</p>
+          }
+          <button
+            type="button"
+            class="secondary compact"
+            data-rule-script-insert-memory
+            [disabled]="saving()"
+            [attr.aria-label]="'nh-assistant.admin.rule-scripts.catalog.insert-memory' | translate"
+            (click)="insertMemory()">
+            <nh-assistant-icon name="plus" />{{ 'nh-assistant.admin.rule-scripts.catalog.insert' | translate }}
+          </button>
+        </div>
+
         <h6>{{ 'nh-assistant.admin.rule-scripts.catalog.platform' | translate }}</h6>
         <p class="muted">{{ 'nh-assistant.admin.rule-scripts.catalog.platform-hint' | translate }}</p>
         <pre class="mono signature platform" data-rule-script-platform>{{ seen.platformFunctions }}</pre>

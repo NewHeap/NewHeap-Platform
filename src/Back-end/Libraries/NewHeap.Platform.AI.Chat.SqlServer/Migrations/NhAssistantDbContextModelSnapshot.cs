@@ -771,6 +771,13 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                     b.Property<long?>("MaxTokensPerRun")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("MemorySchemaJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("MemorySchemaVersion")
+                        .HasColumnType("int");
+
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -3246,8 +3253,8 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                         .HasColumnType("nvarchar(16)");
 
                     b.Property<string>("PayloadJson")
-                        .HasMaxLength(32000)
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<bool>("SkillCandidate")
                         .HasColumnType("bit");
@@ -3423,7 +3430,7 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
 
                     b.Property<string>("Script")
                         .IsRequired()
-                        .HasMaxLength(40000)
+                        .HasMaxLength(10000)
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ScriptHash")
@@ -3550,7 +3557,7 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Result")
-                        .HasMaxLength(100000)
+                        .HasMaxLength(20000)
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("ResultTruncated")

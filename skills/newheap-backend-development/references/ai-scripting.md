@@ -44,6 +44,16 @@ A script reads its run through frozen values and works through platform function
 - `subject` (`type`, `id`, `displayName`, `wholeApplication`), `inputs` (the trigger's events, ticks and
   messages with their payload) and `run` (agent, skill, version, trigger, run, `now` on the application's
   clock and `mode`: `live`, `shadow` or `dry-run`);
+- `memory`, the working memory of the run's thread as the run started, frozen: `{}` before anything was
+  kept, `null` for an agent that keeps none; and `await updateMemory(patch)`, a JSON Merge Patch with the
+  rules of `NhAssistantRuleContext.UpdateMemoryAsync`: kept only when the memory then fits the agent's memory
+  schema and stays within 16 KB. It answers `{ updated, memory, code?, message? }`: a patch that does not fit
+  is `assistant-memory-invalid` and changes nothing, an agent without a memory gets
+  `assistant-memory-not-configured`, a concurrent change `assistant-memory-conflict`, and in shadow and in a
+  dry run the patch is checked against the same schema and recorded with what the memory would become, as
+  `assistant-rule-script-dry-run`, and never kept. A patch that is no object is a `TypeError`. The schema is
+  `Memory<TMemory>(schemaVersion)` for an agent in code, or the JSON Schema in the run settings of an agent
+  created in the administration (below);
 - `tools.<function name>(input)` for every tool its run may use: every read, and only the writes its
   version opted in to within the ceiling; a write that is not opted in stops the script with
   `ai-script-tool-refused`, a tool the run may not use with `ai-script-unknown-tool`, and one write more
@@ -64,6 +74,23 @@ only proposes, answers for itself or runs in a shadow thread proposes every writ
 names `NhAssistantRuleScriptTool.ToolId`, the version's hash and `NhAiToolCallOrigin.RuleScriptVersion`. The
 script's end becomes the rule result of today, so alerts, proposals, revalidation, the run history and
 the run's result work unchanged; a stopped script fails the run with its script code.
+
+An agent created in the administration keeps a working memory once its run settings hold a JSON Schema of it
+with a version (`NhAssistantAgentRunSettingsRequest.MemorySchema` and `MemorySchemaVersion`, SPM-412): at most
+`NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength` characters, an object schema at its root, with only
+the keywords the platform enforces (`type`, `properties`, `required`, `additionalProperties`, `minProperties`,
+`maxProperties`, `items`, `minItems`, `maxItems`, `uniqueItems`, `enum`, `const`, `minLength`, `maxLength`,
+`format` `date-time`, `date` or `uuid`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`) and the
+annotations `$schema`, `$comment`, `title`, `description`, `default` and `examples`. Any other keyword, such as
+`$ref`, `anyOf` or `pattern`, is refused (`memorySchema: invalid`) rather than ignored; a longer schema is
+`memorySchema: too-long`; the version is required with a schema and refused without one. Left out keeps the
+stored schema, an empty text removes it. The schema gives the agent what `Memory<TMemory>` gives an agent in code:
+its model's `memory_get` and `memory_update`, the continuity block, its rules and rule scripts and
+`GET threads/{id}/memory`. Raise the version when the schema changes: memory kept under another version goes
+through the application's `INhAssistantAgentMemoryMigrator`, and memory that no longer fits the schema is
+cleared before a run reads it, also under the same version. Agent packages carry the schema with its version
+(lockable field `memorySchema`, written only with a schema), and the agent builder's `builder_save_run_settings`
+takes it. The data schema never applies to an agent in code.
 
 Administer versions through `INhAssistantRuleScripts`, the one service the administration's endpoints
 (`admin/agents/{id}/rule-script` and `admin/agents/{id}/skills/{skillId}/rule-script`) and the agent
@@ -91,10 +118,15 @@ optional reason and the rule script's revision. Every version lists with its aut
 such as the builder for a person), reason and times, and opens its script, a dry run on up to the dry run
 subjects of the limits in effect chosen with the subject picker of "Run now", a comparison with another version (line diff, writes
 added and removed and both latest dry runs) and, for the candidate, shadow on or off, its shadow runs,
-discarding and going live. Going live first shows the version's latest dry run or says it has none, and
+discarding and going live. The catalog shows the working memory: its schema and version
+(`NhAssistantRuleScriptCatalogDto.MemorySchema`), or that the agent keeps none, with a helper that inserts
+reading `memory` and a call of `updateMemory`; the run settings form of an agent created in the administration
+holds the schema and its version under "Working memory", checks JSON and an object schema itself and sends them
+only when they changed. Going live first shows the version's latest dry run or says it has none, and
 explains four eyes; a dry run there replaces what it shows. Each record shows per subject its status, end,
 calls in order, writes with what they would become and their input, proposals, alerts raised and resolved
-and its log. The calls are `NhAssistantAdminApiService` methods (`getRuleScript` to `compareRuleScriptVersions`)
+and its log, and each patch of the working memory (`MemoryPatches`) with what the memory would become or why
+it would be refused. The calls are `NhAssistantAdminApiService` methods (`getRuleScript` to `compareRuleScriptVersions`)
 with the `RuleScript*` models; the mock API of `@newheap/platform-ai-chat/testing` serves the same routes from
 a scenario's `admin.ruleScripts`. The section names the limits in effect (`RuleScript.limits`,
 `AssistantLimitsInEffect`): the longest script, the writes of one run and the subjects of a dry run; the
@@ -110,6 +142,9 @@ limits reads as today's values (`NH_ASSISTANT_DEFAULT_LIMITS`), and the mock tak
 - Writing a script that relies on a code rule running next to it: a live script replaces the code rule.
 - Hiding a dry run's stopped subjects or showing a write's `would-run` as something that happened; the
   administration shows every subject and says that nothing of a record happened.
+- Keeping a cursor or a list of what a script handled anywhere but the working memory, or a memory schema that
+  allows any property: a misspelled patch should be refused, not kept.
+- Changing a memory schema without raising its version, or relying on memory a dry run "updated".
 
 ## Verification
 
@@ -125,8 +160,14 @@ package with its lock. In the administration, an Angular spec on the mock API pr
 shows only within the ceiling, the editor's catalog, Tab, the check's line and column and the writes within
 the ceiling, saving as candidate and in shadow, a dry run per subject with its calls, writes and alerts, a
 dry run stopped at a write not opted in, the latest dry run before going live, four eyes refusing the author,
-shadow runs, comparing, discarding and a stale revision that keeps the editor's text. SPM-393 is the
-executable reference.
+shadow runs, comparing, discarding and a stale revision that keeps the editor's text. For the working memory,
+prove without a database that a schema outside the subset is refused with its place and a memory is checked
+against the schema, and on the engine that `memory` is frozen and `updateMemory` answers what the platform
+decided; on SQL Server and PostgreSQL that a live script resumes from its cursor, that a patch outside the
+schema and one without a schema are refused with their codes and change nothing, that a dry run and a candidate
+in shadow record the patch and keep nothing, that agent packages carry and lock the schema, that only an
+administrator saves it over HTTP and that the agent builder sets it after the approval. SPM-393 is the
+executable reference, SPM-412 for the working memory.
 
 ## Optional source evidence
 

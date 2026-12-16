@@ -401,7 +401,7 @@ internal static class NhAssistantAgentRunEndpoints
         }
 
         var configured = registration.AgentRuns.TryGetValue(access.Access!.Thread.AgentId, out var options)
-            && options.MemoryType is not null;
+            && options.HasMemory;
         var snapshot = await memory.GetAsync(id, httpContext.RequestAborted);
         return TypedResults.Json(
             new NhAssistantThreadMemoryDto(

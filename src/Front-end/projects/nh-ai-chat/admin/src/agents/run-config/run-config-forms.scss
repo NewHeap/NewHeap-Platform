@@ -227,3 +227,14 @@ h5 {
     color: var(--nha-text-muted);
   }
 }
+
+// The JSON Schema of an agent's working memory: code, so it keeps its indentation and lines.
+textarea.memory-schema {
+  min-height: 160px;
+  font-family: var(--nha-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+  overflow-x: auto;
+}

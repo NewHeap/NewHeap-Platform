@@ -639,8 +639,7 @@ placed proposals per tool and status. The migration `AgentPlacedProposals` adds 
 placed proposal.
 
 Read what runs did from their results and history (K13, K14). A run keeps its whole answer as Markdown
-in `AssistantRun.Result`, at most the run result characters of the limits in effect
-(`NhAssistantLimitOptions.MaxRunResultCharacters`, 20,000 by default) with
+in `AssistantRun.Result`, at most `NhAssistantLimits.MaxRunResultCharacters` (20,000) characters with
 `ResultTruncated` when it was cut: the final answer of each of its turns that completed, separated by a
 thematic break, the rules' summary of a rule run included, while `NhAssistantRunSummaries` keeps writing
 the small summary the agent's next runs start from. The run's end stores that summary in the same write
@@ -1816,7 +1815,13 @@ Give an agent continuity with `Memory<TMemory>(schemaVersion)`: the model reads 
 changes a working memory per thread through the internal `memory_get` and
 `memory_update` functions with JSON Merge Patch. Every version must deserialize into
 `TMemory` without unknown members and stay within 16 KB; a concurrent change makes the
-patch fail instead of overwriting it. Register an `INhAssistantAgentMemoryMigrator` with
+patch fail instead of overwriting it. A code rule reads it as `MemoryJson` and changes it with
+`UpdateMemoryAsync`, a rule script as `memory` and `await updateMemory(patch)`, both brought to the
+current schema version first (see `nh-ai-rule-scripts`). An agent created in the administration
+gets the same memory from a JSON Schema with a version in its run settings
+(`NhAssistantAgentRunSettingsRequest.MemorySchema`, `MemorySchemaVersion`, SPM-412), checked when
+it is saved; every version must fit that schema, and memory that no longer fits it is cleared
+before a run reads it. Register an `INhAssistantAgentMemoryMigrator` with
 `UseAgentMemoryMigrator` when the schema version changes. Tools save larger output with
 `INhAiArtifacts` as versioned files of the thread (at most `MaxArtifactBytes`). Each run
 starts with an `<agent-continuity>` block holding the memory, the names and versions of
@@ -2261,8 +2266,7 @@ Run an agent by fixed rules when its decisions follow from data. Implement
 handler instead of the model, spend no tokens and read `kind: "rule"` (`NhAssistantRunKinds`).
 The handler reads the application's own data and evaluates the subject as it is now, because
 runs keep no typed event, a coalesced run receives several inputs and retries repeat them; a
-trigger may store a small `Payload(...)` per input (at most the payload of the limits in effect,
-`NhAssistantLimitOptions.MaxInputPayloadCharacters`, 4,000 characters of JSON by default)
+trigger may store a small `Payload(...)` per input (at most `MaxInputPayloadCharacters` of JSON)
 that the handler reads with `GetPayload<T>()`. It proposes with
 `NhAssistantRuleContext.ProposeAsync(toolId, arguments, rationale)` through the same governed flow
 as a model's tool call: the agent's selectors and grants, its approval policy (always deferred for
@@ -2328,34 +2332,6 @@ asset's problem, tool selectors, autonomy, profile, run state with `INhAssistant
 shadow and `ShadowOf`, and the metadata in effect. A read and a change at its `Version` refuse a change by
 someone else in the meantime. Both are server APIs that authorize nothing and the directory returns
 instructions in full: call them for an administrator or process the application authorized. SPM-329.
-
-Raise the limits of agent work at one place when an application processes lists or larger payloads
-(AO-6, SPM-408). `ConfigureLimits(limits => ...)` on the assistant builder sets the ceiling of
-`NhAssistantLimitOptions`: the steps of one composition or script call (`MaxToolSteps`, 64 up to 256),
-the length of a script (`MaxScriptLength`, 10,000 up to 40,000), the writes of one rule script run
-(`MaxRuleScriptWritesPerRun`, 16 up to 64), the subjects of a dry run (`MaxDryRunSubjects`, 20 up to
-100), the shadow runs kept per version (`MaxShadowRunsKept`, 20 up to 200), the payload of a trigger
-or hand-off for rules (`MaxInputPayloadCharacters`, 4,000 up to 32,000), the stored arguments and
-results of a tool call (`MaxStoredJsonCharacters`, 65,536 up to 262,144) and the result of a run
-(`MaxRunResultCharacters`, 20,000 up to 100,000). Today's values are the defaults (the `Default…`
-constants, and the former constants such as `NhAssistantLimits.MaxInputPayloadCharacters` keep them);
-the `HardMax…` constants are what the platform enforces. A value set in code below today's value or
-above its hard maximum stops the host at startup with a message that names the limit, and so does a
-longer script whose stored arguments would not hold it when every character is escaped: raise
-`MaxStoredJsonCharacters` to at least six times `MaxScriptLength` and 13 along. The host also stops
-when what code declares elsewhere does not fit: a composition with more steps, a rule script ceiling
-with more writes per run (`MaxWritesPerRun`) or script limits of `NewHeap.Platform.AI.Scripting`
-above the ceiling. Configuration (`NewHeap:AI:Assistant:Limits`, `NhAssistantOptions.Limits`) chooses
-within the ceiling per installation: a configured value counts from today's value up to the value
-code set, a value outside that range as its nearest bound, and without `ConfigureLimits`
-configuration raises nothing. The limits are read for every piece of work they bound, so a reloaded
-configuration applies to the next one; a lowered limit cuts a request, a composition or a ceiling to
-it instead of failing. The columns that hold such values (`AssistantRuleScriptVersion.Script`,
-`AssistantQueuedInput.PayloadJson`, `AssistantRun.Result`) are as wide as the hard maxima since the
-`WorkLimits` migrations, so a later change needs no migration. The administration reads the limits in
-effect as `NhAssistantLimitsInEffectDto` in the run catalog (`Limits`) and in every rule script. Raise
-only what an application needs: every raised limit costs storage, and a longer script or result costs
-the model and the people who review it.
 
 ## Avoid
 - An approval policy selector that writes, calls a remote service without a deadline or chooses a weaker
@@ -2657,17 +2633,8 @@ the model and the people who review it.
 - Putting a kind of action live without trying it in shadow and reading how people decided it, switching
   a tool live for every agent at once, or letting application code switch tools on its own; the switch
   is an administrator's trust decision and keeps its versions and audit.
-- Raising every limit of agent work to its hard maximum by default, raising `MaxScriptLength` without
-  `MaxStoredJsonCharacters`, or expecting configuration to raise a limit beyond what `ConfigureLimits`
-  set; configuration only chooses within the ceiling of code.
 
 ## Verification
-
-For the limits of agent work (AO-6), assert that a value set in code outside its range and a script that
-would not fit the stored arguments stop the host with the limit's name, that configuration counts within
-the ceiling of code and as its nearest bound outside it, and on both providers that a host with raised
-limits keeps a rule script, a payload and a run result of the hard maximum
-(`AssistantLimitOptionsTests`, `AssistantLimitTests`, SPM-408).
 
 For running a kind of action without approval, on both providers, assert that a tool without the code
 key, a tool outside the agent's tools, an agent without work of its own and a live switch from off are
@@ -3556,8 +3523,8 @@ SPM-316 and SPM-317 are the executable references.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.resx](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.resx)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.nl-NL.resx](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.nl-NL.resx)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
-- SPM-408 — The sample raises the limits of agent work at setup: the document check's rule script may be longer than 10,000 characters and an import of documents reaches its rules with a payload larger than 4,000 characters, while a value beyond the hard maximum stops the host
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWorkLimitsComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWorkLimitsComposition.cs)
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
-  - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
-  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs)
+- SPM-412 — The project round, an agent created in the administration, keeps a cursor in the working memory its run settings describe: its rule script resumes from it on the next run, and a dry run leaves it alone
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRuleScriptMemoryComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRuleScriptMemoryComposition.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantRuleScriptMemorySamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantRuleScriptMemorySamplesTests.cs)
+  - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)
+  - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs)

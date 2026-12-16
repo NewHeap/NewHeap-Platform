@@ -1323,6 +1323,17 @@ public sealed record NhAssistantAgentRunSettingsDto(
     public bool KeepsPlan { get; init; }
 
     /// <summary>
+    /// The JSON Schema of the agent's working memory per thread, as the settings hold it (AO-7):
+    /// its model reads and changes the memory with <c>memory_get</c> and <c>memory_update</c>, and its
+    /// rules and rule scripts with <c>memory</c> and <c>updateMemory</c>; <see langword="null"/> for an agent
+    /// without a working memory.
+    /// </summary>
+    public string? MemorySchema { get; init; }
+
+    /// <summary>The version of <see cref="MemorySchema"/>, from 1; <see langword="null"/> without one.</summary>
+    public int? MemorySchemaVersion { get; init; }
+
+    /// <summary>
     /// The link of the run settings (part <c>runSettings</c>) to the agent package they were imported
     /// from, with their locked fields, which the administration shows read-only; left out when they
     /// are not linked.
@@ -1406,6 +1417,30 @@ public sealed record NhAssistantAgentRunSettingsRequest(
     /// <see langword="false"/> (default) offers no plan.
     /// </summary>
     public bool KeepsPlan { get; init; }
+
+    /// <summary>
+    /// The JSON Schema of the agent's working memory per thread (AO-7), which gives an agent created in the
+    /// administration the memory <c>Memory&lt;TMemory&gt;</c> gives one in code: at most
+    /// <see cref="NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength"/> characters, an object schema
+    /// at its root, within the subset of JSON Schema the platform enforces (<c>type</c>, <c>properties</c>,
+    /// <c>required</c>, <c>additionalProperties</c>, <c>items</c>, <c>enum</c>, <c>const</c>, the bounds of
+    /// lengths, counts and numbers, <c>uniqueItems</c>, <c>format</c> <c>date-time</c>, <c>date</c> or
+    /// <c>uuid</c>, and annotations). It needs <see cref="MemorySchemaVersion"/>. <see langword="null"/> keeps
+    /// the schema the settings hold, none for new settings; an empty text removes it. A schema that is not
+    /// JSON, not an object schema or uses another keyword fails with the field error
+    /// <c>memorySchema: invalid</c> and a message that names the place, a longer one with
+    /// <c>memorySchema: too-long</c>. Memory kept under another version goes through the application's
+    /// <c>INhAssistantAgentMemoryMigrator</c> when it registers one, and memory that does not fit the schema
+    /// is cleared before a run reads it.
+    /// </summary>
+    public string? MemorySchema { get; init; }
+
+    /// <summary>
+    /// The version of <see cref="MemorySchema"/>, from 1, as <c>Memory&lt;TMemory&gt;(schemaVersion)</c> names
+    /// it in code; required with a schema (<c>memorySchemaVersion: required</c>) and refused without one
+    /// (<c>memorySchemaVersion: invalid</c>).
+    /// </summary>
+    public int? MemorySchemaVersion { get; init; }
 }
 
 public sealed record NhAssistantCodeSkillDto(string SkillId, string Description)
@@ -2354,9 +2389,14 @@ internal sealed class NhAssistantAgentConfiguration(
         {
             alertKindsJson = stored?.AlertKindsJson;
         }
+
+        // AO-7: the schema of the working memory and its version, kept when the request leaves them out.
+        var memorySchemaProblem = PrepareMemorySchema(request, stored, errors, out var memorySchemaJson, out var memorySchemaVersion);
         if (!errors.IsEmpty)
         {
-            return errors.ToResult();
+            return memorySchemaProblem is null
+                ? errors.ToResult()
+                : errors.ToResult(NhAssistantAdminErrorCodes.ValidationFailed, "The input is invalid. " + memorySchemaProblem);
         }
 
         var settings = new AssistantAgentRunConfiguration
@@ -2383,6 +2423,8 @@ internal sealed class NhAssistantAgentConfiguration(
             MaxFileTokensPerTurn = request.MaxFileTokensPerTurn,
             AlertKindsJson = alertKindsJson,
             KeepsPlan = request.KeepsPlan,
+            MemorySchemaJson = memorySchemaJson,
+            MemorySchemaVersion = memorySchemaVersion,
             UpdatedAt = DateTimeOffset.UtcNow,
             UpdatedBy = actorId,
             Reason = reason
@@ -2394,6 +2436,44 @@ internal sealed class NhAssistantAgentConfiguration(
 
         prepared = settings;
         return null;
+    }
+
+    /// <summary>
+    /// The memory schema of a save of run settings and its version (AO-7): those of the request, checked,
+    /// those of <paramref name="stored"/> when the request leaves the schema out, or none when it sends an
+    /// empty text. Returns why the schema is refused, for the failure's message, or <see langword="null"/>.
+    /// </summary>
+    private static string? PrepareMemorySchema(
+        NhAssistantAgentRunSettingsRequest request,
+        AssistantAgentRunConfiguration? stored,
+        NhAssistantValidationErrors errors,
+        out string? schemaJson,
+        out int? schemaVersion)
+    {
+        if (request.MemorySchema is null)
+        {
+            errors.Require(request.MemorySchemaVersion is null, "memorySchemaVersion", NhAssistantFieldErrors.Invalid);
+            schemaJson = stored?.MemorySchemaJson;
+            schemaVersion = stored?.MemorySchemaVersion;
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(request.MemorySchema))
+        {
+            // An empty text removes the working memory; the threads keep what they stored until it is read again.
+            errors.Require(request.MemorySchemaVersion is null, "memorySchemaVersion", NhAssistantFieldErrors.Invalid);
+            schemaJson = null;
+            schemaVersion = null;
+            return null;
+        }
+
+        var check = NhAssistantMemorySchema.Parse(request.MemorySchema);
+        errors
+            .Require(check.Schema is not null, "memorySchema", check.Error ?? NhAssistantFieldErrors.Invalid)
+            .Require(request.MemorySchemaVersion is not null, "memorySchemaVersion", NhAssistantFieldErrors.Required)
+            .Require(request.MemorySchemaVersion is null or >= 1, "memorySchemaVersion", NhAssistantFieldErrors.Invalid);
+        schemaJson = check.Schema?.Json;
+        schemaVersion = request.MemorySchemaVersion;
+        return check.Message is null ? null : "memorySchema: " + check.Message;
     }
 
     /// <summary>
@@ -3974,7 +4054,9 @@ internal sealed class NhAssistantAgentConfiguration(
             MaxFilesPerTurn = item.MaxFilesPerTurn,
             MaxFileTokensPerTurn = item.MaxFileTokensPerTurn,
             AlertKinds = NhAssistantDataAlertKinds.Read(item.AlertKindsJson) ?? [],
-            KeepsPlan = item.KeepsPlan
+            KeepsPlan = item.KeepsPlan,
+            MemorySchema = item.MemorySchemaJson,
+            MemorySchemaVersion = item.MemorySchemaJson is null ? null : item.MemorySchemaVersion
         };
     }
 

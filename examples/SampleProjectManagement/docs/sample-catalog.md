@@ -403,6 +403,12 @@ for the whole application, lets it answer to a technical account with gateway re
 `weekly-task-changes`, saves a rule script that counts through the gateway and dry-runs it, each step after an
 approval on a card that says when it changes whose rights the agent uses; another administrator sets it live.
 `AssistantWeeklyCountSamplesTests` runs it.
+A rule script remembers where it left off (SPM-412). An administrator creates the project round, gives its run
+settings a JSON Schema of its working memory with a version, and writes its rules as a rule script that reads
+the cursor it kept on the project's thread as `memory` and moves it on with `await updateMemory(patch)`; a patch is
+kept only when the memory then fits the schema. Each run on a project resumes from where the last one stopped. A
+dry run reads the same cursor and records the patch with what the memory would become, and the cursor stays where
+the last live round left it. `AssistantRuleScriptMemorySamplesTests` runs it.
 The sample raises the limits of agent work at setup (SPM-408): `SampleWorkLimitsComposition` calls
 `ConfigureLimits`, so a rule script may hold up to 20,000 characters instead of 10,000, a trigger may carry up to
 16,000 characters of JSON to the rules instead of 4,000 and a dry run may run on up to 50 subjects. What code sets

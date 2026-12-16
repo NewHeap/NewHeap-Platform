@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
@@ -189,8 +190,34 @@ internal sealed partial class NhAssistantAgentBuilderToolHandler
             // The plan setting is the administrator's: the builder keeps what is stored.
             KeepsPlan = current?.KeepsPlan ?? false
         };
+        request = WithMemorySchema(request, input, current);
         var saved = await Configuration.SaveRunSettingsAsync(agentId, request, call.Person, cancellationToken);
         return Outcome(saved, data => new { agentId, runSettings = data });
+    }
+
+    /// <summary>
+    /// The memory schema of a save of run settings (AO-7): left out keeps the stored schema and version,
+    /// <c>null</c> removes it, an object is the new schema with its version, and a version alone keeps the
+    /// stored schema under the new version.
+    /// </summary>
+    private static NhAssistantAgentRunSettingsRequest WithMemorySchema(
+        NhAssistantAgentRunSettingsRequest request,
+        NhAssistantAgentBuilderInput input,
+        NhAssistantAgentRunSettingsDto? current)
+    {
+        if (input.Given("memorySchema"))
+        {
+            return input.Element("memorySchema") is { ValueKind: JsonValueKind.Object } schema
+                ? request with { MemorySchema = schema.GetRawText(), MemorySchemaVersion = input.Int("memorySchemaVersion") }
+                : request with { MemorySchema = string.Empty, MemorySchemaVersion = input.Int("memorySchemaVersion") };
+        }
+        if (input.Int("memorySchemaVersion") is { } version)
+        {
+            // Without a stored schema the service refuses the version alone (memorySchemaVersion: invalid).
+            return request with { MemorySchema = current?.MemorySchema ?? string.Empty, MemorySchemaVersion = version };
+        }
+
+        return request;
     }
 
     public async Task<TaskResult<JsonNode>> SaveSkillAsync(NhAssistantAgentBuilderCall call, CancellationToken cancellationToken)

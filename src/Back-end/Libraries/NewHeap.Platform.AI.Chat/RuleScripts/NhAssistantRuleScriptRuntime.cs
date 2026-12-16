@@ -190,7 +190,10 @@ internal static class NhAssistantRuleScriptRuntime
             outcome.Resolves
                 .Select(key => new NhAssistantRuleScriptAlertKeyDto(key.KindId, key.Subject.Type, key.Subject.Id, key.Key))
                 .ToArray(),
-            outcome.Logs);
+            outcome.Logs)
+        {
+            MemoryPatches = recording.MemoryPatches
+        };
     }
 
     /// <summary>
@@ -241,7 +244,7 @@ internal static class NhAssistantRuleScriptRuntime
                 return json.Length <= NhAssistantRuleScriptLimits.MaxRecordCharacters
                     ? json
                     : JsonSerializer.Serialize(
-                        kept.Select(subject => subject with { Calls = [], Writes = [], Proposals = [], Logs = [] }).ToArray(),
+                        kept.Select(subject => subject with { Calls = [], Writes = [], Proposals = [], Logs = [], MemoryPatches = [] }).ToArray(),
                         Json);
             }
 
@@ -360,10 +363,14 @@ internal sealed class NhAssistantRuleScriptRecording
 {
     private readonly List<NhAssistantRuleScriptWriteDto> _writes = [];
     private readonly List<NhAssistantRuleScriptProposalDto> _proposals = [];
+    private readonly List<NhAssistantRuleScriptMemoryPatchDto> _memoryPatches = [];
 
     public IReadOnlyList<NhAssistantRuleScriptWriteDto> Writes => _writes;
 
     public IReadOnlyList<NhAssistantRuleScriptProposalDto> Proposals => _proposals;
+
+    /// <summary>The patches of the working memory the script would make (AO-7), in order.</summary>
+    public IReadOnlyList<NhAssistantRuleScriptMemoryPatchDto> MemoryPatches => _memoryPatches;
 
     public void AddWrite(int call, NhAiToolDescriptor descriptor, string outcome, JsonElement input)
     {
@@ -378,6 +385,17 @@ internal sealed class NhAssistantRuleScriptRecording
     public void AddProposal(string tool, string? toolId, JsonElement input, string? rationale)
     {
         _proposals.Add(new NhAssistantRuleScriptProposalDto(tool, toolId, NhAssistantRuleScriptRuntime.Bounded(input), rationale));
+    }
+
+    public void AddMemoryPatch(JsonElement patch, NhAssistantRuleScriptMemoryUpdate update)
+    {
+        _memoryPatches.Add(new NhAssistantRuleScriptMemoryPatchDto(
+            _memoryPatches.Count + 1,
+            update.MemoryJson is null ? NhAssistantRuleScriptMemoryOutcomes.Refused : NhAssistantRuleScriptMemoryOutcomes.WouldUpdate,
+            update.MemoryJson is null ? update.Code : null,
+            update.MemoryJson is null ? update.Message : null,
+            NhAssistantRuleScriptRuntime.Bounded(patch),
+            update.MemoryJson is null ? null : NhAssistantContent.Bound(update.MemoryJson, NhAssistantRuleScriptRuntime.MaxRecordedInputCharacters)));
     }
 }
 

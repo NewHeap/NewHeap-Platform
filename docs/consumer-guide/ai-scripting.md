@@ -26,24 +26,28 @@ rule it replaces (`codeRule`).
 Set the ceiling in code with `UseRuleScriptsAsData(scripts => ...)`: `ForAgent(agentId, ...)` for an
 agent in code and `ForAgentsCreatedInAdministration(...)` for agents created in the administration;
 per agent the writing tools a version may opt in to (`AllowWrites`), the most writes one run makes
-(`MaxWritesPerRun`, one by default, at most the writes per run of the limits in effect: 16 unless the
-assistant's `ConfigureLimits` raised `NhAssistantLimitOptions.MaxRuleScriptWritesPerRun`, up to 64; a
-ceiling above what `ConfigureLimits` allows stops the host) and the destructive tools among them that may run in a script at all
+(`MaxWritesPerRun`, one by default) and the destructive tools among them that may run in a script at all
 (`AllowDestructive`); and `RequireFourEyes()` when another administrator than a version's author sets it
 live. Without the call no agent has rule scripts and nothing changes. Rule scripts run on the engine of
 `NewHeap.Platform.AI.Scripting`: call `AddNewHeapPlatformAIScripting`, whose `ConfigureRuleScripts` sets
 their `NhAiScriptLimits` (statements, time, memory, recursion, tool calls and result size); the writes per
-run follow the ceiling. A version stores a script of at most the script length of the limits in effect
-(`NhAssistantLimitOptions.MaxScriptLength`, 10,000 characters by default, up to 40,000 with
-`ConfigureLimits`; raise the agent's rule script limits with `ConfigureRuleScripts` along), keeps the
-newest shadow runs per version up to `MaxShadowRunsKept` (20 by default) and the dry run takes up to
-`MaxDryRunSubjects` subjects (20 by default); `NewHeap:AI:Assistant:Limits` chooses within what code set. The application fails at startup when the engine is missing.
+run follow the ceiling. The application fails at startup when the engine is missing.
 
 A script reads its run through frozen values and works through platform functions:
 
 - `subject` (`type`, `id`, `displayName`, `wholeApplication`), `inputs` (the trigger's events, ticks and
   messages with their payload) and `run` (agent, skill, version, trigger, run, `now` on the application's
   clock and `mode`: `live`, `shadow` or `dry-run`);
+- `memory`, the working memory of the run's thread as the run started, frozen: `{}` before anything was
+  kept, `null` for an agent that keeps none; and `await updateMemory(patch)`, a JSON Merge Patch with the
+  rules of `NhAssistantRuleContext.UpdateMemoryAsync`: kept only when the memory then fits the agent's memory
+  schema and stays within 16 KB. It answers `{ updated, memory, code?, message? }`: a patch that does not fit
+  is `assistant-memory-invalid` and changes nothing, an agent without a memory gets
+  `assistant-memory-not-configured`, a concurrent change `assistant-memory-conflict`, and in shadow and in a
+  dry run the patch is checked against the same schema and recorded with what the memory would become, as
+  `assistant-rule-script-dry-run`, and never kept. A patch that is no object is a `TypeError`. The schema is
+  `Memory<TMemory>(schemaVersion)` for an agent in code, or the JSON Schema in the run settings of an agent
+  created in the administration (below);
 - `tools.<function name>(input)` for every tool its run may use: every read, and only the writes its
   version opted in to within the ceiling; a write that is not opted in stops the script with
   `ai-script-tool-refused`, a tool the run may not use with `ai-script-unknown-tool`, and one write more
@@ -65,13 +69,30 @@ names `NhAssistantRuleScriptTool.ToolId`, the version's hash and `NhAiToolCallOr
 script's end becomes the rule result of today, so alerts, proposals, revalidation, the run history and
 the run's result work unchanged; a stopped script fails the run with its script code.
 
+An agent created in the administration keeps a working memory once its run settings hold a JSON Schema of it
+with a version (`NhAssistantAgentRunSettingsRequest.MemorySchema` and `MemorySchemaVersion`, SPM-412): at most
+`NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength` characters, an object schema at its root, with only
+the keywords the platform enforces (`type`, `properties`, `required`, `additionalProperties`, `minProperties`,
+`maxProperties`, `items`, `minItems`, `maxItems`, `uniqueItems`, `enum`, `const`, `minLength`, `maxLength`,
+`format` `date-time`, `date` or `uuid`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`) and the
+annotations `$schema`, `$comment`, `title`, `description`, `default` and `examples`. Any other keyword, such as
+`$ref`, `anyOf` or `pattern`, is refused (`memorySchema: invalid`) rather than ignored; a longer schema is
+`memorySchema: too-long`; the version is required with a schema and refused without one. Left out keeps the
+stored schema, an empty text removes it. The schema gives the agent what `Memory<TMemory>` gives an agent in code:
+its model's `memory_get` and `memory_update`, the continuity block, its rules and rule scripts and
+`GET threads/{id}/memory`. Raise the version when the schema changes: memory kept under another version goes
+through the application's `INhAssistantAgentMemoryMigrator`, and memory that no longer fits the schema is
+cleared before a run reads it, also under the same version. Agent packages carry the schema with its version
+(lockable field `memorySchema`, written only with a schema), and the agent builder's `builder_save_run_settings`
+takes it. The data schema never applies to an agent in code.
+
 Administer versions through `INhAssistantRuleScripts`, the one service the administration's endpoints
 (`admin/agents/{id}/rule-script` and `admin/agents/{id}/skills/{skillId}/rule-script`) and the agent
 builder's tools call, behind the administration policy. Versions are append-only: save a version as a
 candidate, which may run in shadow next to the live rules and records what it would do, or straight live;
 set a candidate live, discard it or compare two versions. Every change expects the rule script's revision
 and is audited content-free (`AdminRuleScriptSaved` to `AdminRuleScriptDryRun`). A dry run runs a version
-on up to the dry run subjects of the limits in effect (twenty by default) without effects: reads run with the rights of the agent's runs, writes,
+on up to twenty chosen subjects without effects: reads run with the rights of the agent's runs, writes,
 proposals and alerts are recorded with what they would become and never happen. Going live returns the
 version's latest dry run, or says there is none; a dry run is not required. A version's live script
 travels in agent packages (part `ruleScript` or `ruleScript:{skillId}`) with the package's locks.
@@ -88,18 +109,20 @@ each with a helper that inserts its call. "Check" (`POST .../check`) names the l
 and moves the caret there. The writes are chosen only within the ceiling, with its writes per run; a version
 is saved as the candidate, as the candidate in shadow or, unless four eyes applies, straight live, with an
 optional reason and the rule script's revision. Every version lists with its author (a person, or an agent
-such as the builder for a person), reason and times, and opens its script, a dry run on up to the dry run
-subjects of the limits in effect chosen with the subject picker of "Run now", a comparison with another version (line diff, writes
+such as the builder for a person), reason and times, and opens its script, a dry run on up to twenty
+subjects chosen with the subject picker of "Run now", a comparison with another version (line diff, writes
 added and removed and both latest dry runs) and, for the candidate, shadow on or off, its shadow runs,
-discarding and going live. Going live first shows the version's latest dry run or says it has none, and
+discarding and going live. The catalog shows the working memory: its schema and version
+(`NhAssistantRuleScriptCatalogDto.MemorySchema`), or that the agent keeps none, with a helper that inserts
+reading `memory` and a call of `updateMemory`; the run settings form of an agent created in the administration
+holds the schema and its version under "Working memory", checks JSON and an object schema itself and sends them
+only when they changed. Going live first shows the version's latest dry run or says it has none, and
 explains four eyes; a dry run there replaces what it shows. Each record shows per subject its status, end,
 calls in order, writes with what they would become and their input, proposals, alerts raised and resolved
-and its log. The calls are `NhAssistantAdminApiService` methods (`getRuleScript` to `compareRuleScriptVersions`)
+and its log, and each patch of the working memory (`MemoryPatches`) with what the memory would become or why
+it would be refused. The calls are `NhAssistantAdminApiService` methods (`getRuleScript` to `compareRuleScriptVersions`)
 with the `RuleScript*` models; the mock API of `@newheap/platform-ai-chat/testing` serves the same routes from
-a scenario's `admin.ruleScripts`. The section names the limits in effect (`RuleScript.limits`,
-`AssistantLimitsInEffect`): the longest script, the writes of one run and the subjects of a dry run; the
-editor counts against that script length and the dry run takes that many subjects. A server without
-limits reads as today's values (`NH_ASSISTANT_DEFAULT_LIMITS`), and the mock takes them from `admin.limits`.
+a scenario's `admin.ruleScripts`.
 
 ## Avoid
 
@@ -110,6 +133,9 @@ limits reads as today's values (`NH_ASSISTANT_DEFAULT_LIMITS`), and the mock tak
 - Writing a script that relies on a code rule running next to it: a live script replaces the code rule.
 - Hiding a dry run's stopped subjects or showing a write's `would-run` as something that happened; the
   administration shows every subject and says that nothing of a record happened.
+- Keeping a cursor or a list of what a script handled anywhere but the working memory, or a memory schema that
+  allows any property: a misspelled patch should be refused, not kept.
+- Changing a memory schema without raising its version, or relying on memory a dry run "updated".
 
 ## Verification
 
@@ -125,8 +151,14 @@ package with its lock. In the administration, an Angular spec on the mock API pr
 shows only within the ceiling, the editor's catalog, Tab, the check's line and column and the writes within
 the ceiling, saving as candidate and in shadow, a dry run per subject with its calls, writes and alerts, a
 dry run stopped at a write not opted in, the latest dry run before going live, four eyes refusing the author,
-shadow runs, comparing, discarding and a stale revision that keeps the editor's text. SPM-393 is the
-executable reference.
+shadow runs, comparing, discarding and a stale revision that keeps the editor's text. For the working memory,
+prove without a database that a schema outside the subset is refused with its place and a memory is checked
+against the schema, and on the engine that `memory` is frozen and `updateMemory` answers what the platform
+decided; on SQL Server and PostgreSQL that a live script resumes from its cursor, that a patch outside the
+schema and one without a schema are refused with their codes and change nothing, that a dry run and a candidate
+in shadow record the patch and keep nothing, that agent packages carry and lock the schema, that only an
+administrator saves it over HTTP and that the agent builder sets it after the approval. SPM-393 is the
+executable reference, SPM-412 for the working memory.
 
 ## Executable evidence
 
@@ -140,11 +172,11 @@ executable reference.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.resx](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.resx)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.nl-NL.resx](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.nl-NL.resx)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
-- SPM-408 — The sample raises the limits of agent work at setup: the document check's rule script may be longer than 10,000 characters and an import of documents reaches its rules with a payload larger than 4,000 characters, while a value beyond the hard maximum stops the host
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWorkLimitsComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWorkLimitsComposition.cs)
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
-  - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
-  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs)
+- SPM-412 — The project round, an agent created in the administration, keeps a cursor in the working memory its run settings describe: its rule script resumes from it on the next run, and a dry run leaves it alone
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRuleScriptMemoryComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRuleScriptMemoryComposition.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantRuleScriptMemorySamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantRuleScriptMemorySamplesTests.cs)
+  - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)
+  - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs)
 
 ---
 
@@ -179,17 +211,8 @@ nothing, because each call is authorized on its own.
 Set the limits per agent with `ConfigureAgent(agentId, limits => ...)`, for MCP with `ConfigureMcp` and
 for every other agent with `ConfigureDefaults`. `NhAiScriptLimits` caps statements, wall-clock time
 with the tool calls included, allocated memory (what the program itself allocates, the tool results it
-reads included, but not what a tool allocates while it runs), recursion, tool calls (at most the steps of
-one call of the limits in effect, 64 unless the assistant's `ConfigureLimits` raised
-`NhAssistantLimitOptions.MaxToolSteps`, up to 256), calls that change data (`MaxMutationsPerScript`) and
-the size of the returned value. A script is at most its `MaxScriptLength` and never longer than the
-script length of the limits in effect (`NhAssistantLimitOptions.MaxScriptLength`, 10,000 by default, up to
-40,000). `NhAiScriptLimits.Validate` accepts limits up to those hard maxima; the host stops at startup when
-an agent's, the MCP exposure's or the rule scripts' limits are above what `ConfigureLimits` allows, and a
-script runs with its limits cut to the limits in effect that configuration chose. `HardMaxScriptLength`
-and `HardMaxToolCalls` stay today's defaults. The script tool's own descriptor takes a script of the hard
-maximum with every character escaped; the schema a model or an MCP client reads names the length of its
-limits. Keep
+reads included, but not what a tool allocates while it runs), recursion, tool calls (at most 64, the
+step runtime's ceiling), calls that change data (`MaxMutationsPerScript`) and the size of the returned value. Keep
 `MaxMutationsPerScript` at 0, the default, unless the agent's scripts must change data: a read-only
 script is not offered such tools at all. A destructive tool runs in a script only after
 `AllowDestructive(toolId)`. Every script gets a fresh Jint engine in strict mode without .NET access,
@@ -267,8 +290,3 @@ the switch has them on, and prove that a call while they are off is refused with
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectDeadlinesComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectDeadlinesComposition.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScriptSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScriptSamplesTests.cs)
-- SPM-408 — The sample raises the limits of agent work at setup: the document check's rule script may be longer than 10,000 characters and an import of documents reaches its rules with a payload larger than 4,000 characters, while a value beyond the hard maximum stops the host
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWorkLimitsComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWorkLimitsComposition.cs)
-  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
-  - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
-  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs)

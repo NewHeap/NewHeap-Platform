@@ -128,6 +128,42 @@
       (selectedChange)="setAlertKinds($event)" />
   }
 
+  <fieldset class="group" data-memory [attr.aria-describedby]="id + '-memory-explain'">
+    <legend>{{ 'nh-assistant.admin.run-config.memory.title' | translate }}<nh-assistant-package-locked-mark [lock]="lockOf('memorySchema')" /></legend>
+    <p class="muted" [id]="id + '-memory-explain'">{{ 'nh-assistant.admin.run-config.memory.explain' | translate }}</p>
+    <div class="field">
+      <label [for]="id + '-memory-schema'">{{ 'nh-assistant.admin.run-config.memory.schema' | translate }}</label>
+      <textarea rows="8" class="memory-schema" spellcheck="false" autocomplete="off" data-memory-schema
+        [id]="id + '-memory-schema'"
+        [disabled]="locked('memorySchema')"
+        [value]="memorySchema()"
+        [attr.maxlength]="maxMemorySchema"
+        [attr.placeholder]="'nh-assistant.admin.run-config.memory.placeholder' | translate"
+        [attr.aria-invalid]="fieldError('memorySchema') ? true : null"
+        [attr.aria-describedby]="describedBy(id + '-memory-schema-hint', 'memorySchema', id + '-memory-schema-error')"
+        (input)="setMemorySchema(value($event))"></textarea>
+      <p class="hint" [id]="id + '-memory-schema-hint'">{{ 'nh-assistant.admin.run-config.memory.schema-hint' | translate: { max: maxMemorySchema } }}</p>
+      @if (errorKey('memorySchema'); as key) {
+        <p class="field-error" [id]="id + '-memory-schema-error'"><nh-assistant-icon name="warning" />{{ key | translate: fieldError('memorySchema')?.params }}</p>
+      }
+    </div>
+    @if (memorySchema().trim() !== '') {
+      <div class="field">
+        <label [for]="id + '-memory-version'">{{ 'nh-assistant.admin.run-config.memory.version' | translate }}</label>
+        <input type="number" min="1" inputmode="numeric" data-memory-version [id]="id + '-memory-version'" [disabled]="locked('memorySchema')" [value]="memorySchemaVersion()"
+          [attr.aria-invalid]="fieldError('memorySchemaVersion') ? true : null"
+          [attr.aria-describedby]="describedBy(id + '-memory-version-hint', 'memorySchemaVersion', id + '-memory-version-error')"
+          (input)="memorySchemaVersion.set(value($event)); touch('memorySchemaVersion')" />
+        <p class="hint" [id]="id + '-memory-version-hint'">{{ 'nh-assistant.admin.run-config.memory.version-hint' | translate }}</p>
+        @if (errorKey('memorySchemaVersion'); as key) {
+          <p class="field-error" [id]="id + '-memory-version-error'"><nh-assistant-icon name="warning" />{{ key | translate: fieldError('memorySchemaVersion')?.params }}</p>
+        }
+      </div>
+    } @else if (settings()?.memorySchema) {
+      <p class="hint" data-memory-removed>{{ 'nh-assistant.admin.run-config.memory.removed' | translate }}</p>
+    }
+  </fieldset>
+
   <fieldset class="group">
     <legend>{{ 'nh-assistant.admin.run-config.limits.title' | translate }}</legend>
     <p class="muted" [id]="id + '-limits-hint'">{{ 'nh-assistant.admin.run-config.budget-hint' | translate }}</p>

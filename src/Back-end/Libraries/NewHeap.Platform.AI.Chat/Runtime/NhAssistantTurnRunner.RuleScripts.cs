@@ -96,6 +96,7 @@ internal sealed partial class NhAssistantTurnRunner
             services);
         var limits = NhAssistantLimitResolver.CurrentOf(services);
         var session = StepsOf(version, writes, ceiling, limits, scriptTools, origin, host);
+        var memoryJson = await RuleScriptMemoryAsync(state, cancellationToken);
         var run = new NhAssistantRuleScriptRun((tool, input, rationale, token) =>
             ProposeFromScriptAsync(state, interceptor, tools, origin, tool, input, rationale, token))
         {
@@ -114,7 +115,13 @@ internal sealed partial class NhAssistantTurnRunner
             Writes = writes,
             Destructive = ceiling.Destructive.Where(writes.Contains).ToHashSet(StringComparer.Ordinal),
             MaxWrites = NhAssistantRuleScriptRuntime.MaxWritesOf(writes, ceiling, limits),
-            Steps = session
+            Steps = session,
+            // AO-7: the thread's working memory, kept by a patch that fits its schema.
+            MemoryJson = NhAssistantRuleScriptMemory.ValueOf(agentTurn.Options, memoryJson),
+            UpdateMemory = NhAssistantRuleScriptMemory.Live(
+                services.GetRequiredService<NhAssistantMemoryService>(),
+                agentTurn.Thread.ConversationId,
+                agentTurn.Options)
         };
 
         NhAssistantRuleScriptOutcome outcome;
@@ -174,6 +181,7 @@ internal sealed partial class NhAssistantTurnRunner
                 RuleScriptVersion = version.Version
             };
             var host = new NhAssistantRuleScriptDryHost(tools, recording, state.Scope.Agent, agentTurn.Options.Accountability, IsShadowRunTurn(agentTurn), services, logger);
+            var memoryJson = await RuleScriptMemoryAsync(state, cancellationToken);
             var run = new NhAssistantRuleScriptRun((tool, input, rationale, _) =>
             {
                 recording.AddProposal(tool, ToolIdOf(tools, tool), input, rationale);
@@ -195,7 +203,10 @@ internal sealed partial class NhAssistantTurnRunner
                 Writes = writes,
                 Destructive = ceiling.Destructive.Where(writes.Contains).ToHashSet(StringComparer.Ordinal),
                 MaxWrites = NhAssistantRuleScriptRuntime.MaxWritesOf(writes, ceiling, limits),
-                Steps = StepsOf(version, writes, ceiling, limits, scriptTools, origin, host)
+                Steps = StepsOf(version, writes, ceiling, limits, scriptTools, origin, host),
+                // AO-7: the memory the live rules read; a patch is checked and recorded, never kept.
+                MemoryJson = NhAssistantRuleScriptMemory.ValueOf(agentTurn.Options, memoryJson),
+                UpdateMemory = NhAssistantRuleScriptMemory.Recorded(agentTurn.Options, memoryJson, recording)
             };
 
             var outcome = await engine.RunAsync(run, cancellationToken);

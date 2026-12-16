@@ -8,9 +8,10 @@ namespace NewHeap.Platform.AI.Scripting;
 /// <summary>
 /// Runs rule scripts (<see cref="INhAssistantRuleScriptEngine"/>, RB-1) on the engine of the script tool:
 /// the same sandbox, limits, signatures and codes, with the run's values and the platform functions of a
-/// rule next to <c>tools</c> and <c>console</c>. A script reads <c>subject</c>, <c>inputs</c> and
-/// <c>run</c>; raises and resolves alerts with <c>alerts.raise</c> and <c>alerts.resolve</c>; proposes with
-/// <c>propose</c>; and ends the run with <c>done</c>, <c>handOver</c> or <c>useSkill</c>. Its tools are the
+/// rule next to <c>tools</c> and <c>console</c>. A script reads <c>subject</c>, <c>inputs</c>, <c>run</c> and
+/// <c>memory</c>; raises and resolves alerts with <c>alerts.raise</c> and <c>alerts.resolve</c>; proposes with
+/// <c>propose</c>; changes the working memory with <c>updateMemory</c>; and ends the run with <c>done</c>,
+/// <c>handOver</c> or <c>useSkill</c>. Its tools are the
 /// tools of its run; a write is callable only when its version opted in to it within the ceiling, and
 /// every call runs through the run's steps with the decision it gets on its own.
 /// </summary>
@@ -26,6 +27,8 @@ internal sealed class NhAiRuleScriptEngine(
         declare const subject: { type: string; id: string; displayName: string | null; wholeApplication: boolean };
         declare const inputs: { triggerId: string | null; text: string; payload: unknown; createdAt: string }[];
         declare const run: { agentId: string; skillId: string | null; version: number; triggerId: string; runId: string | null; now: string; mode: "live" | "shadow" | "dry-run" };
+        // The thread's working memory as the run started, frozen; {} before anything was kept, null when the agent keeps none.
+        declare const memory: { readonly [name: string]: unknown } | null;
         declare const alerts: {
           // A kind the agent lists with Alerts(...); the subject is the run's unless named. The same kind, subject and key update one open alert.
           raise(alert: { kind: string; key?: string; urgency?: "info" | "warning" | "urgent"; parameters?: Record<string, string | number | boolean>; recipients?: string[]; expiresAt?: string; subject?: { type: string; id: string } }): void;
@@ -34,6 +37,9 @@ internal sealed class NhAiRuleScriptEngine(
         };
         // Records a proposal that waits for people, through the rules' path; nothing executes before they approve.
         declare function propose(proposal: { tool: string; input?: object; rationale?: string }): Promise<{ outcome: "created" | "already-open" | "recently-rejected" | "refused" | "not-needed" | "dry-run"; approvalId?: string; code?: string }>;
+        // Changes the working memory with a JSON Merge Patch (null removes a property); kept only when the result fits the memory schema.
+        // In shadow and in a dry run the patch is checked and recorded with what the memory would become, and never kept.
+        declare function updateMemory(patch: object): Promise<{ updated: boolean; memory: { [name: string]: unknown } | null; code?: "assistant-memory-not-configured" | "assistant-memory-invalid" | "assistant-memory-conflict" | "assistant-rule-script-dry-run"; message?: string }>;
         // End the run once: with a summary, by handing it to the agent's model, or in one of the agent's skills.
         declare function done(summary: string): void;
         declare function handOver(reason: string): void;
@@ -234,8 +240,38 @@ internal sealed class NhAiRuleScriptEngine(
                 runId = run.RunId?.ToString("D"),
                 now = run.Now.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
                 mode = ModeName(run.Mode)
-            }, Json)
+            }, Json),
+            ["memory"] = Write(writer => WriteMemory(writer, run.MemoryJson))
         };
+    }
+
+    /// <summary>
+    /// Writes the working memory as an object, or <c>null</c> for an agent without one; memory that is no
+    /// object reads as <c>null</c>.
+    /// </summary>
+    private static void WriteMemory(Utf8JsonWriter writer, string? memoryJson)
+    {
+        if (memoryJson is null)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(memoryJson);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                document.RootElement.WriteTo(writer);
+                return;
+            }
+        }
+        catch (JsonException)
+        {
+            // Written as null below.
+        }
+
+        writer.WriteNullValue();
     }
 
     internal static string ModeName(NhAssistantRuleScriptMode mode)
@@ -300,6 +336,7 @@ internal sealed class NhAiRuleScriptEngine(
                 new NhAiScriptHostFunction("alerts.raise", Raise),
                 new NhAiScriptHostFunction("alerts.resolve", Resolve),
                 new NhAiScriptHostFunction("propose", ProposeAsync),
+                new NhAiScriptHostFunction("updateMemory", UpdateMemoryAsync),
                 new NhAiScriptHostFunction("done", arguments => Finish(NhAssistantRuleScriptEndKind.Done, null, Text(arguments, 0))),
                 new NhAiScriptHostFunction("handOver", arguments => Finish(NhAssistantRuleScriptEndKind.HandOver, null, Text(arguments, 0))),
                 new NhAiScriptHostFunction("useSkill", arguments => Finish(NhAssistantRuleScriptEndKind.UseSkill, Text(arguments, 0), Text(arguments, 1)))
@@ -434,6 +471,38 @@ internal sealed class NhAiRuleScriptEngine(
                 approvalId = proposal.ApprovalId?.ToString("D"),
                 code = proposal.Code
             }, Json));
+        }
+
+        /// <summary>
+        /// <c>updateMemory(patch)</c>: the platform applies the patch by the rules of the memory, keeps it in a
+        /// live run and only records it without effects; the script sees whether it was kept, the memory and,
+        /// when nothing was kept, the code.
+        /// </summary>
+        private async ValueTask<NhAiScriptHostReply> UpdateMemoryAsync(IReadOnlyList<JsonElement> arguments, CancellationToken cancellationToken)
+        {
+            if (!TryObject(arguments, out var patch))
+            {
+                return NhAiScriptHostReply.Failed("updateMemory takes one object, a JSON Merge Patch of the working memory: null removes a property.");
+            }
+
+            var update = await run.UpdateMemoryAsync(patch, cancellationToken);
+            return NhAiScriptHostReply.Of(Write(writer =>
+            {
+                writer.WriteStartObject();
+                writer.WriteBoolean("updated", update.Updated);
+                writer.WritePropertyName("memory");
+                WriteMemory(writer, update.MemoryJson);
+                if (update.Code is not null)
+                {
+                    writer.WriteString("code", update.Code);
+                }
+                if (update.Message is not null)
+                {
+                    writer.WriteString("message", update.Message);
+                }
+
+                writer.WriteEndObject();
+            }));
         }
 
         private NhAiScriptHostReply Finish(NhAssistantRuleScriptEndKind kind, string? skillId, string? text)

@@ -7704,6 +7704,41 @@
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-limits-admin.spec.ts",
         "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-rule-scripts.ts"
       ]
+    },
+    {
+      "id": "SPM-412",
+      "categoryId": "18",
+      "title": "The project round, an agent created in the administration, keeps a cursor in the working memory its run settings describe: its rule script resumes from it on the next run, and a dry run leaves it alone",
+      "surface": "Working memory in rule scripts and memory schemas as data (AO-7): the frozen value `memory` and the platform function `updateMemory(patch)` of rule scripts in NewHeap.Platform.AI.Scripting, with `NhAssistantRuleScriptRun.MemoryJson`, `NhAssistantRuleScriptRun.UpdateMemory`, `NhAssistantRuleScriptRun.UpdateMemoryAsync` and `NhAssistantRuleScriptMemoryUpdate` in NewHeap.Platform.AI.Chat, by the rules of `NhAssistantRuleContext.UpdateMemoryAsync` and the codes `assistant-memory-not-configured`, `assistant-memory-invalid`, `assistant-memory-conflict` and `assistant-rule-script-dry-run`; `NhAssistantRuleScriptSubjectRunDto.MemoryPatches` with `NhAssistantRuleScriptMemoryPatchDto` and `NhAssistantRuleScriptMemoryOutcomes` of dry runs and shadow runs; `NhAssistantRuleScriptCatalogDto.MemorySchema` and `MemorySchemaVersion`; `NhAssistantAgentRunSettingsRequest.MemorySchema` and `MemorySchemaVersion` and the same of `NhAssistantAgentRunSettingsDto` of `PUT admin/agents/{id}/run-settings` in NewHeap.Platform.AI.Chat.AspNet, with the field errors `memorySchema: invalid`, `memorySchema: too-long`, `memorySchemaVersion: required` and `memorySchemaVersion: invalid` and `NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength`; `NhAssistantAgentRunOptions.MemorySchema`, the model's `memory_get` and `memory_update` and `GET threads/{id}/memory` for an agent created in the administration; `AssistantAgentRunConfiguration.MemorySchemaJson` and `MemorySchemaVersion` with the `AgentRunSettingsMemorySchema` migrations for SQL Server and PostgreSQL; `NhAssistantPackageRunSettings.MemorySchema` and the lockable field `memorySchema` of agent packages; the agent builder's `builder_save_run_settings` (`memorySchema`, `memorySchemaVersion`) and its blocker `memory-schema-missing`; in @newheap/platform-ai-chat the working memory of the run settings form of nh-assistant-admin, the memory in the rule script editor's catalog with an insert helper and the recorded patches of a dry run or shadow run, with the models `AgentRunSettings.memorySchema`, `AgentRunSettingsRequest.memorySchema`, `RuleScriptCatalog.memorySchema`, `RuleScriptMemoryPatch`, `RuleScriptMemoryOutcome`, `PackageRunSettings.memorySchema`, the constant NH_ASSISTANT_MAX_MEMORY_SCHEMA_LENGTH, the texts nh-assistant.admin.run-config.memory.* and nh-assistant.admin.rule-scripts.catalog.memory* in English and Dutch, and the mock API's run settings, rule script catalog, dry run and packages",
+      "outcome": "An administrator creates the project round (`SampleRuleScriptMemoryComposition`) in the administration, working on projects. Its run settings hold a JSON Schema of its working memory per project, how many rounds ran and when the last one ran, with version 1; a schema with a keyword the platform does not enforce is refused at the field `memorySchema`. Its rule script sees the schema next to `memory` and `updateMemory` in the catalog, is saved by one administrator and set live by another under the sample's four eyes. Started on a project, the first run reads an empty memory and keeps its cursor; the next run on the same project resumes from that cursor, after the time the first one kept, and moves it on, without a model. A dry run on the project reads the same cursor, records the patch with what the memory would become, and the memory the project's thread keeps stays as the last live run left it. Nothing is registered in code for it: SPM-395 lets agents created in the administration have read-only rule scripts. The library tests prove on SQL Server and PostgreSQL that a live script of an agent in code (`Memory<TMemory>`) and of an agent created in the administration resumes from its cursor, that a patch outside the schema or without a schema is refused with a code the script sees and changes nothing, that a dry run and a candidate in shadow record the patch and keep nothing, that a changed schema clears memory that no longer fits, that agent packages carry and lock the schema, that only an administrator saves it over HTTP, and that the agent builder names a missing schema and sets it after the approval. The assistant lab shows the project round with its schema in the run settings and its rule script, and the Angular specs prove the form, the editor's catalog, the dry run record and the mock API in English.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRuleScriptMemoryComposition.cs",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantRuleScriptMemorySamplesTests.cs",
+        "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantSubjectMemory.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptMemory.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptEngine.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiRuleScriptEngine.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderToolHandler.Writes.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216125709_AgentRunSettingsMemorySchema.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216125723_AgentRunSettingsMemorySchema.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantRuleScriptMemoryTests.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantMemorySchemaTests.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Scripting.Tests/NhAiRuleScriptMemoryTests.cs",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/run-config/nh-assistant-run-settings-form.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/run-config/memory-schema.ts",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-rule-script-editor.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-rule-script-run-record.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/models/assistant-rule-script.models.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-rule-script-memory.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-memory-schema.ts"
+      ]
     }
   ]
 }

@@ -29,6 +29,7 @@ import { NhAssistantMockAdminScenario } from './nh-assistant-mock.models';
 import { mockSystemSubjectType, mockWorksOnCovers } from './nh-assistant-mock-works-on';
 import { mockClassificationWarnings, mockFailure as failure, mockLimitsOf, mockSnapshot } from './nh-assistant-mock-admin-shared';
 import { NhAssistantMockInstructionAssets } from './nh-assistant-mock-instruction-assets';
+import { mockMemorySchemaRefusal } from './nh-assistant-mock-memory-schema';
 
 /** A mock response: status plus optional JSON body. */
 interface MockResult {
@@ -435,6 +436,8 @@ export class NhAssistantMockRunConfiguration {
     } else if (alertKinds?.some(kindId => !this.isAlertKind(kindId))) {
       errors['alertKinds'] = ['not-found'];
     }
+    // The memory schema and its version (AO-7): left out keeps them, an empty text removes them.
+    const memory = mockMemorySchemaOf(request, current, errors);
     if (Object.keys(errors).length > 0) {
       return failure('assistant-validation', errors);
     }
@@ -469,7 +472,8 @@ export class NhAssistantMockRunConfiguration {
       acceptsFiles: request.acceptsFiles ?? false,
       ...storedFileLimits(request),
       alertKinds: alertKinds ? alertKinds.sort() : [...(current?.alertKinds ?? [])],
-      keepsPlan: request.keepsPlan ?? false
+      keepsPlan: request.keepsPlan ?? false,
+      ...memory
     };
     const rightsRefused = this.rights.refusal(mockRunSettingsRights(current ?? null, saved));
     if (rightsRefused) {
@@ -979,6 +983,17 @@ export class NhAssistantMockRunConfiguration {
     return agent.source === 'code' || this.settings.has(agent.id);
   }
 
+  /**
+   * The memory schema and version the run settings of an agent created in the administration hold (AO-7);
+   * `null` without one, and for an agent in code, whose schema the scenario's rule script ceiling names.
+   */
+  memorySchemaOf(agentId: string): { schema: string; version: number } | null {
+    const settings = this.settings.get(agentId);
+    return settings?.memorySchema
+      ? { schema: settings.memorySchema, version: settings.memorySchemaVersion ?? 1 }
+      : null;
+  }
+
   private skillIds(agent: AdminAgent): string[] {
     return [...(agent.skills ?? []).map(skill => skill.skillId), ...this.liveSkills(agent.id).map(skill => skill.skillId)];
   }
@@ -1078,6 +1093,38 @@ function withoutOwner(trigger: DataTrigger): DataTrigger {
 
 function emptyStats(version: number): SkillComparison['live'] {
   return { version, runs: 0, completed: 0, failed: 0, proposals: 0, toolCalls: 0, tokens: 0 };
+}
+
+/**
+ * The memory schema a save of run settings stores, checked as the server checks it, with the field errors
+ * of a schema outside the subset the platform enforces or a version without its schema.
+ */
+function mockMemorySchemaOf(
+  request: AgentRunSettingsRequest,
+  current: AgentRunSettings | undefined,
+  errors: Record<string, string[]>
+): Pick<AgentRunSettings, 'memorySchema' | 'memorySchemaVersion'> {
+  const schema = request.memorySchema;
+  const version = request.memorySchemaVersion ?? null;
+  if (schema === undefined || schema === null || schema.trim() === '') {
+    if (version !== null) {
+      errors['memorySchemaVersion'] = ['invalid'];
+    }
+    return schema === undefined || schema === null
+      ? { memorySchema: current?.memorySchema ?? null, memorySchemaVersion: current?.memorySchemaVersion ?? null }
+      : { memorySchema: null, memorySchemaVersion: null };
+  }
+
+  const refusal = mockMemorySchemaRefusal(schema);
+  if (refusal) {
+    errors['memorySchema'] = [refusal];
+  }
+  if (version === null) {
+    errors['memorySchemaVersion'] = ['required'];
+  } else if (!Number.isInteger(version) || version < 1) {
+    errors['memorySchemaVersion'] = ['invalid'];
+  }
+  return { memorySchema: schema.trim(), memorySchemaVersion: version };
 }
 
 function text(value: string | null | undefined): string | null {

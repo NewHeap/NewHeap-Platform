@@ -12,8 +12,8 @@ using NewHeap.Platform.AI.Chat.Persistence;
 namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
 {
     [DbContext(typeof(NhAssistantDbContext))]
-    [Migration("20261216130307_WorkLimits")]
-    partial class WorkLimits
+    [Migration("20261216125709_AgentRunSettingsMemorySchema")]
+    partial class AgentRunSettingsMemorySchema
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -773,6 +773,13 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
 
                     b.Property<long?>("MaxTokensPerRun")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("MemorySchemaJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("MemorySchemaVersion")
+                        .HasColumnType("int");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
@@ -3249,8 +3256,8 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                         .HasColumnType("nvarchar(16)");
 
                     b.Property<string>("PayloadJson")
-                        .HasMaxLength(32000)
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<bool>("SkillCandidate")
                         .HasColumnType("bit");
@@ -3426,7 +3433,7 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
 
                     b.Property<string>("Script")
                         .IsRequired()
-                        .HasMaxLength(40000)
+                        .HasMaxLength(10000)
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ScriptHash")
@@ -3553,7 +3560,7 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Result")
-                        .HasMaxLength(100000)
+                        .HasMaxLength(20000)
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("ResultTruncated")

@@ -394,7 +394,7 @@
     "SPM-405",
     "SPM-406",
     "SPM-407",
-    "SPM-408"
+    "SPM-412"
   ],
   "gaps": {
     "SPM-102": "OneOfSchemaTransformer currently clears properties but does not yet construct the two OpenAPI variants.",
@@ -4813,34 +4813,32 @@
       "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/styles/_markdown.scss"
     ],
-    "SPM-408": [
-      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWorkLimitsComposition.cs",
-      "src/Back-end/Applications/SampleProjectManagement.Api/Program.cs",
-      "src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json",
-      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs",
+    "SPM-412": [
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRuleScriptMemoryComposition.cs",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantRuleScriptMemorySamplesTests.cs",
       "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptService.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantSubjectMemory.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptMemory.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptEngine.cs",
       "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantDbContext.cs",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiRuleScriptEngine.cs",
       "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiScriptLimits.cs",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiScriptTool.cs",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216130307_WorkLimits.cs",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216130250_WorkLimits.cs",
-      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantLimitOptionsTests.cs",
-      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantLimitTests.cs",
-      "../../src/Back-end/Tests/NewHeap.Platform.AI.Scripting.Tests/NhAiScriptToolTests.cs",
-      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-agent-rule-scripts.component.html",
-      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-rule-script-editor.component.ts",
-      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-rule-script-dry-run.component.ts",
-      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/run-config/nh-assistant-trigger-form.component.ts",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderToolHandler.Writes.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216125709_AgentRunSettingsMemorySchema.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216125723_AgentRunSettingsMemorySchema.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantRuleScriptMemoryTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantMemorySchemaTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Scripting.Tests/NhAiRuleScriptMemoryTests.cs",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/run-config/nh-assistant-run-settings-form.component.html",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/run-config/memory-schema.ts",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-rule-script-editor.component.html",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-rule-script-run-record.component.html",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/models/assistant-rule-script.models.ts",
-      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-limits-admin.spec.ts",
-      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-rule-scripts.ts"
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-rule-script-memory.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-memory-schema.ts"
     ]
   }
 }

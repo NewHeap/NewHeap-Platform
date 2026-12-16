@@ -771,6 +771,13 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                     b.Property<long?>("MaxTokensPerRun")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("MemorySchemaJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<int?>("MemorySchemaVersion")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -3246,8 +3253,8 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                         .HasColumnType("character varying(16)");
 
                     b.Property<string>("PayloadJson")
-                        .HasMaxLength(32000)
-                        .HasColumnType("character varying(32000)");
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
 
                     b.Property<bool>("SkillCandidate")
                         .HasColumnType("boolean");
@@ -3423,8 +3430,8 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
 
                     b.Property<string>("Script")
                         .IsRequired()
-                        .HasMaxLength(40000)
-                        .HasColumnType("character varying(40000)");
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
 
                     b.Property<string>("ScriptHash")
                         .IsRequired()
@@ -3550,8 +3557,8 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Result")
-                        .HasMaxLength(100000)
-                        .HasColumnType("character varying(100000)");
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
 
                     b.Property<bool>("ResultTruncated")
                         .HasColumnType("boolean");

@@ -49,6 +49,34 @@ const DOCUMENT_CHECK_SCRIPT = [
   'done("The project has no document three days before its deadline; warned its people and asked for a review (" + (review.success ? "requested" : review.code) + ").");'
 ].join('\n');
 
+/** SPM-412: the project round, an agent created in the administration that keeps a cursor in its working memory. */
+export const PROJECT_ROUND_ID = 'sample-project-round';
+
+/** The schema of the round's working memory, as the API's sample enters it (`SampleRuleScriptMemoryComposition.MemorySchema`). */
+const PROJECT_ROUND_MEMORY_SCHEMA = [
+  '{',
+  '  "type": "object",',
+  '  "properties": {',
+  '    "rounds": { "type": "integer", "minimum": 0, "description": "How many rounds ran on the project." },',
+  '    "lastRoundAt": { "type": "string", "format": "date-time", "description": "When the last round ran; the next one picks up after it." }',
+  '  },',
+  '  "required": ["rounds", "lastRoundAt"],',
+  '  "additionalProperties": false',
+  '}'
+].join('\n');
+
+/** The round's script, as the API's sample saves it (`SampleRuleScriptMemoryComposition.RoundScript`). */
+const PROJECT_ROUND_SCRIPT = [
+  'const rounds = memory?.rounds ?? 0;',
+  'const since = memory?.lastRoundAt ?? null;',
+  'const saved = await updateMemory({ rounds: rounds + 1, lastRoundAt: run.now });',
+  'if (!saved.updated && run.mode === "live") {',
+  '  handOver("The round could not keep its cursor (" + saved.code + ").");',
+  '  return;',
+  '}',
+  'done("Round " + (rounds + 1) + (since === null ? ", the first on this project." : ", picking up after " + since + "."));'
+].join('\n');
+
 /**
  * The agent package the playground's host imported: the intake desk, which hands new projects to the
  * kickoff desk, and the kickoff desk, whose instructions and hand-off the package locks. The
@@ -558,6 +586,19 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
               shadowRunsOn: [{ type: 'project', id: 'PRJ-ALPHA' }, { type: 'project', id: 'PRJ-GAMMA' }]
             }
           ]
+        },
+        // SPM-412: the project round's rules, a rule script that resumes from the cursor in its working memory;
+        // the schema of that memory is in its run settings, so the editor shows it next to memory and updateMemory.
+        [PROJECT_ROUND_ID]: {
+          versions: [
+            {
+              script: PROJECT_ROUND_SCRIPT,
+              status: 'live',
+              authorActorId: PROJECT_LEAD_ACCOUNT_ID,
+              reason: 'Resume from the cursor',
+              createdAt: '2026-12-16T08:00:00Z'
+            }
+          ]
         }
       }
     },
@@ -921,6 +962,32 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
             retryCount: 0,
             alertKinds: ['project-review-reminder'],
             reason: 'The reminder raises the review reminder'
+          }
+        }
+      },
+      {
+        // SPM-412: the project round created in the administration, whose run settings hold the schema of its
+        // working memory; its rule script keeps a cursor per project, which the lab's dry run records.
+        source: 'admin',
+        id: PROJECT_ROUND_ID,
+        displayName: 'Project round',
+        description: 'Goes round the projects and remembers where it left off.',
+        instructions: 'Go round the project.',
+        toolSelectors: ['project-documents.read'],
+        mcpServerIds: [],
+        requiredPolicy: null,
+        autonomy: 'propose',
+        offeredInChat: false,
+        worksOnSubjectTypes: ['project'],
+        worksOnAllSubjects: false,
+        worksOnApplication: false,
+        runConfiguration: {
+          runSettings: {
+            accountability: 'agent',
+            retryCount: 0,
+            memorySchema: PROJECT_ROUND_MEMORY_SCHEMA,
+            memorySchemaVersion: 1,
+            reason: 'The round keeps its cursor'
           }
         }
       },

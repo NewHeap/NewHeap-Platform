@@ -132,7 +132,8 @@ public static class NhAssistantPackageLockFields
     /// <summary>
     /// The fields of the run settings of an agent created in the administration. The technical
     /// account is not one: it never travels and stays free. <c>alertKinds</c> is the list of alert
-    /// kinds the agent may raise (FB93).
+    /// kinds the agent may raise (FB93), <c>memorySchema</c> the schema of its working memory with its
+    /// version (AO-7).
     /// </summary>
     public static IReadOnlyList<string> RunSettings { get; } =
     [
@@ -149,7 +150,8 @@ public static class NhAssistantPackageLockFields
         "triageProfile",
         "ruleHandler",
         "files",
-        "alertKinds"
+        "alertKinds",
+        "memorySchema"
     ];
 
     /// <summary>The fields of a data skill.</summary>

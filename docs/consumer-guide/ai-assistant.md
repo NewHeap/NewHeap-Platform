@@ -63,7 +63,9 @@ who chats:
 - writes, each a proposal that waits for the person's approval on an inline card that says what changes:
   `builder_create_agent` (also a shadow variant with `shadowOf`), `builder_update_agent`,
   `builder_save_run_settings` (also `alertKinds`: the kinds in code an agent created in the administration
-  lists for its rule scripts and model, see `nh-ai-alerts`), `builder_save_skill`, `builder_save_trigger`, `builder_save_rule_script`,
+  lists for its rule scripts and model, see `nh-ai-alerts`; and `memorySchema` with `memorySchemaVersion`: the
+  JSON Schema of its working memory as an object, `null` to remove it, or a version alone to keep the schema
+  under a new version, see `nh-ai-rule-scripts`), `builder_save_skill`, `builder_save_trigger`, `builder_save_rule_script`,
   `builder_save_consultation`, `builder_save_hand_off`, `builder_save_metadata`, `builder_set_live`,
   `builder_set_shadow`, `builder_set_state`, `builder_set_technical_account` (an agent in code),
   `builder_set_consultation_routes`, `builder_set_mcp_server` (assign an existing server or remove the
@@ -142,7 +144,7 @@ Connecting an MCP server, its address and its credentials stay in the administra
 `builder_read_agent` names what blocks the agent, each blocker with a code, the setting and the tool that
 changes it, or none when only the application's code or configuration does: `not-configured`,
 `gateway-reads-off`, `gateway-reads-need-accountability`, `technical-account-missing`, `alert-kind-not-listed`,
-`no-read-issuer`, `not-active`, `agent-work-off`, `no-trigger`, `in-shadow`, `run-settings-out-of-effect`,
+`memory-schema-missing` (a rule script calls `updateMemory` and the agent keeps no working memory), `no-read-issuer`, `not-active`, `agent-work-off`, `no-trigger`, `in-shadow`, `run-settings-out-of-effect`,
 `configuration-problem`, `instructions-unavailable`, and `run-failed` with the code its recent runs failed with,
 such as a cause of a failed gateway read (`NhAiDelegatedReadFailureCodes`, see `nh-ai-api-bridge`). The
 builder names the setting in plain words and offers to change it after an approval.
@@ -235,6 +237,11 @@ alert kind (FB93).
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentBuilderComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentBuilderComposition.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.resx](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.resx)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.nl-NL.resx](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.nl-NL.resx)
+- SPM-412 — The project round, an agent created in the administration, keeps a cursor in the working memory its run settings describe: its rule script resumes from it on the next run, and a dry run leaves it alone
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRuleScriptMemoryComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRuleScriptMemoryComposition.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantRuleScriptMemorySamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantRuleScriptMemorySamplesTests.cs)
+  - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)
+  - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs)
 
 ---
 

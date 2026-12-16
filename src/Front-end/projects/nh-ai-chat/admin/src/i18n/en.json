@@ -790,6 +790,16 @@
           "model": "Its model may raise it too, once you switch that on under Rollout.",
           "none": "None"
         },
+        "memory": {
+          "title": "Working memory",
+          "explain": "What the agent remembers per object between its runs, such as where it left off. Its model, rules and rule scripts read and change it; a change that does not fit the schema is refused. Leave the schema empty for no memory.",
+          "schema": "JSON Schema of the memory",
+          "placeholder": "{ \"type\": \"object\", \"properties\": { \"cursor\": { \"type\": \"integer\" } }, \"additionalProperties\": false }",
+          "schema-hint": "An object schema of at most {{max}} characters. It may use type, properties, required, additionalProperties, items, enum, const, format (date-time, date or uuid), uniqueItems and the minimum and maximum of lengths, counts and numbers, with title and description as notes. Other keywords are refused.",
+          "version": "Schema version",
+          "version-hint": "From 1. Raise it when you change the schema: memory kept under an older version that no longer fits is cleared before the next run reads it.",
+          "removed": "Saving without a schema removes the working memory. A rule script then reads memory as null and every updateMemory is refused."
+        },
         "problems": {
           "kind": {
             "agent": "Run settings:",
@@ -861,7 +871,10 @@
           "tools-not-allowed": "A chosen tool is outside the agent's own tools. Clear it, or add the tool to the agent first.",
           "locked": "An agent package locks this field. Unlink the part first to change it.",
           "rights-required": "Changing this takes permission to change agent rights.",
-          "region-not-permitted": "This model profile may not run in the region the application works in, nor may its fallbacks. Choose a profile that permits the region."
+          "region-not-permitted": "This model profile may not run in the region the application works in, nor may its fallbacks. Choose a profile that permits the region.",
+          "memory-schema-json": "This is not valid JSON.",
+          "memory-schema-object": "A memory schema describes an object: its root has \"type\": \"object\".",
+          "memory-schema-unsupported": "The platform does not enforce this schema. Use only the keywords the hint names, with valid values."
         },
         "settings": {
           "title": "Run settings",
@@ -1634,8 +1647,12 @@
           "alert-kinds": "Alert kinds",
           "no-alert-kinds": "The agent lists no alert kinds.",
           "insert-alert": "Insert raising an alert of {{kind}}",
+          "memory": "Working memory",
+          "memory-hint": "memory holds what the agent kept about the subject when the run started; updateMemory changes it with a JSON Merge Patch that must fit this schema (version {{version}}). A dry run and a shadow run record the patch and keep nothing.",
+          "memory-none": "The agent keeps no working memory: memory is null and updateMemory is refused. Give it a memory schema in its run settings, or in code with Memory.",
+          "insert-memory": "Insert reading and changing the working memory",
           "platform": "Platform functions",
-          "platform-hint": "subject, inputs and run describe the run; alerts, propose, done, handOver and useSkill act on it.",
+          "platform-hint": "subject, inputs, run and memory describe the run; alerts, propose, updateMemory, done, handOver and useSkill act on it.",
           "limits": "Limits",
           "max-tool-calls": "Tool calls per run",
           "timeout": "Time per run",
@@ -1707,6 +1724,12 @@
             "would-run": "Would run",
             "would-propose": "Would become a proposal",
             "would-decide": "The approval policy would decide"
+          },
+          "memory": "Working memory",
+          "memory-would-be": "The memory would become:",
+          "memory-outcome": {
+            "would-update": "Would be kept",
+            "refused": "Would be refused"
           },
           "proposals": "Proposals",
           "alerts": "Alerts it would raise",
