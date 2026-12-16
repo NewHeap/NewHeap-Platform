@@ -92,6 +92,12 @@ public sealed class NhAssistantRuleScriptAgentCeiling
     /// </summary>
     public IReadOnlySet<string> Destructive => _destructive;
 
+    /// <summary>
+    /// Whether an administrator's switch for the agent and a tool also applies to the writes of the agent's
+    /// live rule scripts (AO-2, <see cref="NhAssistantRuleScriptAgentCeilingBuilder.AllowWithoutApproval"/>).
+    /// </summary>
+    public bool AllowsWithoutApproval { get; internal set; }
+
     internal void AddWrite(string toolId)
     {
         _writes.Add(toolId);
@@ -213,6 +219,22 @@ public sealed class NhAssistantRuleScriptAgentCeilingBuilder
             _ceiling.AddDestructive(toolId);
         }
 
+        return this;
+    }
+
+    /// <summary>
+    /// Lets an administrator's switch for the agent and a tool (<c>INhAssistantWithoutApprovalSwitches</c>)
+    /// also apply to the writes of the agent's live rule scripts (AO-2): a write the version opted in to
+    /// (<see cref="AllowWrites"/>) that needs approval then runs without a proposal while the switch is live,
+    /// after it counted toward the writes per run and passed every check its proposal would meet. The switch
+    /// remembers the agent's live rule scripts when it goes live; a new live version makes it read as shadow
+    /// (<c>scriptChanged</c>) until an administrator puts it live again. Shadow runs and dry runs stay
+    /// without effects; a dry run reports such a write as <c>would-run-without-approval</c>. Without it a
+    /// rule script's write that needs approval always becomes a proposal, as before.
+    /// </summary>
+    public NhAssistantRuleScriptAgentCeilingBuilder AllowWithoutApproval(bool enabled = true)
+    {
+        _ceiling.AllowsWithoutApproval = enabled;
         return this;
     }
 }

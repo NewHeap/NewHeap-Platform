@@ -174,6 +174,8 @@ internal sealed class NhAssistantProposalFeedbackStore(NhAssistantDbContextFacto
                 && approval.CreatedAt < filter.To
                 && approval.Status != NhAssistantApprovalStatuses.Shadow
                 && approval.Status != NhAssistantApprovalStatuses.ShadowSuperseded
+                // A proposal a live switch approved in place of a person counts in no approval number (AO-3).
+                && (approval.WithoutApprovalMark == null || approval.WithoutApprovalMark != NhAssistantWithoutApprovalMarks.Approved)
             select new
             {
                 approval.ToolId,

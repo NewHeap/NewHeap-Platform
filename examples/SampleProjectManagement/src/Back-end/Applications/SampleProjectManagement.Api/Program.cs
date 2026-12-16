@@ -398,6 +398,9 @@ builder.Services.AddSampleProjectStatusRequestTool();
 builder.Services.AddSampleDeadlineAlerts();
 // SPM-393: the document check's rules are a rule script an administrator writes, dry-runs and sets live.
 builder.Services.AddSampleRuleScripts();
+// SPM-409 to SPM-411: the task keeper's rule script ticks off routine tasks and schedules their follow-ups
+// without approval once an administrator's switches are live, within the application's bounds.
+builder.Services.AddSampleRoutineTasks();
 // SPM-408: the limits of agent work raised at setup: longer rule scripts, larger trigger payloads and more
 // dry run subjects; NewHeap:AI:Assistant:Limits chooses within them per installation.
 builder.Services.AddSampleWorkLimits();

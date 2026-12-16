@@ -152,6 +152,34 @@ public sealed class NhAiWithoutApprovalTests
     }
 
     [Fact]
+    public async Task A_scope_that_requires_approval_but_lets_a_switch_lift_it_asks_the_switches_only_for_an_approval_the_policy_asked_for()
+    {
+        // AO-2: a code rule's proposal of an agent whose registration lets its rules run without approval.
+        var switches = new FixedSwitches(new NhAiWithoutApprovalDecision(NhAiWithoutApprovalMode.Live, 4));
+        var audit = new NhAiCapturedAuditSink();
+        var executions = 0;
+        using (NhAiAgentInvocationScopes.Begin(Scope(requireApproval: true) with { AllowWithoutApprovalSwitch = true }))
+        {
+            var ran = await InvokeAsync(CreateInvoker(audit, switches), Allowed, _ => executions++);
+            Assert.True(ran.Success);
+        }
+
+        Assert.Equal((1, 1), (executions, switches.Asked));
+        Assert.Equal((NhAiWithoutApproval.ApprovalCode, 4), (audit.Records[^1].ApprovalCode, audit.Records[^1].WithoutApprovalSwitchVersion!.Value));
+
+        // An effect the policy would allow on its own stays a proposal there: the scope asks for an approval
+        // no switch lifts.
+        var allowing = new FixedSwitches(new NhAiWithoutApprovalDecision(NhAiWithoutApprovalMode.Live, 4));
+        using (NhAiAgentInvocationScopes.Begin(Scope(requireApproval: true) with { AllowWithoutApprovalSwitch = true }))
+        {
+            var proposed = await InvokeAsync(CreateInvoker(new NhAiCapturedAuditSink(), allowing, new AllowPolicy()), Allowed, _ => executions++);
+            Assert.False(proposed.Success);
+        }
+
+        Assert.Equal((1, 0), (executions, allowing.Asked));
+    }
+
+    [Fact]
     public async Task An_effect_policy_that_asks_for_approval_with_its_own_code_keeps_it()
     {
         var switches = new FixedSwitches(new NhAiWithoutApprovalDecision(NhAiWithoutApprovalMode.Live, 1));
@@ -282,6 +310,17 @@ public sealed class NhAiWithoutApprovalTests
         {
             Asked++;
             return ValueTask.FromResult(decision);
+        }
+    }
+
+    private sealed class AllowPolicy : INhAiEffectPolicy
+    {
+        public ValueTask<NhAiEffectDecision> EvaluateAsync(
+            NhAiToolDescriptor descriptor,
+            NhAiInvocationContext context,
+            CancellationToken cancellationToken = default)
+        {
+            return ValueTask.FromResult(new NhAiEffectDecision(NhAiEffectDecisionKind.Allow, "allowed"));
         }
     }
 

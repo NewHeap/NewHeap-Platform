@@ -93,7 +93,19 @@ public enum NhAssistantAgentNotificationKind
     /// application's code. A report that needs attention, and a report deadline that passed, notify as
     /// <see cref="ExecutionUnknown"/>.
     /// </summary>
-    ExecutionReported = 11
+    ExecutionReported = 11,
+
+    /// <summary>
+    /// The platform returned an administrator's live switch for running a tool without approval to shadow
+    /// by itself after repeated failed, stale or uncertain outcomes (AO-5): the agent's calls of the tool
+    /// become proposals again. <see cref="NhAssistantAgentNotificationContext.ToolId"/> is the tool,
+    /// <see cref="NhAssistantAgentNotificationContext.WithoutApprovalVersion"/> the switch's new version,
+    /// <see cref="NhAssistantAgentNotificationContext.FailureCode"/> the reason
+    /// (<see cref="NhAssistantWithoutApprovalReasons.RepeatedFailures"/>) and
+    /// <see cref="NhAssistantAgentNotificationContext.InitiatorActorId"/> the administrator who put the
+    /// switch live, whom the default policy tells. The thread is the one of the run whose outcome tipped it.
+    /// </summary>
+    WithoutApprovalFellBack = 12
 }
 
 /// <summary>
@@ -183,6 +195,11 @@ public sealed record NhAssistantAgentNotificationContext(
     /// <see cref="NhAssistantAgentNotificationKind.ExecutionReported"/>.
     /// </summary>
     public string? ProposalStatus { get; init; }
+
+    /// <summary>
+    /// The new version of the switch for <see cref="NhAssistantAgentNotificationKind.WithoutApprovalFellBack"/>.
+    /// </summary>
+    public int? WithoutApprovalVersion { get; init; }
 }
 
 /// <summary>
@@ -243,7 +260,9 @@ public sealed class NhAssistantDefaultAgentNotificationPolicy : INhAssistantAgen
                 string.IsNullOrWhiteSpace(context.McpConnectionPersonId) ? [] : [context.McpConnectionPersonId]);
         }
 
-        if (context.Kind is NhAssistantAgentNotificationKind.RequestAnswered or NhAssistantAgentNotificationKind.ConsultationProposalDecided)
+        if (context.Kind is NhAssistantAgentNotificationKind.RequestAnswered
+            or NhAssistantAgentNotificationKind.ConsultationProposalDecided
+            or NhAssistantAgentNotificationKind.WithoutApprovalFellBack)
         {
             return ValueTask.FromResult<IReadOnlyList<string>>(
                 string.IsNullOrWhiteSpace(context.InitiatorActorId) ? [] : [context.InitiatorActorId]);

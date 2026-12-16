@@ -27,7 +27,11 @@ let nextId = 0;
 /**
  * The kinds of action an agent may run without a person's approval (FB82), on the agent's Rollout: the
  * agent's tools whose code allows it, each with its switch (`nh-assistant-without-approval-switch`), who
- * switched it last and why. The view per kind of action offers the same switch next to the numbers.
+ * switched it last and why. The view per kind of action offers the same switch next to the numbers. It
+ * shows the application's setting in effect and its bounds (AO-1, AO-5), whether the agent's rules use the
+ * switches (AO-2), and per tool a switch the setting holds lower, one a new rule script put back in shadow
+ * (`scriptChanged`), one the platform returned to shadow after repeated failures, a tool the application
+ * carries out (AO-3) and today's runs against the daily maximum.
  */
 @Component({
   selector: 'nh-assistant-agent-without-approval',
@@ -54,6 +58,8 @@ export class NhAssistantAgentWithoutApprovalComponent implements OnInit {
   readonly loadFailed = signal(false);
   readonly switches = signal<AgentWithoutApproval | null>(null);
   readonly tools = computed(() => this.switches()?.tools ?? []);
+  /** The application's setting in effect; missing on older servers, which allow everything. */
+  readonly setting = computed(() => this.switches()?.setting ?? null);
 
   constructor() {
     startNhAssistantAdminTranslations();
@@ -89,6 +95,17 @@ export class NhAssistantAgentWithoutApprovalComponent implements OnInit {
         tools: switches.tools.map(item => item.toolId === changed.toolId ? changed : item)
       });
     }
+  }
+
+  /**
+   * Whether the application's setting reads the switch lower than it was set (AO-1), not a changed contract or
+   * rule script.
+   */
+  heldBySetting(tool: WithoutApprovalSwitch): boolean {
+    return tool.setMode !== undefined
+      && tool.setMode !== tool.mode
+      && !tool.contractChanged
+      && tool.scriptChanged !== true;
   }
 
   accountName(actorId: string | null | undefined): string {

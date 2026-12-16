@@ -121,6 +121,8 @@ public sealed class NhAssistantDbContext : DbContext
 
     public DbSet<AssistantAgentToolSwitch> AgentToolSwitches => Set<AssistantAgentToolSwitch>();
 
+    public DbSet<AssistantWithoutApprovalRun> WithoutApprovalRuns => Set<AssistantWithoutApprovalRun>();
+
     public DbSet<AssistantAgentAlertModelSwitch> AlertModelSwitches => Set<AssistantAgentAlertModelSwitch>();
 
     public DbSet<AssistantRuleScript> RuleScripts => Set<AssistantRuleScript>();
@@ -325,6 +327,7 @@ public sealed class NhAssistantDbContext : DbContext
             approval.Property(item => item.ArgumentsHash).HasMaxLength(64);
             approval.Property(item => item.RationalesJson).HasMaxLength(NhAssistantLimits.MaxStaleExplanationsSerializedLength);
             approval.Property(item => item.DecisionCulture).HasMaxLength(AssistantApproval.MaxDecisionCultureLength);
+            approval.Property(item => item.WithoutApprovalMark).HasMaxLength(32);
             // Finds an open or recently rejected proposal with the same identity.
             approval.HasIndex(item => new { item.ToolId, item.ArgumentsHash });
             approval.HasIndex(item => item.ConsultationId);
@@ -747,9 +750,36 @@ public sealed class NhAssistantDbContext : DbContext
             toolSwitch.Property(item => item.ContractHash).HasMaxLength(128).IsRequired();
             toolSwitch.Property(item => item.ChangedBy).HasMaxLength(256).IsRequired();
             toolSwitch.Property(item => item.Reason).HasMaxLength(AssistantAgentToolSwitch.MaxReasonLength);
+            toolSwitch.Property(item => item.RuleScriptsHash).HasMaxLength(64);
+            toolSwitch.Property(item => item.ReasonCode).HasMaxLength(64);
             // Append-only versions: two administrators who switch at once cannot both write the next one.
             toolSwitch.HasIndex(item => new { item.AgentId, item.ToolId, item.Version }).IsUnique();
             toolSwitch.HasOne<AssistantAgent>()
+                .WithMany()
+                .HasForeignKey(item => item.AgentId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // AO-5: the runs without approval, numbered per agent, tool and day so a daily maximum holds
+        // across hosts, with their outcomes for the fallback and the administration.
+        modelBuilder.Entity<AssistantWithoutApprovalRun>(run =>
+        {
+            run.ToTable("AssistantWithoutApprovalRun");
+            run.HasKey(item => item.Id);
+            run.Property(item => item.Id).ValueGeneratedNever();
+            run.Property(item => item.AgentId).HasMaxLength(128).IsRequired();
+            run.Property(item => item.ToolId).HasMaxLength(256).IsRequired();
+            run.Property(item => item.Source).HasMaxLength(32).IsRequired();
+            run.Property(item => item.RuleScriptHash).HasMaxLength(64);
+            run.Property(item => item.Outcome).HasMaxLength(32).IsRequired();
+            run.Property(item => item.OutcomeCode).HasMaxLength(AssistantWithoutApprovalRun.MaxCodeLength);
+            // Two hosts that let the same agent run the same tool at once cannot take the same number.
+            run.HasIndex(item => new { item.AgentId, item.ToolId, item.Day, item.Number }).IsUnique();
+            run.HasIndex(item => new { item.AgentId, item.ToolId, item.SwitchVersion, item.ClosedAt });
+            run.HasIndex(item => new { item.Day, item.AgentId });
+            run.HasIndex(item => item.InvocationId);
+            run.HasIndex(item => item.ApprovalId);
+            run.HasOne<AssistantAgent>()
                 .WithMany()
                 .HasForeignKey(item => item.AgentId)
                 .OnDelete(DeleteBehavior.Cascade);

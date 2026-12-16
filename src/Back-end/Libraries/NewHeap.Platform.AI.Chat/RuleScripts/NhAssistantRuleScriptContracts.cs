@@ -198,6 +198,13 @@ public static class NhAssistantRuleScriptWouldOutcomes
 
     /// <summary>The approval policy decides at the call whether it runs or becomes a proposal.</summary>
     public const string Decide = "would-decide";
+
+    /// <summary>
+    /// The tool needs an approval, but the agent's live switch for it would let the write run without one
+    /// (AO-2): reported for the live version only, because a new live version makes the switch read as
+    /// shadow until an administrator puts it live again.
+    /// </summary>
+    public const string RunWithoutApproval = "would-run-without-approval";
 }
 
 /// <summary>

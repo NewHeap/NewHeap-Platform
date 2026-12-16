@@ -19,6 +19,27 @@
     @if (switches()?.applies === false) {
       <p class="message info" data-without-approval-not-applicable><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.agent-page.rollout.without-approval.not-applicable' | translate }}</p>
     }
+    @if (setting(); as current) {
+      @if (current.mode !== 'allowed') {
+        <p class="message warning" data-without-approval-setting [attr.data-setting]="current.mode"><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.agent-page.rollout.without-approval.setting.' + current.mode | translate }}</p>
+      }
+      @if (current.maxRunsPerDay !== null || current.fallbackAfterFailures !== null) {
+        <p class="muted" data-without-approval-bounds>
+          @if (current.maxRunsPerDay !== null) {
+            {{ 'nh-assistant.admin.agent-page.rollout.without-approval.max-per-day' | translate: { max: current.maxRunsPerDay } }}
+          }
+          @if (current.fallbackAfterFailures !== null) {
+            {{ 'nh-assistant.admin.agent-page.rollout.without-approval.fallback' | translate: { failures: current.fallbackAfterFailures, hours: current.fallbackPeriodHours } }}
+          }
+        </p>
+      }
+    }
+    @if (switches()?.ruleScripts) {
+      <p class="muted" data-without-approval-rule-scripts>{{ 'nh-assistant.admin.agent-page.rollout.without-approval.rule-scripts' | translate }}</p>
+    }
+    @if (switches()?.rules) {
+      <p class="muted" data-without-approval-code-rules>{{ 'nh-assistant.admin.agent-page.rollout.without-approval.code-rules' | translate }}</p>
+    }
     <ul class="not-live">
       @for (tool of tools(); track tool.toolId) {
         <li [attr.data-without-approval-tool]="tool.toolId" [attr.data-without-approval-mode]="tool.mode">
@@ -41,11 +62,37 @@
               <br />
               <span class="muted" data-without-approval-contract-changed>{{ 'nh-assistant.admin.agent-page.rollout.without-approval.contract-changed' | translate }}</span>
             }
+            @if (tool.scriptChanged) {
+              <br />
+              <span class="muted" data-without-approval-script-changed>{{ 'nh-assistant.admin.agent-page.rollout.without-approval.script-changed' | translate }}</span>
+            } @else if (heldBySetting(tool)) {
+              <br />
+              <span class="muted" data-without-approval-held>{{ 'nh-assistant.admin.agent-page.rollout.without-approval.held-by-setting' | translate: { mode: ('nh-assistant.admin.agent-page.rollout.without-approval.mode.' + tool.mode | translate) } }}</span>
+            }
+            @if (tool.reasonCode === 'repeated-failures') {
+              <br />
+              <span class="muted" data-without-approval-fell-back>{{ 'nh-assistant.admin.agent-page.rollout.without-approval.fell-back' | translate }}</span>
+            }
+            @if (tool.executedByApplication) {
+              <br />
+              <span class="muted" data-without-approval-application>{{ 'nh-assistant.admin.agent-page.rollout.without-approval.' + (tool.applies === false ? 'application-not-allowed' : 'application') | translate }}</span>
+            }
+            @if ((tool.runsToday ?? 0) > 0 || tool.mode === 'live') {
+              <br />
+              <span class="muted" data-without-approval-runs-today>
+                @if (tool.maxRunsPerDayInEffect !== null && tool.maxRunsPerDayInEffect !== undefined) {
+                  {{ 'nh-assistant.admin.agent-page.rollout.without-approval.runs-today' | translate: { count: tool.runsToday ?? 0, max: tool.maxRunsPerDayInEffect } }}
+                } @else {
+                  {{ 'nh-assistant.admin.agent-page.rollout.without-approval.runs-today-unbounded' | translate: { count: tool.runsToday ?? 0 } }}
+                }
+              </span>
+            }
           </span>
           <nh-assistant-without-approval-switch
             [agentId]="agentId()"
             [tool]="tool"
-            [applies]="switches()?.applies === true"
+            [applies]="switches()?.applies === true && tool.applies !== false"
+            [setting]="setting()"
             [disabled]="disabled()"
             (changed)="onChanged($event)" />
         </li>

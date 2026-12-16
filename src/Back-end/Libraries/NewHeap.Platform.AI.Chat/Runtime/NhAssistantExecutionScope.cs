@@ -284,6 +284,24 @@ internal sealed class NhAssistantToolCallScope
     /// </summary>
     public INhAssistantStepChain? Chain { get; set; }
 
+    /// <summary>
+    /// Where a call of a rule turn came from when its agent lets rules run without approval (AO-2);
+    /// <see langword="null"/> for every other call, which in a rule turn never runs without approval.
+    /// </summary>
+    public Governance.NhAssistantRuleCall? RuleCall { get; init; }
+
+    /// <summary>
+    /// Set when a live switch let the call through (AO-5): the run it reserved, which the call's outcome
+    /// closes, and whether the switch approves the call's proposal for the application instead (AO-3).
+    /// </summary>
+    public Governance.NhAssistantWithoutApprovalReservation? WithoutApproval { get; set; }
+
+    /// <summary>
+    /// Set when a live switch would have let the call through but the daily maximum held it (AO-5): the
+    /// switch's version, which the proposal the call becomes records.
+    /// </summary>
+    public int? WithoutApprovalHeld { get; set; }
+
     public IReadOnlyList<NhAiAuditRecord> AuditRecords
     {
         get

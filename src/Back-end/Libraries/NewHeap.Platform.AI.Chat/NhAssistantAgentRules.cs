@@ -289,6 +289,12 @@ public sealed record NhAssistantRuleProposal(
     /// </summary>
     public IReadOnlyDictionary<string, string> Explanations { get; init; } = EmptyExplanations;
 
+    /// <summary>
+    /// For <see cref="NhAssistantProposeOutcome.Ran"/>, what the call returned, as the shared tool result
+    /// (<see cref="NhAiToolResult"/>); <see langword="null"/> for the other outcomes.
+    /// </summary>
+    public System.Text.Json.JsonElement? Result { get; init; }
+
     private static readonly IReadOnlyDictionary<string, string> EmptyExplanations =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -325,7 +331,17 @@ public enum NhAssistantProposeOutcome
     /// found the proposal not needed, for example because the work is already done. Nothing was
     /// recorded; <see cref="NhAssistantRuleProposal.Explanation"/> says why.
     /// </summary>
-    NotNeeded = 4
+    NotNeeded = 4,
+
+    /// <summary>
+    /// An administrator's live switch for the agent and the tool let the call run without a proposal
+    /// (AO-2), which the agent's registration allows (<see cref="NhAssistantAgentRunBuilder.AllowRulesWithoutApproval"/>).
+    /// <see cref="NhAssistantRuleProposal.Result"/> is the tool's result and <see cref="NhAssistantRuleProposal.Code"/>
+    /// its failure code when it failed. For a tool the application executes the switch approved the
+    /// proposal instead, which <see cref="NhAssistantRuleProposal.ApprovalId"/> names and the application
+    /// executes later. Never occurs without that registration.
+    /// </summary>
+    Ran = 5
 }
 
 /// <summary>

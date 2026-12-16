@@ -1843,6 +1843,11 @@ internal sealed partial class NhAssistantTurnRunner(
         var rationales = state.RuleRationales;
         var rationaleWriters = state.RuleRationaleWriters;
         var ruleProposals = state.RuleProposals;
+        // AO-2: a live switch may run a code rule's proposal only when the agent's registration allows it
+        // and the agent executes in its live thread, as its model's own calls do.
+        var mayRunWithoutApproval = agentTurn.Options.RulesWithoutApproval
+            && state.Scope.Agent.CanMutate
+            && !IsShadowRunTurn(agentTurn);
         // The model's briefing names what the rules saw when they hand the run over.
         state.RuleRejections = rejections.Select(item => new NhAssistantRuleDecision(item.ApprovalId, item.ToolId, item.DecidedAt, null)).ToArray();
         state.RuleInvalidations = invalidations.Select(item => new NhAssistantRuleDecision(item.ApprovalId, item.ToolId, item.ClosedAt, item.Kind)).ToArray();
@@ -1863,7 +1868,15 @@ internal sealed partial class NhAssistantTurnRunner(
             state.RuleInvalidations,
             async (toolId, arguments, rationale, token) =>
             {
-                var proposed = await ProposeForRulesAsync(interceptor, tools, toolId, arguments, rationale, token);
+                NhAssistantRuleProposal proposed;
+                // The rule turn requires approval for every effect; a switch may lift it for this call only.
+                using (mayRunWithoutApproval && NhAiAgentInvocationScopes.Current is { } scope
+                    ? NhAiAgentInvocationScopes.Begin(scope with { AllowWithoutApprovalSwitch = true })
+                    : null)
+                {
+                    proposed = await ProposeForRulesAsync(interceptor, tools, toolId, arguments, rationale, token, mayRunWithoutApproval);
+                }
+
                 ruleProposals.Add(new NhAssistantRuleProposalNote(toolId, proposed));
                 if (proposed.Outcome == NhAssistantProposeOutcome.Created
                     && rationale?.Invoke(CultureInfo.CurrentUICulture)?.Trim() is { Length: > 0 } why)
@@ -1889,13 +1902,17 @@ internal sealed partial class NhAssistantTurnRunner(
                 token));
     }
 
+    /// <param name="mayRunWithoutApproval">A code rule whose agent lets its rules run without approval
+    /// (AO-2), so a live switch may run the call; never a rule script's <c>propose()</c>, which always
+    /// proposes.</param>
     private static async Task<NhAssistantRuleProposal> ProposeForRulesAsync(
         NhAssistantToolCallInterceptor interceptor,
         IReadOnlyDictionary<string, AIFunction> tools,
         string toolId,
         object arguments,
         Func<CultureInfo, string?>? rationale,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool mayRunWithoutApproval = false)
     {
         if (!tools.TryGetValue(toolId, out var function)
             || function is not INhAiGovernedAIFunction { Descriptor.Effect: not NhAiToolEffect.ReadOnly })
@@ -1912,7 +1929,7 @@ internal sealed partial class NhAssistantTurnRunner(
 
         // The input's properties at the top level; a governed tool with an input envelope wraps them.
         var values = json.EnumerateObject().ToDictionary(property => property.Name, property => (object?)property.Value.Clone(), StringComparer.Ordinal);
-        return await interceptor.ProposeAsync(function, new AIFunctionArguments(values), rationale, cancellationToken);
+        return await interceptor.ProposeAsync(function, new AIFunctionArguments(values), rationale, cancellationToken, mayRunWithoutApproval);
     }
 
     /// <param name="requestAborted">Cancels the turn with its caller; <see cref="CancellationToken.None"/>
@@ -3958,7 +3975,8 @@ internal sealed partial class NhAssistantTurnRunner(
             services.GetService<NhAssistantConsultationProposals>(),
             registration,
             services.GetService<NhAssistantElicitationRegistry>(),
-            _timing);
+            _timing,
+            services.GetService<NhAssistantWithoutApprovalRuns>());
     }
 
     private async Task FinishWithErrorAsync(

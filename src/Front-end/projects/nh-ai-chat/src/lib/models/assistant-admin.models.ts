@@ -183,6 +183,51 @@ export interface WithoutApprovalSwitch {
   changedBy: string | null;
   changedAt: string | null;
   reason: string | null;
+  /**
+   * The mode the switch was set to, which `mode` may read lower: under the application's setting, after a
+   * changed contract or a changed rule script (AO-1, AO-2). Missing on older servers.
+   */
+  setMode?: WithoutApprovalMode;
+  /**
+   * Another rule script of the agent went live since the switch was put live (AO-2): it reads as shadow
+   * until it is put live again. Missing on older servers.
+   */
+  scriptChanged?: boolean;
+  /** The administrator's daily maximum stored with the switch (AO-5); `null` without one. */
+  maxRunsPerDay?: number | null;
+  /** The daily maximum in effect: the lower of the administrator's and the application's; `null` without either. */
+  maxRunsPerDayInEffect?: number | null;
+  /** The runs without approval of the agent and the tool today, on the application's clock. */
+  runsToday?: number;
+  /**
+   * Why the platform set the current version itself: `repeated-failures` when a live switch fell back to
+   * shadow after repeated failed, stale or uncertain outcomes (AO-5); `null` when a person set it.
+   */
+  reasonCode?: WithoutApprovalReasonCode | null;
+  /** The application executes the tool (`ExecuteInApplication`): a live switch approves its proposals (AO-3). */
+  executedByApplication?: boolean;
+  /** False for a tool the application executes whose declaration does not allow a switch (AO-3). */
+  applies?: boolean;
+}
+
+/** Why the platform set a switch for running without approval itself (AO-5). */
+export type WithoutApprovalReasonCode = 'repeated-failures';
+
+/**
+ * The application's setting of running without approval (AO-1): `off` (every switch reads as off),
+ * `shadow-only` (a live switch reads as shadow) or `allowed`.
+ */
+export type WithoutApprovalSettingMode = 'off' | 'shadow-only' | 'allowed';
+
+/** The application's setting of running without approval in effect (AO-1, AO-5). */
+export interface WithoutApprovalSetting {
+  mode: WithoutApprovalSettingMode;
+  /** The application's most runs per agent, tool and day; `null` for none. */
+  maxRunsPerDay: number | null;
+  /** After how many failed, stale or uncertain outcomes a live switch returns to shadow; `null` for no fallback. */
+  fallbackAfterFailures: number | null;
+  /** How far back the failures count, in hours. */
+  fallbackPeriodHours: number;
 }
 
 /** The tools of an agent that allow running without approval. */
@@ -191,6 +236,12 @@ export interface AgentWithoutApproval {
   /** False for an agent without work of its own, such as a chat-only agent or a shadow variant. */
   applies: boolean;
   tools: WithoutApprovalSwitch[];
+  /** The application's setting in effect (AO-1, AO-5). Missing on older servers, which allow everything. */
+  setting?: WithoutApprovalSetting;
+  /** The agent's live rule scripts may run writes without approval (AO-2). */
+  ruleScripts?: boolean;
+  /** The agent's code rules may run their proposals without approval (AO-2). */
+  rules?: boolean;
 }
 
 /** Body of `PUT admin/agents/{id}/tools/{toolId}/without-approval`. */
@@ -200,6 +251,11 @@ export interface WithoutApprovalRequest {
   expectedVersion: number;
   /** Optional, at most 500 characters; kept with the version and left out of the audit. */
   reason?: string | null;
+  /**
+   * The administrator's daily maximum of runs without approval (AO-5), from 1 to the application's maximum;
+   * 0 removes it; left out, the switch keeps its maximum.
+   */
+  maxRunsPerDay?: number | null;
 }
 
 /** One version of a switch that lets an agent run a tool without approval. */
@@ -210,7 +266,16 @@ export interface WithoutApprovalVersion {
   changedAt: string;
   reason: string | null;
   contractHash: string;
+  /** The administrator's daily maximum set with the version (AO-5). */
+  maxRunsPerDay?: number | null;
+  /** Why the platform set the version itself, such as `repeated-failures`; then `changedBy` is `assistant-system`. */
+  reasonCode?: WithoutApprovalReasonCode | null;
+  /** The hash of the agent's live rule scripts the version was set for (AO-2). */
+  ruleScriptsHash?: string | null;
 }
+
+/** The most runs without approval per agent, tool and day an administrator may set (AO-5). */
+export const NH_ASSISTANT_WITHOUT_APPROVAL_MAX_RUNS_PER_DAY = 10000;
 
 /** The mode of a switch that lets an agent's model raise alerts of a kind (FB87-9). */
 export type AlertModelMode = 'off' | 'shadow' | 'live';
