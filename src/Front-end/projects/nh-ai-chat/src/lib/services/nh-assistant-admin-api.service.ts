@@ -115,6 +115,7 @@ import {
   RuleScriptVersion
 } from '../models/assistant-rule-script.models';
 import { HttpConnection, HttpConnectionInput, HttpConnectionSettings, HttpConnectionTestResult } from '../models/assistant-http-connection.models';
+import { SubjectSet, SubjectSetPreview, SubjectSetRequest, SubjectSets, SubjectSetVersion } from '../models/assistant-subject-set.models';
 import {
   AgentHandOffs,
   AgentShadowVariants,
@@ -516,6 +517,31 @@ export class NhAssistantAdminApiService {
   testHttpConnection(connectionId: string): Observable<HttpConnectionTestResult> {
     return this.request<HttpConnectionTestResult>('POST', `admin/http-connections/${encodeURIComponent(connectionId)}/test`);
   }
+  /** AO-9: the sources code declares and the subject sets composed in the administration. */
+  getSubjectSets(): Observable<SubjectSets> {
+    return this.request<SubjectSets>('GET', 'admin/subject-sets');
+  }
+
+  /** Every version of a subject set, newest first. */
+  getSubjectSetVersions(name: string): Observable<SubjectSetVersion[]> {
+    return this.request<SubjectSetVersion[]>('GET', `admin/subject-sets/${encodeURIComponent(name)}/versions`);
+  }
+
+  /** Adds a subject set or stores its next version; `expectedVersion` is the live version, `null` for a new set. */
+  saveSubjectSet(name: string, request: SubjectSetRequest): Observable<SubjectSet> {
+    return this.request<SubjectSet>('PUT', `admin/subject-sets/${encodeURIComponent(name)}`, request);
+  }
+
+  /** Takes a subject set out of effect; its versions stay as history. */
+  removeSubjectSet(name: string, expectedVersion?: number | null, reason?: string | null): Observable<void> {
+    return this.request<void>('DELETE', withQuery(`admin/subject-sets/${encodeURIComponent(name)}`, { expectedVersion, reason }));
+  }
+
+  /** The objects a definition selects now, read with the administrator's own rights. */
+  previewSubjectSet(request: SubjectSetRequest): Observable<SubjectSetPreview> {
+    return this.request<SubjectSetPreview>('POST', 'admin/subject-sets/preview', request);
+  }
+
   getMcpServers(): Observable<McpServer[]> {
     return this.request<McpServer[]>('GET', 'admin/mcp-servers');
   }

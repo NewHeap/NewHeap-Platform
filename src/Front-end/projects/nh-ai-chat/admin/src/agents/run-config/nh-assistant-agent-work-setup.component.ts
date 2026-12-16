@@ -34,6 +34,7 @@ import {
   runConfigLimits,
   toolChoices,
   subjectSetOptions,
+  isDataSubjectSet,
   systemSubjectType,
   timeZoneOptions,
   toDashCase,
@@ -163,7 +164,9 @@ export class NhAssistantAgentWorkSetupComponent extends RunConfigForm implements
   /** The names of the chosen kinds, for the review, in the run catalog's order. */
   readonly chosenAlertKinds = computed(() => this.catalogAlertKinds().filter(kind => this.alertKinds().includes(kind.id)));
   readonly events = computed(() => eventOptions(this.catalog(), this.worksOn()));
-  readonly subjectSets = computed(() => subjectSetOptions(this.catalog()));
+  readonly subjectSets = computed(() => subjectSetOptions(this.catalog(), this.worksOn()));
+  /** AO-9: the chosen set was composed in the administration and is read with the agent's gateway reads. */
+  readonly dataSubjectSet = computed(() => isDataSubjectSet(this.catalog(), this.subjectSet()));
   /** A schedule may run for the whole application only for an agent that works on it. */
   readonly offersApplication = computed(() => worksOnCovers(this.worksOn(), systemSubjectType));
   /** What the schedule runs for: the whole application while the agent works on it, otherwise a set. */

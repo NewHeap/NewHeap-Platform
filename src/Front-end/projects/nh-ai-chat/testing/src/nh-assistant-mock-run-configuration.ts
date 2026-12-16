@@ -1,4 +1,5 @@
 import {
+  RunBlock,
   AdminAgent,
   AgentRunConfiguration,
   AssistantDataClassification,
@@ -120,6 +121,8 @@ export class NhAssistantMockRunConfiguration {
   private readonly settings = new Map<string, AgentRunSettings>();
   private readonly skills = new Map<string, StoredSkillVersion[]>();
   private readonly triggers = new Map<string, DataTrigger>();
+  /** AO-9: the subject sets composed in the administration that are in effect. */
+  private dataSubjectSets: () => RunBlock[] = () => [];
   /** Every version of every data trigger by trigger id, live and candidate included, oldest first. */
   private readonly triggerVersions = new Map<string, StoredTriggerVersion[]>();
   /** The secrets of webhook triggers defined as data by trigger id (AO-10). */
@@ -239,9 +242,36 @@ export class NhAssistantMockRunConfiguration {
     return this.consultations.tools();
   }
 
-  /** `GET admin/run-catalog`. */
+  /** `GET admin/run-catalog`, with the subject sets as data in effect next to those in code (AO-9). */
   runCatalog(method: string): MockResult {
-    return method === 'GET' ? { status: 200, body: { ...this.catalog, mayChangeAgentRights: this.rights.mayChange } } : { status: 405 };
+    return method === 'GET'
+      ? { status: 200, body: { ...this.catalog, subjectSets: this.subjectSetBlocks(), mayChangeAgentRights: this.rights.mayChange } }
+      : { status: 405 };
+  }
+
+  /** AO-9: lets the run catalog and trigger saves know the subject sets composed in the administration. */
+  useDataSubjectSets(provider: () => RunBlock[]): void {
+    this.dataSubjectSets = provider;
+  }
+
+  /** The names of the subject sets registered in code. */
+  codeSubjectSets(): string[] {
+    return this.catalog.subjectSets.map(item => item.name);
+  }
+
+  /** The data triggers that name a subject set, live or candidate, as the server lists them. */
+  subjectSetUses(name: string): { agentId: string; triggerId: string }[] {
+    return [...this.triggers.values()]
+      .filter(trigger => trigger.subjectSet === name)
+      .map(trigger => ({ agentId: this.ownerOf(trigger) ?? '', triggerId: trigger.triggerId }))
+      .sort((left, right) => `${left.agentId}/${left.triggerId}`.localeCompare(`${right.agentId}/${right.triggerId}`));
+  }
+
+  /** The subject sets a data schedule can name: in code, then those composed in the administration. */
+  private subjectSetBlocks(): RunBlock[] {
+    const code = this.catalog.subjectSets;
+    return [...code, ...this.dataSubjectSets().filter(block => !code.some(item => item.name === block.name))]
+      .sort((left, right) => left.name.localeCompare(right.name));
   }
 
   /** Whether the agent's runs use another account's rights: it answers to somebody else, in code or in its settings. */
@@ -807,7 +837,11 @@ export class NhAssistantMockRunConfiguration {
         errors['cron'] = [text(request.cron) === null ? 'required' : 'invalid'];
       }
       if (text(request.subjectSet) !== null) {
-        this.requireKnown(errors, 'subjectSet', request.subjectSet, this.catalog.subjectSets.map(item => item.name));
+        this.requireKnown(errors, 'subjectSet', request.subjectSet, this.subjectSetBlocks().map(item => item.name));
+        const dataSet = this.dataSubjectSets().find(item => item.name === text(request.subjectSet));
+        if (!errors['subjectSet'] && dataSet?.subjectType && !mockWorksOnCovers(agent, dataSet.subjectType)) {
+          errors['subjectSet'] = ['invalid'];
+        }
       } else if (!mockWorksOnCovers(agent, mockSystemSubjectType)) {
         // Without a subject set the schedule runs for the whole application, which only an agent
         // that works on it may do.

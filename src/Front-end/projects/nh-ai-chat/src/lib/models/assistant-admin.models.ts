@@ -1820,6 +1820,11 @@ export interface RunBlock {
    * on older servers.
    */
   filters?: RunBlock[] | null;
+  /**
+   * For a subject set: an administrator composed it over a gateway resource (`admin/subject-sets`) instead
+   * of code registering it; its `subjectType` is the type of its source. Missing on older servers.
+   */
+  definedAsData?: boolean;
 }
 
 /** Response of `GET admin/run-catalog`: what skills, triggers and run settings defined as data can name. */

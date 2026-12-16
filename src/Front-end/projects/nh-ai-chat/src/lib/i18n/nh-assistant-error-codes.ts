@@ -285,6 +285,13 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   'assistant-http-unreachable',
   'assistant-http-timeout',
   'assistant-http-error-status',
+  // Subject sets composed in the administration (AO-9)
+  'assistant-subject-set-not-found',
+  'assistant-subject-set-in-code',
+  'assistant-subject-set-in-use',
+  'assistant-subject-source-not-found',
+  'assistant-subject-set-field-invalid',
+  'assistant-subject-set-unreadable',
   // Preferences and administration
   'assistant-validation',
   'assistant-instructions-too-long',

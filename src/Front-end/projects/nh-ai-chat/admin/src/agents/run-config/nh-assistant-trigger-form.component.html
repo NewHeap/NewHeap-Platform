@@ -283,7 +283,11 @@
             (valueChange)="subjectSet.set($event ?? ''); touch('subjectSet')" />
           <p class="hint" [id]="id + '-trigger-set-hint'">
             {{ (applicationDropped() ? 'nh-assistant.admin.run-config.triggers.target.dropped' : 'nh-assistant.admin.run-config.triggers.subject-set-hint') | translate }}
+            {{ 'nh-assistant.admin.run-config.triggers.subject-sets-compose' | translate }}
           </p>
+          @if (dataSubjectSet()) {
+            <p class="hint" data-subject-set-data>{{ 'nh-assistant.admin.run-config.triggers.subject-set-data' | translate }}</p>
+          }
           @if (errorKey('subjectSet'); as key) {
             <p class="field-error" [id]="id + '-trigger-set-error'"><nh-assistant-icon name="warning" />{{ key | translate: fieldError('subjectSet')?.params }}</p>
           }

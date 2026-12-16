@@ -10,7 +10,8 @@
         "mcp-servers": "Tools & connections",
         "proposal-kinds": "Kinds of action",
         "without-approval": "Ran on its own",
-        "alert-kinds": "Alerts"
+        "alert-kinds": "Alerts",
+        "subject-sets": "Subject sets"
       },
       "loading": "Loading",
       "load-failed": "The data could not be loaded.",
@@ -1212,7 +1213,9 @@
             "rotate": "Rotate the secret",
             "rotate-explain": "A new secret replaces this one; the previous one keeps working for a while, so the calling system can switch.",
             "confirm-rotate": "Rotate now"
-          }
+          },
+          "subject-set-data": "Composed in the administration: each run reads it with the rights of the agent's technical account, so the agent needs gateway reads and a technical account.",
+          "subject-sets-compose": "Subject sets are composed under Subject sets in the administration."
         },
         "way-of-working": "Way of working",
         "check-fields": "Check the marked fields.",
@@ -2714,6 +2717,66 @@
           "save": "Save delivery",
           "reset": "Use the delivery in code",
           "reset-hint": "The kind follows its code again, also when the code changes later."
+        }
+      },
+      "subject-sets": {
+        "title": "Subject sets",
+        "description": "Sets of objects that schedules start agents for, composed from the application's data without a developer. Every run of a schedule reads its set with the rights of the agent's technical account, so an agent never starts on an object it may not read.",
+        "new": "New subject set",
+        "new-title": "New subject set",
+        "edit-title": "Change {{name}} (version {{version}})",
+        "form-hint": "Choose a source, the filters an object must match and the order in which a run takes them. A schedule names the set as its subjects; saving makes the next version, which schedules read from their next run.",
+        "name": "Name",
+        "name-hint": "Lowercase letters, digits and dashes, in parts joined by dots, such as projects.active. Schedules name the set by it.",
+        "description-label": "What the set selects",
+        "source": "Source",
+        "source-hint": "Lists objects of type {{type}}, identified by {{field}}; a run starts at most {{max}} of them.",
+        "filters": "Filters",
+        "filters-hint": "An object must match every filter. Without filters the set selects every object of the source that the agent may read.",
+        "field": "Field",
+        "operator": "Operator",
+        "value": "Value",
+        "add-filter": "Add filter",
+        "remove-filter": "Remove filter",
+        "order": "Order",
+        "order-hint": "The order in which a run takes the objects; the first field counts first. Without an order the source's own order applies.",
+        "direction": "Direction",
+        "ascending": "Ascending",
+        "descending": "Descending",
+        "add-order": "Add order field",
+        "remove-order": "Remove order field",
+        "max": "Most objects per run",
+        "max-hint": "A run of a schedule starts the agent on at most this many objects, the first in the order; the rest wait for the next run.",
+        "reason": "Reason (optional)",
+        "preview": "Preview",
+        "previewing": "Reading",
+        "preview-title": "What the set selects now",
+        "preview-count": "{{count}} objects match; a run starts at most {{max}} of them.",
+        "preview-uncounted": "The source does not count its objects; a run starts at most {{max}} of them.",
+        "preview-rights": "Read with your own rights. A schedule reads with the rights of its agent's technical account, so it may select fewer objects.",
+        "preview-empty": "No object matches for you now.",
+        "sources": "Sources:",
+        "source-unavailable": "not available",
+        "no-sources": "The application declares no sources of subject sets. A developer declares a source in code, for a resource of the application's API gateway.",
+        "empty": "No subject sets yet. Compose one to let a schedule start agents for the objects it selects.",
+        "version": "Version {{version}}",
+        "in-effect": "In effect",
+        "of-source": "{{source}} ({{type}})",
+        "at-most": "at most {{max}} per run",
+        "ordered-by": "ordered by {{field}} {{direction}}",
+        "changed": "Changed {{date}} by {{actor}}.",
+        "used-by": "Named by {{triggers}} triggers.",
+        "versions": "Versions",
+        "in-use-hint": "A trigger names this set; change the trigger first.",
+        "statuses": {
+          "live": "live",
+          "superseded": "earlier"
+        },
+        "problems": {
+          "unknown-subject-source": "The application no longer declares its source.",
+          "conflicts-with-code": "A subject set in the code has this name.",
+          "invalid": "The stored set is not valid.",
+          "unknown": "Out of effect."
         }
       }
     }

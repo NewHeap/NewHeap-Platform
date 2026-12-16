@@ -3,7 +3,7 @@
  * agents, what ran without approval over all agents ("Ran on its own"), the kinds of alert the
  * application declares, its connections to MCP servers and the application context.
  */
-export type NhAssistantAdminTab = 'context' | 'agents' | 'proposal-kinds' | 'without-approval' | 'alert-kinds' | 'mcp-servers';
+export type NhAssistantAdminTab = 'context' | 'agents' | 'proposal-kinds' | 'without-approval' | 'alert-kinds' | 'subject-sets' | 'mcp-servers';
 
 /**
  * The tabs of one agent's page: its overview, what it is built of, what of it is not live yet and
