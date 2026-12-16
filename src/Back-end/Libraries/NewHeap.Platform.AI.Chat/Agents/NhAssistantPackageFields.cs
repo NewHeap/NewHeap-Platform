@@ -72,7 +72,8 @@ internal static class NhAssistantPackageFields
             ["triageProfile"] = Text(row.TriageProfileName),
             ["ruleHandler"] = Text(row.RuleHandlerName),
             ["files"] = Files(row.AcceptsFiles, row.MaxFileBytes, row.MaxFilePages, row.MaxFilesPerTurn, row.MaxFileTokensPerTurn),
-            ["alertKinds"] = Array(row.AlertKindsJson)
+            ["alertKinds"] = Array(row.AlertKindsJson),
+            ["memorySchema"] = MemorySchema(row.MemorySchemaJson, row.MemorySchemaVersion)
         };
     }
 
@@ -284,6 +285,17 @@ internal static class NhAssistantPackageFields
             ["maxFilesPerTurn"] = maxFilesPerTurn,
             ["maxFileTokensPerTurn"] = maxFileTokensPerTurn
         });
+    }
+
+    /// <summary>
+    /// The memory schema with its version (AO-7), by the canonical JSON of the schema, so a schema written
+    /// differently with the same meaning is the same value.
+    /// </summary>
+    private static string MemorySchema(string? schemaJson, int? version)
+    {
+        return schemaJson is null
+            ? "null"
+            : Object(new JsonObject { ["schema"] = Node(Canonical(schemaJson)), ["version"] = version });
     }
 
     private static string Instructions(string? assetId, int assetVersion, string? hash)

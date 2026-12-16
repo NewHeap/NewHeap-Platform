@@ -71,6 +71,12 @@ public static class NhAssistantAgentConfigurationLimits
     /// The most alert kinds the run settings of an agent created in the administration list.
     /// </summary>
     public const int MaxAlertKinds = 20;
+
+    /// <summary>
+    /// The longest JSON Schema of the working memory the run settings of an agent created in the
+    /// administration hold (AO-7), in characters. The memory itself stays within 16 KB.
+    /// </summary>
+    public const int MaxMemorySchemaLength = 8_000;
 }
 
 /// <summary>
@@ -751,7 +757,10 @@ internal sealed partial class NhAssistantRunConfigurationValidator(
             || (settings.DailyToolCalls is null) != (settings.DailyTokens is null)
             || settings.DailyToolCalls < 1
             || settings.DailyTokens < 1
-            || NhAssistantDataAlertKinds.Read(settings.AlertKindsJson) is null)
+            || NhAssistantDataAlertKinds.Read(settings.AlertKindsJson) is null
+            || (settings.MemorySchemaJson is null) != (settings.MemorySchemaVersion is null)
+            || settings.MemorySchemaVersion < 1
+            || (settings.MemorySchemaJson is not null && Runs.NhAssistantMemorySchema.Read(settings.MemorySchemaJson) is null))
         {
             return NhAssistantRunConfigurationProblems.Invalid;
         }
@@ -1720,7 +1729,10 @@ internal sealed partial class NhAssistantRunConfigurations(
             FileLimits = settings.AcceptsFiles
                 ? FileLimitsOf(settings.MaxFileBytes, settings.MaxFilePages, settings.MaxFilesPerTurn, settings.MaxFileTokensPerTurn)
                 : null,
-            KeepsPlan = settings.KeepsPlan
+            KeepsPlan = settings.KeepsPlan,
+            // AO-7: a memory schema as data gives the agent the working memory Memory<TMemory> gives in code.
+            MemorySchemaDefinition = Runs.NhAssistantMemorySchema.Read(settings.MemorySchemaJson),
+            MemorySchemaVersion = settings.MemorySchemaVersion ?? 0
         };
     }
 

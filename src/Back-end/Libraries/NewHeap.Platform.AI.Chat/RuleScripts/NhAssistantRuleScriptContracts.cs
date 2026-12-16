@@ -316,7 +316,8 @@ public sealed record NhAssistantRuleScriptCheckDto(bool Valid, string? Code, str
 /// <param name="AlertKinds">The alert kinds the agent lists: with <c>Alerts(...)</c> in code, or in the
 /// run settings of an agent created in the administration.</param>
 /// <param name="PlatformFunctions">The TypeScript-style declarations of <c>subject</c>, <c>inputs</c>,
-/// <c>run</c>, <c>alerts</c>, <c>propose</c>, <c>done</c>, <c>handOver</c> and <c>useSkill</c>.</param>
+/// <c>run</c>, <c>memory</c>, <c>alerts</c>, <c>propose</c>, <c>updateMemory</c>, <c>done</c>, <c>handOver</c>
+/// and <c>useSkill</c>.</param>
 public sealed record NhAssistantRuleScriptCatalogDto(
     string AgentId,
     string? SkillId,
@@ -326,7 +327,20 @@ public sealed record NhAssistantRuleScriptCatalogDto(
     int MaxToolCalls,
     double TimeoutSeconds,
     int MaxScriptLength,
-    int MaxWritesPerRun);
+    int MaxWritesPerRun)
+{
+    /// <summary>
+    /// The JSON Schema of the agent's working memory, which <c>memory</c> follows and every
+    /// <c>updateMemory</c> must keep (AO-7): generated from <c>Memory&lt;TMemory&gt;</c> for an agent in code,
+    /// or the schema in the run settings of an agent created in the administration; <see langword="null"/>
+    /// when the agent keeps no working memory, so <c>memory</c> is <c>null</c> and every patch is refused
+    /// with <c>assistant-memory-not-configured</c>.
+    /// </summary>
+    public string? MemorySchema { get; init; }
+
+    /// <summary>The version of <see cref="MemorySchema"/>; <see langword="null"/> without one.</summary>
+    public int? MemorySchemaVersion { get; init; }
+}
 
 /// <summary>
 /// One tool of a rule script.
@@ -393,7 +407,14 @@ public sealed record NhAssistantRuleScriptSubjectRunDto(
     IReadOnlyList<NhAssistantRuleScriptProposalDto> Proposals,
     IReadOnlyList<NhAssistantRuleScriptAlertDto> Alerts,
     IReadOnlyList<NhAssistantRuleScriptAlertKeyDto> Resolves,
-    IReadOnlyList<string> Logs);
+    IReadOnlyList<string> Logs)
+{
+    /// <summary>
+    /// The patches of the working memory it would make with <c>updateMemory</c>, in order, each with what the
+    /// memory would become or why it would be refused (AO-7). None was kept.
+    /// </summary>
+    public IReadOnlyList<NhAssistantRuleScriptMemoryPatchDto> MemoryPatches { get; init; } = [];
+}
 
 /// <summary>
 /// The end a script chose: <c>done</c>, <c>hand-over</c> or <c>use-skill</c>.
@@ -411,6 +432,38 @@ public sealed record NhAssistantRuleScriptCallDto(int Call, string Tool, string 
 /// <param name="Outcome"><c>would-run</c>, <c>would-propose</c> or <c>would-decide</c> (<see cref="NhAssistantRuleScriptWouldOutcomes"/>).</param>
 /// <param name="Input">The input as JSON, bounded.</param>
 public sealed record NhAssistantRuleScriptWriteDto(int Call, string Tool, string ToolId, string Outcome, string Input);
+
+/// <summary>
+/// A patch of the working memory a script would make in shadow or in a dry run (AO-7): checked against the
+/// memory schema as a live run checks it, and never kept.
+/// </summary>
+/// <param name="Update">Its number among the script's <c>updateMemory</c> calls, from 1.</param>
+/// <param name="Outcome"><c>would-update</c> or <c>refused</c> (<see cref="NhAssistantRuleScriptMemoryOutcomes"/>).</param>
+/// <param name="Code">Why it would be refused: <c>assistant-memory-invalid</c> or
+/// <c>assistant-memory-not-configured</c>.</param>
+/// <param name="Message">Why, in English, such as the place where the memory would not fit its schema.</param>
+/// <param name="Patch">The patch as JSON, bounded.</param>
+/// <param name="Memory">What the working memory would become, as JSON, bounded; <see langword="null"/> when
+/// refused.</param>
+public sealed record NhAssistantRuleScriptMemoryPatchDto(
+    int Update,
+    string Outcome,
+    string? Code,
+    string? Message,
+    string Patch,
+    string? Memory);
+
+/// <summary>
+/// What a patch of the working memory of a script in shadow or in a dry run would have become.
+/// </summary>
+public static class NhAssistantRuleScriptMemoryOutcomes
+{
+    /// <summary>The patch fits the memory schema: a live run would keep it.</summary>
+    public const string WouldUpdate = "would-update";
+
+    /// <summary>The patch does not fit the memory schema, or the agent keeps no working memory.</summary>
+    public const string Refused = "refused";
+}
 
 /// <summary>
 /// A proposal a script would record in shadow or in a dry run.

@@ -89,7 +89,10 @@ internal static class NhAssistantAgentPackageParts
             // Written only when there are any, so the hash of run settings without them is the one they
             // had before the list existed and no linked agent reads as changed locally.
             AlertKinds = alertKinds.Count == 0 ? null : alertKinds,
-            KeepsPlan = row.KeepsPlan ? true : null
+            KeepsPlan = row.KeepsPlan ? true : null,
+            // Written only with a schema, so the hash of run settings without one stays as it was (AO-7).
+            MemorySchema = row.MemorySchemaJson,
+            MemorySchemaVersion = row.MemorySchemaJson is null ? null : row.MemorySchemaVersion
         };
     }
 
@@ -314,7 +317,10 @@ internal static class NhAssistantAgentPackageParts
         {
             // The package's list replaces the host's: left out lists none.
             AlertKinds = part.AlertKinds ?? [],
-            KeepsPlan = part.KeepsPlan == true
+            KeepsPlan = part.KeepsPlan == true,
+            // The package's memory schema replaces the host's: left out removes it.
+            MemorySchema = part.MemorySchema ?? string.Empty,
+            MemorySchemaVersion = part.MemorySchema is null ? null : part.MemorySchemaVersion
         };
     }
 

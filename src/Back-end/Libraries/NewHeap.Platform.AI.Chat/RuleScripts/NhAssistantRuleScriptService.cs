@@ -108,7 +108,12 @@ internal sealed class NhAssistantRuleScriptService(
             declarations.MaxToolCalls,
             declarations.TimeoutSeconds,
             Math.Min(declarations.MaxScriptLength, NhAssistantRuleScriptLimits.MaxScriptLength),
-            ceiling.MaxWritesPerRun));
+            ceiling.MaxWritesPerRun)
+        {
+            // AO-7: the schema memory follows and updateMemory keeps, in code or as data.
+            MemorySchema = NhAssistantMemoryService.SchemaOf(options),
+            MemorySchemaVersion = options.HasMemory ? options.MemorySchemaVersion : null
+        });
     }
 
     public async Task<TaskResult<NhAssistantRuleScriptCheckDto>> CheckAsync(
@@ -655,6 +660,7 @@ internal sealed class NhAssistantRuleScriptService(
             };
             var functions = await FunctionsOfAsync(definition, context, cancellationToken);
             var recording = new NhAssistantRuleScriptRecording();
+            var memoryJson = await DryRunMemoryAsync(agent, options, info, cancellationToken);
             var writes = NhAssistantRuleScriptRuntime.WritesInEffect(version, ceiling);
             var scriptTools = NhAssistantRuleScriptRuntime.ToolsOf(functions);
             var origin = new NhAiToolCallOrigin(NhAiToolCallOriginKind.Script, NhAssistantRuleScriptTool.ToolId, version.ScriptHash)
@@ -696,12 +702,41 @@ internal sealed class NhAssistantRuleScriptService(
                 Writes = writes,
                 Destructive = ceiling.Destructive.Where(writes.Contains).ToHashSet(StringComparer.Ordinal),
                 MaxWrites = writes.Count == 0 ? 0 : ceiling.MaxWritesPerRun,
-                Steps = session
+                Steps = session,
+                // AO-7: the memory of the agent's thread about the subject; a patch is checked and recorded, never kept.
+                MemoryJson = NhAssistantRuleScriptMemory.ValueOf(options, memoryJson),
+                UpdateMemory = NhAssistantRuleScriptMemory.Recorded(options, memoryJson, recording)
             };
 
             var outcome = await engine.RunAsync(run, cancellationToken);
             return NhAssistantRuleScriptRuntime.RecordOf(info, outcome, recording);
         }
+    }
+
+    /// <summary>
+    /// The working memory of the agent's live thread about the subject as its schema reads it now, without
+    /// storing anything; <see langword="null"/> without a thread or a working memory.
+    /// </summary>
+    private async Task<string?> DryRunMemoryAsync(
+        NhAssistantAgent agent,
+        NhAssistantAgentRunOptions options,
+        NhAiSubjectInfo subject,
+        CancellationToken cancellationToken)
+    {
+        if (!options.HasMemory)
+        {
+            return null;
+        }
+
+        var thread = await services.GetRequiredService<NhAssistantRunStore>()
+            .FindThreadAsync(subject.ScopeKey, agent.Id, subject.Subject, cancellationToken);
+        if (thread is null)
+        {
+            return null;
+        }
+
+        var (json, _) = await services.GetRequiredService<NhAssistantMemoryService>().PreparedAsync(thread, options, cancellationToken);
+        return json;
     }
 
     /// <summary>

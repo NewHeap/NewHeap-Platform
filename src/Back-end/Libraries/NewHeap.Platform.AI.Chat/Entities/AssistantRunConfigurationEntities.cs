@@ -278,6 +278,20 @@ public sealed class AssistantAgentRunConfiguration
     /// </summary>
     public bool KeepsPlan { get; set; }
 
+    /// <summary>
+    /// The JSON Schema of the agent's working memory per thread (AO-7), at most
+    /// <see cref="NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength"/> characters, within the
+    /// subset the platform enforces; <see langword="null"/> for an agent without a working memory, as for
+    /// settings stored before it existed.
+    /// </summary>
+    public string? MemorySchemaJson { get; set; }
+
+    /// <summary>
+    /// The version of <see cref="MemorySchemaJson"/>, from 1, as <c>Memory&lt;TMemory&gt;(schemaVersion)</c>
+    /// names it in code; <see langword="null"/> without a schema.
+    /// </summary>
+    public int? MemorySchemaVersion { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public string CreatedBy { get; set; } = string.Empty;

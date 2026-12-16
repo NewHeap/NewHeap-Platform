@@ -232,6 +232,8 @@ internal sealed partial class NhAssistantRunConfigurationStore(NhAssistantDbCont
             existing.MaxFileTokensPerTurn = settings.MaxFileTokensPerTurn;
             existing.AlertKindsJson = settings.AlertKindsJson;
             existing.KeepsPlan = settings.KeepsPlan;
+            existing.MemorySchemaJson = settings.MemorySchemaJson;
+            existing.MemorySchemaVersion = settings.MemorySchemaVersion;
             existing.Version++;
             existing.UpdatedAt = settings.UpdatedAt;
             existing.UpdatedBy = settings.UpdatedBy;
