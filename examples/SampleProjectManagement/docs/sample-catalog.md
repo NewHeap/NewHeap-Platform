@@ -455,8 +455,8 @@ an item: it starts the planner's skill `delivery-estimate` with `INhAssistantAge
 `NhAssistantAgentStart` that names the skill, the order as the payload for its rules and an idempotency key per
 flow and step. The skill declares its result in code with `ResultSchema<SampleDeliveryEstimate>()`, and its rules
 end with the estimate (`Done(...).WithResult(estimate)`), which the run checks against the type and keeps. The
-flow's `INhAssistantAgentRunEndedHandler` learns of the run's end once it is committed and continues on the typed
-result: an item in time is ordered, a late one goes to the project's owner. A retried start answers with the first
+flow's `INhAssistantAgentRunEndedHandler`, whose filter names the planner and the application's steps, learns of the
+run's end once it is committed and continues on the typed result: an item in time is ordered, a late one goes to the project's owner. A retried start answers with the first
 run and a repeated signal changes nothing. `AssistantProcurementFlowSamplesTests` runs it, and the assistant lab
 shows such a run's typed result next to its answer.
 The administration shows what starts the agents when across agents (SPM-419): the section "Schedule" next to

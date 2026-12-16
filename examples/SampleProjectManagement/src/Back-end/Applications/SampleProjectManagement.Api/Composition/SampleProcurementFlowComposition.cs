@@ -23,8 +23,9 @@ namespace SampleProjectManagement.Api.Composition;
 /// <see cref="NhAssistantAgentStart"/>: the skill, the payload and an idempotency key per flow and step, so a
 /// retried start runs once.</item>
 /// <item><see cref="SampleProcurementFlowContinuation"/>, the application's
-/// <see cref="INhAssistantAgentRunEndedHandler"/>, learns of the end at least once, with the run's facts; it
-/// ignores what is not its own and what it already handled, and continues the flow on
+/// <see cref="INhAssistantAgentRunEndedHandler"/>, learns of the end at least once, with the run's facts; its
+/// filter names the planner and the application's steps, so other runs queue no signal for it. It checks the
+/// step's key, ignores what it already handled, and continues the flow on
 /// <c>GetResult&lt;SampleDeliveryEstimate&gt;()</c>: an item that arrives in time is ordered, a late one goes
 /// to the project's owner, and a failed step waits for a person.</item>
 /// </list>
@@ -64,8 +65,11 @@ public static class SampleProcurementFlowComposition
                     .UseRuleHandler<SampleDeliveryEstimateRules>()
                     // AO-11: every run in the skill ends with this typed result, which the flow continues on.
                     .ResultSchema<SampleDeliveryEstimate>()))
-            // AO-11: the flow learns of every run's end once it is committed, without polling.
-            .AddRunEndedHandler<SampleProcurementFlowContinuation>());
+            // AO-11: the flow learns of the ends of the planner's steps once they are committed, without polling;
+            // the ends of other runs queue no signal for it.
+            .AddRunEndedHandler<SampleProcurementFlowContinuation>(filter => filter
+                .ForAgents(AgentId)
+                .ForApplicationSteps()));
         return services;
     }
 }

@@ -329,7 +329,10 @@ rotates it.
   it is committed, with the run's facts, at least once with the run id as the key: a background operation per end
   (`NhAssistantAgentRunOperationTypes.RunEnded`, `NhAssistantRunEndedRequest`) of `AddAssistantAgentRuns` calls every
   handler, again when one throws. The end marks the run in the same update (`AssistantRun.EndSignalPending`) and the
-  maintenance queues a signal whose queuing was lost. Without a handler nothing is queued.
+  maintenance queues a signal whose queuing was lost. Without a handler nothing is queued. A handler registered with a
+  filter (`AddRunEndedHandler<THandler>(filter => ...)`, `NhAssistantRunEndedFilterBuilder` with `ForAgents`,
+  `ForTriggerKinds` and `ForApplicationSteps`) learns only of the runs of the agents and trigger kinds it names, and an
+  end no handler wants queues nothing; without a filter a handler learns of every run.
 - Agent packages carry a data skill's schema (`NhAssistantPackageSkill.ResultSchema`, written only with one, so
   existing hashes stay), lockable as the skill field `resultSchema`; the agent builder's `builder_save_skill` takes
   `resultSchema` as a JSON object, or `null` to remove it.
