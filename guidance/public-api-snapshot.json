@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.5",
   "backEnd": {
-    "hash": "d89746cd2e782017a105f9f301b8cc6fa791d0f4d60985882db26d044d12111c",
-    "declarationCount": 15122,
+    "hash": "1392e432310dedec491b018399936dec52b65e87736d81cb9922a0b9d57d7a4c",
+    "declarationCount": 15221,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -2266,6 +2266,14 @@
         "declaration": "public async Task<TaskResult<JsonElement>> DescribeAsync(string resource, CancellationToken cancellationToken) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AspNet.Mvc/NhAiMvcBridgeGatewayResources.cs",
+        "declaration": "public NhAiGatewayQueryShape? ShapeOf(string resource) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AspNet.Mvc/NhAiMvcBridgeGatewayResources.cs",
+        "declaration": "public async Task<TaskResult<NhAiGatewayQueryResult>> QueryAsync(NhAiGatewayQuery query, CancellationToken cancellationToken) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AspNet.Mvc/NhAiMvcBridgeOptions.cs",
         "declaration": "public sealed class NhAiMvcBridgeToolDefaults {"
       },
@@ -2819,7 +2827,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderInstructions.cs",
-        "declaration": "public const int Version = 4;"
+        "declaration": "public const int Version = 5;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderInstructions.cs",
@@ -2827,7 +2835,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderInstructions.cs",
-        "declaration": "public static NhAiTextAsset Asset { get; } = NhAiTextAssetFactory.Create( AssetId, Version, Content, \"embedded:NewHeap.Platform.AI.Chat.AspNet/AgentBuilder\", NhAiAssetRole.SystemInstructions, NhAiContextTrust.TrustedApplication, NhAiModelCapability.Chat, [], \"default\", NhAiDataClassification.Internal, NhAiRetentionCategory.Operational, AssetId + \"-v4\");"
+        "declaration": "public static NhAiTextAsset Asset { get; } = NhAiTextAssetFactory.Create( AssetId, Version, Content, \"embedded:NewHeap.Platform.AI.Chat.AspNet/AgentBuilder\", NhAiAssetRole.SystemInstructions, NhAiContextTrust.TrustedApplication, NhAiModelCapability.Chat, [], \"default\", NhAiDataClassification.Internal, NhAiRetentionCategory.Operational, AssetId + \"-v5\");"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderPresenter.cs",
@@ -3231,6 +3239,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderToolHandler.Writes.cs",
+        "declaration": "public async Task<TaskResult<JsonNode>> SaveSubjectSetAsync(NhAssistantAgentBuilderCall call, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderToolHandler.Writes.cs",
         "declaration": "public async Task<TaskResult<JsonNode>> SaveRuleScriptAsync(NhAssistantAgentBuilderCall call, CancellationToken cancellationToken) {"
       },
       {
@@ -3408,6 +3420,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderTools.cs",
         "declaration": "public const string SaveMetadata = NhAssistantAgentBuilderIds.ToolIdPrefix + \"save-metadata\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderTools.cs",
+        "declaration": "public const string SaveSubjectSet = NhAssistantAgentBuilderIds.ToolIdPrefix + \"save-subject-set\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderTools.cs",
@@ -3624,6 +3640,14 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderTools.cs",
         "declaration": "public static JsonObject Choice(string description, IReadOnlyList<string> values) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderTools.cs",
+        "declaration": "public static JsonObject SetFilters() {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderTools.cs",
+        "declaration": "public static JsonObject SetOrder() {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentBuilder/NhAssistantAgentBuilderTools.cs",
@@ -4044,6 +4068,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
         "declaration": "public IReadOnlyList<NhAssistantRunBlockDto>? Filters { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
+        "declaration": "public bool DefinedAsData { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
@@ -8084,6 +8112,86 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectRetention.cs",
         "declaration": "public async Task<TaskResult<int>> ForgetSubjectAsync( NhAiSubjectRef subject, string scopeKey, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSetEndpoints.cs",
+        "declaration": "public static void MapAdmin(RouteGroupBuilder admin) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public interface INhAssistantSubjectSets {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public sealed record NhAssistantSubjectSetsDto( IReadOnlyList<NhAssistantSubjectSourceDto> Sources, IReadOnlyList<NhAssistantSubjectSetDto> Sets) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public int MaxPreviewSubjects { get; init; } = NhAssistantSubjectSetLimits.MaxPreviewSubjects;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public sealed record NhAssistantSubjectSourceDto( string Name, string SubjectType, string IdField, int MaxSubjectsPerTick, bool Available, string? Title, IReadOnlyList<NhAssistantSubjectSourceFieldDto> FilterFields, IReadOnlyList<string> OrderFields);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public sealed record NhAssistantSubjectSourceFieldDto( string Key, string Type, IReadOnlyList<string> Operators, IReadOnlyList<string>? EnumValues);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public sealed record NhAssistantSubjectSetDto( string Name, int Version, string Description, string Source, string? SubjectType, IReadOnlyList<NhAssistantSubjectSetFilter> Filters, IReadOnlyList<NhAssistantSubjectSetOrder> OrderBy, int MaxSubjectsPerTick, DateTimeOffset ChangedAt, string ChangedBy, string? Reason, bool InEffect, string? Problem) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public IReadOnlyList<NhAssistantSubjectSetUseDto> UsedBy { get; init; } = [];"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public sealed record NhAssistantSubjectSetUseDto(string AgentId, string TriggerId);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public sealed record NhAssistantSubjectSetVersionDto( int Version, string Status, string Description, string Source, IReadOnlyList<NhAssistantSubjectSetFilter> Filters, IReadOnlyList<NhAssistantSubjectSetOrder> OrderBy, int MaxSubjectsPerTick, DateTimeOffset CreatedAt, string CreatedBy, string? Reason);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public sealed record NhAssistantSubjectSetRequest( string? Description, string? Source, IReadOnlyList<NhAssistantSubjectSetFilter>? Filters = null, IReadOnlyList<NhAssistantSubjectSetOrder>? OrderBy = null, int? MaxSubjectsPerTick = null, int? ExpectedVersion = null, string? Reason = null);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public sealed record NhAssistantSubjectSetPreviewDto( int? Count, int MaxSubjectsPerTick, IReadOnlyList<NhAssistantSubjectSetPreviewSubjectDto> Subjects);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public sealed record NhAssistantSubjectSetPreviewSubjectDto(string Type, string Id, string? DisplayName);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public async Task<NhAssistantSubjectSetsDto> GetAsync(CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public async Task<IReadOnlyList<NhAssistantSubjectSetVersionDto>> GetVersionsAsync(string name, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public async Task<TaskResult<NhAssistantSubjectSetDto>> SaveAsync( string name, NhAssistantSubjectSetRequest request, string actorId, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public async Task<TaskResult> RemoveAsync( string name, int? expectedVersion, string actorId, string? reason = null, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public async Task<TaskResult<NhAssistantSubjectSetPreviewDto>> PreviewAsync( NhAssistantSubjectSetRequest request, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "public async Task<TaskResult<IReadOnlyList<NhAiSubjectRef>>> ReadAsync( NhAssistantDataSubjectSet set, string agentId, int maxSubjects, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectSets.cs",
+        "declaration": "protected override async Task ValidateAsync(CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSubjectWork.cs",
@@ -13766,6 +13874,22 @@
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216154645_SubjectSetDefinitions.Designer.cs",
+        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216154645_SubjectSetDefinitions.cs",
+        "declaration": "public partial class SubjectSetDefinitions : Migration {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216154645_SubjectSetDefinitions.cs",
+        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216154645_SubjectSetDefinitions.cs",
+        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/NhAssistantDbContextModelSnapshot.cs",
         "declaration": "protected override void BuildModel(ModelBuilder modelBuilder) {"
       },
@@ -15031,6 +15155,22 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216150155_AgentStepResults.cs",
+        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216154630_SubjectSetDefinitions.Designer.cs",
+        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216154630_SubjectSetDefinitions.cs",
+        "declaration": "public partial class SubjectSetDefinitions : Migration {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216154630_SubjectSetDefinitions.cs",
+        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216154630_SubjectSetDefinitions.cs",
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
@@ -16859,6 +16999,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentRuns.cs",
+        "declaration": "public NhAssistantDataSubjectSet? DataSubjectSet { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentRuns.cs",
         "declaration": "public Func<IServiceProvider, string?>? WebhookSecret { get; init; }"
       },
       {
@@ -18351,6 +18495,18 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
+        "declaration": "public const string SubjectSetKind = \"subject-set\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
+        "declaration": "public const string UnknownSubjectSource = \"unknown-subject-source\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
+        "declaration": "public const string SubjectSetUnreadable = \"subject-set-unreadable\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
         "declaration": "public const string UnknownSkill = \"unknown-skill\";"
       },
       {
@@ -18559,6 +18715,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
+        "declaration": "public IReadOnlyDictionary<string, NhAssistantDataSubjectSet> DataSubjectSets { get; init; } ="
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
         "declaration": "public NhAssistantRunAgent? CodeAgent(string agentId) {"
       },
       {
@@ -18583,7 +18743,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
-        "declaration": "public string? ValidateTrigger( AssistantAgentTriggerDefinition trigger, IReadOnlyDictionary<string, NhAssistantAgentRunOptions> agentRuns) {"
+        "declaration": "public string? ValidateTrigger( AssistantAgentTriggerDefinition trigger, IReadOnlyDictionary<string, NhAssistantAgentRunOptions> agentRuns, IReadOnlyDictionary<string, NhAssistantDataSubjectSet>? dataSubjectSets = null)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
+        "declaration": "public static bool ReadsSubjectSets(NhAssistantAgentRunOptions options) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
@@ -18680,6 +18844,110 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantShadowVariantsAsData.cs",
         "declaration": "public const string Data = \"data\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static class NhAssistantSubjectSetLimits {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const int DefaultMaxSubjectsPerTick = 100;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const int HardMaxSubjectsPerTick = 500;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const int MaxFilters = 10;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const int MaxOrderFields = 3;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const int MaxFilterValueLength = 200;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const int MaxFieldLength = 64;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const int MaxDescriptionLength = 300;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const int MaxPreviewSubjects = 20;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const int MaxFiltersJsonLength = 4_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const int MaxOrderJsonLength = 1_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public string Name => Resource;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public sealed record NhAssistantSubjectSetFilter(string Key, string Operator, string? Value);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public sealed record NhAssistantSubjectSetOrder(string Key, string Direction);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static class NhAssistantSubjectSetDirections {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const string Ascending = \"asc\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public const string Descending = \"desc\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static bool IsWellFormed(IReadOnlyList<NhAssistantSubjectSetFilter> filters, IReadOnlyList<NhAssistantSubjectSetOrder> orderBy) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static IReadOnlyList<NhAssistantSubjectSetFilter>? ReadFilters(string? json) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static IReadOnlyList<NhAssistantSubjectSetOrder>? ReadOrder(string? json) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static string? WriteFilters(IReadOnlyList<NhAssistantSubjectSetFilter> filters) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static string? WriteOrder(IReadOnlyList<NhAssistantSubjectSetOrder> orderBy) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static (NhAssistantDataSubjectSet? Set, string? Problem) InEffect( AssistantSubjectSetDefinition row, NhAssistantRegistrationState registration) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static bool IsValidResource(string? resource) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static bool IsValidField(string? field) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantSubjectSetsAsData.cs",
+        "declaration": "public static Func<IServiceProvider, CancellationToken, IAsyncEnumerable<NhAiSubjectRef>> SubjectsOf( NhAssistantDataSubjectSet set, string agentId) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantTextAssets.cs",
@@ -24758,6 +25026,62 @@
         "declaration": "public DateTimeOffset ReceivedAt { get; set; }"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public sealed class AssistantSubjectSetDefinition {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public string Name { get; set; } = string.Empty;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public int Version { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public string Status { get; set; } = NhAssistantSkillDefinitionStatuses.Live;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public string Description { get; set; } = string.Empty;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public string SourceName { get; set; } = string.Empty;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public string? FiltersJson { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public string? OrderByJson { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public int MaxSubjectsPerTick { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public DateTimeOffset CreatedAt { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public string CreatedBy { get; set; } = string.Empty;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public DateTimeOffset UpdatedAt { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public string UpdatedBy { get; set; } = string.Empty;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
+        "declaration": "public string? Reason { get; set; }"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Governance/NhAssistantApprovalEvidenceProvider.cs",
         "declaration": "public async ValueTask<NhAiApprovalEvidence?> GetAsync( NhAiToolDescriptor descriptor, NhAiInvocationContext context, object arguments, CancellationToken cancellationToken = default)"
       },
@@ -25447,6 +25771,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
+        "declaration": "public NhAssistantBuilder AddGatewaySubjectSource( string resource, string subjectType, string idField = \"id\", int maxSubjectsPerTick = NhAssistantSubjectSetLimits.DefaultMaxSubjectsPerTick)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
         "declaration": "public NhAssistantBuilder AddRuleHandler<THandler>(string name, string description) where THandler : class, INhAssistantAgentRuleHandler {"
       },
       {
@@ -25804,6 +26132,14 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
         "declaration": "public void AddSubjectSet(NhAssistantSubjectSetDefinition definition) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
+        "declaration": "public IReadOnlyDictionary<string, NhAssistantGatewaySubjectSource> GatewaySubjectSources => _gatewaySubjectSources;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
+        "declaration": "public void AddGatewaySubjectSource(NhAssistantGatewaySubjectSource source) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
@@ -27084,6 +27420,30 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string TriggerFilterNotFound = \"assistant-trigger-filter-not-found\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string SubjectSetNotFound = \"assistant-subject-set-not-found\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string SubjectSetInCode = \"assistant-subject-set-in-code\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string SubjectSetInUse = \"assistant-subject-set-in-use\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string SubjectSourceNotFound = \"assistant-subject-source-not-found\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string SubjectSetFieldInvalid = \"assistant-subject-set-field-invalid\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string SubjectSetUnreadable = \"assistant-subject-set-unreadable\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
@@ -28467,7 +28827,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantHooks.cs",
-        "declaration": "public enum NhAssistantAuditEventKind { ToolInvoked = 0, ApprovalRequested = 1, ApprovalApproved = 2, ApprovalRejected = 3, ApprovalExpired = 4, AdminContextUpdated = 10, AdminAgentCreated = 11, AdminAgentUpdated = 12, AdminAgentDeleted = 13, AdminAgentReset = 14, AdminMcpServerCreated = 15, AdminMcpServerUpdated = 16, AdminMcpServerDeleted = 17, AdminMcpServerSynced = 18, AdminMcpToolUpdated = 19, ConversationShareLinkCreated = 20, ConversationShareLinkRevoked = 21, ConversationParticipantJoined = 22, ConversationParticipantInvited = 23, ConversationParticipantRemoved = 24, ConversationParticipantLeft = 25, AgentTriggerAccepted = 30, AgentTriggerRejected = 31, AgentRunEnded = 32, AgentProposalExecuted = 33, AgentProposalResolved = 34, AdminAgentRunsStopped = 35, AdminAgentRunsResumed = 36, AgentConsulted = 37, AgentRequested = 38, AgentProposalFeedbackGiven = 39, AdminAgentFeedbackExported = 40, AgentProposalInvalidated = 41, AgentProposalDeduplicated = 42, AgentProposalSuperseded = 43, AdminAgentPaused = 44, AgentHandedOff = 45, AdminAgentEvaluationExported = 46, AdminAgentReplayStarted = 47, AdminAgentShadowChanged = 48, AdminAgentServiceAccountChanged = 49, AdminAgentSkillDefinitionChanged = 50, AdminAgentTriggerDefinitionChanged = 51, AdminAgentRunSettingsChanged = 52, McpDelegatedTokenIssued = 53, McpBackgroundUseChanged = 54, McpConnectionConnected = 55, McpConnectionDisconnected = 56, McpConnectionReauthorizationRequired = 57, AdminMcpConnectionsRevoked = 58, AdminMcpServerAuthorizationConfirmed = 59, AgentProposalPlaced = 60, AgentProposalNotPlaced = 61, AdminAgentSwitchedOff = 62, FileRead = 63, FileRefused = 64, AdminAgentConsultationRoutesChanged = 65, AdminAgentConsultationDefinitionChanged = 66, ApplicationMessagePosted = 70, AdminAgentMetadataChanged = 71, AgentProposalHandedToApplication = 72, AdminAgentHandOffDefinitionChanged = 80, AdminAgentPackageExported = 81, AdminAgentPackageImported = 82, AdminAgentPackageUnlinked = 83, AdminMcpServerAssignmentChanged = 90, AdminAgentShadowVariantPromoted = 91, QuestionAsked = 100, QuestionAnswered = 101, QuestionExpired = 102, AdminMcpToolReviewedBeforeSync = 113, AdminMcpToolSeenAfterReview = 114, AgentProposalRecordedForPerson = 120, ChatFollowUpStarted = 121, ChatFollowUpSkipped = 122, AdminAgentToolWithoutApprovalChanged = 124, AgentProposalWouldRunWithoutApproval = 125, AgentToolRanWithoutApproval = 126, AgentAlertRaised = 127, AgentAlertResolved = 128, AgentAlertDismissed = 129, AgentAlertRecipientDropped = 130, AdminAlertKindChanged = 131, AdminAlertModelSwitchChanged = 132, AdminRuleScriptSaved = 133, AdminRuleScriptLive = 134, AdminRuleScriptShadowChanged = 135, AdminRuleScriptDiscarded = 136, AdminRuleScriptDryRun = 137, AdminProposalWithdrawn = 138, ClientToolRequested = 139, ClientToolCompleted = 140, ClientToolExpired = 141, McpElicitationRequested = 160, McpElicitationClosed = 161, MessageFeedbackGiven = 170, MessageFeedbackWithdrawn = 171, AdminDefaultPreferencesUpdated = 180, AgentProposalApprovedWithoutApproval = 190, AgentToolWithoutApprovalHeld = 191, AgentToolWithoutApprovalFellBack = 192, AdminHttpConnectionCreated = 210, AdminHttpConnectionUpdated = 211, AdminHttpConnectionDeleted = 212, AdminHttpConnectionTested = 213, AdminAgentWebhookSecretFetched = 220, AdminAgentWebhookSecretRotated = 221 }"
+        "declaration": "public enum NhAssistantAuditEventKind { ToolInvoked = 0, ApprovalRequested = 1, ApprovalApproved = 2, ApprovalRejected = 3, ApprovalExpired = 4, AdminContextUpdated = 10, AdminAgentCreated = 11, AdminAgentUpdated = 12, AdminAgentDeleted = 13, AdminAgentReset = 14, AdminMcpServerCreated = 15, AdminMcpServerUpdated = 16, AdminMcpServerDeleted = 17, AdminMcpServerSynced = 18, AdminMcpToolUpdated = 19, ConversationShareLinkCreated = 20, ConversationShareLinkRevoked = 21, ConversationParticipantJoined = 22, ConversationParticipantInvited = 23, ConversationParticipantRemoved = 24, ConversationParticipantLeft = 25, AgentTriggerAccepted = 30, AgentTriggerRejected = 31, AgentRunEnded = 32, AgentProposalExecuted = 33, AgentProposalResolved = 34, AdminAgentRunsStopped = 35, AdminAgentRunsResumed = 36, AgentConsulted = 37, AgentRequested = 38, AgentProposalFeedbackGiven = 39, AdminAgentFeedbackExported = 40, AgentProposalInvalidated = 41, AgentProposalDeduplicated = 42, AgentProposalSuperseded = 43, AdminAgentPaused = 44, AgentHandedOff = 45, AdminAgentEvaluationExported = 46, AdminAgentReplayStarted = 47, AdminAgentShadowChanged = 48, AdminAgentServiceAccountChanged = 49, AdminAgentSkillDefinitionChanged = 50, AdminAgentTriggerDefinitionChanged = 51, AdminAgentRunSettingsChanged = 52, McpDelegatedTokenIssued = 53, McpBackgroundUseChanged = 54, McpConnectionConnected = 55, McpConnectionDisconnected = 56, McpConnectionReauthorizationRequired = 57, AdminMcpConnectionsRevoked = 58, AdminMcpServerAuthorizationConfirmed = 59, AgentProposalPlaced = 60, AgentProposalNotPlaced = 61, AdminAgentSwitchedOff = 62, FileRead = 63, FileRefused = 64, AdminAgentConsultationRoutesChanged = 65, AdminAgentConsultationDefinitionChanged = 66, ApplicationMessagePosted = 70, AdminAgentMetadataChanged = 71, AgentProposalHandedToApplication = 72, AdminAgentHandOffDefinitionChanged = 80, AdminAgentPackageExported = 81, AdminAgentPackageImported = 82, AdminAgentPackageUnlinked = 83, AdminMcpServerAssignmentChanged = 90, AdminAgentShadowVariantPromoted = 91, QuestionAsked = 100, QuestionAnswered = 101, QuestionExpired = 102, AdminMcpToolReviewedBeforeSync = 113, AdminMcpToolSeenAfterReview = 114, AgentProposalRecordedForPerson = 120, ChatFollowUpStarted = 121, ChatFollowUpSkipped = 122, AdminAgentToolWithoutApprovalChanged = 124, AgentProposalWouldRunWithoutApproval = 125, AgentToolRanWithoutApproval = 126, AgentAlertRaised = 127, AgentAlertResolved = 128, AgentAlertDismissed = 129, AgentAlertRecipientDropped = 130, AdminAlertKindChanged = 131, AdminAlertModelSwitchChanged = 132, AdminRuleScriptSaved = 133, AdminRuleScriptLive = 134, AdminRuleScriptShadowChanged = 135, AdminRuleScriptDiscarded = 136, AdminRuleScriptDryRun = 137, AdminProposalWithdrawn = 138, ClientToolRequested = 139, ClientToolCompleted = 140, ClientToolExpired = 141, McpElicitationRequested = 160, McpElicitationClosed = 161, MessageFeedbackGiven = 170, MessageFeedbackWithdrawn = 171, AdminDefaultPreferencesUpdated = 180, AgentProposalApprovedWithoutApproval = 190, AgentToolWithoutApprovalHeld = 191, AgentToolWithoutApprovalFellBack = 192, AdminHttpConnectionCreated = 210, AdminHttpConnectionUpdated = 211, AdminHttpConnectionDeleted = 212, AdminHttpConnectionTested = 213, AdminAgentWebhookSecretFetched = 220, AdminAgentWebhookSecretRotated = 221, AdminSubjectSetDefinitionChanged = 230, AgentSubjectSetRefused = 231 }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantHooks.cs",
@@ -31283,6 +31643,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantDbContext.cs",
+        "declaration": "public DbSet<AssistantSubjectSetDefinition> SubjectSetDefinitions => Set<AssistantSubjectSetDefinition>();"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantDbContext.cs",
         "declaration": "public DbSet<AssistantRunConfigurationStamp> RunConfigurationStamps => Set<AssistantRunConfigurationStamp>();"
       },
       {
@@ -31918,6 +32282,26 @@
         "declaration": "public async Task<IReadOnlyList<NhAssistantStoredShadowVariant>> ListShadowVariantsAsync( string liveAgentId, CancellationToken cancellationToken) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunConfigurationStore.SubjectSets.cs",
+        "declaration": "public async Task<IReadOnlyList<AssistantSubjectSetDefinition>> ListLiveSubjectSetsAsync(CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunConfigurationStore.SubjectSets.cs",
+        "declaration": "public async Task<IReadOnlyList<AssistantSubjectSetDefinition>> ListSubjectSetVersionsAsync(string name, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunConfigurationStore.SubjectSets.cs",
+        "declaration": "public async Task<IReadOnlyList<(string Name, string AgentId, string TriggerId)>> ListSubjectSetUsesAsync(CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunConfigurationStore.SubjectSets.cs",
+        "declaration": "public async Task<NhAssistantStoreResult<AssistantSubjectSetDefinition>> SaveSubjectSetAsync( AssistantSubjectSetDefinition set, int? expectedVersion, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunConfigurationStore.SubjectSets.cs",
+        "declaration": "public async Task<NhAssistantStoreResult<AssistantSubjectSetDefinition>> RemoveSubjectSetAsync( string name, int? expectedVersion, string actorId, CancellationToken cancellationToken) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunConfigurationStore.Webhooks.cs",
         "declaration": "public async Task<AssistantAgentWebhookSecret?> FindWebhookSecretAsync(string triggerId, CancellationToken cancellationToken) {"
       },
@@ -31944,6 +32328,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunConfigurationStore.cs",
         "declaration": "public IReadOnlyList<AssistantAgentHandOffDefinition> HandOffs { get; init; } = [];"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunConfigurationStore.cs",
+        "declaration": "public IReadOnlyList<AssistantSubjectSetDefinition> SubjectSets { get; init; } = [];"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunConfigurationStore.cs",
@@ -34124,6 +34512,14 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantAgentEvents.cs",
         "declaration": "public Task WebhookSecretChangedAsync( string agentId, string triggerId, bool rotated, string actorId, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantAgentEvents.cs",
+        "declaration": "public Task SubjectSetDefinitionChangedAsync( string name, int version, string change, string actorId, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantAgentEvents.cs",
+        "declaration": "public Task SubjectSetRefusedAsync( string agentId, string triggerId, string setName, int setVersion, string code, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantAgentEvents.cs",
@@ -65243,7 +65639,25 @@
       "NhAssistantAgentPackageFromFiles",
       "NhAssistantPackageEditedPart",
       "NhAssistantPackageEditedPartChanges",
-      "NhAssistantAgentPackageFilesReadDto"
+      "NhAssistantAgentPackageFilesReadDto",
+      "AddGatewaySubjectSource",
+      "NhAssistantSubjectSetLimits",
+      "NhAssistantSubjectSetFilter",
+      "NhAssistantSubjectSetOrder",
+      "NhAssistantSubjectSetDirections",
+      "INhAssistantSubjectSets",
+      "NhAssistantSubjectSetsDto",
+      "NhAssistantSubjectSourceDto",
+      "NhAssistantSubjectSourceFieldDto",
+      "NhAssistantSubjectSetDto",
+      "NhAssistantSubjectSetUseDto",
+      "NhAssistantSubjectSetVersionDto",
+      "NhAssistantSubjectSetRequest",
+      "NhAssistantSubjectSetPreviewDto",
+      "NhAssistantSubjectSetPreviewSubjectDto",
+      "AssistantSubjectSetDefinition",
+      "NhAssistantAuditEventKind.AdminSubjectSetDefinitionChanged",
+      "NhAssistantAuditEventKind.AgentSubjectSetRefused"
     ],
     "nh-ai-alerts": [
       "AddAlertKind",
@@ -66901,7 +67315,27 @@
       "WithoutApprovalReport",
       "NhAssistantAdminScheduleComponent",
       "NhAssistantScheduleTriggerTarget",
-      "ScheduleReport"
+      "ScheduleReport",
+      "NhAssistantAdminSubjectSetsComponent",
+      "SubjectSets",
+      "SubjectSource",
+      "SubjectSourceField",
+      "SubjectSet",
+      "SubjectSetFilter",
+      "SubjectSetDirection",
+      "SubjectSetOrder",
+      "SubjectSetUse",
+      "SubjectSetVersion",
+      "SubjectSetRequest",
+      "SubjectSetPreview",
+      "SubjectSetPreviewSubject",
+      "NH_ASSISTANT_SUBJECT_SET_LIMITS",
+      "getSubjectSets",
+      "getSubjectSetVersions",
+      "saveSubjectSet",
+      "removeSubjectSet",
+      "previewSubjectSet",
+      "NhAssistantMockSubjectSetSetup"
     ],
     "nh-background-operation-suspension": [
       "INhBackgroundOperationSuspensionContext",
