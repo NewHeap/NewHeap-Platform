@@ -874,6 +874,11 @@ internal sealed partial class NhAssistantTurnRunner(
                 return Result(state);
             }
 
+            if (IsRun(state) && Runs.NhAssistantRunTypedResults.InstructionOf(state.Skill) is { } resultInstruction)
+            {
+                // AO-11: the turn that continues after a decision still ends with the skill's typed result.
+                messages.Add(new ChatMessage(ChatRole.System, resultInstruction));
+            }
             messages.AddRange(resumed.Messages);
             await RunModelAsync(state, callerContext, messages, cancellation.Token);
             return Result(state);
