@@ -143,8 +143,13 @@ effect policy asked for an approval a switch may lift (`approval-required`,
 application's own effect policy that asks with another code keeps its approval)
 and no approval evidence exists, and only for an agent's own work
 (`NhAiInvocationContext.IsAgentWork`) in an agent scope of that agent that does
-not require approval for every effect, outside a person's turn and without a
-proposal it executes. Live, the call runs with every other rule intact: the
+not require approval for every effect, or that lets a switch lift it
+(`NhAiAgentInvocationScope.AllowWithoutApprovalSwitch`, which the assistant sets around a code rule's
+proposal of an agent that opts in, AO-2; an effect the policy would allow on its own still becomes a
+proposal there), outside a person's turn and without a proposal it executes. The application's setting
+caps every switch (`ConfigureWithoutApproval`, `NewHeap:AI:Assistant:WithoutApproval`, AO-1), and a tool
+the application executes lets a live switch approve its proposal instead of running it only when its
+`ExecuteInApplication` declaration says `AllowWithoutApproval()` (AO-3); see `nh-ai-agent-runs`. Live, the call runs with every other rule intact: the
 invocation gate, capabilities, budgets, concurrency, idempotency and the verifier.
 The context carries `WithoutApproval` with the switch's version, and every audit
 record of the call has the approval code `without-approval`
@@ -320,3 +325,18 @@ references.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleRuntimeAgentSeeder.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleRuntimeAgentSeeder.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantAgentRunSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantAgentRunSamplesTests.cs)
+- SPM-409 — The task keeper's rule script ticks off a routine task without approval once its switch went through shadow, and a new live version of the script puts the switch back in shadow
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
+  - [src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs](../../examples/SampleProjectManagement/src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs)
+- SPM-410 — A follow-up the sample executes itself runs without approval: a live switch approves it in place of a person and the planning desk reports back with the switch as evidence
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleRoutinePlanningDesk.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleRoutinePlanningDesk.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
+  - [src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs](../../examples/SampleProjectManagement/src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+- SPM-411 — The daily maximum turns the next call into a proposal, repeated refusals return the switch to shadow, and with the setting on ShadowOnly nothing runs alone
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
+  - [src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs](../../examples/SampleProjectManagement/src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs)
