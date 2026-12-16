@@ -26,3 +26,5 @@ export * from './alert-kinds/nh-assistant-admin-alert-kinds.component';
 export * from './mcp/nh-assistant-admin-mcp-servers.component';
 export * from './mcp/nh-assistant-admin-mcp-server-editor.component';
 export * from './mcp/nh-assistant-admin-mcp-tools.component';
+export * from './http/nh-assistant-admin-http-connections.component';
+export * from './http/nh-assistant-admin-http-connection-editor.component';

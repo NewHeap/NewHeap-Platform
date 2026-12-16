@@ -751,7 +751,22 @@
       "assistant-rule-script-not-candidate": "Alleen de kandidaat kan live gaan, in schaduw draaien of worden verworpen. Laad het regelscript opnieuw om te zien waar de versies staan.",
       "assistant-rule-script-four-eyes": "De applicatie vraagt om vier ogen: wie deze versie opsloeg, kan haar niet live zetten. Vraag een andere beheerder om haar live te zetten.",
       "assistant-rule-script-subjects-invalid": "Kies voor de proefrun één tot twintig onderwerpen waar de agent aan werkt.",
-      "assistant-rule-script-dry-run": "Een wijziging van een regelscript in schaduw of in een proefrun is vastgelegd en niet uitgevoerd."
+      "assistant-rule-script-dry-run": "Een wijziging van een regelscript in schaduw of in een proefrun is vastgelegd en niet uitgevoerd.",
+      "assistant-http-connection-not-found": "Deze HTTP-verbinding bestaat niet meer. Laad de verbindingen opnieuw.",
+      "assistant-http-connection-exists": "Een HTTP-verbinding of MCP-server heeft deze naam al. Kies een andere naam.",
+      "assistant-http-connection-disabled": "Deze HTTP-verbinding staat uit. Een beheerder zet haar aan in het beheer van de assistent.",
+      "assistant-http-auth-mode-not-allowed": "De applicatie staat de authenticatie van deze verbinding niet meer toe. Een beheerder kiest een andere.",
+      "assistant-http-host-blocked": "Dit adres is niet toegestaan. Gebruik een host die de applicatie voor HTTP-verbindingen toestaat, via https.",
+      "assistant-http-path-invalid": "Geef een pad onder het adres van de verbinding, zoals /orders/42, nooit een volledig adres.",
+      "assistant-http-query-invalid": "De query noemt hoogstens 32 parameters, elk met een tekst, getal of ja/nee-waarde.",
+      "assistant-http-method-invalid": "Kies POST, PUT, PATCH of DELETE om een wijziging te versturen.",
+      "assistant-http-body-too-large": "De inhoud om te versturen is groter dan de applicatie toestaat.",
+      "assistant-http-redirect-refused": "Het andere systeem antwoordde met een doorverwijzing, die de assistent niet volgt. Controleer het adres van de verbinding.",
+      "assistant-http-response-too-large": "Het antwoord van het andere systeem is groter dan de applicatie leest.",
+      "assistant-http-content-type-refused": "Het andere systeem antwoordde niet met tekst, JSON of CSV, dus het antwoord is niet gelezen.",
+      "assistant-http-unreachable": "Het andere systeem is niet bereikbaar. Controleer het adres en probeer het later opnieuw.",
+      "assistant-http-timeout": "Het andere systeem deed er te lang over om te antwoorden. Probeer het later opnieuw.",
+      "assistant-http-error-status": "Het andere systeem antwoordde met een fout. Controleer het adres en de inloggegevens van de verbinding."
     },
     "notices": {
       "no-answer": "De assistent is klaar zonder antwoord. Probeer het opnieuw of stel je vraag anders.",

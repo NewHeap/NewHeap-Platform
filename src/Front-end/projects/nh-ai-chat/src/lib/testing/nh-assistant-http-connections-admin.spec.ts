@@ -1,0 +1,217 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslateService, provideTranslateService } from '@ngx-translate/core';
+import { NhAssistantMockBackend, NhAssistantMockScenario, provideNhAssistantMockApi } from '@newheap/platform-ai-chat/testing';
+import { firstValueFrom } from 'rxjs';
+import { NhAssistantAdminHttpConnectionsComponent } from '../../../admin/src/public-api';
+import { provideNhAssistant } from '../provide-nh-assistant';
+import { settleAdmin as settle } from './nh-assistant-admin-navigation';
+
+/**
+ * AO-8 in the administration: the HTTP connections next to the MCP servers. The section lists the connections
+ * with their address, authentication and last test, tests one with the harmless request of the server, creates
+ * and edits them with a write-only secret that the page never shows, shows the server's refusals at their field
+ * or with their code, removes one after a confirmation, and stays out entirely on a server without HTTP
+ * connections. The mock API keeps connections as the server does.
+ */
+
+/** A form flow of several requests; generous, so it only matters when the spec fails. */
+const formFlowTimeout = 20_000;
+
+const secret = 'SECRET-ORDERS-TOKEN-4711';
+
+function scenario(withConnections = true): NhAssistantMockScenario {
+  return {
+    agents: [{ id: 'chat-helper', version: 1, displayNameKey: 'Chat helper', descriptionKey: 'Helps in the chat.', canMutate: false }],
+    turns: [],
+    admin: {
+      mcpServers: [{ id: 'planning', displayName: 'Planning', url: 'https://planning.example.org/mcp', authMode: 'none', headerName: null, secret: null, requiredPolicy: null, isEnabled: true }],
+      httpConnections: withConnections
+        ? {
+            settings: { allowedHosts: ['api.example.org', '*.partner.example.org'] },
+            connections: [{ id: 'orders', displayName: 'Order desk', url: 'https://api.example.org/v1', authMode: 'bearer', hasSecret: true }],
+            testOutcomes: { refused: { ok: false, code: 'assistant-http-error-status', status: 401 } }
+          }
+        : undefined
+    }
+  };
+}
+
+async function configure(withConnections = true, language = 'en'): Promise<void> {
+  TestBed.configureTestingModule({
+    providers: [
+      provideTranslateService({ fallbackLang: 'en' }),
+      provideNhAssistant({ apiBaseUrl: '/api/assistant', getAccessToken: () => 'token' }),
+      provideNhAssistantMockApi(scenario(withConnections))
+    ]
+  });
+  await firstValueFrom(TestBed.inject(TranslateService).use(language));
+}
+
+async function render(): Promise<{ fixture: ComponentFixture<NhAssistantAdminHttpConnectionsComponent>; element: HTMLElement }> {
+  const fixture = TestBed.createComponent(NhAssistantAdminHttpConnectionsComponent);
+  await settle(fixture);
+  return { fixture, element: fixture.nativeElement as HTMLElement };
+}
+
+function text(element: Element | null | undefined): string {
+  return element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+}
+
+function input(element: HTMLElement, selector: string, value: string): void {
+  const field = element.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
+  field.value = value;
+  field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input'));
+}
+
+function click(element: HTMLElement, selector: string): void {
+  element.querySelector<HTMLButtonElement>(selector)!.click();
+}
+
+async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
+  const response = await TestBed.inject(NhAssistantMockBackend).fetch(`/api/assistant/${path}`, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const content = await response.text();
+  return { status: response.status, body: content ? JSON.parse(content) : null };
+}
+
+describe('HTTP connections in the administration', () => {
+  it('lists the connections, tests one and removes one after a confirmation', async () => {
+    await configure();
+    const { fixture, element } = await render();
+
+    const card = element.querySelector('[data-http-connection]');
+    expect(text(card)).toContain('Order desk');
+    expect(text(card)).toContain('https://api.example.org/v1');
+    expect(text(card)).toContain('Bearer token');
+    expect(text(card)).toContain('Secret stored');
+    expect(text(card)).toContain('Not tested yet');
+
+    click(element, '[data-http-test]');
+    await settle(fixture);
+    expect(text(element.querySelector('[data-http-test-ok]'))).toContain('The server answered (status 200).');
+    expect(text(card)).toContain('Tested');
+
+    click(element, '[data-http-delete]');
+    await settle(fixture);
+    click(element, '[data-http-confirm-delete]');
+    await settle(fixture);
+    expect(element.querySelector('[data-http-connection]')).toBeNull();
+    expect(text(element.querySelector('[data-http-empty]'))).toBe('No HTTP connections yet.');
+    expect((await call('GET', 'admin/http-connections')).body).toEqual([]);
+  });
+
+  it('creates a connection with a write-only secret and shows the refusal of a host outside the list', async () => {
+    await configure();
+    const { fixture, element } = await render();
+
+    click(element, '[data-http-new]');
+    await settle(fixture);
+    input(element, '[data-http-id]', 'billing');
+    input(element, '[data-http-name]', 'Billing');
+    input(element, '[data-http-url]', 'https://billing.example.com/api');
+    input(element, '[data-http-mode]', 'api-key');
+    // The secret field shows for a mode that sends one.
+    await settle(fixture);
+    input(element, '[data-http-secret]', secret);
+    await settle(fixture);
+    click(element, '[data-http-save]');
+    await settle(fixture);
+
+    // The host is not on the list the configuration allows.
+    expect(text(element.querySelector('[data-http-error]'))).toContain('This address is not allowed.');
+    expect(element.querySelector('[data-http-editor]')).not.toBeNull();
+
+    input(element, '[data-http-url]', 'https://billing.partner.example.org/api');
+    await settle(fixture);
+    click(element, '[data-http-save]');
+    await settle(fixture);
+
+    expect(element.querySelector('[data-http-editor]')).toBeNull();
+    const cards = Array.from(element.querySelectorAll('[data-http-connection]')).map(text);
+    expect(cards.length).toBe(2);
+    expect(cards[0]).toContain('Billing');
+    expect(cards[0]).toContain('API key');
+    expect(cards[0]).toContain('Secret stored');
+    // The secret is never shown again, nor returned.
+    expect(element.innerHTML).not.toContain(secret);
+    const listed = await call('GET', 'admin/http-connections');
+    expect(JSON.stringify(listed.body)).not.toContain(secret);
+    expect(listed.body[0]).toEqual(jasmine.objectContaining({ id: 'billing', headerName: 'X-Api-Key', hasSecret: true }));
+
+    // Editing keeps the stored secret when the field stays empty.
+    click(element, '[data-http-edit]');
+    await settle(fixture);
+    expect(element.querySelector<HTMLInputElement>('[data-http-secret]')!.value).toBe('');
+    expect(element.querySelector<HTMLInputElement>('[data-http-id]')!.disabled).toBeTrue();
+    input(element, '[data-http-name]', 'Billing desk');
+    await settle(fixture);
+    click(element, '[data-http-save]');
+    await settle(fixture);
+    const edited = (await call('GET', 'admin/http-connections')).body[0];
+    expect([edited.displayName, edited.hasSecret]).toEqual(['Billing desk', true]);
+  }, formFlowTimeout);
+
+  it('shows the server field errors and a failed test with its code', async () => {
+    await configure();
+    const { fixture, element } = await render();
+    await call('POST', 'admin/http-connections', { id: 'refused', displayName: 'Refused', url: 'https://api.example.org/refused', authMode: 'none', isEnabled: true });
+    fixture.componentInstance.load();
+    await settle(fixture);
+
+    const refused = Array.from(element.querySelectorAll<HTMLElement>('[data-http-connection]')).find(card => text(card).includes('Refused'))!;
+    refused.querySelector<HTMLButtonElement>('[data-http-test]')!.click();
+    await settle(fixture);
+    expect(text(refused.querySelector('[data-http-test-failed]'))).toContain('The other system answered with an error.');
+    expect(text(refused.querySelector('[data-http-test-failed]'))).toContain('Status 401.');
+
+    // The id is taken by an MCP server: connections and servers share one namespace.
+    click(element, '[data-http-new]');
+    await settle(fixture);
+    input(element, '[data-http-id]', 'planning');
+    input(element, '[data-http-name]', 'Planning');
+    input(element, '[data-http-url]', 'https://api.example.org/planning');
+    input(element, '[data-http-mode]', 'none');
+    await settle(fixture);
+    click(element, '[data-http-save]');
+    await settle(fixture);
+    expect(text(element.querySelector('[data-http-error]'))).toContain('An HTTP connection or MCP server already has this name.');
+  }, formFlowTimeout);
+
+  it('leaves the section out on a server without HTTP connections', async () => {
+    await configure(false);
+    const { element } = await render();
+
+    expect(element.querySelector('[data-http-connections]')).toBeNull();
+    expect(element.textContent?.trim()).toBe('');
+    expect((await call('GET', 'admin/http-connections/settings')).status).toBe(404);
+  });
+
+  it('keeps connections in the mock API as the server does', async () => {
+    await configure();
+
+    const settings = await call('GET', 'admin/http-connections/settings');
+    expect(settings.body).toEqual(jasmine.objectContaining({ authModes: ['none', 'bearer', 'api-key', 'basic'], sendEnabled: true }));
+    const forwarded = await call('POST', 'admin/http-connections', { id: 'personal', displayName: 'Personal', url: 'https://api.example.org/p', authMode: 'forward-user-token', isEnabled: true });
+    expect([forwarded.status, forwarded.body.errors]).toEqual([400, { authMode: ['not-allowed'] }]);
+    const query = await call('POST', 'admin/http-connections', { id: 'query', displayName: 'Query', url: 'https://api.example.org/p?key=1', authMode: 'none', isEnabled: true });
+    expect([query.status, query.body.errors]).toEqual([400, { url: ['invalid'] }]);
+    const noSecret = await call('POST', 'admin/http-connections', { id: 'nosecret', displayName: 'No secret', url: 'https://api.example.org/p', authMode: 'bearer', isEnabled: true });
+    expect([noSecret.status, noSecret.body.errors]).toEqual([400, { secret: ['required'] }]);
+    const taken = await call('POST', 'admin/http-connections', { id: 'orders', displayName: 'Orders', url: 'https://api.example.org/v1', authMode: 'none', isEnabled: true });
+    expect([taken.status, taken.body.code]).toEqual([409, 'assistant-http-connection-exists']);
+    const mcp = await call('POST', 'admin/mcp-servers', { id: 'orders', displayName: 'Orders', url: 'https://api.example.org/mcp', authMode: 'none', isEnabled: true });
+    expect([mcp.status, mcp.body.code]).toEqual([409, 'assistant-mcp-server-exists']);
+    const missing = await call('POST', 'admin/http-connections/billing/test');
+    expect([missing.status, missing.body.code]).toEqual([404, 'assistant-http-connection-not-found']);
+  });
+
+  it('speaks Dutch', async () => {
+    await configure(true, 'nl');
+    const { element } = await render();
+
+    expect(text(element.querySelector('h3'))).toBe('HTTP-verbindingen');
+    expect(text(element.querySelector('[data-http-new]'))).toBe('Nieuwe verbinding');
+  });
+});

@@ -64,6 +64,8 @@ approvals and tools without a presenter.
 | `NewHeap:AI:Assistant:Mcp:OAuth:ClientMetadataDocumentUri` | none | The public URL of `<prefix>/mcp/oauth/client-metadata.json`, by which supporting authorization servers identify the host without a registration. |
 | `NewHeap:AI:Assistant:Mcp:OAuth:FlowLifetime`, `RefreshSkew`, `RefreshLeaseDuration`, `ConnectionRetention`, `MaxPendingFlowsPerActor` | 10 minutes, 60 seconds, 30 seconds, 90 days, 5 | Limits of authorizations, renewal and personal connections; checked at startup. |
 | `NewHeap:AI:Assistant:Mcp:ApprovalLinkTemplate` | none (off) | The application's page of one proposal with `{approvalId}`, https or http on a loopback name. An MCP client of `WithNewHeapPlatformAITools` whose call left proposals for a person, and that supports multi round-trip requests and link requests, is sent there (`input_required` with a URL elicitation); its retry returns the decision and never runs the tool again. |
+| `NewHeap:AI:Assistant:HttpConnections:AllowedHosts` | empty (none) | With `AddHttpConnections`: the host names or `*.` patterns the base address of an HTTP connection may use, instead of the MCP list; empty allows no connection. It never lifts `Mcp:BlockPrivateNetworks`. |
+| `NewHeap:AI:Assistant:HttpConnections:RequestTimeout`, `MaxResponseBytes`, `MaxRequestBytes` | 30 s, 256 KiB, 64 KiB | The longest request of `http.get` and `http.send` (1 s to 2 min), the largest answer read (1 KiB to 4 MiB) and the largest body sent (1 KiB to 256 KiB). |
 
 ## Endpoints
 

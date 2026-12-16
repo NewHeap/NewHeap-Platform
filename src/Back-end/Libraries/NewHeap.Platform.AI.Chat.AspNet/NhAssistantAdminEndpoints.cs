@@ -194,6 +194,8 @@ internal static class NhAssistantAdminEndpoints
         NhAssistantAdminAlertKindEndpoints.MapAdmin(admin);
         NhAssistantAlertModelSwitchEndpoints.MapAdmin(admin);
         NhAssistantRuleScriptEndpoints.MapAdmin(admin);
+        // AO-8: only with AddHttpConnections.
+        Http.NhAssistantHttpConnectionEndpoints.MapAdmin(admin);
         admin.MapDelete("agents/{id}", DeleteAgentAsync)
             .WithName("NhAssistantAdminDeleteAgent")
             .WithSummary("Delete an agent")

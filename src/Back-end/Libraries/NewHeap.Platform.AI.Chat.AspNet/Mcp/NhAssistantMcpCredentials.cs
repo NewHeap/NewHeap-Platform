@@ -664,12 +664,14 @@ internal static class NhAssistantMcpCredentialResults
 /// governed call was authorized for and the credential, renews a renewable credential once after
 /// <c>401</c> or <c>403 insufficient_scope</c> (step-up) and repeats the request once, and otherwise
 /// turns <c>403 insufficient_scope</c> into its own code. Credentials never reach a log; failures
-/// carry stable codes only.
+/// carry stable codes only. An HTTP connection passes its own <paramref name="allowedHosts"/>, which then
+/// replace <see cref="NhAssistantMcpOptions.AllowedHosts"/> and must name the host.
 /// </summary>
 internal sealed class NhAssistantMcpCredentialHandler(
     NhAssistantMcpCredentialSource credentials,
     Uri endpoint,
-    NhAssistantMcpHostGuard guard) : DelegatingHandler
+    NhAssistantMcpHostGuard guard,
+    IList<string>? allowedHosts = null) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
@@ -702,7 +704,7 @@ internal sealed class NhAssistantMcpCredentialHandler(
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        if (guard.CheckRequest(request.RequestUri, endpoint) is { } blocked)
+        if (guard.CheckRequest(request.RequestUri, endpoint, allowedHosts) is { } blocked)
         {
             throw new NhAssistantMcpException(blocked, "The MCP request target is not allowed.") { ToolNotRun = true };
         }

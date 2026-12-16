@@ -721,7 +721,30 @@ public enum NhAssistantAuditEventKind
     /// the switch's new version and <see cref="NhAssistantAuditEvent.ResultCode"/> the reason
     /// (<c>repeated-failures</c>).
     /// </summary>
-    AgentToolWithoutApprovalFellBack = 192
+    AgentToolWithoutApprovalFellBack = 192,
+
+    /// <summary>
+    /// An administrator created a named HTTP connection of the governed HTTP tools (AO-8).
+    /// <c>ObjectId</c> is the connection and <c>ResultCode</c> its authentication mode. Never the
+    /// address, the secret or its reference.
+    /// </summary>
+    AdminHttpConnectionCreated = 210,
+
+    /// <summary>
+    /// An administrator changed an HTTP connection, with the fields of <see cref="AdminHttpConnectionCreated"/>.
+    /// </summary>
+    AdminHttpConnectionUpdated = 211,
+
+    /// <summary>
+    /// An administrator removed an HTTP connection. <c>ObjectId</c> is the connection.
+    /// </summary>
+    AdminHttpConnectionDeleted = 212,
+
+    /// <summary>
+    /// An administrator tested an HTTP connection with a harmless request. <c>ObjectId</c> is the
+    /// connection and <c>ResultCode</c> <c>ok</c> or the code of the failure. Never the response.
+    /// </summary>
+    AdminHttpConnectionTested = 213
 }
 
 /// <summary>

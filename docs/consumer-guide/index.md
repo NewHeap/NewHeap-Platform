@@ -26,6 +26,7 @@ The default target is `codex`, which writes the complete suite under `.agents/sk
 - [ai-assistant-ui](./ai-assistant-ui.md) — 1 rule
 - [ai-context-retrieval](./ai-context-retrieval.md) — 1 rule
 - [ai-durable-runs](./ai-durable-runs.md) — 1 rule
+- [ai-http-connections](./ai-http-connections.md) — 1 rule
 - [ai-ingestion](./ai-ingestion.md) — 1 rule
 - [ai-local-tools](./ai-local-tools.md) — 1 rule
 - [ai-mcp-imports](./ai-mcp-imports.md) — 1 rule
@@ -73,4 +74,4 @@ The default target is `codex`, which writes the complete suite under `.agents/sk
 
 ## Maintenance
 
-Edit the atomic files under `guidance/rules`, update the linked sample case, and run `npm run guidance:generate` and `npm run guidance:validate`. There are 61 validated rules.
+Edit the atomic files under `guidance/rules`, update the linked sample case, and run `npm run guidance:generate` and `npm run guidance:validate`. There are 62 validated rules.

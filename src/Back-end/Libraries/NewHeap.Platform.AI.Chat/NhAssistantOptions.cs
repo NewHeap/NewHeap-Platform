@@ -96,6 +96,14 @@ public sealed class NhAssistantOptions
     public NhAssistantMcpOptions Mcp { get; set; } = new();
 
     /// <summary>
+    /// The hosts and bounds of the named HTTP connections of the governed HTTP tools
+    /// (<c>NewHeap:AI:Assistant:HttpConnections</c>), read only when the application registered them with
+    /// <c>AddHttpConnections</c>. The network rules of <see cref="Mcp"/> other than its allowed hosts
+    /// apply to them as well.
+    /// </summary>
+    public NhAssistantHttpConnectionOptions HttpConnections { get; set; } = new();
+
+    /// <summary>
     /// Web Push notifications for people who are away (<c>NewHeap:AI:Assistant:Push</c>).
     /// </summary>
     public NhAssistantPushOptions Push { get; set; } = new();
@@ -466,6 +474,114 @@ public sealed class NhAssistantMcpOptions
             : ReaderCallTimeout > MaxReaderCallTimeout
                 ? MaxReaderCallTimeout
                 : ReaderCallTimeout;
+    }
+}
+
+/// <summary>
+/// The hosts and bounds of the named HTTP connections of the governed HTTP tools
+/// (<c>NewHeap:AI:Assistant:HttpConnections</c>, AO-8). A connection's address must use a host of
+/// <see cref="AllowedHosts"/>, which replaces the allowed hosts of MCP servers for HTTP connections;
+/// every other network rule of <see cref="NhAssistantMcpOptions"/> applies unchanged: https unless
+/// loopback where loopback is allowed, private networks when <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/>
+/// is on (also for a host of this list, which every connection needs), link-local addresses and cloud metadata hosts never, and
+/// <see cref="NhAssistantMcpOptions.ConnectTimeout"/>. A request never follows a redirect.
+/// </summary>
+public sealed class NhAssistantHttpConnectionOptions
+{
+    /// <summary>The shortest <see cref="RequestTimeout"/>.</summary>
+    internal static readonly TimeSpan MinRequestTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>The longest <see cref="RequestTimeout"/>.</summary>
+    internal static readonly TimeSpan MaxRequestTimeout = TimeSpan.FromMinutes(2);
+
+    /// <summary>The smallest <see cref="MaxResponseBytes"/>.</summary>
+    internal const int MinResponseBytes = 1_024;
+
+    /// <summary>The largest <see cref="MaxResponseBytes"/>.</summary>
+    internal const int MaxResponseBytesLimit = 4 * 1024 * 1024;
+
+    /// <summary>The smallest <see cref="MaxRequestBytes"/>.</summary>
+    internal const int MinRequestBytes = 1_024;
+
+    /// <summary>The largest <see cref="MaxRequestBytes"/>.</summary>
+    internal const int MaxRequestBytesLimit = 256 * 1024;
+
+    /// <summary>
+    /// Host names or <c>*.</c> suffix patterns the base address of an HTTP connection may use. Empty, the
+    /// default, allows none: an installation names the hosts its agents may reach. Unlike the MCP list it lifts
+    /// no block of private networks: with <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/> on, a host that
+    /// resolves into one is refused.
+    /// </summary>
+    public IList<string> AllowedHosts { get; set; } = [];
+
+    /// <summary>
+    /// The longest one request may take, from sending it to the last byte of its answer: 30 seconds by
+    /// default, from one second to two minutes (<c>NewHeap:AI:Assistant:HttpConnections:RequestTimeout</c>).
+    /// A request that takes longer fails with <c>assistant-http-timeout</c>.
+    /// </summary>
+    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// The largest answer the host reads, in bytes: 256 KiB by default, from 1 KiB to 4 MiB
+    /// (<c>NewHeap:AI:Assistant:HttpConnections:MaxResponseBytes</c>). The host stops reading a longer
+    /// answer, which fails with <c>assistant-http-response-too-large</c>.
+    /// </summary>
+    public int MaxResponseBytes { get; set; } = 256 * 1024;
+
+    /// <summary>
+    /// The largest body <c>http.send</c> sends, in bytes of its JSON: 64 KiB by default, from 1 KiB to
+    /// 256 KiB (<c>NewHeap:AI:Assistant:HttpConnections:MaxRequestBytes</c>). A longer body is refused with
+    /// <c>assistant-http-body-too-large</c> before anything is sent.
+    /// </summary>
+    public int MaxRequestBytes { get; set; } = 64 * 1024;
+
+    /// <summary>
+    /// Throws when a bound is out of its range, so the host fails at start instead of at the first request.
+    /// </summary>
+    internal void Validate()
+    {
+        if (RequestTimeout < MinRequestTimeout || RequestTimeout > MaxRequestTimeout)
+        {
+            throw new InvalidOperationException(
+                "NewHeap:AI:Assistant:HttpConnections:RequestTimeout must be from one second to two minutes.");
+        }
+        if (MaxResponseBytes is < MinResponseBytes or > MaxResponseBytesLimit)
+        {
+            throw new InvalidOperationException(
+                "NewHeap:AI:Assistant:HttpConnections:MaxResponseBytes must be from 1 KiB to 4 MiB.");
+        }
+        if (MaxRequestBytes is < MinRequestBytes or > MaxRequestBytesLimit)
+        {
+            throw new InvalidOperationException(
+                "NewHeap:AI:Assistant:HttpConnections:MaxRequestBytes must be from 1 KiB to 256 KiB.");
+        }
+        if (AllowedHosts.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new InvalidOperationException(
+                "NewHeap:AI:Assistant:HttpConnections:AllowedHosts may not contain an empty host.");
+        }
+    }
+
+    /// <summary><see cref="RequestTimeout"/> within its range, also after a change at runtime.</summary>
+    internal TimeSpan BoundedRequestTimeout()
+    {
+        return RequestTimeout < MinRequestTimeout
+            ? MinRequestTimeout
+            : RequestTimeout > MaxRequestTimeout
+                ? MaxRequestTimeout
+                : RequestTimeout;
+    }
+
+    /// <summary><see cref="MaxResponseBytes"/> within its range, also after a change at runtime.</summary>
+    internal int BoundedMaxResponseBytes()
+    {
+        return Math.Clamp(MaxResponseBytes, MinResponseBytes, MaxResponseBytesLimit);
+    }
+
+    /// <summary><see cref="MaxRequestBytes"/> within its range, also after a change at runtime.</summary>
+    internal int BoundedMaxRequestBytes()
+    {
+        return Math.Clamp(MaxRequestBytes, MinRequestBytes, MaxRequestBytesLimit);
     }
 }
 

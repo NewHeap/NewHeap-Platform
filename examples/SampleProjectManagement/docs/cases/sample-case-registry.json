@@ -7858,6 +7858,72 @@
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-report.spec.ts",
         "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-without-approval-report.ts"
       ]
+    },
+    {
+      "id": "SPM-414",
+      "categoryId": "18",
+      "title": "The delivery check's rule script reads a supplier API through a named HTTP connection an administrator set up, and its request to the supplier becomes a proposal that a dry run records without sending",
+      "surface": "The governed HTTP tool on named connections (AO-8), opt-in inside NewHeap.Platform.AI.Chat.AspNet: `NhAssistantHttpConnections.AddHttpConnections` with `NhAssistantHttpConnectionsBuilder` (`AllowAuthModes`, `RequirePolicy`, `UseApprovalPolicy`, `ReadOnly`, `WithDataClassification`) and `NhAssistantHttpConnections.DefaultAuthModes`; the tools `http.get` (`ReadOnly`) and `http.send` (`ExternalSideEffect`, approval required, `RequireIndividualDecision`, never without approval) with the function names `http_get_v1` and `http_send_v1` and the result `NhAssistantHttpResponse`; `INhAssistantHttpConnections` (`GetSettings`, `ListAsync`, `CreateAsync`, `UpdateAsync`, `DeleteAsync`, `TestAsync`) with `NhAssistantHttpConnectionRequest`, `NhAssistantHttpConnectionDto`, `NhAssistantHttpConnectionTestResultDto` and `NhAssistantHttpConnectionSettingsDto`; `admin/http-connections` with `settings` and `{id}/test`, behind the administration policy and mapped only with the registration; `NhAssistantOptions.HttpConnections` (`NhAssistantHttpConnectionOptions`: `AllowedHosts`, `RequestTimeout`, `MaxResponseBytes`, `MaxRequestBytes`) under `NewHeap:AI:Assistant:HttpConnections`; `AssistantMcpServer.Kind` with `NhAssistantMcpServerKinds` and the `HttpConnections` migrations for SQL Server and PostgreSQL; `NhAssistantAuditEventKind.AdminHttpConnectionCreated` to `AdminHttpConnectionTested`; in @newheap/platform-ai-chat the HTTP connections section of the administration's Tools & connections tab (`NhAssistantAdminHttpConnectionsComponent`, `NhAssistantAdminHttpConnectionEditorComponent`), `NhAssistantAdminApiService.getHttpConnectionSettings`, `getHttpConnections`, `createHttpConnection`, `updateHttpConnection`, `deleteHttpConnection` and `testHttpConnection` with the models `HttpConnection`, `HttpConnectionInput`, `HttpConnectionTestResult` and `HttpConnectionSettings` and the constants NH_ASSISTANT_HTTP_CONNECTION_MAX_ID and NH_ASSISTANT_HTTP_TOOL_IDS, the texts nh-assistant.admin.http.* in English and Dutch, and the mock API's `admin.httpConnections` (`NhAssistantMockHttpConnectionSetup`)",
+      "outcome": "The supplier's system has an ordinary API and no MCP server, so no developer writes a tool for it: the sample registers `AddHttpConnections` (`SampleHttpConnectionsComposition`), and its development settings allow the supplier's host under `NewHeap:AI:Assistant:HttpConnections:AllowedHosts`. An administrator creates the connection `supplier` over `admin/http-connections` with a bearer secret, which no answer returns, and tests it with the harmless GET of its base address. The delivery check, an agent whose rules are a rule script, reads a project's order with `tools.http_get_v1({ connection, path, query })`, naming the connection and a path, never an address, and the request carries the connection's credential. The order is delayed, so the script asks the supplier for a new date with `tools.http_send_v1`, the one write the code's ceiling (`AllowWrites`) lets a version opt in to. A dry run on the project reads the supplier for real and records the send as `would-propose` with its input, and nothing is posted; set live by another administrator, a run reads again and its send becomes a proposal for the project's approvers, decided on its own, and the supplier receives no POST. The library tests prove on SQL Server and PostgreSQL that connections share the MCP server table as their own kind with protected secrets and a content-free audit, never in the MCP administration, and that only an administrator manages them over HTTP; that `http.get` reads JSON and CSV of a local stub API; that `http.send` sends only after a person's approval and records without sending in a shadow run; and that nothing appears without `AddHttpConnections`. The assistant lab shows the supplier's connection next to the MCP servers.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleHttpConnectionsComposition.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Program.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantHttpConnectionSamplesTests.cs",
+        "src/Front-end/projects/management/public/i18n/en.json",
+        "src/Front-end/projects/management/public/i18n/nl.json",
+        "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionService.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionClient.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionEndpoints.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Mcp/NhAssistantMcpConnections.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216135202_HttpConnections.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216135208_HttpConnections.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantHttpConnectionTests.cs",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/http/nh-assistant-admin-http-connections.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/http/nh-assistant-admin-http-connections.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/http/nh-assistant-admin-http-connection-editor.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/http/nh-assistant-admin-http-connection-editor.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/models/assistant-http-connection.models.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-admin-api.service.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-http-connections-admin.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-http-connections.ts"
+      ]
+    },
+    {
+      "id": "SPM-415",
+      "categoryId": "18",
+      "title": "The outbound rules of HTTP connections refuse a host outside the list, an address in a private network, a redirect to another host, a full address in a path, a too-large answer and an HTML page, and send nothing they refuse",
+      "surface": "The outbound rules of HTTP connections (AO-8): `NhAssistantHttpConnectionOptions.AllowedHosts`, which replaces the allowed hosts of MCP servers for connections and allows none while empty, with the network rules of `NhAssistantMcpOptions` (`RequireHttps`, `BlockPrivateNetworks`, which the list never lifts for a connection, `AllowLoopback`, `ConnectTimeout`), `RequestTimeout`, `MaxResponseBytes` and `MaxRequestBytes`; the codes of `NhAssistantHttpCodes` (`assistant-http-host-blocked`, `assistant-http-path-invalid`, `assistant-http-query-invalid`, `assistant-http-method-invalid`, `assistant-http-body-too-large`, `assistant-http-redirect-refused`, `assistant-http-response-too-large`, `assistant-http-content-type-refused`, `assistant-http-unreachable`, `assistant-http-timeout`, `assistant-http-error-status`, `assistant-http-connection-not-found`, `assistant-http-connection-exists`, `assistant-http-connection-disabled`, `assistant-http-auth-mode-not-allowed`) with their HTTP statuses, in NH_ASSISTANT_SERVER_ERROR_CODES with English and Dutch texts and in the mock API's status table",
+      "outcome": "The sample's test host allows the loopback address of a stub supplier API and one address in a private network, and blocks private networks. A connection on a host outside the list is refused when it is saved (`assistant-http-host-blocked`). A connection on the listed private address is saved, but its test, and every request of it, is refused before a socket opens. A probe rule script that an administrator dry-runs reads through the supplier's connection: a full address in the path and a path that walks out of the base address are refused before anything is sent (`assistant-http-path-invalid`), a redirect to another host is not followed (`assistant-http-redirect-refused`), an answer longer than the configured 1 KiB stops being read (`assistant-http-response-too-large`) and an HTML page is not read (`assistant-http-content-type-refused`); the script reads each code, and the stub receives only the three requests the rules let through. The library tests add a host removed from the list after the connection was saved, an argument that names an address (`ai-tool-input-invalid`), a query that is no flat object, an error status that keeps the answer as data, a switched-off and an unknown connection, an empty list of hosts and a mode the code does not allow, with the codes in the audit.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantHttpConnectionSamplesTests.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleHttpConnectionsComposition.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionService.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionClient.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionEndpoints.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Mcp/NhAssistantMcpConnections.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216135202_HttpConnections.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216135208_HttpConnections.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantHttpConnectionTests.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantHttpErrors.cs",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/i18n/nh-assistant-error-codes.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/i18n/en.json",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/i18n/nl.json",
+        "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-status.ts"
+      ]
     }
   ]
 }

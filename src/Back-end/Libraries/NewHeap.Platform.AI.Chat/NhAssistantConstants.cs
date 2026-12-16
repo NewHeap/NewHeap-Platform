@@ -2005,6 +2005,29 @@ public static class NhAssistantMcpAuthModes
 }
 
 /// <summary>
+/// What a row of <see cref="Entities.AssistantMcpServer"/> connects: an MCP server, or a named HTTP
+/// connection of the governed HTTP tools (AO-8). Both share the authentication modes, the protected
+/// secret and its reference, and one namespace of ids; the MCP administration, the agent assignments,
+/// the readers and the turns' MCP tools only ever see <see cref="Mcp"/>.
+/// </summary>
+public static class NhAssistantMcpServerKinds
+{
+    /// <summary>An administrator-connected MCP server. The default of every row.</summary>
+    public const string Mcp = "mcp";
+
+    /// <summary>
+    /// A named HTTP connection: a base address with its authentication, called only through the
+    /// governed tools <c>http.get</c> and <c>http.send</c> of <c>AddHttpConnections</c>.
+    /// </summary>
+    public const string Http = "http";
+
+    public static bool IsValid(string? value)
+    {
+        return value is Mcp or Http;
+    }
+}
+
+/// <summary>
 /// Whether one OAuth connection serves everyone or each person connects their own account.
 /// </summary>
 public static class NhAssistantMcpConnectionScopes
