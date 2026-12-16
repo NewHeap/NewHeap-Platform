@@ -59,6 +59,10 @@
           <!-- AO-12: what ran without approval over all agents; a switch changes on its agent's Rollout. -->
           <nh-assistant-admin-without-approval-report (openSwitch)="openSwitch($event)" />
         }
+        @case ('schedule') {
+          <!-- AO-12: what starts the agents when over all agents; a trigger changes in its agent's run configuration. -->
+          <nh-assistant-admin-schedule (openTrigger)="openTrigger($event)" />
+        }
         @case ('alert-kinds') {
           <nh-assistant-admin-alert-kinds />
         }

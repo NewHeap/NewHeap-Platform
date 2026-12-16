@@ -10,6 +10,7 @@
         "mcp-servers": "Tools & connections",
         "proposal-kinds": "Kinds of action",
         "without-approval": "Ran on its own",
+        "schedule": "Schedule",
         "alert-kinds": "Alerts",
         "subject-sets": "Subject sets"
       },
@@ -918,6 +919,9 @@
           "memory-schema-json": "This is not valid JSON.",
           "memory-schema-object": "A memory schema describes an object: its root has \"type\": \"object\".",
           "memory-schema-unsupported": "The platform does not enforce this schema. Use only the keywords the hint names, with valid values.",
+          "result-schema-json": "This is not valid JSON.",
+          "result-schema-object": "A result schema describes an object: its root has \"type\": \"object\".",
+          "result-schema-unsupported": "The platform does not enforce this schema. Use only the keywords the hint names, with valid values.",
           "field-path": "Use property names of letters, digits, _ and -, joined by dots, such as project.id.",
           "webhook-application-not-worked-on": "The agent does not work on the whole application app-wide. Choose a kind of object, or let the agent work on the whole application first."
         },
@@ -1007,6 +1011,16 @@
           "edit-title": "Change skill {{skill}} (version {{version}})",
           "id": "Skill id",
           "id-hint": "Lowercase letters, digits and dashes, such as progress-note.",
+          "result": {
+            "title": "Typed result",
+            "explain": "For an application whose own flow starts the skill as a step: every run in the skill ends with a JSON object that fits this schema, which the flow continues on. Rules end with it, the model gives it at the end of its final answer, and a run whose result is missing or does not fit fails. Leave it empty for runs that end with text only.",
+            "schema": "JSON Schema of the result",
+            "placeholder": "{ \"type\": \"object\", \"properties\": { \"verdict\": { \"type\": \"string\", \"enum\": [\"on-time\", \"late\"] } }, \"required\": [\"verdict\"], \"additionalProperties\": false }",
+            "hint": "An object schema of at most {{max}} characters. It may use type, properties, required, additionalProperties, items, enum, const, format (date-time, date or uuid), uniqueItems and the minimum and maximum of lengths, counts and numbers, with title and description as notes. Other keywords are refused.",
+            "removed": "Saving without a schema removes the typed result: the skill's runs end with text only.",
+            "code": "Typed result, from the application's code",
+            "code-hint": "The schema of the type the application declares. It cannot change here."
+          },
           "description-label": "What the skill is for",
           "description-hint": "Triage and the model choose the skill by this description.",
           "instructions": "Instructions",
@@ -2638,6 +2652,105 @@
           "truncated": "The period has more runs than the {{count}} listed here.",
           "show-more": "Show up to {{count}} runs"
         }
+      },
+      "schedule": {
+        "title": "Schedule",
+        "description": "What starts the agents when, over all agents: every trigger in effect with its next tick, whether its runs work live or in shadow, what keeps it from firing now and the last run it started.",
+        "audience": "Only the assistant's administrators see this view. It only reads: a trigger changes in its agent's run configuration.",
+        "refresh": "Refresh",
+        "filters": "Filters of the schedule",
+        "agent": "Agent",
+        "any-agent": "Every agent",
+        "source": "Source",
+        "any-source": "Every source",
+        "mode": "Live or shadow",
+        "any-mode": "Live and shadow",
+        "modes": {
+          "live": "Live",
+          "shadow": "Shadow"
+        },
+        "sources": {
+          "schedule": "Schedule",
+          "event": "Event",
+          "webhook": "Webhook"
+        },
+        "filter-invalid": "This filter is not valid.",
+        "empty": "No trigger starts an agent: no agent has a trigger in effect that matches these filters.",
+        "host": {
+          "agent-work-off": "Agent work is off on this host: no trigger starts a run here until it is switched on again.",
+          "schedules-elsewhere": "This host does not run the schedules: the hosts whose Hangfire servers run them tick at these times.",
+          "out-of-effect": "{{count}} trigger(s) defined as data no longer fit the code: they fire nothing and are not listed. Their agent's run configuration says why."
+        },
+        "schedules": {
+          "title": "Schedules",
+          "description": "By their next tick, counted from {{now}} on the application's clock."
+        },
+        "events": {
+          "title": "Events",
+          "description": "Grouped by the event that starts them."
+        },
+        "webhooks": {
+          "title": "Webhooks",
+          "description": "Signed calls of external systems at an address relative to the assistant's endpoints."
+        },
+        "other": {
+          "title": "Source {{source}}"
+        },
+        "never-ticks": "Never ticks",
+        "cron": "Cron {{cron}} ({{zone}})",
+        "subjects": {
+          "set": "Subjects: {{set}}",
+          "application": "The whole application",
+          "code": "Subjects chosen in code"
+        },
+        "skill": "skill {{skill}}",
+        "origin": {
+          "code": "In code",
+          "data": "Defined as data, version {{version}}"
+        },
+        "candidate": "Candidate version {{version}}",
+        "shadow-reason": {
+          "candidate": "A candidate version always works in shadow, next to the live version.",
+          "trigger": "The trigger is in shadow.",
+          "agent": "The agent works in shadow.",
+          "skill": "The skill works in shadow."
+        },
+        "blocked": {
+          "assistant-disabled": "Assistant disabled",
+          "agent-work-off": "Agent work off",
+          "agent-not-found": "Agent not found",
+          "agent-configured-off": "Agent off in code",
+          "agent-stopped": "Agent stopped",
+          "agent-paused": "Agent paused",
+          "agent-off": "Agent switched off",
+          "skill-stopped": "Skill stopped",
+          "skill-paused": "Skill paused",
+          "skill-off": "Skill switched off"
+        },
+        "blocked-hint": {
+          "assistant-disabled": "The assistant is disabled on this host, so nothing fires.",
+          "agent-work-off": "Agent work is off on this host, so nothing fires.",
+          "agent-not-found": "The agent no longer exists, so nothing fires.",
+          "agent-configured-off": "The agent's code switches it off, so nothing fires.",
+          "agent-stopped": "The agent is stopped: its triggers are refused.",
+          "agent-paused": "The agent is paused: events wait and ticks are skipped.",
+          "agent-off": "The agent is switched off: its triggers are ignored and nothing waits.",
+          "skill-stopped": "The skill is stopped: its triggers are refused.",
+          "skill-paused": "The skill is paused: events wait and ticks are skipped.",
+          "skill-off": "The skill is switched off: its triggers are ignored."
+        },
+        "last-run": {
+          "label": "Last run {{date}}",
+          "none": "Not run yet",
+          "proposals": "{{count}} proposal(s)",
+          "show": "Show the run",
+          "open-conversation": "Open the conversation"
+        },
+        "open": "Open in the run configuration",
+        "open-label": "Open {{trigger}} of {{agent}} in the agent's run configuration",
+        "back": "Back to the schedule",
+        "truncated": "The view lists {{count}} of {{total}} triggers.",
+        "show-more": "Show up to {{count}} triggers"
       },
       "alert-kinds": {
         "title": "Alerts",

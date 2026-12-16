@@ -1,0 +1,290 @@
+@if (openedRun(); as run) {
+  <div class="stack" data-schedule-run>
+    <div>
+      <button class="secondary" type="button" data-schedule-back (click)="closeRun()">
+        {{ 'nh-assistant.admin.schedule.back' | translate }}
+      </button>
+    </div>
+    <nh-assistant-run-result [runId]="run.runId" (openConversation)="openConversation($event)" />
+  </div>
+} @else {
+  <section class="section schedule" [attr.aria-labelledby]="id + '-title'" [attr.aria-busy]="loading()" data-schedule>
+    <header class="section-header">
+      <div>
+        <h3 [id]="id + '-title'">{{ 'nh-assistant.admin.schedule.title' | translate }}</h3>
+        <p class="muted">{{ 'nh-assistant.admin.schedule.description' | translate }}</p>
+      </div>
+      <div class="header-actions">
+        <button class="secondary" type="button" data-schedule-refresh [disabled]="loading()" (click)="load()">
+          <nh-assistant-icon name="refresh" />{{ 'nh-assistant.admin.schedule.refresh' | translate }}
+        </button>
+      </div>
+    </header>
+
+    <div class="message info" role="note">
+      <nh-assistant-icon name="lock" />
+      <span>{{ 'nh-assistant.admin.schedule.audience' | translate }}</span>
+    </div>
+
+    <form class="filters" [attr.aria-label]="'nh-assistant.admin.schedule.filters' | translate" (submit)="$event.preventDefault()">
+      <div class="field">
+        <label [for]="id + '-agent'">{{ 'nh-assistant.admin.schedule.agent' | translate }}</label>
+        <select
+          [id]="id + '-agent'"
+          data-schedule-agent
+          [attr.aria-invalid]="fieldError('agentId') ? true : null"
+          [attr.aria-describedby]="fieldError('agentId') ? id + '-agent-error' : null"
+          (change)="onAgent($event)">
+          <option value="" [selected]="agentFilter() === ''">{{ 'nh-assistant.admin.schedule.any-agent' | translate }}</option>
+          @for (agent of agentOptions(); track agent.id) {
+            <option [value]="agent.id" [selected]="agentFilter() === agent.id">{{ agent.name }}</option>
+          }
+        </select>
+        @if (fieldError('agentId')) {
+          <p class="field-error" [id]="id + '-agent-error'"><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.schedule.filter-invalid' | translate }}</p>
+        }
+      </div>
+      <div class="field">
+        <label [for]="id + '-source'">{{ 'nh-assistant.admin.schedule.source' | translate }}</label>
+        <select
+          [id]="id + '-source'"
+          data-schedule-source
+          [attr.aria-invalid]="fieldError('source') ? true : null"
+          [attr.aria-describedby]="fieldError('source') ? id + '-source-error' : null"
+          (change)="onSource($event)">
+          <option value="" [selected]="sourceFilter() === ''">{{ 'nh-assistant.admin.schedule.any-source' | translate }}</option>
+          @for (source of sourceOptions(); track source) {
+            <option [value]="source" [selected]="sourceFilter() === source">{{ sourceName(source) }}</option>
+          }
+        </select>
+        @if (fieldError('source')) {
+          <p class="field-error" [id]="id + '-source-error'"><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.schedule.filter-invalid' | translate }}</p>
+        }
+      </div>
+      <div class="field">
+        <label [for]="id + '-mode'">{{ 'nh-assistant.admin.schedule.mode' | translate }}</label>
+        <select
+          [id]="id + '-mode'"
+          data-schedule-mode
+          [attr.aria-invalid]="fieldError('mode') ? true : null"
+          [attr.aria-describedby]="fieldError('mode') ? id + '-mode-error' : null"
+          (change)="onMode($event)">
+          <option value="" [selected]="modeFilter() === ''">{{ 'nh-assistant.admin.schedule.any-mode' | translate }}</option>
+          @for (mode of modes; track mode) {
+            <option [value]="mode" [selected]="modeFilter() === mode">{{ 'nh-assistant.admin.schedule.modes.' + mode | translate }}</option>
+          }
+        </select>
+        @if (fieldError('mode')) {
+          <p class="field-error" [id]="id + '-mode-error'"><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.schedule.filter-invalid' | translate }}</p>
+        }
+      </div>
+    </form>
+
+    @if (report(); as current) {
+      @if (!current.agentWork) {
+        <p class="message warning" data-schedule-agent-work-off>
+          <nh-assistant-icon name="warning" /><span>{{ 'nh-assistant.admin.schedule.host.agent-work-off' | translate }}</span>
+        </p>
+      }
+      @if (!current.runsSchedules) {
+        <p class="message info" data-schedule-not-run-here>
+          <nh-assistant-icon name="clock" /><span>{{ 'nh-assistant.admin.schedule.host.schedules-elsewhere' | translate }}</span>
+        </p>
+      }
+      @if (current.outOfEffect > 0) {
+        <p class="message warning" data-schedule-out-of-effect>
+          <nh-assistant-icon name="warning" /><span>{{ 'nh-assistant.admin.schedule.host.out-of-effect' | translate: { count: current.outOfEffect } }}</span>
+        </p>
+      }
+    }
+
+    @if (loading() && report() === null) {
+      <p class="state" role="status">{{ 'nh-assistant.admin.loading' | translate }}</p>
+    } @else if (error(); as failure) {
+      <div class="state" role="alert" data-schedule-error>
+        <p>{{ errorKeys() | nhAssistantTranslate: failure.code }}</p>
+        <button class="secondary" type="button" data-schedule-retry (click)="load()">{{ 'nh-assistant.admin.retry' | translate }}</button>
+      </div>
+    } @else if (triggers().length === 0) {
+      <p class="state" data-schedule-empty>{{ 'nh-assistant.admin.schedule.empty' | translate }}</p>
+    } @else {
+      @if (schedules().length > 0) {
+        <section class="subsection" [attr.aria-labelledby]="id + '-schedules-title'" data-schedule-schedules>
+          <h4 [id]="id + '-schedules-title'">{{ 'nh-assistant.admin.schedule.schedules.title' | translate }}</h4>
+          <p class="muted">{{ 'nh-assistant.admin.schedule.schedules.description' | translate: { now: (report()!.now | date: 'medium') } }}</p>
+          <ol class="cards" [attr.aria-labelledby]="id + '-schedules-title'">
+            @for (trigger of schedules(); track key(trigger)) {
+              <ng-container *ngTemplateOutlet="card; context: { $implicit: trigger }" />
+            }
+          </ol>
+        </section>
+      }
+
+      @if (eventGroups().length > 0) {
+        <section class="subsection" [attr.aria-labelledby]="id + '-events-title'" data-schedule-events>
+          <h4 [id]="id + '-events-title'">{{ 'nh-assistant.admin.schedule.events.title' | translate }}</h4>
+          <p class="muted">{{ 'nh-assistant.admin.schedule.events.description' | translate }}</p>
+          @for (group of eventGroups(); track group.name) {
+            <div class="group" [attr.data-schedule-event]="group.name">
+              <h5 class="mono" [id]="id + '-event-' + $index">{{ group.name }}</h5>
+              <ul class="cards" [attr.aria-labelledby]="id + '-event-' + $index">
+                @for (trigger of group.triggers; track key(trigger)) {
+                  <ng-container *ngTemplateOutlet="card; context: { $implicit: trigger }" />
+                }
+              </ul>
+            </div>
+          }
+        </section>
+      }
+
+      @if (webhooks().length > 0) {
+        <section class="subsection" [attr.aria-labelledby]="id + '-webhooks-title'" data-schedule-webhooks>
+          <h4 [id]="id + '-webhooks-title'">{{ 'nh-assistant.admin.schedule.webhooks.title' | translate }}</h4>
+          <p class="muted">{{ 'nh-assistant.admin.schedule.webhooks.description' | translate }}</p>
+          <ul class="cards" [attr.aria-labelledby]="id + '-webhooks-title'">
+            @for (trigger of webhooks(); track key(trigger)) {
+              <ng-container *ngTemplateOutlet="card; context: { $implicit: trigger }" />
+            }
+          </ul>
+        </section>
+      }
+
+      @for (group of otherGroups(); track group.name) {
+        <section class="subsection" [attr.aria-labelledby]="id + '-source-' + $index" [attr.data-schedule-other-source]="group.name">
+          <h4 [id]="id + '-source-' + $index">{{ 'nh-assistant.admin.schedule.other.title' | translate: { source: group.name } }}</h4>
+          <ul class="cards" [attr.aria-labelledby]="id + '-source-' + $index">
+            @for (trigger of group.triggers; track key(trigger)) {
+              <ng-container *ngTemplateOutlet="card; context: { $implicit: trigger }" />
+            }
+          </ul>
+        </section>
+      }
+
+      @if (truncated()) {
+        <div class="more" data-schedule-truncated>
+          <p class="muted">{{ 'nh-assistant.admin.schedule.truncated' | translate: { count: triggers().length, total: report()!.total } }}</p>
+          @if (maxTriggers() < allTriggers) {
+            <button class="secondary" type="button" data-schedule-more [disabled]="loading()" (click)="showMoreTriggers()">
+              {{ 'nh-assistant.admin.schedule.show-more' | translate: { count: allTriggers } }}
+            </button>
+          }
+        </div>
+      }
+    }
+  </section>
+}
+
+<ng-template #card let-trigger>
+  <li
+    class="card"
+    [class.blocked]="trigger.blockedBy !== null"
+    [attr.data-schedule-trigger]="trigger.triggerId"
+    [attr.data-schedule-agent-id]="trigger.agentId"
+    [attr.data-schedule-candidate]="trigger.candidate"
+    [attr.data-schedule-mode]="trigger.shadow ? 'shadow' : 'live'">
+    <div class="card-header">
+      <strong class="when">
+        @switch (trigger.source) {
+          @case ('schedule') {
+            @if (trigger.nextTick) {
+              <time [attr.datetime]="trigger.nextTick" data-schedule-next-tick>{{ trigger.nextTick | date: 'medium' }}</time>
+            } @else {
+              <span data-schedule-next-tick>{{ 'nh-assistant.admin.schedule.never-ticks' | translate }}</span>
+            }
+          }
+          @case ('event') {
+            <span class="mono">{{ trigger.event ?? trigger.triggerId }}</span>
+          }
+          @case ('webhook') {
+            <span class="mono" data-schedule-webhook-path>{{ trigger.webhookPath }}</span>
+          }
+          @default {
+            <span>{{ sourceName(trigger.source) }}</span>
+          }
+        }
+      </strong>
+      <span class="badge" [class.success]="!trigger.shadow" [class.warning]="trigger.shadow" data-schedule-mode-badge>
+        {{ (trigger.shadow ? 'nh-assistant.admin.schedule.modes.shadow' : 'nh-assistant.admin.schedule.modes.live') | translate }}
+      </span>
+      @if (trigger.candidate) {
+        <span class="badge warning" data-schedule-candidate-badge>{{ 'nh-assistant.admin.schedule.candidate' | translate: { version: trigger.version } }}</span>
+      }
+      @if (trigger.blockedBy; as block) {
+        <span class="badge danger" [attr.data-schedule-blocked]="block">{{ 'nh-assistant.admin.schedule.blocked.' + block | translate }}</span>
+      }
+    </div>
+    <p class="trigger-line">
+      <span class="mono">{{ trigger.triggerId }}</span>
+      · {{ agentName(trigger.agentId) }}
+      @if (trigger.skillId) {
+        · {{ 'nh-assistant.admin.schedule.skill' | translate: { skill: trigger.skillId } }}
+      }
+    </p>
+    <div class="meta">
+      <span data-schedule-origin>
+        {{ (trigger.origin === 'code' ? 'nh-assistant.admin.schedule.origin.code' : 'nh-assistant.admin.schedule.origin.data') | translate: { version: trigger.version } }}
+      </span>
+      @if (trigger.shadowReason; as reason) {
+        <span data-schedule-shadow-reason>{{ 'nh-assistant.admin.schedule.shadow-reason.' + reason | translate }}</span>
+      }
+      @if (trigger.cron) {
+        <span data-schedule-cron>{{ 'nh-assistant.admin.schedule.cron' | translate: { cron: trigger.cron, zone: trigger.timeZone } }}</span>
+      }
+      @if (trigger.source === 'schedule') {
+        <span data-schedule-subjects>
+          @if (trigger.subjectSet) {
+            {{ 'nh-assistant.admin.schedule.subjects.set' | translate: { set: trigger.subjectSet } }}
+          } @else if (trigger.subjectType === 'nh-system') {
+            {{ 'nh-assistant.admin.schedule.subjects.application' | translate }}
+          } @else {
+            {{ 'nh-assistant.admin.schedule.subjects.code' | translate }}
+          }
+        </span>
+      }
+      @if (trigger.blockedBy; as block) {
+        <span data-schedule-blocked-hint>{{ 'nh-assistant.admin.schedule.blocked-hint.' + block | translate }}</span>
+      }
+    </div>
+    <div class="last-run" data-schedule-last-run>
+      @if (trigger.lastRun; as run) {
+        <span>{{ 'nh-assistant.admin.schedule.last-run.label' | translate: { date: (run.createdAt | date: 'medium') } }}</span>
+        <span
+          class="badge"
+          [attr.data-schedule-run-status]="run.status"
+          [class.success]="run.status === 'completed'"
+          [class.warning]="run.status === 'waiting-for-approval' || run.status === 'cancelled'"
+          [class.danger]="run.status === 'failed'">{{ 'nh-assistant.agent-runs.run.status.' + run.status | translate }}</span>
+        @if (run.shadow) {
+          <span class="badge">{{ 'nh-assistant.admin.schedule.modes.shadow' | translate }}</span>
+        }
+        <span class="muted">{{ run.subjectDisplayName ?? run.subjectId }}</span>
+        @if (run.proposalCount > 0) {
+          <span class="muted">{{ 'nh-assistant.admin.schedule.last-run.proposals' | translate: { count: run.proposalCount } }}</span>
+        }
+        @if (run.failureCode; as code) {
+          <span class="muted" data-schedule-failure>{{ codeKeys(code) | nhAssistantTranslate: code }}</span>
+        }
+      } @else {
+        <span class="muted">{{ 'nh-assistant.admin.schedule.last-run.none' | translate }}</span>
+      }
+    </div>
+    <div class="card-actions">
+      @if (trigger.lastRun; as run) {
+        <button class="secondary" type="button" [attr.data-schedule-open-run]="run.runId" (click)="openRun(trigger)">
+          <nh-assistant-icon name="page" />{{ 'nh-assistant.admin.schedule.last-run.show' | translate }}
+        </button>
+        <button class="secondary" type="button" [attr.data-schedule-open-conversation]="run.conversationId" (click)="openConversation(run.conversationId)">
+          <nh-assistant-icon name="assistant" />{{ 'nh-assistant.admin.schedule.last-run.open-conversation' | translate }}
+        </button>
+      }
+      <button
+        class="secondary"
+        type="button"
+        data-schedule-open-trigger
+        [attr.aria-label]="'nh-assistant.admin.schedule.open-label' | translate: { trigger: trigger.triggerId, agent: agentName(trigger.agentId) }"
+        (click)="open(trigger)">
+        <nh-assistant-icon name="settings" />{{ 'nh-assistant.admin.schedule.open' | translate }}
+      </button>
+    </div>
+  </li>
+</ng-template>

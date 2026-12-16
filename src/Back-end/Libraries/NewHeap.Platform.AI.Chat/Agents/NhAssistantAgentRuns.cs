@@ -2128,10 +2128,17 @@ public static class NhAssistantTriggerIds
     /// </summary>
     public const string HandOffEnded = "agent-handoff-ended";
 
+    /// <summary>
+    /// The application started the agent as a step of its own flow with a typed start
+    /// (<c>INhAssistantAgentTriggers.StartAsync</c> with an <c>NhAssistantAgentStart</c>, AO-11), in a skill
+    /// of its choice and with a payload for rules; the idempotency key of the start is the run's event key.
+    /// </summary>
+    public const string ApplicationStep = "application-step";
+
     internal static bool IsReserved(string triggerId)
     {
         return triggerId is Manual or ProposalDecided or ProposalExecuted or QueuedMessage or AgentRequest or Consultation
-            or HandOff or HandOffEnded;
+            or HandOff or HandOffEnded or ApplicationStep;
     }
 
     /// <summary>
@@ -2204,6 +2211,12 @@ public static class NhAssistantTriggerKinds
     public const string Replay = "replay";
 
     /// <summary>
+    /// The application started the agent as a step of its own flow (<see cref="NhAssistantTriggerIds.ApplicationStep"/>,
+    /// AO-11).
+    /// </summary>
+    public const string Step = "step";
+
+    /// <summary>
     /// The kind of a run started by <paramref name="triggerId"/>: a replay when it replays another
     /// run, the kind of a reserved trigger id, and the source of a registered trigger otherwise;
     /// <see langword="null"/> for a trigger that is no longer registered.
@@ -2228,6 +2241,8 @@ public static class NhAssistantTriggerKinds
                 return Request;
             case NhAssistantTriggerIds.HandOff:
                 return HandOff;
+            case NhAssistantTriggerIds.ApplicationStep:
+                return Step;
             case NhAssistantTriggerIds.ProposalDecided:
             case NhAssistantTriggerIds.ProposalExecuted:
             case NhAssistantTriggerIds.HandOffEnded:

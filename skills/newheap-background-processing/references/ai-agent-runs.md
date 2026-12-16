@@ -874,6 +874,45 @@ coalesced several events records only the first event's key, and a redelivered e
 delivery. It is a server API for the application: it checks no person's access, so show its result
 only to people the application lets see the agent's work, and pass the caller's tenant to leave other
 tenants' work out (the whole application's work only for a tenant that takes part, `UseSingleTenant`).
+An application whose own flow uses an agent as a step (AO-11) starts it with
+`INhAssistantAgentTriggers.StartAsync(NhAssistantAgentStart)`: the agent and subject, the skill
+(`SkillId`), a payload for its rules (`Payload`, serialized as JSON with the web defaults, at most the
+payload characters of the limits in effect, otherwise rejected with `assistant-agent-start-payload-too-large`
+and nothing queued), an idempotency key (`IdempotencyKey`, up to 200 characters) and optionally the person on
+whose behalf it starts and a message for the model. Each start is a run of its own under the reserved trigger
+`NhAssistantTriggerIds.ApplicationStep` (kind `step`) and records the key as its event key; a second start with
+the same key for the same agent answers `deduplicated` with the first start's run, thread and input, whatever
+subject, skill or payload it names. The start is the application's own work: an agent or skill that is off
+ignores it, a paused one lets it wait, a skill the agent does not declare is rejected with
+`assistant-skill-not-found`, and inside the application's transaction it is deferred until the commit. A code
+rule reads the payload with `GetPayload<T>()`, a rule script as `inputs[0].payload`; a model reads the message.
+The platform adds no flow engine: the order of steps, people and waiting stay with the application.
+A skill declares the typed result its runs end with: in code `ResultSchema<TResult>()` on the skill builder,
+which generates the schema the model and the administration read and checks a result by reading it strictly
+as the type (no unknown property, every required constructor parameter, no null where the type allows none);
+as data `NhAssistantDataSkillRequest.ResultSchema`, the subset of JSON Schema a memory schema uses, at most
+`NhAssistantAgentConfigurationLimits.MaxResultSchemaLength` characters (`resultSchema: invalid` or
+`too-long`; left out keeps the live version's schema, an empty text removes it). A code rule ends with
+`NhAssistantRuleResult.Done(...).WithResult(result)`, a rule script with `done(summary, result)`, and a model
+gives the result as the JSON object its final answer ends with, which the run asks for with the schema as the
+last instruction of its turn. When the run completes, the result of its last turn is checked against the
+schema of the skill it ended in and kept with the run (`NhAssistantAgentRunFacts.ResultJson`,
+`GetResult<TResult>()`, the run result's `ResultJson`); a missing result fails the run with
+`assistant-run-result-missing` and one that does not fit, or is longer than the run result characters, with
+`assistant-run-result-invalid`, both of failure class `validation` and never retried. A skill without a
+schema keeps no result and ends as before. A shadow run checks and keeps its result as a live run does, and a
+dry run or a candidate in shadow records the result with the code a live run would fail with
+(`NhAssistantRuleScriptEndDto.Result`, `ResultCode`). Register an `INhAssistantAgentRunEndedHandler` with
+`AddRunEndedHandler<THandler>()` so the flow need not poll: it is called after a run's end is committed,
+with the run's facts as the lookup reads them then (status, failure code, typed result, skill, event key,
+`Shadow`), at least once with the run id as the key, through a background operation per end of
+`AddAssistantAgentRuns` that calls every handler again when one throws. The end marks the run in the same update
+(`EndSignalPending`), so the maintenance queues a signal whose queuing was lost. Without a filter a handler
+learns of every run of every agent; give it one, as `AddRunEndedHandler<THandler>(filter =>
+filter.ForAgents(agentId).ForApplicationSteps())` (`NhAssistantRunEndedFilterBuilder`: `ForAgents`,
+`ForTriggerKinds`, `ForApplicationSteps`), and it learns only of those runs, while an end no handler wants is
+neither marked nor queued. A handler still checks the event key of its own step, returns for an end it already
+handled, and decides whether it acts on shadow work. The lookup stays.
 To read what a run did, call `INhAssistantAgentRunLookup.FindRunAsync(runId, tenantId)` with the run a
 receipt or the event lookup named: the `NhAssistantAgentRunFacts` give its agent, subject and thread,
 whether it is shadow work, its trigger with the trigger's kind, version and candidate flag, how it worked
@@ -2196,6 +2235,29 @@ switch on its agent's Rollout, which the page reports through `locationChange`. 
 `NhAssistantAdminTab` exhaustively handles `without-approval`. The mock API answers a fixed example, or the scenario's
 `admin.withoutApproval.report`.
 
+See what starts the agents when across agents (AO-12, SPM-419). `GET admin/schedule` serves `INhAssistantScheduleReport`
+behind the administration policy: every trigger in effect of every agent, in code and defined as data, read through the
+registration's snapshot that every fire reads, so a source the report does not know is listed by its name. Each trigger
+(`NhAssistantScheduleTriggerDto`) has its agent, skill, `source` and `origin` (`code` or `data`), whether its runs work
+in shadow now with the reason (`NhAssistantScheduleShadowReasons`: `candidate`, `trigger`, `agent`, `skill`), the
+candidate version of a data trigger marked with its version, `blockedBy` when something keeps it from firing now
+(`NhAssistantScheduleBlocks`: agent work off or the assistant disabled on the host, the agent off in code, stopped,
+paused or off, its skill stopped, paused or off), for an event trigger the event (a trigger in code by the name its
+event type is registered under with `AddTriggerEvent`, else the type's name), for a schedule its cron, time zone,
+subject set and `nextTick`, the next minute after the application's clock in the schedule's time zone as Hangfire
+computes it with the cron parser it carries, for a webhook its address `triggers/{id}`, and `lastRun`, the newest run
+it started for its own agent (a candidate: of its own version) with its status, time, outcome, subject and the run and
+conversation to open it with. The report says whether this host runs the schedules (`runsSchedules`; the hosts whose
+Hangfire servers run them tick at the next tick), whether agents work on it and how many data triggers are out of
+effect. Schedules come first by their next tick, then events, webhooks and other sources by agent and id; filters
+`agentId`, `source`, `mode` (`live` or `shadow`) and `maxTriggers` (1 to 1,000, 200 by default) with the `total` that
+matches; a refused filter answers `400 assistant-run-filter-invalid` with the refused fields. The administration shows
+it as the section "Schedule" of `nh-assistant-admin` (`schedule` of `NhAssistantAdminTab`,
+`NhAssistantAdminScheduleComponent`, `NhAssistantAdminApiService.getSchedule`): schedules by their next tick, events
+grouped by their event, webhooks with their address and any other source by its name; a last run opens as in the runs
+view and `openTrigger` opens a trigger on its agent's Build. A host that switches over `NhAssistantAdminTab`
+exhaustively handles `schedule`. The mock API answers a fixed example, or the scenario's `admin.schedule`.
+
 Let a rule run a routine write alone only where the agent opts in (AO-2, SPM-409). A rule script's writes use the
 switches when its ceiling says so (`UseRuleScriptsAsData(scripts => scripts.ForAgent(id, agent =>
 agent.AllowWithoutApproval()))`, or `ForAgentsCreatedInAdministration`), a code rule's proposals when the agent's
@@ -2475,6 +2537,12 @@ only what an application needs: every raised limit costs storage, and a longer s
 the model and the people who review it.
 
 ## Avoid
+- Polling `FindRunAsync` in a loop to learn that a step of the application's flow ended, a trigger event per
+  step of a flow, or reading a typed outcome out of a run's Markdown result; start the step with an
+  `NhAssistantAgentStart`, give its skill a result schema and continue in an `INhAssistantAgentRunEndedHandler`
+  whose filter names the agents and trigger kinds it handles, that returns for an end it handled before and
+  checks what it acts on (AO-11, SPM-418).
+- A flow engine in the platform: the order of steps, people and waiting stay with the application.
 - An approval policy selector that writes, calls a remote service without a deadline or chooses a weaker
   policy when the approver directory answers `Complete: false`; return `null` and keep the policy code
   resolved when the answer is not certain.
@@ -2798,7 +2866,12 @@ that the kill switch still stops the agent (`AssistantWithoutApprovalTests`, SPM
 its own", assert that `GET admin/without-approval/report` answers `403` without the admin policy, answers what
 `INhAssistantWithoutApprovalReport` answers for the same query, narrows to an agent, a tool, a period and
 `maxRuns`, and refuses every invalid filter at once with `400 assistant-run-filter-invalid`
-(`AssistantWithoutApprovalReportEndpointTests`, SPM-413).
+(`AssistantWithoutApprovalReportEndpointTests`, SPM-413). For the view "Schedule", assert on both providers
+with a test clock that `GET admin/schedule` answers `403` without the admin policy, answers what
+`INhAssistantScheduleReport` answers, lists code and data triggers with their next tick in their time zone, a data
+trigger in shadow and a candidate with the last run of its own version, a stopped and a paused agent and agent work
+off as `blockedBy`, narrows to an agent, a source and a mode within `maxTriggers` with the total, lists nothing for a
+source nothing uses and refuses every invalid filter at once (`AssistantScheduleReportEndpointTests`, SPM-419).
 
 For subject access, remove a member after they opened the thread and assert on both providers
 that the refresh removes their subject-joined participant row while an invitation stays, and that

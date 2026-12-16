@@ -205,6 +205,8 @@ public static class NhAssistantServiceCollectionExtensions
             services.TryAddScoped<INhAssistantWithoutApprovalSwitches, NhAssistantWithoutApprovalService>();
             // AO-5: what ran without approval across agents, for the view "Ran on its own" (AO-12).
             services.TryAddScoped<INhAssistantWithoutApprovalReport, NhAssistantWithoutApprovalReportService>();
+            // AO-12: what starts the agents when across agents, for the view "Schedule".
+            services.TryAddScoped<INhAssistantScheduleReport, NhAssistantScheduleReportService>();
             // FB87-9: an administrator's switches that let one agent's model raise alerts of one kind.
             services.TryAddScoped<INhAssistantAlertModelSwitches, NhAssistantAlertModelSwitchService>();
             services.TryAddScoped<INhAiSubjectRetention, NhAssistantSubjectRetention>();

@@ -250,6 +250,12 @@ internal sealed class NhAssistantRunMaintenance(
             var ending = services.GetRequiredService<NhAssistantRunEnding>();
             await EndRunsOfEndedOperationsAsync(runs, operations, ending, settled, cancellationToken);
             await WithdrawUnexecutedApprovalsOfEndedRunsAsync(runs, operations, ending, settled, cancellationToken);
+            // AO-11: the signal of an end whose queuing was lost, such as one the maintenance itself or a
+            // proposal's expiry ended, reaches the application's run-ended handlers.
+            if (services.GetService<NhAssistantRunEndedSignals>() is { } endSignals)
+            {
+                await endSignals.QueuePendingAsync(BatchSize, cancellationToken);
+            }
         }
         var now = DateTimeOffset.UtcNow;
         if (now - _boardVisitsCleanedAt >= BoardVisitCleanupInterval)

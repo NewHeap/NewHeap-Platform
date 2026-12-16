@@ -263,7 +263,11 @@ internal sealed partial class NhAssistantAgentBuilderToolHandler
             MaxFilesPerTurn: current?.MaxFilesPerTurn,
             MaxFileTokensPerTurn: current?.MaxFileTokensPerTurn)
         {
-            InstructionsAsset = instructionsGiven ? null : current?.InstructionsAsset
+            InstructionsAsset = instructionsGiven ? null : current?.InstructionsAsset,
+            // AO-11: left out keeps the live version's result schema, null removes it, an object is the new one.
+            ResultSchema = input.Given("resultSchema")
+                ? input.Element("resultSchema") is { ValueKind: JsonValueKind.Object } schema ? schema.GetRawText() : string.Empty
+                : null
         };
         var saved = await Configuration.SaveSkillAsync(agentId, skillId, request, call.Person, cancellationToken);
         return Outcome(saved, data => new { agentId, skill = data });

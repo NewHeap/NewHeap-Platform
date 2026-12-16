@@ -105,6 +105,8 @@ export class NhAssistantMockAgentRuns {
   private readonly mcpSkips = new Map<string, AgentRunMcpSkip[]>();
   /** The last plan of each seeded run that kept one, by run id. */
   private readonly plans = new Map<string, AgentPlan>();
+  /** The typed results of seeded runs (AO-11), by run id. */
+  private readonly typedResults = new Map<string, string>();
   private sequence = 0;
 
   constructor(
@@ -164,7 +166,8 @@ export class NhAssistantMockAgentRuns {
       hiddenProposals: 0,
       artifacts: [],
       canOpenConversation: this.mayView(found.thread, language),
-      plan: this.plans.get(found.run.id) ?? null
+      plan: this.plans.get(found.run.id) ?? null,
+      resultJson: this.typedResults.get(found.run.id) ?? null
     };
     return { status: 200, body: result };
   }
@@ -771,6 +774,9 @@ export class NhAssistantMockAgentRuns {
     this.keep(run.id, seeded.result, seeded.results);
     if (seeded.mcpConnectionSkips?.length) {
       this.mcpSkips.set(run.id, seeded.mcpConnectionSkips.map(skip => ({ ...skip })));
+    }
+    if (seeded.resultJson) {
+      this.typedResults.set(run.id, seeded.resultJson);
     }
     if (seeded.plan) {
       this.plans.set(run.id, { steps: seeded.plan.steps.map(step => ({ ...step })), updatedAt: seeded.plan.updatedAt });

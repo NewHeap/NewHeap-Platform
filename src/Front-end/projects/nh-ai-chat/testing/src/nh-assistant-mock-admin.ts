@@ -34,6 +34,7 @@ import {
 import { NhAssistantMockRunConfiguration } from './nh-assistant-mock-run-configuration';
 import { NhAssistantMockInstructionAssets } from './nh-assistant-mock-instruction-assets';
 import { NhAssistantMockWithoutApproval } from './nh-assistant-mock-without-approval';
+import { mockSchedule } from './nh-assistant-mock-schedule';
 import { NhAssistantMockAlertModel } from './nh-assistant-mock-alert-model';
 import { NhAssistantMockRuleScripts } from './nh-assistant-mock-rule-scripts';
 import { NhAssistantMockHttpConnections } from './nh-assistant-mock-http-connections';
@@ -419,6 +420,11 @@ export class NhAssistantMockAdmin {
         // AO-12: what ran without approval across agents, the view "Ran on its own".
         return segments.length === 3 && id === 'report'
           ? this.withoutApproval.report(method, this.agents.all().filter(agent => !agent.shadowOf), query)
+          : failure('assistant-not-found');
+      case 'schedule':
+        // AO-12: what starts the agents when across agents, the view "Schedule".
+        return segments.length === 2
+          ? mockSchedule(method, this.agents.all().filter(agent => !agent.shadowOf), this.scenario.admin?.schedule, query, this.now())
           : failure('assistant-not-found');
       case 'agents':
         if (id !== undefined && (action === 'without-approval' || (action === 'tools' && segments[5] === 'without-approval'))) {

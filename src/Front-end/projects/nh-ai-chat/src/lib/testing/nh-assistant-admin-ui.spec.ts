@@ -168,7 +168,7 @@ describe('NhAssistantAdminComponent', () => {
     const { fixture, element } = await render(NhAssistantAdminComponent);
 
     const tabs = () => Array.from(element.querySelectorAll('.admin > .tabs [role="tab"]')) as HTMLElement[];
-    expect(tabs().map(tab => tab.textContent?.trim())).toEqual(['Agents', 'Kinds of action', 'Ran on its own', 'Alerts', 'Subject sets', 'Tools & connections', 'Context']);
+    expect(tabs().map(tab => tab.textContent?.trim())).toEqual(['Agents', 'Kinds of action', 'Ran on its own', 'Schedule', 'Alerts', 'Subject sets', 'Tools & connections', 'Context']);
     expect(tabs()[0].getAttribute('aria-selected')).toBe('true');
     expect(element.querySelector('[role="tabpanel"] nh-assistant-admin-agents')).not.toBeNull();
 
@@ -197,6 +197,16 @@ describe('NhAssistantAdminComponent', () => {
     await settle(fixture);
 
     expect(tabs()[3].getAttribute('aria-selected')).toBe('true');
+    // AO-12: what starts the agents when over all agents, from the mock's example.
+    const schedule = element.querySelector('[role="tabpanel"] nh-assistant-admin-schedule')!;
+    expect(schedule).not.toBeNull();
+    expect(schedule.querySelector('[data-schedule-schedules]')).not.toBeNull();
+    expect(TestBed.inject(NhAssistantMockBackend).requests.some(item => item.path === 'admin/schedule')).toBeTrue();
+
+    element.querySelector('.admin > .tabs')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await settle(fixture);
+
+    expect(tabs()[4].getAttribute('aria-selected')).toBe('true');
     // FB87 phase 2: the kinds of alert with their numbers and settings, from the mock's example.
     const alertKinds = element.querySelector('[role="tabpanel"] nh-assistant-admin-alert-kinds')!;
     expect(alertKinds).not.toBeNull();
@@ -206,7 +216,7 @@ describe('NhAssistantAdminComponent', () => {
     element.querySelector('.admin > .tabs')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await settle(fixture);
 
-    expect(tabs()[4].getAttribute('aria-selected')).toBe('true');
+    expect(tabs()[5].getAttribute('aria-selected')).toBe('true');
     // AO-9: the subject sets composed over the sources code declares.
     expect(element.querySelector('[role="tabpanel"] nh-assistant-admin-subject-sets')).not.toBeNull();
     expect(TestBed.inject(NhAssistantMockBackend).requests.some(item => item.path === 'admin/subject-sets')).toBeTrue();
@@ -214,7 +224,7 @@ describe('NhAssistantAdminComponent', () => {
     element.querySelector('.admin > .tabs')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await settle(fixture);
 
-    expect(tabs()[5].getAttribute('aria-selected')).toBe('true');
+    expect(tabs()[6].getAttribute('aria-selected')).toBe('true');
     expect(element.querySelector('[role="tabpanel"] nh-assistant-admin-mcp-servers')).not.toBeNull();
   });
 

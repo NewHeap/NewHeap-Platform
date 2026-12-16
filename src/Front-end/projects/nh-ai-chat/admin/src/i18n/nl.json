@@ -10,6 +10,7 @@
         "mcp-servers": "Tools en koppelingen",
         "proposal-kinds": "Soorten acties",
         "without-approval": "Zelf uitgevoerd",
+        "schedule": "Planning",
         "alert-kinds": "Attenties",
         "subject-sets": "Sets onderwerpen"
       },
@@ -918,6 +919,9 @@
           "memory-schema-json": "Dit is geen geldige JSON.",
           "memory-schema-object": "Een geheugenschema beschrijft een object: de basis heeft \"type\": \"object\".",
           "memory-schema-unsupported": "Het platform handhaaft dit schema niet. Gebruik alleen de sleutelwoorden uit de hint, met geldige waarden.",
+          "result-schema-json": "Dit is geen geldige JSON.",
+          "result-schema-object": "Een resultaatschema beschrijft een object: de basis heeft \"type\": \"object\".",
+          "result-schema-unsupported": "Het platform handhaaft dit schema niet. Gebruik alleen de sleutelwoorden uit de hint, met geldige waarden.",
           "field-path": "Gebruik namen van eigenschappen van letters, cijfers, _ en -, met punten ertussen, zoals project.id.",
           "webhook-application-not-worked-on": "De agent werkt niet applicatiebreed aan de hele applicatie. Kies een soort object, of laat de agent eerst aan de hele applicatie werken."
         },
@@ -1007,6 +1011,16 @@
           "edit-title": "Vaardigheid {{skill}} wijzigen (versie {{version}})",
           "id": "Id van de vaardigheid",
           "id-hint": "Kleine letters, cijfers en streepjes, zoals progress-note.",
+          "result": {
+            "title": "Getypeerd resultaat",
+            "explain": "Voor een applicatie waarvan de eigen flow de vaardigheid als stap start: elke run in de vaardigheid eindigt met een JSON-object dat bij dit schema past, waarmee de flow verdergaat. Regels eindigen ermee, het model geeft het aan het eind van zijn laatste antwoord, en een run waarvan het resultaat ontbreekt of niet past, mislukt. Laat het leeg voor runs die alleen met tekst eindigen.",
+            "schema": "JSON Schema van het resultaat",
+            "placeholder": "{ \"type\": \"object\", \"properties\": { \"verdict\": { \"type\": \"string\", \"enum\": [\"on-time\", \"late\"] } }, \"required\": [\"verdict\"], \"additionalProperties\": false }",
+            "hint": "Een objectschema van ten hoogste {{max}} tekens. Het mag type, properties, required, additionalProperties, items, enum, const, format (date-time, date of uuid), uniqueItems en het minimum en maximum van lengtes, aantallen en getallen gebruiken, met title en description als toelichting. Andere sleutelwoorden worden geweigerd.",
+            "removed": "Opslaan zonder schema verwijdert het getypeerde resultaat: de runs van de vaardigheid eindigen dan alleen met tekst.",
+            "code": "Getypeerd resultaat, uit de code van de applicatie",
+            "code-hint": "Het schema van het type dat de applicatie declareert. Het kan hier niet veranderen."
+          },
           "description-label": "Waarvoor de vaardigheid dient",
           "description-hint": "Triage en het model kiezen de vaardigheid op deze omschrijving.",
           "instructions": "Instructies",
@@ -2638,6 +2652,105 @@
           "truncated": "De periode heeft meer keren dan de {{count}} die hier staan.",
           "show-more": "Tot {{count}} keren tonen"
         }
+      },
+      "schedule": {
+        "title": "Planning",
+        "description": "Wat de agents wanneer start, over alle agents: elke trigger die geldt met zijn volgende moment, of zijn runs live of in schaduw werken, wat hem nu tegenhoudt en de laatste run die hij startte.",
+        "audience": "Alleen de beheerders van de assistent zien dit overzicht. Het leest alleen: een trigger wijzig je in de runconfiguratie van zijn agent.",
+        "refresh": "Vernieuwen",
+        "filters": "Filters van de planning",
+        "agent": "Agent",
+        "any-agent": "Elke agent",
+        "source": "Bron",
+        "any-source": "Elke bron",
+        "mode": "Live of schaduw",
+        "any-mode": "Live en schaduw",
+        "modes": {
+          "live": "Live",
+          "shadow": "Schaduw"
+        },
+        "sources": {
+          "schedule": "Schema",
+          "event": "Gebeurtenis",
+          "webhook": "Webhook"
+        },
+        "filter-invalid": "Dit filter is niet geldig.",
+        "empty": "Geen trigger start een agent: geen agent heeft een geldende trigger die bij deze filters past.",
+        "host": {
+          "agent-work-off": "Agentwerk staat uit op deze host: geen trigger start hier een run tot het weer aan staat.",
+          "schedules-elsewhere": "Deze host voert de schema's niet uit: de hosts waarvan de Hangfire-servers ze uitvoeren starten ze op deze momenten.",
+          "out-of-effect": "{{count}} trigger(s) als data passen niet meer bij de code: ze starten niets en staan niet in de lijst. De runconfiguratie van hun agent zegt waarom."
+        },
+        "schedules": {
+          "title": "Schema's",
+          "description": "Op hun volgende moment, geteld vanaf {{now}} op de klok van de applicatie."
+        },
+        "events": {
+          "title": "Gebeurtenissen",
+          "description": "Gegroepeerd op de gebeurtenis die ze start."
+        },
+        "webhooks": {
+          "title": "Webhooks",
+          "description": "Ondertekende aanroepen van externe systemen op een adres ten opzichte van de endpoints van de assistent."
+        },
+        "other": {
+          "title": "Bron {{source}}"
+        },
+        "never-ticks": "Loopt nooit",
+        "cron": "Cron {{cron}} ({{zone}})",
+        "subjects": {
+          "set": "Onderwerpen: {{set}}",
+          "application": "De hele applicatie",
+          "code": "Onderwerpen gekozen in code"
+        },
+        "skill": "vaardigheid {{skill}}",
+        "origin": {
+          "code": "In code",
+          "data": "Als data, versie {{version}}"
+        },
+        "candidate": "Kandidaatversie {{version}}",
+        "shadow-reason": {
+          "candidate": "Een kandidaatversie werkt altijd in schaduw, naast de live versie.",
+          "trigger": "De trigger staat in schaduw.",
+          "agent": "De agent werkt in schaduw.",
+          "skill": "De vaardigheid werkt in schaduw."
+        },
+        "blocked": {
+          "assistant-disabled": "Assistent uitgeschakeld",
+          "agent-work-off": "Agentwerk uit",
+          "agent-not-found": "Agent niet gevonden",
+          "agent-configured-off": "Agent uit in code",
+          "agent-stopped": "Agent gestopt",
+          "agent-paused": "Agent gepauzeerd",
+          "agent-off": "Agent uitgezet",
+          "skill-stopped": "Vaardigheid gestopt",
+          "skill-paused": "Vaardigheid gepauzeerd",
+          "skill-off": "Vaardigheid uitgezet"
+        },
+        "blocked-hint": {
+          "assistant-disabled": "De assistent is uitgeschakeld op deze host, dus niets start.",
+          "agent-work-off": "Agentwerk staat uit op deze host, dus niets start.",
+          "agent-not-found": "De agent bestaat niet meer, dus niets start.",
+          "agent-configured-off": "De code van de agent zet hem uit, dus niets start.",
+          "agent-stopped": "De agent is gestopt: zijn triggers worden geweigerd.",
+          "agent-paused": "De agent is gepauzeerd: gebeurtenissen wachten en schemamomenten worden overgeslagen.",
+          "agent-off": "De agent is uitgezet: zijn triggers worden genegeerd en niets wacht.",
+          "skill-stopped": "De vaardigheid is gestopt: haar triggers worden geweigerd.",
+          "skill-paused": "De vaardigheid is gepauzeerd: gebeurtenissen wachten en schemamomenten worden overgeslagen.",
+          "skill-off": "De vaardigheid is uitgezet: haar triggers worden genegeerd."
+        },
+        "last-run": {
+          "label": "Laatste run {{date}}",
+          "none": "Nog niet gedraaid",
+          "proposals": "{{count}} voorstel(len)",
+          "show": "Toon de run",
+          "open-conversation": "Open het gesprek"
+        },
+        "open": "Open in de runconfiguratie",
+        "open-label": "Open {{trigger}} van {{agent}} in de runconfiguratie van de agent",
+        "back": "Terug naar de planning",
+        "truncated": "Het overzicht toont {{count}} van {{total}} triggers.",
+        "show-more": "Toon tot {{count}} triggers"
       },
       "alert-kinds": {
         "title": "Attenties",

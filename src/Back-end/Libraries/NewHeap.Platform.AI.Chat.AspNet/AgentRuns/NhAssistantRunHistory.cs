@@ -244,7 +244,8 @@ internal sealed class NhAssistantRunHistory(
             files,
             await visibility.MayOpenThreadAsync(thread, cancellationToken))
         {
-            Plan = plan is null ? null : NhAssistantDtoMapper.ToPlanDto(plan)
+            Plan = plan is null ? null : NhAssistantDtoMapper.ToPlanDto(plan),
+            ResultJson = run.ResultJson
         });
     }
 

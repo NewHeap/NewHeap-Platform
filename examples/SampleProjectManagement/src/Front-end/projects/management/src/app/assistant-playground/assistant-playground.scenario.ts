@@ -508,6 +508,18 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
       ]
     },
     {
+      // SPM-418: a step of the application's own flow, started with typed input, ends with a typed result that
+      // the run's result shows as data next to its answer.
+      agentId: 'project-follow-up',
+      subjectType: 'project',
+      subjectId: 'PRJ-ALPHA',
+      triggerId: 'application-step',
+      createdAt: '2026-10-15T09:00:00Z',
+      durationSeconds: 1,
+      result: '4 x Laptop arrive on 2026-10-29, 4 days after 2026-10-25.',
+      resultJson: '{"expectedOn":"2026-10-29","inTime":false,"daysLate":4}'
+    },
+    {
       agentId: 'project-follow-up',
       subjectType: 'project',
       subjectId: 'PRJ-GAMMA',
@@ -548,6 +560,9 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
     withoutApproval: {
       setting: { mode: 'allowed', maxRunsPerDay: 20, fallbackAfterFailures: 3, fallbackPeriodHours: 24 }
     },
+    // SPM-419: the administration's "Schedule" shows the mock API's example of what starts the agents when
+    // (no `schedule` here): schedules by their next tick, a data schedule with a candidate in shadow, event
+    // triggers, a webhook and a paused agent. The API lists the sample's own triggers.
     // SPM-414: the named HTTP connections of http.get and http.send next to the MCP servers, as the API has
     // them with AddHttpConnections and its development settings allow the supplier's host: the supplier's
     // connection with its stored secret, tested once.

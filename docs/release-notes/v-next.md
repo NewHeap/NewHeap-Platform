@@ -300,3 +300,100 @@ rotates it.
 | Breaking change | Required action |
 | --- | --- |
 | The mock API's run catalog answers with `webhookTriggers` when a scenario sets `webhookTriggersAsData`. | Use `jasmine.objectContaining` or add the field in a spec that compares the whole answer of such a scenario. |
+
+## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer, NewHeap.Platform.AI.Chat.PostgreSql and NewHeap.Platform.AI.Scripting: an agent as a step of the application's own flow (AO-11)
+
+- `INhAssistantAgentTriggers.StartAsync(NhAssistantAgentStart)` starts an agent as a step of the application's own
+  flow: on a subject, in a skill (`SkillId`), with a payload for its rules (`Payload`, JSON with the web defaults,
+  at most `MaxInputPayloadCharacters`, otherwise rejected with `assistant-agent-start-payload-too-large`), an
+  idempotency key (`IdempotencyKey`, at most 200 characters: a second start with it answers `deduplicated` with the
+  first start's run, thread and input), an optional initiator and message. Each start is a run of its own under the
+  reserved trigger `NhAssistantTriggerIds.ApplicationStep` (kind `NhAssistantTriggerKinds.Step`); an agent or skill
+  that is off ignores it, a paused one lets it wait, an unknown skill is rejected with `assistant-skill-not-found`.
+- A skill declares the typed result its runs end with: `NhAssistantSkillBuilder.ResultSchema<TResult>()` in code
+  (`NhAssistantSkillOptions.ResultType`, `ResultSchema`, `HasResultSchema`), read strictly as the type; and
+  `NhAssistantDataSkillRequest.ResultSchema` for a skill defined as data, the subset of JSON Schema of a memory
+  schema of at most `NhAssistantAgentConfigurationLimits.MaxResultSchemaLength` (8,000) characters
+  (`resultSchema: invalid` or `too-long`; left out keeps the live version's, an empty text removes it), shown on
+  `NhAssistantDataSkillDto.ResultSchema` and read-only on `NhAssistantCodeSkillDto.ResultSchema`.
+- A code rule ends with `NhAssistantRuleResult.Done(...).WithResult(result)` (`ResultJson`), a rule script with
+  `done(summary, result)` (`NhAssistantRuleScriptEnd.ResultJson`), and a model gives the result as the JSON object its
+  final answer ends with, which the run asks for with the schema. A completed run checks the result against the schema
+  of the skill it ended in and keeps it (`NhAssistantAgentRunFacts.ResultJson` with `GetResult<TResult>()`,
+  `NhAssistantRunResultDto.ResultJson`); a missing one fails the run with `assistant-run-result-missing`, one that does
+  not fit with `assistant-run-result-invalid`. A skill without a schema keeps no result. Dry runs and candidates in
+  shadow record the result with the code a live run would fail with (`NhAssistantRuleScriptEndDto.Result`,
+  `ResultCode`, `ResultMessage`).
+- `NhAssistantAgentRunFacts` also names `SkillId`, `SkillVersion`, `TriggerEventKey` and `TenantId`.
+- `INhAssistantAgentRunEndedHandler`, registered with `AddRunEndedHandler<THandler>()`, learns of every run's end once
+  it is committed, with the run's facts, at least once with the run id as the key: a background operation per end
+  (`NhAssistantAgentRunOperationTypes.RunEnded`, `NhAssistantRunEndedRequest`) of `AddAssistantAgentRuns` calls every
+  handler, again when one throws. The end marks the run in the same update (`AssistantRun.EndSignalPending`) and the
+  maintenance queues a signal whose queuing was lost. Without a handler nothing is queued. A handler registered with a
+  filter (`AddRunEndedHandler<THandler>(filter => ...)`, `NhAssistantRunEndedFilterBuilder` with `ForAgents`,
+  `ForTriggerKinds` and `ForApplicationSteps`) learns only of the runs of the agents and trigger kinds it names, and an
+  end no handler wants queues nothing; without a filter a handler learns of every run.
+- Agent packages carry a data skill's schema (`NhAssistantPackageSkill.ResultSchema`, written only with one, so
+  existing hashes stay), lockable as the skill field `resultSchema`; the agent builder's `builder_save_skill` takes
+  `resultSchema` as a JSON object, or `null` to remove it.
+
+| Breaking change | Required action |
+| --- | --- |
+| The `AgentStepResults` migrations add the columns `ResultJson` and `EndSignalPending` with an index on `EndSignalPending` and `EndedAt` to `AssistantRun`, and `ResultSchemaJson` to `AssistantAgentSkillDefinition`, on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
+| `INhAssistantAgentTriggers` has the new member `StartAsync(NhAssistantAgentStart, CancellationToken)`. | Implement it in a hand-written test double of the interface; a substitute needs no change. |
+| The trigger id `application-step` is reserved. | Rename a trigger registered with that id; the host refuses it at startup. |
+| The schema of the agent builder's `builder_save_skill` names `resultSchema`, so its contract hash changes. | Ask the agent builder again for a skill change whose proposal waited across the upgrade; it closes as changed. |
+| A package skill and a stored skill have the lockable field `resultSchema`. | Nothing for existing skills; lock it in a package whose skills' results an application's flow reads. |
+
+## @newheap/platform-ai-chat: an agent as a step of the application's own flow in the administration (AO-11)
+
+The skill form of `nh-assistant-admin` takes the JSON Schema of a data skill's typed result, checks JSON and an
+object schema itself, maps the server's refusal of a keyword it does not enforce and sends the schema only when it
+changed; an emptied schema removes it. A skill in code shows the schema of its type read-only, and
+`nh-assistant-run-result` shows the typed result a run ended with as data. Models `DataSkill.resultSchema`,
+`DataSkillRequest.resultSchema`, `CodeSkill.resultSchema`, `PackageSkill.resultSchema` (lockable as `resultSchema`)
+and `AgentRunResult.resultJson`, the constant `NH_ASSISTANT_MAX_RESULT_SCHEMA_LENGTH`, English and Dutch texts and the
+messages of the codes `assistant-run-result-missing`, `assistant-run-result-invalid` and
+`assistant-agent-start-payload-too-large`. The mock API checks a result schema as the server does, carries it in
+packages, takes the schema of a code skill (`NhAssistantMockAdminAgent.skills[].resultSchema`) and returns the typed
+result of a seeded run (`NhAssistantMockRun.resultJson`).
+
+| Breaking change | Required action |
+| --- | --- |
+| `NH_ASSISTANT_PACKAGE_LOCK_FIELDS.skill` lists `resultSchema`. | Expect it in a spec that compares the whole list. |
+
+## NewHeap.Platform.AI.Chat.AspNet: what starts the agents when across agents over HTTP (AO-12)
+
+`GET admin/schedule` serves `INhAssistantScheduleReport` behind the administration policy, for the view "Schedule": every
+trigger in effect of every agent, in code and defined as data, read through the registration's snapshot that every fire
+reads, with its source (`event`, `schedule`, `webhook`, or a newer source by its name), origin, skill, whether its runs
+work live or in shadow and why (`NhAssistantScheduleShadowReasons`), a candidate version marked, what keeps it from firing
+now (`NhAssistantScheduleBlocks`: agent work off on the host, the agent off in code, stopped, paused or off, or its skill
+stopped, paused or off), for an event trigger its event, for a schedule its cron, time zone, subject set and the next tick
+after the application's clock as Hangfire computes it, for a webhook its address, and the last run it started with its
+status, time and outcome. The response says whether this host runs the schedules and whether agents work on it, and how
+many triggers defined as data are out of effect. Filters `agentId`, `source`, `mode` (`live` or `shadow`) and
+`maxTriggers` (1 to 1,000, 200 by default) with the `total` that matches. A refused filter answers
+`400 assistant-run-filter-invalid` with the refused fields, as the runs view does; a caller without the administration
+policy gets `403`. No migration: the last runs are read from the existing runs and threads. Nothing changes for an
+application that does not call it.
+
+## @newheap/platform-ai-chat: the view "Schedule" in the administration (AO-12)
+
+- `nh-assistant-admin` has the section "Schedule" after "Ran on its own" (`NhAssistantAdminScheduleComponent`,
+  `nh-assistant-admin-schedule`): the schedules by their next tick with cron, time zone and subjects, the event triggers
+  grouped by their event, the webhooks with their address and the triggers of any other source by its name, each live or
+  in shadow with why, a candidate marked, what keeps it from firing and its last run, which opens as in the runs view.
+  Filters on agent, source and live or shadow, within a bound with the count. `openTrigger`
+  (`NhAssistantScheduleTriggerTarget`) opens a trigger on its agent's Build, which the page reports through
+  `locationChange`. English and Dutch texts.
+- `NhAssistantAdminApiService.getSchedule` with the models `ScheduleReport`, `ScheduleReportFilter`, `ScheduleTrigger`,
+  `ScheduleTriggerRun`, `ScheduleTriggerSource`, `ScheduleTriggerBlock`, `ScheduleShadowReason` and the constant
+  `NH_ASSISTANT_SCHEDULE_MAX_TRIGGERS`.
+- The mock API of `@newheap/platform-ai-chat/testing` answers `GET admin/schedule` with a fixed example over the first two
+  agents, or the scenario's `admin.schedule` (`NhAssistantMockSchedule`), in the server's order within the filters, and
+  refuses a filter as the server does.
+
+| Breaking change | Required action |
+|---|---|
+| `NhAssistantAdminTab` has the new section `schedule`, which `nh-assistant-admin` shows after `without-approval`. | Add a case to an exhaustive `switch` over `NhAssistantAdminTab`, for example where a host keeps the section in its URL. |

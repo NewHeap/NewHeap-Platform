@@ -27,7 +27,8 @@ internal sealed class NhAssistantRunEnding(
     NhAssistantLivePublisher live,
     NhAssistantRequestAnswers requestAnswers,
     ILogger<NhAssistantRunEnding> logger,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    NhAssistantRunEndedSignals? endSignals = null)
 {
     /// <summary>
     /// The failure code the background-operation reconciliation gives an operation that no worker
@@ -80,6 +81,11 @@ internal sealed class NhAssistantRunEnding(
             failureClass,
             failureCode,
             summary: summary);
+        if (ended && endSignals is not null)
+        {
+            // AO-11: the application learns of the end once it is committed; the maintenance queues a lost one.
+            await endSignals.QueueAsync(run.Id, CancellationToken.None);
+        }
         if (ended && thread is not null)
         {
             // The skill may have changed while the run worked.

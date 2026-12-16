@@ -724,7 +724,13 @@ internal sealed class NhAssistantRuleScriptService(
             };
 
             var outcome = await engine.RunAsync(run, cancellationToken);
-            return NhAssistantRuleScriptRuntime.RecordOf(info, outcome, recording);
+            // AO-11: a typed result is checked against the skill's schema as a live run would check it.
+            return NhAssistantRuleScriptRuntime.RecordOf(
+                info,
+                outcome,
+                recording,
+                skillId is not null && options.Skills.TryGetValue(skillId, out var resultSkill) ? resultSkill : null,
+                limits.MaxRunResultCharacters);
         }
     }
 

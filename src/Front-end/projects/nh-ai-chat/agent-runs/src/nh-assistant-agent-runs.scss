@@ -448,6 +448,11 @@ pre {
   min-width: 0;
 }
 
+.typed-result {
+  max-height: 320px;
+  overflow: auto;
+}
+
 .result-body,
 .result-section {
   min-width: 0;

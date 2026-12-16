@@ -701,6 +701,11 @@ internal sealed partial class NhAssistantTurnRunner(
             {
                 messages.Insert(0, new ChatMessage(ChatRole.System, briefing));
             }
+            if (IsRun(state) && Runs.NhAssistantRunTypedResults.InstructionOf(state.Skill) is { } resultInstruction)
+            {
+                // AO-11: a skill with a result schema asks its model for the result last, after the history.
+                messages.Add(new ChatMessage(ChatRole.System, resultInstruction));
+            }
             await RunModelAsync(state, callerContext, messages, cancellation.Token);
             return Result(state);
         }
@@ -869,6 +874,11 @@ internal sealed partial class NhAssistantTurnRunner(
                 return Result(state);
             }
 
+            if (IsRun(state) && Runs.NhAssistantRunTypedResults.InstructionOf(state.Skill) is { } resultInstruction)
+            {
+                // AO-11: the turn that continues after a decision still ends with the skill's typed result.
+                messages.Add(new ChatMessage(ChatRole.System, resultInstruction));
+            }
             messages.AddRange(resumed.Messages);
             await RunModelAsync(state, callerContext, messages, cancellation.Token);
             return Result(state);
@@ -1532,6 +1542,7 @@ internal sealed partial class NhAssistantTurnRunner(
             SkillId = state.Skill?.Id,
             UsedRestrictedResults = state.UsedRestrictedResults,
             LocalizedAnswer = state.LocalizedAnswer,
+            RuleResultJson = state.RuleResultJson,
             MissingMcpConnections = state.McpTools?.MissingConnections is { Count: > 0 } loaded ? loaded : state.MissingMcpConnections
         };
     }
@@ -1677,6 +1688,8 @@ internal sealed partial class NhAssistantTurnRunner(
             state.AppendText(RuleAnswer(summary, state.RuleRationales));
             await interceptor.FlushAsync(CancellationToken.None);
             state.LocalizedAnswer = LocalizeRuleAnswer(result, state.RuleRationaleWriters);
+            // AO-11: the run checks the typed result against its skill's schema when it completes.
+            state.RuleResultJson = result.ResultJson;
         }
         await store.SetMessageAuthorAsync(
             state.AssistantMessageId,

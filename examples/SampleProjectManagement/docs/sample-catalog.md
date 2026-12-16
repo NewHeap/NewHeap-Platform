@@ -449,6 +449,22 @@ a rotation). The administrator maps the payload's `project.id` to the project an
 receives; the platform generates the secret and gives it out once. A call signed with it starts the reviewer
 in shadow with the verdict as payload for its rules; a replay, a stale timestamp and a wrong signature start
 nothing. `AssistantWebhookTriggerSamplesTests` runs it.
+An application's own flow uses an agent as a step (SPM-418). The sample's procurement flow, a small service of
+the application and no platform engine, asks the procurement planner for a delivery estimate when a project orders
+an item: it starts the planner's skill `delivery-estimate` with `INhAssistantAgentTriggers.StartAsync` and an
+`NhAssistantAgentStart` that names the skill, the order as the payload for its rules and an idempotency key per
+flow and step. The skill declares its result in code with `ResultSchema<SampleDeliveryEstimate>()`, and its rules
+end with the estimate (`Done(...).WithResult(estimate)`), which the run checks against the type and keeps. The
+flow's `INhAssistantAgentRunEndedHandler`, whose filter names the planner and the application's steps, learns of the
+run's end once it is committed and continues on the typed result: an item in time is ordered, a late one goes to the project's owner. A retried start answers with the first
+run and a repeated signal changes nothing. `AssistantProcurementFlowSamplesTests` runs it, and the assistant lab
+shows such a run's typed result next to its answer.
+The administration shows what starts the agents when across agents (SPM-419): the section "Schedule" next to
+"Ran on its own", which `?section=schedule` opens, lists the planner's daily deadline check and the intake
+reviewer's weekly review by their next tick in Amsterdam on the application's clock, the planner's event trigger by
+the event it is registered under, the review board's webhook with its address and the last run each trigger
+started; a paused planner is marked on every trigger of its own, a run opens as in the runs view and a trigger in
+its agent's run configuration. `AssistantScheduleSamplesTests` runs it.
 A schedule's objects can come from the application's data without a developer (SPM-417):
 `SampleSubjectSetsComposition` declares the gateway's resources `project` and `project-mine` as sources of
 projects, with the id in `id` and at most 50 a tick. In the administration's Subject sets, which

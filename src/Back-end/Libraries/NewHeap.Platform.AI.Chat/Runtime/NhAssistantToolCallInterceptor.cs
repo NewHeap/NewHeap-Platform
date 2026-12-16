@@ -398,6 +398,13 @@ internal sealed class NhAssistantTurnState
     public IReadOnlyDictionary<string, string>? LocalizedAnswer { get; set; }
 
     /// <summary>
+    /// The typed result the rules ended the turn with (AO-11), as JSON; the run checks it against the result
+    /// schema of its skill. <see langword="null"/> for a model's turn, whose result the run reads from its
+    /// answer.
+    /// </summary>
+    public string? RuleResultJson { get; set; }
+
+    /// <summary>
     /// How the turn worked: one of the values in <see cref="NhAssistantRunKinds"/>.
     /// </summary>
     public string Kind => HandedOver

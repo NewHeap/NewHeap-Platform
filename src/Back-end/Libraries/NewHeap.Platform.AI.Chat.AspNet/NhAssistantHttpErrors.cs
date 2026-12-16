@@ -302,6 +302,13 @@ internal static class NhAssistantHttpErrors
         Add(statuses, StatusCodes.Status413PayloadTooLarge,
             NhAssistantErrorCodes.WebhookPayloadTooLarge,
             NhAssistantErrorCodes.FileTooLarge);
+        // AO-11: a typed start's payload over the limit, and a run's typed result that is missing or does
+        // not fit its skill's schema, which fails the run.
+        Add(statuses, StatusCodes.Status413PayloadTooLarge,
+            NhAssistantErrorCodes.AgentStartPayloadTooLarge);
+        Add(statuses, StatusCodes.Status422UnprocessableEntity,
+            NhAssistantErrorCodes.RunResultMissing,
+            NhAssistantErrorCodes.RunResultInvalid);
         Add(statuses, StatusCodes.Status415UnsupportedMediaType,
             NhAssistantErrorCodes.FileTypeNotSupported,
             NhAssistantErrorCodes.FileTypeNotAccepted);

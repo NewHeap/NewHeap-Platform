@@ -80,6 +80,8 @@ import {
   UpdateApplicationContextRequest,
   UpdateApplicationDefaultPreferencesRequest,
   UpdateMcpToolRequest,
+  ScheduleReport,
+  ScheduleReportFilter,
   WithoutApprovalReport,
   WithoutApprovalReportFilter,
   WithoutApprovalRequest,
@@ -282,6 +284,17 @@ export class NhAssistantAdminApiService {
    */
   getWithoutApprovalReport(filter: WithoutApprovalReportFilter = {}): Observable<WithoutApprovalReport> {
     return this.request<WithoutApprovalReport>('GET', withQuery('admin/without-approval/report', filter));
+  }
+
+  /**
+   * What starts the agents when, across agents (`GET admin/schedule`, AO-12): every trigger in effect, in code and
+   * defined as data, with its source, skill, live or shadow, a candidate marked, for a schedule its cron, time zone
+   * and next tick on the application's clock, for a webhook its address, what keeps it from firing and its last
+   * run. A refused filter fails with `assistant-run-filter-invalid` and the refused fields (`agentId`, `source`,
+   * `mode`, `maxTriggers`).
+   */
+  getSchedule(filter: ScheduleReportFilter = {}): Observable<ScheduleReport> {
+    return this.request<ScheduleReport>('GET', withQuery('admin/schedule', filter));
   }
 
   /**
