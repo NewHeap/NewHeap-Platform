@@ -228,7 +228,7 @@ public sealed class AssistantAgentRunQueueTests
 
         var registry = provider.GetRequiredService<NhBackgroundOperationRegistry>();
         var options = provider.GetRequiredService<NhBackgroundOperationsOptions>();
-        Assert.Equal(6, registry.Descriptors.Count);
+        Assert.Equal(7, registry.Descriptors.Count);
         Assert.All(registry.Descriptors, descriptor => Assert.Equal("agent-runs", descriptor.Queue));
         Assert.Equal(4, options.QueueConcurrencyLimits["agent-runs"]);
         Assert.Equal(2, options.ReservedQueueConcurrency["agent-runs"]);
