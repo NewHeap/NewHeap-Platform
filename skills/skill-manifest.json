@@ -184,6 +184,7 @@
         "references/ai-assistant.md",
         "references/ai-context-retrieval.md",
         "references/ai-durable-runs.md",
+        "references/ai-http-connections.md",
         "references/ai-ingestion.md",
         "references/ai-local-tools.md",
         "references/ai-mcp-imports.md",

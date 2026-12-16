@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.5",
   "backEnd": {
-    "hash": "b2abdf609a9f683c779ad0846797b30ceb84454153ecd4003bf0c4e79d1645b9",
-    "declarationCount": 14759,
+    "hash": "e841c15ed120d40863c3f8b84a529f1404d92a1f252a488a4faeeb538a657a50",
+    "declarationCount": 14866,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -7914,6 +7914,338 @@
         "declaration": "public async Task<TaskResult<NhAssistantWithoutApprovalReportDto>> GetAsync( NhAssistantWithoutApprovalReportQuery query, CancellationToken cancellationToken = default)"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionClient.cs",
+        "declaration": "public static TaskResult<Uri> Target(Uri baseAddress, string path, IReadOnlyList<KeyValuePair<string, string>> query) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionClient.cs",
+        "declaration": "public static bool IsRelativePath(string path) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionClient.cs",
+        "declaration": "public async Task<TaskResult<NhAssistantHttpAnswer>> SendAsync( AssistantMcpServer connection, NhAssistantHttpRequest request, NhAssistantMcpCredentialSubject subject, CancellationToken cancellationToken, bool readBody = true)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionClient.cs",
+        "declaration": "public static string Decode(NhAssistantHttpAnswer answer) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionClient.cs",
+        "declaration": "public static bool IsJson(string? mediaType) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionClient.cs",
+        "declaration": "public static bool IsReadable(string? mediaType) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public interface INhAssistantHttpConnections {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public sealed record NhAssistantHttpConnectionRequest( string Id, string DisplayName, string Url, string AuthMode, string? HeaderName, string? Secret, bool IsEnabled) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public string? UserName { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public string? SecretReference { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public string? ClientCertificateReference { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public sealed record NhAssistantHttpConnectionDto( string Id, string DisplayName, string Url, string AuthMode, string? HeaderName, bool HasSecret, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public string? UserName { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public string? SecretReference { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public string? ClientCertificateReference { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public DateTimeOffset? LastTestAt { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public string? LastTestCode { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public bool AuthModeAllowed { get; init; } = true;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public sealed record NhAssistantHttpConnectionTestResultDto(bool Ok, string? Code, int? Status);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public sealed record NhAssistantHttpConnectionSettingsDto( IReadOnlyList<string> AuthModes, IReadOnlyList<string> AllowedHosts, bool SendEnabled, int MaxResponseBytes, int MaxRequestBytes, int RequestTimeoutSeconds);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public sealed record NhAssistantHttpResponse( string Connection, string Method, string Path, bool Sent, int? Status, string? ContentType, JsonElement? Json, string? Text, int RequestBytes, bool Untrusted = true);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public static class NhAssistantHttpCodes {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string ConnectionNotFound = \"assistant-http-connection-not-found\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string ConnectionExists = \"assistant-http-connection-exists\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string ConnectionDisabled = \"assistant-http-connection-disabled\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string AuthModeNotAllowed = \"assistant-http-auth-mode-not-allowed\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string HostBlocked = \"assistant-http-host-blocked\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string PathInvalid = \"assistant-http-path-invalid\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string QueryInvalid = \"assistant-http-query-invalid\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string MethodInvalid = \"assistant-http-method-invalid\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string BodyTooLarge = \"assistant-http-body-too-large\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string RedirectRefused = \"assistant-http-redirect-refused\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string ResponseTooLarge = \"assistant-http-response-too-large\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string ContentTypeRefused = \"assistant-http-content-type-refused\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string Unreachable = \"assistant-http-unreachable\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string Timeout = \"assistant-http-timeout\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public const string ErrorStatus = \"assistant-http-error-status\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionEndpoints.cs",
+        "declaration": "public static void MapAdmin(RouteGroupBuilder admin) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionEndpoints.cs",
+        "declaration": "public Task ExecuteAsync(HttpContext httpContext) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionService.cs",
+        "declaration": "public const string TestOk = \"ok\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionService.cs",
+        "declaration": "public NhAssistantHttpConnectionSettingsDto GetSettings() {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionService.cs",
+        "declaration": "public async Task<IReadOnlyList<NhAssistantHttpConnectionDto>> ListAsync(CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionService.cs",
+        "declaration": "public async Task<TaskResult<NhAssistantHttpConnectionDto>> CreateAsync( NhAssistantHttpConnectionRequest request, string actorId, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionService.cs",
+        "declaration": "public async Task<TaskResult<NhAssistantHttpConnectionDto>> UpdateAsync( NhAssistantHttpConnectionRequest request, string actorId, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionService.cs",
+        "declaration": "public async Task<TaskResult> DeleteAsync(string connectionId, string actorId, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionService.cs",
+        "declaration": "public async Task<TaskResult<NhAssistantHttpConnectionTestResultDto>> TestAsync( string connectionId, string actorId, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public static class NhAssistantHttpConnections {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public const string GetToolId = \"http.get\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public const string SendToolId = \"http.send\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public const string GetExportName = \"http_get_v1\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public const string SendExportName = \"http_send_v1\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public const int ContractVersion = 1;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public const string CatalogId = \"assistant-http-connections\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public const int MaxPathLength = 2_048;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public const int MaxQueryParameters = 32;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public const int MaxQueryNameLength = 128;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public const int MaxQueryValueLength = 1_024;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public static IReadOnlyList<string> DefaultAuthModes { get; } ="
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public static NhAssistantBuilder AddHttpConnections( this NhAssistantBuilder builder, Action<NhAssistantHttpConnectionsBuilder>? configure = null)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public sealed class NhAssistantHttpConnectionsBuilder {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public NhAssistantHttpConnectionsBuilder AllowAuthModes(params string[] modes) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public NhAssistantHttpConnectionsBuilder RequirePolicy(string policy) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public NhAssistantHttpConnectionsBuilder UseApprovalPolicy(string policy) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public NhAssistantHttpConnectionsBuilder ReadOnly() {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public NhAssistantHttpConnectionsBuilder WithDataClassification(NhAiDataClassification classification) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public bool AllowsAuthMode(string? mode) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public async Task StartAsync(CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public Task StopAsync(CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public NhAssistantHttpToolCatalog( NhAssistantHttpConnectionRegistration registration, NhAssistantRegistrationState state, IOptions<NhAssistantOptions> options) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public NhAiToolCatalogGovernance Governance => NhAiToolCatalogGovernance.SharedInvoker;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public IReadOnlyList<NhAiToolDescriptor> Descriptors => _view.Value.Descriptors;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public NhAiToolCatalogManifest Manifest => _view.Value.Manifest;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public string AttestationHash => _view.Value.Manifest.SchemaHash;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public IReadOnlyList<AIFunction> CreateFunctions(IServiceProvider services) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public override string Name => inner.Name;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public override string Description => inner.Description;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public override JsonElement JsonSchema => schema;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public override JsonElement? ReturnJsonSchema => inner.ReturnJsonSchema;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public override JsonSerializerOptions JsonSerializerOptions => inner.JsonSerializerOptions;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "protected override ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public static View Create(NhAssistantHttpConnectionRegistration registration, string policy, NhAssistantHttpConnectionOptions limits) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public Task<TaskResult<NhAssistantHttpResponse>> GetAsync(JsonElement input, NhAiInvocationContext context, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
+        "declaration": "public Task<TaskResult<NhAssistantHttpResponse>> SendAsync(JsonElement input, NhAiInvocationContext context, CancellationToken cancellationToken) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Live/NhAssistantHub.cs",
         "declaration": "public interface INhAssistantHubClient {"
       },
@@ -8303,7 +8635,15 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Mcp/NhAssistantMcpConnections.cs",
+        "declaration": "public string? CheckUri(Uri uri, IList<string> allowedHosts, bool requireListed) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Mcp/NhAssistantMcpConnections.cs",
         "declaration": "public string? CheckRequest(Uri? target, Uri endpoint) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Mcp/NhAssistantMcpConnections.cs",
+        "declaration": "public string? CheckRequest(Uri? target, Uri endpoint, IList<string>? allowedHosts) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Mcp/NhAssistantMcpConnections.cs",
@@ -8316,6 +8656,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Mcp/NhAssistantMcpConnections.cs",
         "declaration": "public Task<IReadOnlyList<IPAddress>> ResolveAllowedForOAuthAsync(string host, string scheme, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Mcp/NhAssistantMcpConnections.cs",
+        "declaration": "public Task<IReadOnlyList<IPAddress>> ResolveAllowedStrictAsync(string host, string scheme, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Mcp/NhAssistantMcpConnections.cs",
@@ -12846,6 +13190,22 @@
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216135208_HttpConnections.Designer.cs",
+        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216135208_HttpConnections.cs",
+        "declaration": "public partial class HttpConnections : Migration {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216135208_HttpConnections.cs",
+        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216135208_HttpConnections.cs",
+        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/NhAssistantDbContextModelSnapshot.cs",
         "declaration": "protected override void BuildModel(ModelBuilder modelBuilder) {"
       },
@@ -14063,6 +14423,22 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216134115_AgentToolWithoutApprovalRuns.cs",
+        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216135202_HttpConnections.Designer.cs",
+        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216135202_HttpConnections.cs",
+        "declaration": "public partial class HttpConnections : Migration {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216135202_HttpConnections.cs",
+        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216135202_HttpConnections.cs",
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
@@ -19884,6 +20260,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
         "declaration": "public string Id { get; set; } = string.Empty;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
+        "declaration": "public string Kind { get; set; } = NhAssistantMcpServerKinds.Mcp;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
@@ -26423,6 +26803,22 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public static class NhAssistantMcpServerKinds {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string Mcp = \"mcp\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string Http = \"http\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public static bool IsValid(string? value) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public static class NhAssistantMcpConnectionScopes {"
       },
       {
@@ -27183,7 +27579,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantHooks.cs",
-        "declaration": "public enum NhAssistantAuditEventKind { ToolInvoked = 0, ApprovalRequested = 1, ApprovalApproved = 2, ApprovalRejected = 3, ApprovalExpired = 4, AdminContextUpdated = 10, AdminAgentCreated = 11, AdminAgentUpdated = 12, AdminAgentDeleted = 13, AdminAgentReset = 14, AdminMcpServerCreated = 15, AdminMcpServerUpdated = 16, AdminMcpServerDeleted = 17, AdminMcpServerSynced = 18, AdminMcpToolUpdated = 19, ConversationShareLinkCreated = 20, ConversationShareLinkRevoked = 21, ConversationParticipantJoined = 22, ConversationParticipantInvited = 23, ConversationParticipantRemoved = 24, ConversationParticipantLeft = 25, AgentTriggerAccepted = 30, AgentTriggerRejected = 31, AgentRunEnded = 32, AgentProposalExecuted = 33, AgentProposalResolved = 34, AdminAgentRunsStopped = 35, AdminAgentRunsResumed = 36, AgentConsulted = 37, AgentRequested = 38, AgentProposalFeedbackGiven = 39, AdminAgentFeedbackExported = 40, AgentProposalInvalidated = 41, AgentProposalDeduplicated = 42, AgentProposalSuperseded = 43, AdminAgentPaused = 44, AgentHandedOff = 45, AdminAgentEvaluationExported = 46, AdminAgentReplayStarted = 47, AdminAgentShadowChanged = 48, AdminAgentServiceAccountChanged = 49, AdminAgentSkillDefinitionChanged = 50, AdminAgentTriggerDefinitionChanged = 51, AdminAgentRunSettingsChanged = 52, McpDelegatedTokenIssued = 53, McpBackgroundUseChanged = 54, McpConnectionConnected = 55, McpConnectionDisconnected = 56, McpConnectionReauthorizationRequired = 57, AdminMcpConnectionsRevoked = 58, AdminMcpServerAuthorizationConfirmed = 59, AgentProposalPlaced = 60, AgentProposalNotPlaced = 61, AdminAgentSwitchedOff = 62, FileRead = 63, FileRefused = 64, AdminAgentConsultationRoutesChanged = 65, AdminAgentConsultationDefinitionChanged = 66, ApplicationMessagePosted = 70, AdminAgentMetadataChanged = 71, AgentProposalHandedToApplication = 72, AdminAgentHandOffDefinitionChanged = 80, AdminAgentPackageExported = 81, AdminAgentPackageImported = 82, AdminAgentPackageUnlinked = 83, AdminMcpServerAssignmentChanged = 90, AdminAgentShadowVariantPromoted = 91, QuestionAsked = 100, QuestionAnswered = 101, QuestionExpired = 102, AdminMcpToolReviewedBeforeSync = 113, AdminMcpToolSeenAfterReview = 114, AgentProposalRecordedForPerson = 120, ChatFollowUpStarted = 121, ChatFollowUpSkipped = 122, AdminAgentToolWithoutApprovalChanged = 124, AgentProposalWouldRunWithoutApproval = 125, AgentToolRanWithoutApproval = 126, AgentAlertRaised = 127, AgentAlertResolved = 128, AgentAlertDismissed = 129, AgentAlertRecipientDropped = 130, AdminAlertKindChanged = 131, AdminAlertModelSwitchChanged = 132, AdminRuleScriptSaved = 133, AdminRuleScriptLive = 134, AdminRuleScriptShadowChanged = 135, AdminRuleScriptDiscarded = 136, AdminRuleScriptDryRun = 137, AdminProposalWithdrawn = 138, ClientToolRequested = 139, ClientToolCompleted = 140, ClientToolExpired = 141, McpElicitationRequested = 160, McpElicitationClosed = 161, MessageFeedbackGiven = 170, MessageFeedbackWithdrawn = 171, AdminDefaultPreferencesUpdated = 180, AgentProposalApprovedWithoutApproval = 190, AgentToolWithoutApprovalHeld = 191, AgentToolWithoutApprovalFellBack = 192 }"
+        "declaration": "public enum NhAssistantAuditEventKind { ToolInvoked = 0, ApprovalRequested = 1, ApprovalApproved = 2, ApprovalRejected = 3, ApprovalExpired = 4, AdminContextUpdated = 10, AdminAgentCreated = 11, AdminAgentUpdated = 12, AdminAgentDeleted = 13, AdminAgentReset = 14, AdminMcpServerCreated = 15, AdminMcpServerUpdated = 16, AdminMcpServerDeleted = 17, AdminMcpServerSynced = 18, AdminMcpToolUpdated = 19, ConversationShareLinkCreated = 20, ConversationShareLinkRevoked = 21, ConversationParticipantJoined = 22, ConversationParticipantInvited = 23, ConversationParticipantRemoved = 24, ConversationParticipantLeft = 25, AgentTriggerAccepted = 30, AgentTriggerRejected = 31, AgentRunEnded = 32, AgentProposalExecuted = 33, AgentProposalResolved = 34, AdminAgentRunsStopped = 35, AdminAgentRunsResumed = 36, AgentConsulted = 37, AgentRequested = 38, AgentProposalFeedbackGiven = 39, AdminAgentFeedbackExported = 40, AgentProposalInvalidated = 41, AgentProposalDeduplicated = 42, AgentProposalSuperseded = 43, AdminAgentPaused = 44, AgentHandedOff = 45, AdminAgentEvaluationExported = 46, AdminAgentReplayStarted = 47, AdminAgentShadowChanged = 48, AdminAgentServiceAccountChanged = 49, AdminAgentSkillDefinitionChanged = 50, AdminAgentTriggerDefinitionChanged = 51, AdminAgentRunSettingsChanged = 52, McpDelegatedTokenIssued = 53, McpBackgroundUseChanged = 54, McpConnectionConnected = 55, McpConnectionDisconnected = 56, McpConnectionReauthorizationRequired = 57, AdminMcpConnectionsRevoked = 58, AdminMcpServerAuthorizationConfirmed = 59, AgentProposalPlaced = 60, AgentProposalNotPlaced = 61, AdminAgentSwitchedOff = 62, FileRead = 63, FileRefused = 64, AdminAgentConsultationRoutesChanged = 65, AdminAgentConsultationDefinitionChanged = 66, ApplicationMessagePosted = 70, AdminAgentMetadataChanged = 71, AgentProposalHandedToApplication = 72, AdminAgentHandOffDefinitionChanged = 80, AdminAgentPackageExported = 81, AdminAgentPackageImported = 82, AdminAgentPackageUnlinked = 83, AdminMcpServerAssignmentChanged = 90, AdminAgentShadowVariantPromoted = 91, QuestionAsked = 100, QuestionAnswered = 101, QuestionExpired = 102, AdminMcpToolReviewedBeforeSync = 113, AdminMcpToolSeenAfterReview = 114, AgentProposalRecordedForPerson = 120, ChatFollowUpStarted = 121, ChatFollowUpSkipped = 122, AdminAgentToolWithoutApprovalChanged = 124, AgentProposalWouldRunWithoutApproval = 125, AgentToolRanWithoutApproval = 126, AgentAlertRaised = 127, AgentAlertResolved = 128, AgentAlertDismissed = 129, AgentAlertRecipientDropped = 130, AdminAlertKindChanged = 131, AdminAlertModelSwitchChanged = 132, AdminRuleScriptSaved = 133, AdminRuleScriptLive = 134, AdminRuleScriptShadowChanged = 135, AdminRuleScriptDiscarded = 136, AdminRuleScriptDryRun = 137, AdminProposalWithdrawn = 138, ClientToolRequested = 139, ClientToolCompleted = 140, ClientToolExpired = 141, McpElicitationRequested = 160, McpElicitationClosed = 161, MessageFeedbackGiven = 170, MessageFeedbackWithdrawn = 171, AdminDefaultPreferencesUpdated = 180, AgentProposalApprovedWithoutApproval = 190, AgentToolWithoutApprovalHeld = 191, AgentToolWithoutApprovalFellBack = 192, AdminHttpConnectionCreated = 210, AdminHttpConnectionUpdated = 211, AdminHttpConnectionDeleted = 212, AdminHttpConnectionTested = 213 }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantHooks.cs",
@@ -28059,6 +28455,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
+        "declaration": "public NhAssistantHttpConnectionOptions HttpConnections { get; set; } = new();"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
         "declaration": "public NhAssistantPushOptions Push { get; set; } = new();"
       },
       {
@@ -28168,6 +28568,26 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
         "declaration": "public string? ApprovalLinkTemplate { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
+        "declaration": "public sealed class NhAssistantHttpConnectionOptions {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
+        "declaration": "public IList<string> AllowedHosts { get; set; } = [];"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
+        "declaration": "public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(30);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
+        "declaration": "public int MaxResponseBytes { get; set; } = 256 * 1024;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
+        "declaration": "public int MaxRequestBytes { get; set; } = 64 * 1024;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
@@ -29364,6 +29784,14 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAdminStore.cs",
         "declaration": "public async Task<AssistantMcpServer?> FindMcpServerAsync(string id, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAdminStore.cs",
+        "declaration": "public async Task<AssistantMcpServer?> FindMcpServerAsync(string id, string kind, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAdminStore.cs",
+        "declaration": "public async Task<IReadOnlyList<AssistantMcpServer>> ListHttpConnectionsAsync(CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAdminStore.cs",
@@ -64351,6 +64779,39 @@
       "NhAiRunCheckpointReference",
       "NhAiRunCheckpointReferenceFactory",
       "NhAiBackgroundApprovalSignal"
+    ],
+    "nh-ai-http-connections": [
+      "AddHttpConnections",
+      "NhAssistantHttpConnections",
+      "NhAssistantHttpConnectionsBuilder",
+      "INhAssistantHttpConnections",
+      "NhAssistantHttpConnectionRequest",
+      "NhAssistantHttpConnectionDto",
+      "NhAssistantHttpConnectionTestResultDto",
+      "NhAssistantHttpConnectionSettingsDto",
+      "NhAssistantHttpResponse",
+      "NhAssistantHttpCodes",
+      "NhAssistantHttpConnectionOptions",
+      "NhAssistantMcpServerKinds",
+      "AdminHttpConnectionCreated",
+      "AdminHttpConnectionUpdated",
+      "AdminHttpConnectionDeleted",
+      "AdminHttpConnectionTested",
+      "NhAssistantAdminHttpConnectionsComponent",
+      "NhAssistantAdminHttpConnectionEditorComponent",
+      "HttpConnection",
+      "HttpConnectionInput",
+      "HttpConnectionTestResult",
+      "HttpConnectionSettings",
+      "NH_ASSISTANT_HTTP_CONNECTION_MAX_ID",
+      "NH_ASSISTANT_HTTP_TOOL_IDS",
+      "getHttpConnectionSettings",
+      "getHttpConnections",
+      "createHttpConnection",
+      "updateHttpConnection",
+      "deleteHttpConnection",
+      "testHttpConnection",
+      "NhAssistantMockHttpConnectionSetup"
     ],
     "nh-ai-ingestion": [
       "INhAiIngestionPipeline",
