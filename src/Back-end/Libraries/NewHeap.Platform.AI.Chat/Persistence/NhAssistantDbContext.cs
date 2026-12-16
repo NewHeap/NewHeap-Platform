@@ -657,6 +657,11 @@ public sealed class NhAssistantDbContext : DbContext
             server.ToTable("AssistantMcpServer");
             server.HasKey(item => item.Id);
             server.Property(item => item.Id).HasMaxLength(40);
+            // A server stored before HTTP connections existed is an MCP server.
+            server.Property(item => item.Kind)
+                .HasMaxLength(16)
+                .IsRequired()
+                .HasDefaultValue(NhAssistantMcpServerKinds.Mcp);
             server.Property(item => item.DisplayName).HasMaxLength(200).IsRequired();
             server.Property(item => item.Url).HasMaxLength(2_048).IsRequired();
             server.Property(item => item.AuthMode).HasMaxLength(32).IsRequired();
