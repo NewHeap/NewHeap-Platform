@@ -18,13 +18,14 @@ using Xunit;
 namespace SampleProjectManagement.Core.Tests;
 
 /// <summary>
-/// SPM-409 to SPM-411: the task keeper runs routine work without approval within bounds. Its rule script
+/// SPM-409 to SPM-411 and SPM-413: the task keeper runs routine work without approval within bounds. Its rule script
 /// ticks off a project's routine tasks once its switch went through shadow, and a new live script puts the
 /// switch back in shadow (SPM-409). The follow-up it asks for is a tool the sample executes itself: a live
 /// switch approves it in place of a person and the planning desk records the switch as evidence and reports
 /// back (SPM-410). The daily maximum turns the next call into a proposal, repeated refusals of the desk return
 /// the switch to shadow, and with the installation's setting on <c>ShadowOnly</c> nothing runs alone (SPM-411).
-/// The tests share one host, and each sets the switches it needs from where the one before left them.
+/// The administration's "Ran on its own" reads what the keeper ran with the switch version that let it run
+/// (SPM-413). The tests share one host, and each sets the switches it needs from where the one before left them.
 /// </summary>
 public sealed class AssistantWithoutApprovalBoundsSamplesTests(AssistantRoutineTaskSampleHost host)
     : IClassFixture<AssistantRoutineTaskSampleHost>, IAsyncLifetime
@@ -210,6 +211,43 @@ public sealed class AssistantWithoutApprovalBoundsSamplesTests(AssistantRoutineT
             configuration.Reload();
         }
     }
+
+    [Fact]
+    public async Task SPM_413_the_administration_reads_what_the_keeper_ran_on_its_own_with_the_switch_version_that_let_it_run()
+    {
+        await SaveScriptAsync(SampleRoutineTasksComposition.RoutineScript);
+        await SwitchAsync(FollowUp, NhAssistantWithoutApprovalModes.Off);
+        var live = await SwitchAsync(Complete, NhAssistantWithoutApprovalModes.Live, maxRunsPerDay: 0);
+        var (project, task) = await ProjectWithRoutineTaskAsync("RAN-ON-ITS-OWN");
+        var run = await RunKeeperAsync(project);
+        Assert.True(await IsCompletedAsync(task));
+
+        // The administration's "Ran on its own" reads the keeper's run with the switch version that let it run,
+        // its source, its outcome and the run and conversation to open it with.
+        using var administrator = host.CreateClient(Administrator, admin: true);
+        var report = (await administrator.GetFromJsonAsync<NhAssistantWithoutApprovalReportDto>(
+            $"{ReportRoute}?agentId={AgentId}&toolId={Complete}",
+            Json))!;
+        var ran = Assert.Single(report.Runs, item => item.ConversationId == run.ConversationId);
+        Assert.Equal(
+            (live.Version, NhAssistantWithoutApprovalSources.RuleScript, NhAssistantWithoutApprovalOutcomes.Succeeded, (Guid?)run.Id),
+            (ran.SwitchVersion, ran.Source, ran.Outcome, ran.RunId));
+        Assert.False(string.IsNullOrEmpty(ran.RuleScriptHash));
+        Assert.Contains(report.Days, day => day.ToolId == Complete && day.Day == ran.Day && day.Succeeded >= 1);
+        Assert.Contains(report.Switches, item => item.ToolId == Complete && item.Version == live.Version && item.SetMode == NhAssistantWithoutApprovalModes.Live);
+        Assert.Equal(
+            (NhAssistantWithoutApprovalSettings.Allowed, SampleRoutineTasksComposition.MaxRunsPerDay, SampleRoutineTasksComposition.FallbackAfterFailures),
+            (report.Setting.Mode, report.Setting.MaxRunsPerDay, report.Setting.FallbackAfterFailures));
+
+        // Only the administration reads it, and a refused filter answers 400 as the runs view does.
+        using var colleague = host.CreateClient(host.ColleagueId.ToString());
+        using var forbidden = await colleague.GetAsync(ReportRoute);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var refused = await administrator.GetAsync($"{ReportRoute}?maxRuns=0");
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+    }
+
+    private const string ReportRoute = "/api/assistant/admin/without-approval/report";
 
     private async Task<(Guid Project, Guid Task)> ProjectWithRoutineTaskAsync(string key)
     {
