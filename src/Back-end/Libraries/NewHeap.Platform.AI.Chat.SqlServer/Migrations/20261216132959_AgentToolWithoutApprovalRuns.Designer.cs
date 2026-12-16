@@ -12,7 +12,7 @@ using NewHeap.Platform.AI.Chat.Persistence;
 namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
 {
     [DbContext(typeof(NhAssistantDbContext))]
-    [Migration("20261216130845_AgentToolWithoutApprovalRuns")]
+    [Migration("20261216132959_AgentToolWithoutApprovalRuns")]
     partial class AgentToolWithoutApprovalRuns
     {
         /// <inheritdoc />
@@ -773,6 +773,13 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
 
                     b.Property<long?>("MaxTokensPerRun")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("MemorySchemaJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("MemorySchemaVersion")
+                        .HasColumnType("int");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
