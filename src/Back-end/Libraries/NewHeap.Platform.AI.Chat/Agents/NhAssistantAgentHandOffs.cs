@@ -281,7 +281,10 @@ internal interface INhAssistantHandOffs
 
 internal static class NhAssistantHandOffPayloads
 {
-    public static string? Serialize(object? payload)
+    /// <summary>
+    /// The payload as JSON of at most <paramref name="maxCharacters"/>, the payload limit in effect (AO-6).
+    /// </summary>
+    public static string? Serialize(object? payload, int maxCharacters)
     {
         if (payload is null)
         {
@@ -289,10 +292,10 @@ internal static class NhAssistantHandOffPayloads
         }
 
         var json = JsonSerializer.Serialize(payload, payload.GetType(), JsonSerializerOptions.Web);
-        if (json.Length > NhAssistantLimits.MaxInputPayloadCharacters)
+        if (json.Length > maxCharacters)
         {
             throw new ArgumentException(
-                $"A hand-off payload has at most {NhAssistantLimits.MaxInputPayloadCharacters} characters of JSON.",
+                $"A hand-off payload has at most {maxCharacters} characters of JSON.",
                 nameof(payload));
         }
 

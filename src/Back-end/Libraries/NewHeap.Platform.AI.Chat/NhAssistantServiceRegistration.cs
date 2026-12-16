@@ -36,6 +36,11 @@ internal static class NhAssistantServiceRegistration
 
         state = new NhAssistantRegistrationState();
         services.AddSingleton(state);
+        // AO-6: the limits of agent work start as the ceiling ConfigureLimits set; registered before the
+        // configuration is bound, so NewHeap:AI:Assistant:Limits overrides only the values it names.
+        services.AddOptions<NhAssistantOptions>()
+            .Configure(options => options.Limits = state.LimitOptions.Clone());
+        services.TryAddSingleton<NhAssistantLimitResolver>();
 
         // Make sure the Platform defaults exist, then keep the managers the application registered
         // so requests outside assistant turns keep their existing behavior.

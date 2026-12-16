@@ -5,11 +5,54 @@
  * `admin/agents/{id}/rule-script` and `admin/agents/{id}/skills/{skillId}/rule-script`.
  */
 
-/** The most subjects one dry run names (`NhAssistantRuleScriptLimits.MaxDryRunSubjects`). */
+/**
+ * The most subjects one dry run names by default (`NhAssistantLimitOptions.DefaultMaxDryRunSubjects`); a
+ * server whose limits are raised returns its own in `RuleScript.limits`.
+ */
 export const NH_ASSISTANT_RULE_SCRIPT_MAX_DRY_RUN_SUBJECTS = 20;
 
-/** The longest script a version stores, in characters (`NhAssistantRuleScriptLimits.MaxScriptLength`). */
+/**
+ * The longest script a version stores by default, in characters
+ * (`NhAssistantLimitOptions.DefaultMaxScriptLength`); a server whose limits are raised returns its own in
+ * `RuleScript.limits`.
+ */
 export const NH_ASSISTANT_RULE_SCRIPT_MAX_LENGTH = 10_000;
+
+/**
+ * The limits of agent work in effect on the server (AO-6): what `ConfigureLimits` allows and, within it,
+ * what the configuration `NewHeap:AI:Assistant:Limits` chose. Today's values hold on a server that raised
+ * nothing.
+ */
+export interface AssistantLimitsInEffect {
+  /** The most steps of one composition or script call; 64 by default. */
+  maxToolSteps: number;
+  /** The longest script, in characters; 10,000 by default. */
+  maxScriptLength: number;
+  /** The most writes one rule script run makes under any ceiling; 16 by default. */
+  maxRuleScriptWritesPerRun: number;
+  /** The most subjects of one dry run; 20 by default. */
+  maxDryRunSubjects: number;
+  /** The shadow runs kept per rule script version; 20 by default. */
+  maxShadowRunsKept: number;
+  /** The most characters of JSON a trigger stores with one event for rules; 4,000 by default. */
+  maxInputPayloadCharacters: number;
+  /** The most characters stored of the arguments and of the result of a tool call; 65,536 by default. */
+  maxStoredJsonCharacters: number;
+  /** The most characters of the answer a run keeps as its result; 20,000 by default. */
+  maxRunResultCharacters: number;
+}
+
+/** The limits of agent work a server that raised nothing has: today's values. */
+export const NH_ASSISTANT_DEFAULT_LIMITS: Readonly<AssistantLimitsInEffect> = Object.freeze({
+  maxToolSteps: 64,
+  maxScriptLength: NH_ASSISTANT_RULE_SCRIPT_MAX_LENGTH,
+  maxRuleScriptWritesPerRun: 16,
+  maxDryRunSubjects: NH_ASSISTANT_RULE_SCRIPT_MAX_DRY_RUN_SUBJECTS,
+  maxShadowRunsKept: 20,
+  maxInputPayloadCharacters: 4_000,
+  maxStoredJsonCharacters: 65_536,
+  maxRunResultCharacters: 20_000
+});
 
 /** The longest reason of a version or a change, in characters. */
 export const NH_ASSISTANT_RULE_SCRIPT_MAX_REASON = 500;
@@ -25,7 +68,7 @@ export type RuleScriptStatus = 'live' | 'candidate' | 'superseded' | 'discarded'
 export interface RuleScriptCeiling {
   /** The writing tools a version may opt in to, by tool id. */
   writes: string[];
-  /** The most writes one run makes. */
+  /** The most writes one run makes: the ceiling's, at most the writes per run of the limits in effect. */
   maxWritesPerRun: number;
   /** The destructive tools among `writes` that may run in a script at all. */
   destructive: string[];
@@ -76,11 +119,20 @@ export interface RuleScript {
   ceiling: RuleScriptCeiling;
   /** Every version, newest first. */
   versions: RuleScriptVersion[];
+  /**
+   * The limits of agent work in effect, among them the longest script, the writes of one run and the
+   * subjects of a dry run; missing on older servers, which have today's values
+   * (`NH_ASSISTANT_DEFAULT_LIMITS`).
+   */
+  limits?: AssistantLimitsInEffect | null;
 }
 
 /** Body of `POST .../rule-script/versions`: the next version. */
 export interface RuleScriptSaveRequest {
-  /** The body of an async JavaScript function, at most `NH_ASSISTANT_RULE_SCRIPT_MAX_LENGTH` characters. */
+  /**
+   * The body of an async JavaScript function, at most `RuleScript.limits.maxScriptLength` characters
+   * (`NH_ASSISTANT_RULE_SCRIPT_MAX_LENGTH` by default).
+   */
   script: string;
   /** The writing tools it may call, by tool id, within the ceiling; empty for none. */
   writes: string[];
@@ -113,7 +165,7 @@ export interface RuleScriptSubject {
   id: string;
 }
 
-/** Body of `POST .../versions/{version}/dry-run`: one to twenty subjects. */
+/** Body of `POST .../versions/{version}/dry-run`: one to `RuleScript.limits.maxDryRunSubjects` subjects (twenty by default). */
 export interface RuleScriptDryRunRequest {
   subjects: RuleScriptSubject[];
 }

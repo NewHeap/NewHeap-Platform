@@ -405,6 +405,8 @@ internal sealed class NhAssistantStartupValidator(
         }
         // The bounds of MCP requests fail here instead of at the first request.
         options.Value.Mcp.Validate();
+        // AO-6: compositions, rule script ceilings and the packages' own limits must fit ConfigureLimits.
+        NhAssistantLimitChecks.Validate(state, provider.GetServices<INhAssistantLimitCheck>());
         // The consultation chain across applications names this application (FB28).
         provider.GetRequiredService<NhAssistantMcpChains>().Validate(
             provider.GetRequiredService<NhAssistantMcpContextBindings>().IncludeChain);

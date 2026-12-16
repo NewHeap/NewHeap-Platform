@@ -61,12 +61,16 @@ export class NhAssistantRuleScriptDryRunComponent implements OnInit {
   /** The application's subject types from the run catalog. */
   readonly subjectTypes = input<readonly AgentSubjectType[]>([]);
   readonly names = input<NhAssistantAccountNames | null>(null);
+  /**
+   * The most subjects of one dry run in effect on the server (`RuleScript.limits.maxDryRunSubjects`);
+   * twenty by default.
+   */
+  readonly maxSubjects = input<number>(NH_ASSISTANT_RULE_SCRIPT_MAX_DRY_RUN_SUBJECTS);
 
   /** A dry run finished; it is the version's latest now. */
   readonly ran = output<RuleScriptRunRecord>();
 
   readonly id = `nh-assistant-rule-script-dry-run-${nextId++}`;
-  readonly maxSubjects = NH_ASSISTANT_RULE_SCRIPT_MAX_DRY_RUN_SUBJECTS;
   readonly targets = computed(() => ruleScriptSubjectTargets(
     this.agent(),
     this.subjectTypes(),
@@ -81,7 +85,7 @@ export class NhAssistantRuleScriptDryRunComponent implements OnInit {
   /** A new picker after every Add, so it starts empty again. */
   readonly pickerRound = signal(0);
   readonly chosen = signal<NhAssistantChosenSubject[]>([]);
-  readonly full = computed(() => this.chosen().length >= this.maxSubjects);
+  readonly full = computed(() => this.chosen().length >= this.maxSubjects());
   readonly loading = signal(true);
   readonly running = signal(false);
   readonly latest = signal<RuleScriptRunRecord | null>(null);

@@ -425,7 +425,7 @@ public sealed class AssistantTurnRunnerTests(AssistantDatabaseFixture database) 
         invocations[confidential.Id] = confidential;
         parts.Insert(0, new NhAssistantStoredPart(NhAssistantStoredPart.ToolCallType, InvocationId: confidential.Id));
 
-        var summary = NhAssistantToolHistory.Summarize(parts, invocations);
+        var summary = NhAssistantToolHistory.Summarize(parts, invocations, NhAssistantLimits.MaxStoredJsonCharacters);
 
         Assert.NotNull(summary);
         Assert.Contains("- people.get v2 [redacted] -> failed (ai-tool-failed)", summary, StringComparison.Ordinal);
@@ -436,7 +436,7 @@ public sealed class AssistantTurnRunnerTests(AssistantDatabaseFixture database) 
         Assert.Equal(2, summary.Split(NhAssistantToolHistory.SummaryEndTag).Length);
         Assert.EndsWith(NhAssistantToolHistory.SummaryEndTag, summary, StringComparison.Ordinal);
         Assert.True(summary.Length < 3_000);
-        Assert.Null(NhAssistantToolHistory.Summarize([new NhAssistantStoredPart(NhAssistantStoredPart.TextType, Text: "Hi")], invocations));
+        Assert.Null(NhAssistantToolHistory.Summarize([new NhAssistantStoredPart(NhAssistantStoredPart.TextType, Text: "Hi")], invocations, NhAssistantLimits.MaxStoredJsonCharacters));
     }
 
     [Fact]

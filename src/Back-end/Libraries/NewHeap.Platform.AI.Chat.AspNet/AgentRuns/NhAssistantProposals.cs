@@ -378,6 +378,7 @@ internal sealed class NhAssistantProposals(
     {
         private readonly NhAssistantDecidingPerson _person = request.Person;
         private readonly NhAssistantRegistrationState _registration = services.GetRequiredService<NhAssistantRegistrationState>();
+        private readonly NhAssistantLimitValues _limits = NhAssistantLimitResolver.CurrentOf(services);
         private readonly INhAssistantStore _store = services.GetRequiredService<INhAssistantStore>();
         private readonly NhAssistantRunStore _runs = services.GetRequiredService<NhAssistantRunStore>();
         private readonly TimeProvider _applicationClock = services.GetService<TimeProvider>() ?? TimeProvider.System;
@@ -547,7 +548,7 @@ internal sealed class NhAssistantProposals(
                 ContractHash = NhAssistantContent.Bound(descriptor.ContractHash, 128),
                 DisplayName = descriptor.Id,
                 Status = NhAssistantToolCallStatuses.AwaitingApproval,
-                ArgumentsJson = NhAssistantContent.SerializeArguments(values),
+                ArgumentsJson = NhAssistantContent.SerializeArguments(values, _limits.MaxStoredJsonCharacters),
                 DataClassification = descriptor.DataClassification,
                 RetentionCategory = descriptor.RetentionCategory,
                 StartedAt = DateTimeOffset.UtcNow

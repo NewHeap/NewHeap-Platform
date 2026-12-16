@@ -811,7 +811,9 @@ and the run and view policy for the whole application from the catalog's `agentP
 without any. An agent in code says what it works on in its code; its card shows it read only, and an
 agent that does not say shows "All objects" with the kinds it is known to work on
 (`knownSubjectTypes`). The trigger forms offer an event that names its kind of object
-(`RunBlock.subjectType`) only to an agent that works on it. For a schedule of an agent that works on
+(`RunBlock.subjectType`) only to an agent that works on it, and say how large the event's payload may be
+when it reaches the agent's rules: the limits in effect of `RunCatalog.limits` (`AssistantLimitsInEffect`,
+AO-6), 4,000 characters of JSON on a server without them (`NH_ASSISTANT_DEFAULT_LIMITS`). For a schedule of an agent that works on
 the whole application, the trigger form and the guided setup ask what it runs for each time: "The
 whole application" (the default, sent as `subjectSet: null`; once per division for an agent that
 works per division) or every object in a subject set. The server's `subjectSet` refusal shows at

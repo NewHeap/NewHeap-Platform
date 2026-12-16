@@ -161,7 +161,7 @@ internal static class NhAssistantAgentBuilderTools
         new(
             DryRunRuleScript,
             "builder_dry_run_rule_script",
-            "Runs a saved version of a rule script on one to twenty real subjects without effects and returns what it would do on each: its calls, writes, proposals, alerts raised and resolved, its end and its log. Nothing is written, proposed, raised or delivered. The result is kept as the version's latest dry run.",
+            "Runs a saved version of a rule script on one to twenty real subjects, or as many as the limits in effect allow, without effects and returns what it would do on each: its calls, writes, proposals, alerts raised and resolved, its end and its log. Nothing is written, proposed, raised or delivered. The result is kept as the version's latest dry run.",
             NhAiToolEffect.IdempotentMutation,
             NhAiApprovalRequirement.NotRequired,
             Schema.Object([
@@ -311,7 +311,9 @@ internal static class NhAssistantAgentBuilderTools
             Schema.Object([
                 ("agentId", Schema.Id("The agent's id."), true),
                 ("skillId", Schema.Id("The skill, for a skill's rule script."), false),
-                ("script", Schema.Text("The script.", NhAssistantRuleScriptLimits.MaxScriptLength), true),
+                // The schema names the hard maximum; the save checks the script length in effect (AO-6),
+                // which builder_read_rule_script returns.
+                ("script", Schema.Text("The script.", NhAssistantLimitOptions.HardMaxScriptLength), true),
                 ("writes", Schema.Texts("The writing tools the version may call, by tool id; none by default."), false),
                 ("expectedRevision", Schema.Integer("The rule script's current revision."), true),
                 ("live", Schema.Flag("Save it straight live instead of as a candidate."), false),
@@ -662,7 +664,8 @@ internal static class NhAssistantAgentBuilderTools
             {
                 ["type"] = "array",
                 ["minItems"] = 1,
-                ["maxItems"] = NhAssistantRuleScriptLimits.MaxDryRunSubjects,
+                // The hard maximum; the dry run checks the subjects of the limits in effect (AO-6).
+                ["maxItems"] = NhAssistantLimitOptions.HardMaxDryRunSubjects,
                 ["items"] = new JsonObject
                 {
                     ["type"] = "object",

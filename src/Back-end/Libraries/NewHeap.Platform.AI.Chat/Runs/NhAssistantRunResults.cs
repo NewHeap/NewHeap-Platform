@@ -8,8 +8,9 @@ using NewHeap.Platform.AI.Chat.Runtime;
 namespace NewHeap.Platform.AI.Chat.Runs;
 
 /// <summary>
-/// The result of a run as people read it (K13): its full answer as Markdown, at most
-/// <see cref="NhAssistantLimits.MaxRunResultCharacters"/> characters, next to the bounded summary
+/// The result of a run as people read it (K13): its full answer as Markdown, at most the run result
+/// characters of the limits in effect (<see cref="NhAssistantLimitOptions.MaxRunResultCharacters"/>,
+/// 20,000 by default), next to the bounded summary
 /// <see cref="NhAssistantRunSummaries"/> writes for the agent's memory. The answer is model output and
 /// stays untrusted text; screens render it with the assistant's safe Markdown renderer only. When the
 /// run's rules wrote their answer per culture, the run also keeps its result in each supported UI
@@ -24,10 +25,10 @@ internal static class NhAssistantRunResults
 
     /// <summary>
     /// The longest results per culture as stored JSON: every culture an approval is presented in, each
-    /// with a whole result that JSON may escape.
+    /// with a whole result of the hard maximum (AO-6) that JSON may escape.
     /// </summary>
     public const int MaxLocalizedSerializedLength =
-        NhAssistantToolPresentationResolver.MaxLocalizedCultures * (NhAssistantLimits.MaxRunResultCharacters * 6 + 128);
+        NhAssistantToolPresentationResolver.MaxLocalizedCultures * (NhAssistantLimitOptions.HardMaxRunResultCharacters * 6 + 128);
 
     /// <summary>
     /// Separates the answers of a run's turns: a Markdown thematic break between paragraphs.
@@ -96,14 +97,15 @@ internal static class NhAssistantRunResults
     /// that answered per culture (<paramref name="localizedAnswer"/>) starts them; a culture without a
     /// result of its own yet starts from the result so far (<paramref name="result"/>). Every culture
     /// takes its own text of the turn, or <paramref name="answer"/> when the turn has none in that
-    /// culture, such as a model's answer, and is bounded like the result.
+    /// culture, such as a model's answer, and is bounded like the result, to <paramref name="maxCharacters"/>.
     /// </summary>
     public static string? AppendLocalized(
         string? resultsJson,
         string? result,
         bool truncated,
         string answer,
-        IReadOnlyDictionary<string, string>? localizedAnswer)
+        IReadOnlyDictionary<string, string>? localizedAnswer,
+        int maxCharacters)
     {
         ArgumentNullException.ThrowIfNull(answer);
         var existing = DeserializeLocalized(resultsJson);
@@ -126,7 +128,7 @@ internal static class NhAssistantRunResults
             var text = localizedAnswer is not null && localizedAnswer.TryGetValue(culture, out var own)
                 ? own
                 : answer;
-            var (combined, cut) = Append(before.Text, before.Truncated, text);
+            var (combined, cut) = Append(before.Text, before.Truncated, text, maxCharacters);
             appended[culture] = new NhAssistantLocalizedRunResult(combined ?? string.Empty, cut);
         }
 
@@ -135,11 +137,10 @@ internal static class NhAssistantRunResults
 
     /// <summary>
     /// The result after <paramref name="answer"/> of one more turn: appended to what the run kept,
-    /// separated by <see cref="TurnSeparator"/>, and bounded to
-    /// <see cref="NhAssistantLimits.MaxRunResultCharacters"/>. A result that was cut already stays as
-    /// it is.
+    /// separated by <see cref="TurnSeparator"/>, and bounded to <paramref name="maxCharacters"/>, the run
+    /// result characters of the limits in effect (AO-6). A result that was cut already stays as it is.
     /// </summary>
-    public static (string? Result, bool Truncated) Append(string? existing, bool truncated, string answer)
+    public static (string? Result, bool Truncated) Append(string? existing, bool truncated, string answer, int maxCharacters)
     {
         ArgumentNullException.ThrowIfNull(answer);
         if (truncated)
@@ -154,9 +155,9 @@ internal static class NhAssistantRunResults
         }
 
         var combined = string.IsNullOrEmpty(existing) ? text : existing + TurnSeparator + text;
-        return combined.Length <= NhAssistantLimits.MaxRunResultCharacters
+        return combined.Length <= maxCharacters
             ? (combined, false)
-            : (Cut(combined, NhAssistantLimits.MaxRunResultCharacters), true);
+            : (Cut(combined, maxCharacters), true);
     }
 
     /// <summary>
@@ -218,7 +219,7 @@ internal static class NhAssistantRunResults
 /// A run's result in one culture, as <see cref="AssistantRun.ResultsJson"/> keeps it.
 /// </summary>
 /// <param name="Text">The result in that culture.</param>
-/// <param name="Truncated">The result was longer than <see cref="NhAssistantLimits.MaxRunResultCharacters"/> characters.</param>
+/// <param name="Truncated">The result was longer than the run result characters of the limits in effect.</param>
 internal sealed record NhAssistantLocalizedRunResult(string Text, bool Truncated);
 
 /// <summary>
@@ -293,7 +294,7 @@ internal sealed class NhAssistantRunResultCultures(
 /// assistant messages, the rules' summary of a rule turn included, as the thread shows it, and, when
 /// the rules wrote it per culture, the turn's answer in each culture.
 /// </summary>
-internal sealed class NhAssistantRunResultWriter(NhAssistantRunStore runs)
+internal sealed class NhAssistantRunResultWriter(NhAssistantRunStore runs, NhAssistantLimitResolver? limits = null)
 {
     /// <summary>
     /// Appends the answer of <paramref name="turnId"/> to the run's result, and
@@ -325,13 +326,15 @@ internal sealed class NhAssistantRunResultWriter(NhAssistantRunStore runs)
             return;
         }
 
-        var (result, truncated) = NhAssistantRunResults.Append(run.Result, run.ResultTruncated, answer);
+        var maxCharacters = (limits?.Current ?? NhAssistantLimitValues.Defaults).MaxRunResultCharacters;
+        var (result, truncated) = NhAssistantRunResults.Append(run.Result, run.ResultTruncated, answer, maxCharacters);
         var resultsJson = NhAssistantRunResults.AppendLocalized(
             run.ResultsJson,
             run.Result,
             run.ResultTruncated,
             answer,
-            localizedAnswer);
+            localizedAnswer,
+            maxCharacters);
         if (truncated == run.ResultTruncated
             && string.Equals(result, run.Result, StringComparison.Ordinal)
             && string.Equals(resultsJson, run.ResultsJson, StringComparison.Ordinal))
