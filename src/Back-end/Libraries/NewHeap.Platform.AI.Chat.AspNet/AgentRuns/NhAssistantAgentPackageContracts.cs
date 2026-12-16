@@ -160,6 +160,17 @@ public sealed record NhAssistantPackageRunSettings(
     /// without it is the one they had before the setting existed. Left out keeps no plan.
     /// </summary>
     public bool? KeepsPlan { get; init; }
+
+    /// <summary>
+    /// The JSON Schema of the agent's working memory (AO-7): written only when the settings hold one, so
+    /// the hash of run settings without it is the one they had before the schema existed. Left out removes
+    /// the importing host's schema. The import checks it as a save does (<c>memorySchema: invalid</c>); a host
+    /// before this field refuses such a package as an unknown property.
+    /// </summary>
+    public string? MemorySchema { get; init; }
+
+    /// <summary>The version of <see cref="MemorySchema"/>, written with it.</summary>
+    public int? MemorySchemaVersion { get; init; }
 }
 
 /// <summary>

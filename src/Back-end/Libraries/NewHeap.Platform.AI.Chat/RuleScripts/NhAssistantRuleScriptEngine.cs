@@ -130,6 +130,22 @@ public sealed class NhAssistantRuleScriptRun
     public NhAssistantToolStepSession? Steps { get; init; }
 
     /// <summary>
+    /// The working memory of the run's thread as JSON when the run started, brought to the agent's
+    /// memory schema (AO-7): an object, <c>{}</c> before anything was kept; <see langword="null"/> when the
+    /// agent keeps no working memory. The script reads it as the frozen value <c>memory</c>.
+    /// </summary>
+    public string? MemoryJson { get; init; }
+
+    /// <summary>
+    /// Applies a JSON Merge Patch to the working memory, by the rules of
+    /// <see cref="NhAssistantRuleContext.UpdateMemoryAsync"/>: in a live run it is kept when the result fits
+    /// the memory schema; in shadow and in a dry run it is checked and recorded with what the memory would
+    /// become, and never kept. <see langword="null"/> refuses every patch with
+    /// <see cref="NhAssistantErrorCodes.MemoryNotConfigured"/>.
+    /// </summary>
+    public Func<JsonElement, CancellationToken, Task<NhAssistantRuleScriptMemoryUpdate>>? UpdateMemory { get; init; }
+
+    /// <summary>
     /// Records a proposal through the rules' path: the agent's tools and grants, its approval policy
     /// (always deferred for rules), guards, deduplication and audit. Nothing executes before people approve.
     /// </summary>
@@ -141,6 +157,61 @@ public sealed class NhAssistantRuleScriptRun
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tool);
         return _propose(tool, input, rationale, cancellationToken);
+    }
+
+    /// <summary>
+    /// <c>updateMemory(patch)</c> of the script: applies <paramref name="patch"/> through
+    /// <see cref="UpdateMemory"/>, or refuses it with <see cref="NhAssistantErrorCodes.MemoryNotConfigured"/>
+    /// when the run offers no working memory.
+    /// </summary>
+    public Task<NhAssistantRuleScriptMemoryUpdate> UpdateMemoryAsync(JsonElement patch, CancellationToken cancellationToken)
+    {
+        if (UpdateMemory is not { } update)
+        {
+            return Task.FromResult(NhAssistantRuleScriptMemoryUpdate.Refused(
+                NhAssistantErrorCodes.MemoryNotConfigured,
+                "The agent keeps no working memory: give it a memory schema."));
+        }
+
+        return update(patch, cancellationToken);
+    }
+}
+
+/// <summary>
+/// What <c>updateMemory(patch)</c> of a rule script answered (AO-7).
+/// </summary>
+/// <param name="Updated">The patch was applied and the working memory kept.</param>
+/// <param name="MemoryJson">The working memory after the patch: as kept in a live run, as it would become in
+/// shadow and in a dry run; <see langword="null"/> when the patch was refused.</param>
+/// <param name="Code">Why nothing was kept: <see cref="NhAssistantErrorCodes.MemoryNotConfigured"/>,
+/// <see cref="NhAssistantErrorCodes.MemoryInvalid"/>, <see cref="NhAssistantErrorCodes.MemoryConflict"/>, or
+/// <see cref="NhAssistantRuleScriptCodes.DryRunWrite"/> for a patch that was only recorded.</param>
+/// <param name="Message">Why, in English, for administrators.</param>
+public sealed record NhAssistantRuleScriptMemoryUpdate(bool Updated, string? MemoryJson, string? Code, string? Message)
+{
+    /// <summary>The patch was applied and the memory kept as <paramref name="memoryJson"/>.</summary>
+    public static NhAssistantRuleScriptMemoryUpdate Kept(string memoryJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(memoryJson);
+        return new NhAssistantRuleScriptMemoryUpdate(true, memoryJson, null, null);
+    }
+
+    /// <summary>The patch fits and was recorded with what the memory would become; nothing was kept.</summary>
+    public static NhAssistantRuleScriptMemoryUpdate Recorded(string memoryJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(memoryJson);
+        return new NhAssistantRuleScriptMemoryUpdate(
+            false,
+            memoryJson,
+            NhAssistantRuleScriptCodes.DryRunWrite,
+            "A run without effects keeps nothing; the patch was recorded with what the memory would become.");
+    }
+
+    /// <summary>The patch was refused with <paramref name="code"/>; nothing changed.</summary>
+    public static NhAssistantRuleScriptMemoryUpdate Refused(string code, string? message)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        return new NhAssistantRuleScriptMemoryUpdate(false, null, code, message);
     }
 }
 

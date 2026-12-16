@@ -18,7 +18,7 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("nhai")
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -770,6 +770,13 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
 
                     b.Property<long?>("MaxTokensPerRun")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("MemorySchemaJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("MemorySchemaVersion")
+                        .HasColumnType("int");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(500)

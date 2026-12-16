@@ -32,6 +32,7 @@ internal static class NhAssistantAgentBuilderBlockerCodes
     public const string GatewayReadsNeedAccountability = "gateway-reads-need-accountability";
     public const string TechnicalAccountMissing = "technical-account-missing";
     public const string AlertKindNotListed = "alert-kind-not-listed";
+    public const string MemorySchemaMissing = "memory-schema-missing";
     public const string NotActive = "not-active";
     public const string AgentWorkOff = "agent-work-off";
     public const string NoTrigger = "no-trigger";
@@ -115,6 +116,7 @@ internal static partial class NhAssistantAgentBuilderBlockers
         {
             AddRights(blockers, agent, runSettings, codeRun, facts, fromAdministration);
             AddAlerts(blockers, facts.ListedAlertKinds, facts.RuleScripts, fromAdministration);
+            AddMemory(blockers, runSettings, codeRun, facts.RuleScripts, fromAdministration);
             AddWork(blockers, agent, configuration!);
         }
 
@@ -208,6 +210,32 @@ internal static partial class NhAssistantAgentBuilderBlockers
                 $"A rule script raises alerts ({kinds}) that the agent does not list, so every such alert is refused with assistant-alert-kind-not-listed.",
                 fromAdministration ? NhAssistantAgentBuilderTools.SaveRunSettings : null));
         }
+    }
+
+    /// <summary>
+    /// A rule script that keeps something in the working memory of an agent without one (AO-7): every
+    /// <c>updateMemory</c> is refused with <c>assistant-memory-not-configured</c>.
+    /// </summary>
+    private static void AddMemory(
+        List<NhAssistantAgentBuilderBlocker> blockers,
+        NhAssistantAgentRunSettingsDto? runSettings,
+        NhAssistantCodeRunSettingsDto? codeRun,
+        IReadOnlyList<string> ruleScripts,
+        bool fromAdministration)
+    {
+        var hasMemory = runSettings?.MemorySchema is not null || codeRun?.UsesMemory == true;
+        if (hasMemory || !ruleScripts.Any(script => script.Contains("updateMemory", StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        blockers.Add(new(
+            NhAssistantAgentBuilderBlockerCodes.MemorySchemaMissing,
+            "memorySchema",
+            fromAdministration
+                ? "A rule script keeps something in the working memory, but the agent has no memory schema, so memory is null and every updateMemory is refused with assistant-memory-not-configured."
+                : "A rule script keeps something in the working memory, but the agent in code keeps none (Memory<TMemory>), so every updateMemory is refused with assistant-memory-not-configured. Only the application's code changes it.",
+            fromAdministration ? NhAssistantAgentBuilderTools.SaveRunSettings : null));
     }
 
     private static void AddWork(

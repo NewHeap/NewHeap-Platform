@@ -153,7 +153,8 @@ export class NhAssistantMockAdmin {
     this.alertModel = new NhAssistantMockAlertModel(admin.alertModel, { find: agentId => this.agents.find(agentId) }, now);
     this.ruleScripts = new NhAssistantMockRuleScripts(admin.ruleScripts, {
       find: agentId => this.agents.find(agentId),
-      subjectTypes: () => scenario.subjectTypes ?? []
+      subjectTypes: () => scenario.subjectTypes ?? [],
+      memorySchemaOf: agentId => this.runConfiguration.memorySchemaOf(agentId)
     }, now);
     // What the application already holds: the caller's rights only count for what the caller changes.
     this.agentRights.withoutChecks(() => this.presetRunConfigurations(admin.agents ?? []));

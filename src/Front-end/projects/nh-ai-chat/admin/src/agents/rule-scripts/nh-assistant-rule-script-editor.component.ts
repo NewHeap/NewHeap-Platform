@@ -39,6 +39,7 @@ import {
   ruleScriptCodeKeys,
   ruleScriptIndentEdit,
   ruleScriptInsertEdit,
+  ruleScriptMemorySnippet,
   ruleScriptOffsetOf,
   ruleScriptPositionOf,
   ruleScriptToolSnippet,
@@ -55,7 +56,8 @@ let nextId = 0;
  * indents and Escape lets the next Tab leave the field, with the line and column of the caret and of a
  * problem the check finds. Next to it what the script sees, from the catalog for the writes chosen now:
  * the tools with their signatures, which are writes and which it may not call and why, the alert kinds,
- * the platform functions and the limits, each with a helper that inserts its call. Below it the writes
+ * the working memory with its schema, the platform functions and the limits, each with a helper that
+ * inserts its call. Below it the writes
  * the version may make, only within the code's ceiling, and how it is saved: as the candidate, as the
  * candidate in shadow, or straight live, which supersedes the live version and takes the place of the
  * code rule. The save expects the rule script's revision; a conflict asks to reload, which keeps the text.
@@ -218,6 +220,11 @@ export class NhAssistantRuleScriptEditorComponent implements OnInit {
 
   insertAlert(kind: string): void {
     this.insert(ruleScriptAlertSnippet(kind));
+  }
+
+  /** Inserts reading the working memory and a patch of it (AO-7). */
+  insertMemory(): void {
+    this.insert(ruleScriptMemorySnippet());
   }
 
   /** Puts the caret where the check or a run found the problem. */

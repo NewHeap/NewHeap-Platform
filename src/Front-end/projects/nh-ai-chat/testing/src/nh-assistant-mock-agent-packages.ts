@@ -112,7 +112,8 @@ const lockProperties: Readonly<Record<AgentPackagePartKind, Readonly<Record<stri
   },
   runSettings: {
     dailyBudget: ['dailyToolCalls', 'dailyTokens'],
-    files: ['acceptsFiles', 'maxFileBytes', 'maxFilePages', 'maxFilesPerTurn', 'maxFileTokensPerTurn']
+    files: ['acceptsFiles', 'maxFileBytes', 'maxFilePages', 'maxFilesPerTurn', 'maxFileTokensPerTurn'],
+    memorySchema: ['memorySchema', 'memorySchemaVersion']
   },
   skill: {
     instructions: ['instructions', 'instructionsAsset'],
@@ -151,7 +152,7 @@ const formatShapes: Readonly<Record<string, { required: readonly string[]; optio
     optional: [
       'delegateFromInitiator', 'allowGatewayReads', 'elevatedReads', 'approvalPolicy', 'retryCount', 'dailyToolCalls', 'dailyTokens',
       'maxConcurrentRuns', 'maxRunsPerSubjectPerDay', 'maxTokensPerRun', 'triageProfile', 'ruleHandler', 'acceptsFiles', 'maxFileBytes',
-      'maxFilePages', 'maxFilesPerTurn', 'maxFileTokensPerTurn', 'alertKinds', 'keepsPlan'
+      'maxFilePages', 'maxFilesPerTurn', 'maxFileTokensPerTurn', 'alertKinds', 'keepsPlan', 'memorySchema', 'memorySchemaVersion'
     ]
   },
   skill: {
@@ -992,6 +993,9 @@ export class NhAssistantMockAgentPackages {
           ...settings,
           // The package's alert kinds replace the host's: left out lists none.
           alertKinds: settings['alertKinds'] ?? [],
+          // So does its memory schema: left out removes it.
+          memorySchema: settings['memorySchema'] ?? '',
+          memorySchemaVersion: settings['memorySchema'] ? settings['memorySchemaVersion'] ?? null : null,
           serviceAccountActorId: account,
           expectedVersion: host?.configuration?.runSettings?.version ?? null
         });
@@ -1500,7 +1504,9 @@ function runSettingsOf(settings: NonNullable<AgentRunConfiguration['runSettings'
     // Written only when there are any, so the hash of run settings without them stays as it was.
     ...((settings.alertKinds ?? []).length > 0 ? { alertKinds: [...settings.alertKinds!] } : {}),
     // As the server, written only when the agent keeps a plan.
-    ...(settings.keepsPlan ? { keepsPlan: true } : {})
+    ...(settings.keepsPlan ? { keepsPlan: true } : {}),
+    // Written only with a schema, so the hash of run settings without one stays as it was.
+    ...(settings.memorySchema ? { memorySchema: settings.memorySchema, memorySchemaVersion: settings.memorySchemaVersion ?? 1 } : {})
   };
 }
 

@@ -790,6 +790,16 @@
           "model": "Ook het taalmodel mag het geven, zodra je dat onder Uitrol aanzet.",
           "none": "Geen"
         },
+        "memory": {
+          "title": "Werkgeheugen",
+          "explain": "Wat de agent per object onthoudt tussen zijn runs, zoals waar hij gebleven was. Zijn model, regels en regelscripts lezen en wijzigen het; een wijziging die niet in het schema past, wordt geweigerd. Laat het schema leeg voor geen geheugen.",
+          "schema": "JSON Schema van het geheugen",
+          "placeholder": "{ \"type\": \"object\", \"properties\": { \"cursor\": { \"type\": \"integer\" } }, \"additionalProperties\": false }",
+          "schema-hint": "Een objectschema van hoogstens {{max}} tekens. Het mag type, properties, required, additionalProperties, items, enum, const, format (date-time, date of uuid), uniqueItems en het minimum en maximum van lengtes, aantallen en getallen gebruiken, met title en description als toelichting. Andere sleutelwoorden worden geweigerd.",
+          "version": "Schemaversie",
+          "version-hint": "Vanaf 1. Verhoog hem als je het schema wijzigt: geheugen onder een oudere versie dat niet meer past, wordt gewist voordat de volgende run het leest.",
+          "removed": "Opslaan zonder schema verwijdert het werkgeheugen. Een regelscript leest memory dan als null en elke updateMemory wordt geweigerd."
+        },
         "problems": {
           "kind": {
             "agent": "Runinstellingen:",
@@ -861,7 +871,10 @@
           "tools-not-allowed": "Een gekozen tool valt buiten de eigen tools van de agent. Haal het vinkje weg, of voeg de tool eerst aan de agent toe.",
           "locked": "Een agentpakket vergrendelt dit veld. Ontkoppel het onderdeel eerst om het te wijzigen.",
           "rights-required": "Om dit te wijzigen heb je toestemming nodig om agentrechten te wijzigen.",
-          "region-not-permitted": "Dit modelprofiel mag niet draaien in de regio waarin de applicatie werkt, en zijn terugvalprofielen ook niet. Kies een profiel dat de regio toestaat."
+          "region-not-permitted": "Dit modelprofiel mag niet draaien in de regio waarin de applicatie werkt, en zijn terugvalprofielen ook niet. Kies een profiel dat de regio toestaat.",
+          "memory-schema-json": "Dit is geen geldige JSON.",
+          "memory-schema-object": "Een geheugenschema beschrijft een object: de basis heeft \"type\": \"object\".",
+          "memory-schema-unsupported": "Het platform handhaaft dit schema niet. Gebruik alleen de sleutelwoorden uit de hint, met geldige waarden."
         },
         "settings": {
           "title": "Runinstellingen",
@@ -1631,8 +1644,12 @@
           "alert-kinds": "Soorten attenties",
           "no-alert-kinds": "De agent noemt geen soorten attenties.",
           "insert-alert": "Voeg het geven van een attentie van {{kind}} in",
+          "memory": "Werkgeheugen",
+          "memory-hint": "memory bevat wat de agent over het onderwerp bijhield toen de run begon; updateMemory wijzigt het met een JSON Merge Patch die in dit schema moet passen (versie {{version}}). Een proefrun en een schaduwrun leggen de patch vast en bewaren niets.",
+          "memory-none": "De agent houdt geen werkgeheugen bij: memory is null en updateMemory wordt geweigerd. Geef hem een geheugenschema in zijn runinstellingen, of in code met Memory.",
+          "insert-memory": "Voeg het lezen en wijzigen van het werkgeheugen in",
           "platform": "Platformfuncties",
-          "platform-hint": "subject, inputs en run beschrijven de run; alerts, propose, done, handOver en useSkill handelen erin.",
+          "platform-hint": "subject, inputs, run en memory beschrijven de run; alerts, propose, updateMemory, done, handOver en useSkill handelen erin.",
           "limits": "Grenzen",
           "max-tool-calls": "Toolaanroepen per run",
           "timeout": "Tijd per run",
@@ -1704,6 +1721,12 @@
             "would-run": "Zou worden uitgevoerd",
             "would-propose": "Zou een voorstel worden",
             "would-decide": "Het goedkeuringsbeleid zou beslissen"
+          },
+          "memory": "Werkgeheugen",
+          "memory-would-be": "Het geheugen zou worden:",
+          "memory-outcome": {
+            "would-update": "Zou bewaard worden",
+            "refused": "Zou geweigerd worden"
           },
           "proposals": "Voorstellen",
           "alerts": "Attenties die het zou geven",

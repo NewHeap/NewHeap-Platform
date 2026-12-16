@@ -1721,6 +1721,12 @@ export interface RunAlertKind {
 /** The most alert kinds the run settings of an agent created in the administration list. */
 export const NH_ASSISTANT_MAX_RUN_ALERT_KINDS = 20;
 
+/**
+ * The longest JSON Schema of an agent's working memory its run settings hold, in characters
+ * (`NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength`).
+ */
+export const NH_ASSISTANT_MAX_MEMORY_SCHEMA_LENGTH = 8_000;
+
 /** The features `UseCompositionsAsData` allows for agents created in the administration. */
 export interface CompositionCeiling {
   compositions: boolean;
@@ -1980,6 +1986,13 @@ export interface AgentRunSettings extends LowerFileLimits {
    */
   alertKinds?: string[];
   /**
+   * The JSON Schema of the agent's working memory per thread (AO-7), which its model, rules and rule
+   * scripts read and change; `null` or missing for an agent without a working memory.
+   */
+  memorySchema?: string | null;
+  /** The version of `memorySchema`, from 1; `null` without one. */
+  memorySchemaVersion?: number | null;
+  /**
    * The link of the run settings (part `runSettings`) to the agent package it was imported from, with its locked
    * fields, which the administration shows read-only; missing when it is not linked.
    */
@@ -2023,6 +2036,19 @@ export interface AgentRunSettingsRequest extends LowerFileLimits {
    * `alertKinds: not-found`, a malformed id or too many with `alertKinds: invalid`.
    */
   alertKinds?: string[] | null;
+  /**
+   * The JSON Schema of the agent's working memory (AO-7): at most `NH_ASSISTANT_MAX_MEMORY_SCHEMA_LENGTH`
+   * characters, an object schema at its root, within the subset the platform enforces, with
+   * `memorySchemaVersion`. `null` or left out keeps the schema the settings hold; an empty text removes it.
+   * A schema outside the subset fails with `memorySchema: invalid`, a longer one with
+   * `memorySchema: too-long`.
+   */
+  memorySchema?: string | null;
+  /**
+   * The version of `memorySchema`, from 1; required with a schema (`memorySchemaVersion: required`) and
+   * refused without one (`memorySchemaVersion: invalid`).
+   */
+  memorySchemaVersion?: number | null;
 }
 
 /** A skill the agent declares in code; it cannot change here. */

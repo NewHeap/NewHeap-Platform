@@ -136,6 +136,15 @@ export function ruleScriptToolSnippet(tool: RuleScriptTool): string {
   return `const result = await tools.${tool.name}({ });\n`;
 }
 
+/**
+ * Reading and changing the working memory as a script writes it (AO-7): `memory` as the run started, and a
+ * JSON Merge Patch whose result must fit the memory schema; nothing is kept when it does not, and nothing at
+ * all in shadow or in a dry run.
+ */
+export function ruleScriptMemorySnippet(): string {
+  return 'const remembered = memory ?? {};\nconst saved = await updateMemory({ });\nif (!saved.updated) {\n  console.log(saved.code);\n}\n';
+}
+
 /** Raising an alert of a kind as a script writes it. */
 export function ruleScriptAlertSnippet(kind: string): string {
   return `alerts.raise({ kind: ${JSON.stringify(kind)}, key: "", parameters: { } });\n`;

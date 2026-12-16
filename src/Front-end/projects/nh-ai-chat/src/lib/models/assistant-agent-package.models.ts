@@ -51,7 +51,8 @@ export const NH_ASSISTANT_PACKAGE_LOCK_FIELDS: Readonly<Record<AgentPackagePartK
   agent: ['displayName', 'description', 'instructions', 'toolSelectors', 'requiredPolicy', 'autonomy', 'offeredInChat', 'worksOn', 'profile', 'dataClassification'],
   runSettings: [
     'accountability', 'delegateFromInitiator', 'allowGatewayReads', 'elevatedReads', 'approvalPolicy', 'retryCount', 'dailyBudget',
-    'maxConcurrentRuns', 'maxRunsPerSubjectPerDay', 'maxTokensPerRun', 'triageProfile', 'ruleHandler', 'files', 'alertKinds'
+    'maxConcurrentRuns', 'maxRunsPerSubjectPerDay', 'maxTokensPerRun', 'triageProfile', 'ruleHandler', 'files', 'alertKinds',
+    'memorySchema'
   ],
   skill: ['description', 'instructions', 'tools', 'profile', 'ruleHandler', 'maxTokensPerRun', 'dailyBudget', 'approvalPolicy', 'dataClassification', 'files'],
   trigger: ['skill', 'source', 'event', 'filters', 'cron', 'timeZone', 'subjectSet', 'message', 'conflict', 'debounceSeconds'],
@@ -171,6 +172,13 @@ export interface PackageRunSettings {
    * lists none. The import refuses a kind the importing host does not register (`alertKinds: not-found`).
    */
   alertKinds?: string[];
+  /**
+   * The JSON Schema of the agent's working memory (AO-7); written only when the settings hold one, and left out
+   * removes the importing host's. The import checks it as a save does (`memorySchema: invalid`).
+   */
+  memorySchema?: string;
+  /** The version of `memorySchema`, written with it. */
+  memorySchemaVersion?: number;
 }
 
 /** The live version of a data skill. */

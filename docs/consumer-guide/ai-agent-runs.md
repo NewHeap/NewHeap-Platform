@@ -1815,7 +1815,13 @@ Give an agent continuity with `Memory<TMemory>(schemaVersion)`: the model reads 
 changes a working memory per thread through the internal `memory_get` and
 `memory_update` functions with JSON Merge Patch. Every version must deserialize into
 `TMemory` without unknown members and stay within 16 KB; a concurrent change makes the
-patch fail instead of overwriting it. Register an `INhAssistantAgentMemoryMigrator` with
+patch fail instead of overwriting it. A code rule reads it as `MemoryJson` and changes it with
+`UpdateMemoryAsync`, a rule script as `memory` and `await updateMemory(patch)`, both brought to the
+current schema version first (see `nh-ai-rule-scripts`). An agent created in the administration
+gets the same memory from a JSON Schema with a version in its run settings
+(`NhAssistantAgentRunSettingsRequest.MemorySchema`, `MemorySchemaVersion`, SPM-412), checked when
+it is saved; every version must fit that schema, and memory that no longer fits it is cleared
+before a run reads it. Register an `INhAssistantAgentMemoryMigrator` with
 `UseAgentMemoryMigrator` when the schema version changes. Tools save larger output with
 `INhAiArtifacts` as versioned files of the thread (at most `MaxArtifactBytes`). Each run
 starts with an `<agent-continuity>` block holding the memory, the names and versions of
@@ -3517,3 +3523,8 @@ SPM-316 and SPM-317 are the executable references.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.resx](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.resx)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.nl-NL.resx](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantToolPresenter.nl-NL.resx)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+- SPM-412 — The project round, an agent created in the administration, keeps a cursor in the working memory its run settings describe: its rule script resumes from it on the next run, and a dry run leaves it alone
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRuleScriptMemoryComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRuleScriptMemoryComposition.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantRuleScriptMemorySamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantRuleScriptMemorySamplesTests.cs)
+  - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)
+  - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs)
