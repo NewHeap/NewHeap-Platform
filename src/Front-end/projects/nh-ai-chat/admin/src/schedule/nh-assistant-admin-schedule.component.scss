@@ -1,0 +1,75 @@
+// The view "Schedule" on top of the shared administration styles: its triggers are the shared cards, grouped per
+// source and event, and wrap within a narrow container instead of overflowing it.
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 24px;
+
+  .field {
+    min-width: min(100%, 200px);
+  }
+}
+
+.group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+
+  h5 {
+    margin: 4px 0 0;
+    font-size: 13px;
+    font-weight: 700;
+  }
+}
+
+.group + .group {
+  margin-top: 8px;
+}
+
+.card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.card.blocked {
+  border-color: var(--nha-danger);
+}
+
+.when {
+  font-size: 14px;
+}
+
+.mono {
+  font-family: var(--nha-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.trigger-line {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.last-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}

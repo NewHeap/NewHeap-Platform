@@ -15,6 +15,7 @@ import {
   WithoutApprovalReportRun,
   WithoutApprovalReportSwitch,
   WithoutApprovalSetting,
+  ScheduleTrigger,
   AgentPackage,
   AgentConsultationStatus,
   AgentGrantSource,
@@ -633,6 +634,13 @@ export interface NhAssistantMockAdminScenario {
    */
   withoutApproval?: NhAssistantMockWithoutApprovalSetup;
   /**
+   * What `GET admin/schedule` lists before its filters (AO-12, "Schedule"): the triggers with their next ticks
+   * and last runs, and what the host says about its schedules and agent work. Default: a fixed example over the
+   * mock's first two agents, independent of the run configuration's triggers, with next ticks counted from the
+   * mock's clock.
+   */
+  schedule?: NhAssistantMockSchedule;
+  /**
    * HTTP connections (AO-8), as an application with `AddHttpConnections` has them: what the code and the
    * configuration allow and the connections that exist before the mock starts. `admin/http-connections` then
    * keeps connections as the server does. Without it every route answers `404`, as a server without HTTP
@@ -668,6 +676,21 @@ export interface NhAssistantMockWithoutApprovalSetup {
    * switch that fell back to shadow.
    */
   report?: NhAssistantMockWithoutApprovalReport;
+}
+
+/**
+ * What starts the agents when in the mock (AO-12, "Schedule"), which `GET admin/schedule` narrows to its filters
+ * and orders as the server does: schedules first by their next tick, then the other sources by agent and id.
+ */
+export interface NhAssistantMockSchedule {
+  /** The triggers; none when left out. */
+  triggers?: ScheduleTrigger[];
+  /** Whether the host runs the schedules; `true` by default. */
+  runsSchedules?: boolean;
+  /** Whether agents work on the host; `true` by default. */
+  agentWork?: boolean;
+  /** How many triggers defined as data are out of effect; 0 by default. */
+  outOfEffect?: number;
 }
 
 /** What ran without approval in the mock, which `GET admin/without-approval/report` narrows to its filters. */

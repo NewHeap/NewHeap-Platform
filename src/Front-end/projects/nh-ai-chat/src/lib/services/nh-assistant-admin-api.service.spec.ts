@@ -63,6 +63,8 @@ describe('NhAssistantAdminApiService', () => {
       [() => firstValueFrom(admin.getAgentWithoutApprovalVersions('agent-1', 'tasks.complete')), 'GET', 'admin/agents/agent-1/tools/tasks.complete/without-approval/versions'],
       [() => firstValueFrom(admin.getWithoutApprovalReport({ from: '2026-12-01', agentId: 'agent 1', toolId: 'tasks.complete', maxRuns: 50 })),
         'GET', 'admin/without-approval/report?from=2026-12-01&agentId=agent+1&toolId=tasks.complete&maxRuns=50'],
+      [() => firstValueFrom(admin.getSchedule({ agentId: 'agent 1', source: 'schedule', mode: 'shadow', maxTriggers: 50 })),
+        'GET', 'admin/schedule?agentId=agent+1&source=schedule&mode=shadow&maxTriggers=50'],
       [() => firstValueFrom(admin.setServiceAccount('agent-1', { actorId: 'service-2' })), 'POST', 'admin/agents/agent-1/service-account'],
       [() => firstValueFrom(admin.getRunCatalog()), 'GET', 'admin/run-catalog'],
       [() => firstValueFrom(admin.getAgentConfiguration('agent 1')), 'GET', 'admin/agents/agent%201/configuration'],
