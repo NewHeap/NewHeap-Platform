@@ -1085,6 +1085,7 @@ internal sealed class NhAssistantAgentBuilderPresenter(NhAssistantRegistrationSt
             ["alertKinds"] = ("Alert kinds", "Soorten waarschuwingen"),
             ["memorySchema"] = ("Memory schema", "Geheugenschema"),
             ["memorySchemaVersion"] = ("Memory schema version", "Versie van het geheugenschema"),
+            ["resultSchema"] = ("Result schema", "Resultaatschema"),
             ["acceptsFiles"] = ("Accepts files", "Accepteert bestanden"),
             ["maxFileBytes"] = ("Largest file in bytes", "Grootste bestand in bytes"),
             ["maxFilePages"] = ("Pages per file", "Pagina's per bestand"),
