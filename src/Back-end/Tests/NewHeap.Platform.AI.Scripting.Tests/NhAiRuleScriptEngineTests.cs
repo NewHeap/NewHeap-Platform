@@ -194,6 +194,36 @@ public sealed class NhAiRuleScriptEngineTests
         Assert.NotNull(declarations.Tools.Single(tool => tool.Name == "projects_change_status_v1").Refusal);
     }
 
+    [Fact]
+    public void A_rule_script_longer_than_the_script_length_in_effect_is_too_long_until_the_limits_are_raised()
+    {
+        var options = new NhAiScriptingOptions();
+        options.RuleScripts.MaxScriptLength = 20_000;
+        // A valid script of 15,000 characters: a comment and the end of the run.
+        var script = "// " + new string('x', 15_000 - 3 - 12) + "\ndone('ok');";
+        var tools = Host().Tools.Select(tool => tool.Descriptor).ToArray();
+        var writes = new HashSet<string>(["projects.request-review"], StringComparer.Ordinal);
+        var atDefaults = new NhAiRuleScriptEngine(options, new NhAiScriptRunner(options));
+        var raised = new NhAiRuleScriptEngine(
+            options,
+            new NhAiScriptRunner(options),
+            new NhAssistantLimitResolver(new NhAssistantRegistrationState
+            {
+                LimitOptions = new NhAssistantLimitOptions
+                {
+                    MaxScriptLength = 20_000,
+                    MaxStoredJsonCharacters = NhAssistantLimitOptions.StoredArgumentsFor(20_000),
+                    MaxRuleScriptWritesPerRun = 32
+                }
+            }));
+
+        Assert.Equal(15_000, script.Length);
+        Assert.Equal(NhAiScriptCodes.TooLong, atDefaults.Check("agent", script)?.Code);
+        Assert.Null(raised.Check("agent", script));
+        Assert.Equal(10_000, atDefaults.Describe("agent", tools, writes).MaxScriptLength);
+        Assert.Equal(20_000, raised.Describe("agent", tools, writes).MaxScriptLength);
+    }
+
     private static NhAiRuleScriptEngine Engine()
     {
         var options = new NhAiScriptingOptions();
