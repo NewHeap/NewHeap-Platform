@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.5",
   "backEnd": {
-    "hash": "9eaaa8136c601a04fb0f5007d9c31fa7b2a2a88110097725abfd40ed0b0fc2e2",
-    "declarationCount": 14498,
+    "hash": "91e5bae94f34a179fe483de5cb01951709143c42bc1face16a7db39a3e37e1ab",
+    "declarationCount": 14547,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -3776,6 +3776,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
         "declaration": "public NhAssistantFileLimitsDto? FileLimits { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
+        "declaration": "public NhAssistantLimitsInEffectDto? Limits { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
@@ -12614,6 +12618,22 @@
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216130250_WorkLimits.Designer.cs",
+        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216130250_WorkLimits.cs",
+        "declaration": "public partial class WorkLimits : Migration {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216130250_WorkLimits.cs",
+        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216130250_WorkLimits.cs",
+        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/NhAssistantDbContextModelSnapshot.cs",
         "declaration": "protected override void BuildModel(ModelBuilder modelBuilder) {"
       },
@@ -13786,6 +13806,22 @@
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216130307_WorkLimits.Designer.cs",
+        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216130307_WorkLimits.cs",
+        "declaration": "public partial class WorkLimits : Migration {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216130307_WorkLimits.cs",
+        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216130307_WorkLimits.cs",
+        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/NhAssistantDbContextModelSnapshot.cs",
         "declaration": "protected override void BuildModel(ModelBuilder modelBuilder) {"
       },
@@ -14623,7 +14659,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentHandOffs.cs",
-        "declaration": "public static string? Serialize(object? payload) {"
+        "declaration": "public static string? Serialize(object? payload, int maxCharacters) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMemory.cs",
@@ -23591,6 +23627,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
+        "declaration": "public NhAssistantBuilder ConfigureLimits(Action<NhAssistantLimitOptions> configure) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
         "declaration": "public NhAssistantBuilder UseAdminPolicy(string policyName) {"
       },
       {
@@ -23936,6 +23976,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
         "declaration": "public NhAssistantLimits Limits { get; set; } = new();"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
+        "declaration": "public NhAssistantLimitOptions LimitOptions { get; set; } = new();"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
@@ -27010,12 +27054,132 @@
         "declaration": "public ValueTask<string?> GenerateAsync( string agentId, string firstMessage, CancellationToken cancellationToken = default)"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public sealed class NhAssistantLimitOptions {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int DefaultMaxToolSteps = 64;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int HardMaxToolSteps = 256;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int DefaultMaxScriptLength = 10_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int HardMaxScriptLength = 40_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int DefaultMaxRuleScriptWritesPerRun = 16;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int HardMaxRuleScriptWritesPerRun = 64;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int DefaultMaxDryRunSubjects = 20;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int HardMaxDryRunSubjects = 100;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int DefaultMaxShadowRunsKept = 20;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int HardMaxShadowRunsKept = 200;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int DefaultMaxInputPayloadCharacters = 4_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int HardMaxInputPayloadCharacters = 32_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int DefaultMaxStoredJsonCharacters = 65_536;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int HardMaxStoredJsonCharacters = 262_144;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int DefaultMaxRunResultCharacters = 20_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const int HardMaxRunResultCharacters = 100_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public int MaxToolSteps { get; set; } = DefaultMaxToolSteps;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public int MaxScriptLength { get; set; } = DefaultMaxScriptLength;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public int MaxRuleScriptWritesPerRun { get; set; } = DefaultMaxRuleScriptWritesPerRun;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public int MaxDryRunSubjects { get; set; } = DefaultMaxDryRunSubjects;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public int MaxShadowRunsKept { get; set; } = DefaultMaxShadowRunsKept;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public int MaxInputPayloadCharacters { get; set; } = DefaultMaxInputPayloadCharacters;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public int MaxStoredJsonCharacters { get; set; } = DefaultMaxStoredJsonCharacters;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public int MaxRunResultCharacters { get; set; } = DefaultMaxRunResultCharacters;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public static NhAssistantLimitValues Defaults { get; } = new( NhAssistantLimitOptions.DefaultMaxToolSteps, NhAssistantLimitOptions.DefaultMaxScriptLength, NhAssistantLimitOptions.DefaultMaxRuleScriptWritesPerRun, NhAssistantLimitOptions.DefaultMaxDryRunSubjects, NhAssistantLimitOptions.DefaultMaxShadowRunsKept, NhAssistantLimitOptions.DefaultMaxInputPayloadCharacters, NhAssistantLimitOptions.DefaultMaxStoredJsonCharacters, NhAssistantLimitOptions.DefaultMaxRunResultCharacters);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public static NhAssistantLimitValues Resolve(NhAssistantLimitOptions ceiling, NhAssistantLimitOptions? configured) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public NhAssistantLimitValues Current => NhAssistantLimitValues.Resolve(registration.LimitOptions, options?.CurrentValue.Limits);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public static NhAssistantLimitValues CurrentOf(IServiceProvider? services) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public static void Validate(NhAssistantRegistrationState state, IEnumerable<INhAssistantLimitCheck> checks) {"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimits.cs",
         "declaration": "public sealed class NhAssistantLimits {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimits.cs",
-        "declaration": "public const int MaxStoredJsonCharacters = 65_536;"
+        "declaration": "public const int MaxStoredJsonCharacters = NhAssistantLimitOptions.DefaultMaxStoredJsonCharacters;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimits.cs",
@@ -27051,7 +27215,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimits.cs",
-        "declaration": "public const int MaxInputPayloadCharacters = 4_000;"
+        "declaration": "public const int MaxInputPayloadCharacters = NhAssistantLimitOptions.DefaultMaxInputPayloadCharacters;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimits.cs",
@@ -27059,7 +27223,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimits.cs",
-        "declaration": "public const int MaxRunResultCharacters = 20_000;"
+        "declaration": "public const int MaxRunResultCharacters = NhAssistantLimitOptions.DefaultMaxRunResultCharacters;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimits.cs",
@@ -27424,6 +27588,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
         "declaration": "public NhAssistantRoutineCandidateOptions RoutineCandidates { get; set; } = new();"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
+        "declaration": "public NhAssistantLimitOptions Limits { get; set; } = new();"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
@@ -28135,7 +28303,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantToolSteps.cs",
-        "declaration": "public const int MaxSteps = 64;"
+        "declaration": "public const int MaxSteps = NhAssistantLimitOptions.DefaultMaxToolSteps;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantToolSteps.cs",
@@ -31067,7 +31235,15 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
-        "declaration": "public sealed record NhAssistantRuleScriptDto( string AgentId, string? SkillId, bool Allowed, int Revision, int? LiveVersion, int? CandidateVersion, bool CandidateShadow, string? CodeRule, NhAssistantRuleScriptCeilingDto Ceiling, IReadOnlyList<NhAssistantRuleScriptVersionDto> Versions);"
+        "declaration": "public sealed record NhAssistantRuleScriptDto( string AgentId, string? SkillId, bool Allowed, int Revision, int? LiveVersion, int? CandidateVersion, bool CandidateShadow, string? CodeRule, NhAssistantRuleScriptCeilingDto Ceiling, IReadOnlyList<NhAssistantRuleScriptVersionDto> Versions) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
+        "declaration": "public NhAssistantLimitsInEffectDto? Limits { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
+        "declaration": "public sealed record NhAssistantLimitsInEffectDto( int MaxToolSteps, int MaxScriptLength, int MaxRuleScriptWritesPerRun, int MaxDryRunSubjects, int MaxShadowRunsKept, int MaxInputPayloadCharacters, int MaxStoredJsonCharacters, int MaxRunResultCharacters) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
@@ -31375,6 +31551,18 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptRuntime.cs",
+        "declaration": "public static int MaxWritesOf(IReadOnlySet<string> writes, NhAssistantRuleScriptAgentCeiling ceiling, NhAssistantLimitValues limits) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptRuntime.cs",
+        "declaration": "public static int WritesPerRunOf(NhAssistantRuleScriptAgentCeiling ceiling, NhAssistantLimitValues limits) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptRuntime.cs",
+        "declaration": "public static NhAssistantToolStepRequest StepRequestOf( AssistantRuleScriptVersion version, IReadOnlySet<string> writes, NhAssistantRuleScriptAgentCeiling ceiling, NhAssistantLimitValues limits) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptRuntime.cs",
         "declaration": "public static IReadOnlyList<NhAiToolDescriptor> ToolsOf(IReadOnlyDictionary<string, AIFunction> functions) {"
       },
       {
@@ -31595,11 +31783,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
-        "declaration": "public const int MaxScriptLength = 10_000;"
+        "declaration": "public const int MaxScriptLength = NhAssistantLimitOptions.DefaultMaxScriptLength;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
-        "declaration": "public const int MaxWritesPerRun = 16;"
+        "declaration": "public const int MaxWritesPerRun = NhAssistantLimitOptions.DefaultMaxRuleScriptWritesPerRun;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
@@ -31611,11 +31799,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
-        "declaration": "public const int MaxDryRunSubjects = 20;"
+        "declaration": "public const int MaxDryRunSubjects = NhAssistantLimitOptions.DefaultMaxDryRunSubjects;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
-        "declaration": "public const int MaxShadowRunsKept = 20;"
+        "declaration": "public const int MaxShadowRunsKept = NhAssistantLimitOptions.DefaultMaxShadowRunsKept;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
@@ -32371,11 +32559,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunResults.cs",
-        "declaration": "public static string? AppendLocalized( string? resultsJson, string? result, bool truncated, string answer, IReadOnlyDictionary<string, string>? localizedAnswer) {"
+        "declaration": "public static string? AppendLocalized( string? resultsJson, string? result, bool truncated, string answer, IReadOnlyDictionary<string, string>? localizedAnswer, int maxCharacters) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunResults.cs",
-        "declaration": "public static (string? Result, bool Truncated) Append(string? existing, bool truncated, string answer) {"
+        "declaration": "public static (string? Result, bool Truncated) Append(string? existing, bool truncated, string answer, int maxCharacters) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunResults.cs",
@@ -33011,7 +33199,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantContent.cs",
-        "declaration": "public static string? SerializeArguments(IEnumerable<KeyValuePair<string, object?>>? arguments) {"
+        "declaration": "public static string? SerializeArguments(IEnumerable<KeyValuePair<string, object?>>? arguments, int maxCharacters) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantContent.cs",
@@ -33019,7 +33207,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantContent.cs",
-        "declaration": "public static string? SerializeResult(object? result) {"
+        "declaration": "public static string? SerializeResult(object? result, int maxCharacters) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantContent.cs",
@@ -33811,6 +33999,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantToolCallInterceptor.cs",
+        "declaration": "public NhAssistantLimitValues WorkLimits { get; init; } = NhAssistantLimitValues.Defaults;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantToolCallInterceptor.cs",
         "declaration": "public required NhAssistantAgent EffectiveAgent { get; init; }"
       },
       {
@@ -34267,7 +34459,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantToolHistory.cs",
-        "declaration": "public static string? Summarize( IReadOnlyList<NhAssistantStoredPart> parts, IReadOnlyDictionary<Guid, AssistantToolInvocation> invocations) {"
+        "declaration": "public static string? Summarize( IReadOnlyList<NhAssistantStoredPart> parts, IReadOnlyDictionary<Guid, AssistantToolInvocation> invocations, int storedMaxCharacters) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantToolPresentationResolver.cs",
@@ -39863,11 +40055,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiScriptLimits.cs",
-        "declaration": "public const int HardMaxScriptLength = 10_000;"
+        "declaration": "public const int HardMaxScriptLength = NhAssistantLimitOptions.DefaultMaxScriptLength;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiScriptLimits.cs",
-        "declaration": "public const int HardMaxToolCalls = 64;"
+        "declaration": "public const int HardMaxToolCalls = NhAssistantLimitOptions.DefaultMaxToolSteps;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiScriptLimits.cs",
@@ -40223,7 +40415,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiScriptTool.cs",
-        "declaration": "public override JsonElement JsonSchema => NhAiScriptTool.CreateInputSchema(_scope().Limits);"
+        "declaration": "public override JsonElement JsonSchema => NhAiScriptTool.CreateInputSchema(Scope().Limits);"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiScriptTool.cs",
@@ -40268,6 +40460,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiScripting.cs",
         "declaration": "public bool AllowsDestructive(string toolId) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiScripting.cs",
+        "declaration": "public void Check(NhAssistantLimitOptions ceiling) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Scripting/NhAiScripting.cs",
@@ -62674,7 +62870,10 @@
       "NhAssistantPlanDto",
       "NhAssistantPlanStepDto",
       "NhAssistantPlanPartDto",
-      "NhAssistantPlanUpdatedDto"
+      "NhAssistantPlanUpdatedDto",
+      "ConfigureLimits",
+      "NhAssistantLimitOptions",
+      "NhAssistantLimitsInEffectDto"
     ],
     "nh-ai-alerts": [
       "AddAlertKind",
@@ -63533,7 +63732,10 @@
       "NhAssistantMockRuleScriptCeiling",
       "NhAssistantMockRuleScriptAgent",
       "NhAssistantMockRuleScriptTool",
-      "NhAssistantMockRuleScriptVersion"
+      "NhAssistantMockRuleScriptVersion",
+      "NhAssistantLimitsInEffectDto",
+      "AssistantLimitsInEffect",
+      "NH_ASSISTANT_DEFAULT_LIMITS"
     ],
     "nh-ai-scripting": [
       "AddNewHeapPlatformAIScripting",
@@ -63560,7 +63762,9 @@
       "NhAiMcpToolContribution",
       "NhAiMcpExportedTool",
       "AddNewHeapPlatformAIMcpToolContributor",
-      "NhAssistantToolStepTurn"
+      "NhAssistantToolStepTurn",
+      "NhAssistantLimitOptions",
+      "ConfigureLimits"
     ],
     "nh-auth-microsoft-oauth": [
       "AddMicrosoftOAuth",
@@ -64270,7 +64474,9 @@
       "NH_ASSISTANT_ANSWER_ADJUSTMENTS",
       "NhAssistantAnswerAdjustmentRequest",
       "NhAssistantAnswerAdjustmentOffer",
-      "nhAssistantAdjustedPreferences"
+      "nhAssistantAdjustedPreferences",
+      "AssistantLimitsInEffect",
+      "NH_ASSISTANT_DEFAULT_LIMITS"
     ],
     "nh-background-operation-suspension": [
       "INhBackgroundOperationSuspensionContext",

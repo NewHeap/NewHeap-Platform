@@ -811,7 +811,9 @@ and the run and view policy for the whole application from the catalog's `agentP
 without any. An agent in code says what it works on in its code; its card shows it read only, and an
 agent that does not say shows "All objects" with the kinds it is known to work on
 (`knownSubjectTypes`). The trigger forms offer an event that names its kind of object
-(`RunBlock.subjectType`) only to an agent that works on it. For a schedule of an agent that works on
+(`RunBlock.subjectType`) only to an agent that works on it, and say how large the event's payload may be
+when it reaches the agent's rules: the limits in effect of `RunCatalog.limits` (`AssistantLimitsInEffect`,
+AO-6), 4,000 characters of JSON on a server without them (`NH_ASSISTANT_DEFAULT_LIMITS`). For a schedule of an agent that works on
 the whole application, the trigger form and the guided setup ask what it runs for each time: "The
 whole application" (the default, sent as `subjectSet: null`; once per division for an agent that
 works per division) or every object in a subject set. The server's `subjectSet` refusal shows at
@@ -1907,3 +1909,8 @@ shows its source with the reason (SPM-336).
   - [src/Front-end/projects/management/public/i18n/en.json](../../examples/SampleProjectManagement/src/Front-end/projects/management/public/i18n/en.json)
   - [../../src/Front-end/projects/nh-ai-chat/src/lib/internal/nh-assistant-markdown.ts](../../examples/SampleProjectManagement/../../src/Front-end/projects/nh-ai-chat/src/lib/internal/nh-assistant-markdown.ts)
   - [../../src/Front-end/projects/nh-ai-chat/src/lib/internal/nh-assistant-markdown.pipe.ts](../../examples/SampleProjectManagement/../../src/Front-end/projects/nh-ai-chat/src/lib/internal/nh-assistant-markdown.pipe.ts)
+- SPM-408 — The sample raises the limits of agent work at setup: the document check's rule script may be longer than 10,000 characters and an import of documents reaches its rules with a payload larger than 4,000 characters, while a value beyond the hard maximum stops the host
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWorkLimitsComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWorkLimitsComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs)
