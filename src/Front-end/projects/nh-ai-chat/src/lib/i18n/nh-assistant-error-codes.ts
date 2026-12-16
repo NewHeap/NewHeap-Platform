@@ -171,6 +171,13 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   'assistant-webhook-signature-invalid',
   'assistant-webhook-payload-invalid',
   'assistant-webhook-payload-too-large',
+  // Webhook triggers defined as data (AO-10)
+  'assistant-webhook-timestamp-invalid',
+  'assistant-webhook-replayed',
+  'assistant-webhook-rate-limited',
+  'assistant-webhook-trigger-not-allowed',
+  'assistant-webhook-triggers-not-allowed',
+  'assistant-webhook-secret-fetched',
   'assistant-memory-not-configured',
   'assistant-memory-invalid',
   'assistant-memory-conflict',

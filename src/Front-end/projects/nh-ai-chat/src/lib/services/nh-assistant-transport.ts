@@ -332,6 +332,20 @@ export class NhAssistantTransport {
     const base = this.config.apiBaseUrl.replace(/\/+$/, '');
     return `${base}/${path}`;
   }
+
+  /**
+   * The full address of an endpoint `path` for people to copy, such as a webhook's: the API base made
+   * absolute against the page's address when it is relative.
+   */
+  address(path: string): string {
+    const url = this.url(path);
+    const page = globalThis.location?.href;
+    try {
+      return page ? new URL(url, page).toString() : url;
+    } catch {
+      return url;
+    }
+  }
 }
 
 function createApiError(status: number, code: string, fieldErrors: Record<string, string[]> = {}): NhAssistantApiError {

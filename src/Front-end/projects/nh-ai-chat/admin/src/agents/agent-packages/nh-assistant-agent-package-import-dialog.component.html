@@ -172,6 +172,9 @@
                     @if (row.rightsChanges) {
                       <span data-part-rights>{{ row.rightsChanges }}</span>
                     }
+                    @if (row.webhookSecretToFetch) {
+                      <span data-part-webhook-secret><nh-assistant-icon name="lock" /> {{ 'nh-assistant.admin.packages.webhook-secret-to-fetch' | translate }}</span>
+                    }
                     @if (row.code; as code) {
                       <span class="error-text" data-part-code>{{ row.codeKeys | nhAssistantTranslate: code : row.codeParams ?? undefined }}</span>
                     }

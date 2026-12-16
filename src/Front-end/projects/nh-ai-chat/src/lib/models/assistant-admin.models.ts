@@ -1760,6 +1760,12 @@ export interface RunCatalog {
    */
   compositionCeiling?: CompositionCeiling | null;
   /**
+   * The application's ceiling of webhook triggers defined as data (`UseWebhookTriggersAsData`, AO-10):
+   * which agents may get a trigger with the source `webhook` and the limits every call meets; missing
+   * while webhook triggers exist in code only, and on older servers.
+   */
+  webhookTriggers?: WebhookTriggerCeiling | null;
+  /**
    * Every alert kind the application registers with `AddAlertKind`, ordered by id: what the run
    * settings of an agent created here may list (FB93); missing on older servers.
    */
@@ -1797,6 +1803,59 @@ export const NH_ASSISTANT_MAX_RUN_ALERT_KINDS = 20;
  * (`NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength`).
  */
 export const NH_ASSISTANT_MAX_MEMORY_SCHEMA_LENGTH = 8_000;
+
+/**
+ * The application's ceiling of webhook triggers defined as data (`UseWebhookTriggersAsData`, AO-10): the
+ * agents in code that may get one, whether every agent created in the administration may, and the limits
+ * of every call.
+ */
+export interface WebhookTriggerCeiling {
+  /** The agents in code that may get webhook triggers as data, ordered by id. */
+  agents: string[];
+  /** Whether every agent created in the administration may get them. */
+  agentsCreatedInAdministration: boolean;
+  /** The largest body of one call, in bytes. */
+  maxBodyBytes: number;
+  /** The most verified calls of one trigger per minute. */
+  maxCallsPerMinute: number;
+  /** How far the timestamp of a call may be off the server's clock, in seconds. */
+  allowedClockSkewSeconds: number;
+  /** How long the previous secret still verifies calls after a rotation, in seconds. */
+  previousSecretValidForSeconds: number;
+}
+
+/**
+ * The address and the state of the secret of a webhook trigger defined as data (AO-10), never the secret.
+ */
+export interface DataTriggerWebhook {
+  /** The address relative to the assistant's endpoints, `triggers/{triggerId}`, stable for the trigger. */
+  path: string;
+  /** The secret in effect waits to be fetched: after the trigger was created or imported, until fetched once. */
+  secretToFetch: boolean;
+  secretCreatedAt: string | null;
+  /** When the secret was last rotated; `null` before a rotation. */
+  secretRotatedAt: string | null;
+  /** Until when the secret before the last rotation still verifies calls; `null` when it no longer does. */
+  previousSecretValidUntil: string | null;
+}
+
+/**
+ * Response of `POST admin/agents/{id}/triggers/{triggerId}/webhook-secret` (once) and `.../webhook-secret/rotate`:
+ * the secret of a webhook trigger defined as data, given out once. Show it once, never store or log it.
+ */
+export interface WebhookTriggerSecret {
+  triggerId: string;
+  /** 43 characters of base64url: the caller signs `{timestamp}.{deliveryId}.{body}` with HMAC-SHA256 and it. */
+  secret: string;
+  /** The trigger's address relative to the assistant's endpoints. */
+  path: string;
+  createdAt: string;
+  /** After a rotation: until when the previous secret still verifies calls. */
+  previousSecretValidUntil: string | null;
+}
+
+/** The sources of a trigger defined as data. */
+export type DataTriggerSource = 'event' | 'schedule' | 'webhook';
 
 /** The features `UseCompositionsAsData` allows for agents created in the administration. */
 export interface CompositionCeiling {
@@ -2383,11 +2442,11 @@ export interface SkillComparisonFilter {
 /** What happens to an event while a run on the subject is active. */
 export type TriggerConflict = 'coalesce' | 'queue' | 'supersede' | 'ignore';
 
-/** A trigger defined as data: a named event or a schedule that starts the agent. */
+/** A trigger defined as data: a named event, a schedule or a signed webhook call that starts the agent. */
 export interface DataTrigger {
   triggerId: string;
   skillId: string | null;
-  source: 'event' | 'schedule';
+  source: DataTriggerSource;
   event: string | null;
   cron: string | null;
   timeZone: string | null;
@@ -2427,11 +2486,25 @@ export interface DataTrigger {
    * fields, which the administration shows read-only; missing when it is not linked, and on a candidate.
    */
   package?: PackagePartLink | null;
+  /**
+   * For a webhook (AO-10): the object type whose subject the payload's `subjectField` names; missing for
+   * the whole application and for the other sources.
+   */
+  subjectType?: string | null;
+  /** For a webhook with a subject type: the payload's field with the subject's id, such as `project.id`. */
+  subjectField?: string | null;
+  /** For a webhook: its address and the state of its secret, never the secret; missing on a candidate. */
+  webhook?: DataTriggerWebhook | null;
 }
 
 /** Body of `PUT admin/agents/{id}/triggers/{triggerId}`. */
 export interface DataTriggerRequest {
-  source: 'event' | 'schedule';
+  /**
+   * `webhook` only where the catalog's `webhookTriggers` allow it for the agent
+   * (`assistant-webhook-triggers-not-allowed` otherwise); a trigger keeps its source where a webhook is
+   * concerned (`source: invalid`).
+   */
+  source: DataTriggerSource;
   /** The skill the runs work in; empty lets the agent's rules or triage choose. */
   skill?: string | null;
   /** For an event trigger: a registered trigger event. */
@@ -2445,11 +2518,18 @@ export interface DataTriggerRequest {
    * application, which only an agent that works on it may do (`subjectSet: required` otherwise).
    */
   subjectSet?: string | null;
-  /** For a schedule: what every run receives, at most 2,000 characters. */
+  /** For a schedule and a webhook: what every run receives, at most 2,000 characters. */
   message?: string | null;
   conflict?: TriggerConflict | null;
-  /** For an event trigger: at most 3,600; 120 by default. */
+  /** For an event trigger and a webhook: at most 3,600; 120 by default. */
   debounceSeconds?: number | null;
+  /**
+   * For a webhook: an object type the agent works on; `null` starts the agent on the whole application,
+   * which only an agent that works on it app-wide may have (`subjectType: required`).
+   */
+  subjectType?: string | null;
+  /** For a webhook with a subject type: the payload's field with the subject's id, at most 200 characters. */
+  subjectField?: string | null;
   /** The trigger's current version; `null` for a new trigger. */
   expectedVersion?: number | null;
   reason?: string | null;
@@ -2472,7 +2552,7 @@ export interface DataTriggerVersion {
   version: number;
   status: DataSkillVersionStatus;
   skillId: string | null;
-  source: 'event' | 'schedule';
+  source: DataTriggerSource;
   event: string | null;
   filters: string[];
   cron: string | null;
@@ -2484,6 +2564,10 @@ export interface DataTriggerVersion {
   createdAt: string;
   createdBy: string;
   reason: string | null;
+  /** For a webhook: the object type of its subject; missing for the whole application. */
+  subjectType?: string | null;
+  /** For a webhook with a subject type: the payload's field with the subject's id. */
+  subjectField?: string | null;
 }
 
 /** Body of `POST admin/agents/{id}/triggers/{triggerId}/candidate/promote` and `.../discard`. */

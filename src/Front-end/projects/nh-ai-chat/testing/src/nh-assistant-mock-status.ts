@@ -62,7 +62,8 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-rule-script-subjects-invalid'
   ],
   401: [
-    'assistant-webhook-signature-invalid'
+    'assistant-webhook-signature-invalid',
+    'assistant-webhook-timestamp-invalid'
   ],
   403: [
     'assistant-agent-forbidden',
@@ -80,7 +81,8 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-mcp-credential-mismatch',
     'assistant-mcp-initiator-only',
     'assistant-file-forbidden',
-    'assistant-not-allowed-while-impersonating'
+    'assistant-not-allowed-while-impersonating',
+    'assistant-webhook-trigger-not-allowed'
   ],
   404: [
     'assistant-disabled',
@@ -202,7 +204,10 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-rule-scripts-not-allowed',
     'assistant-rule-script-not-candidate',
     'assistant-rule-script-four-eyes',
-    'assistant-rule-script-dry-run'
+    'assistant-rule-script-dry-run',
+    'assistant-webhook-replayed',
+    'assistant-webhook-triggers-not-allowed',
+    'assistant-webhook-secret-fetched'
   ],
   413: [
     'assistant-webhook-payload-too-large',
@@ -218,7 +223,8 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-file-scan-refused'
   ],
   429: [
-    'assistant-mcp-too-many-authorizations'
+    'assistant-mcp-too-many-authorizations',
+    'assistant-webhook-rate-limited'
   ],
   502: [
     'assistant-mcp-unreachable',

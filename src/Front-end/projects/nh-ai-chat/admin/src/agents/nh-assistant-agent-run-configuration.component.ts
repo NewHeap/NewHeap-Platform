@@ -53,6 +53,7 @@ import { NhAssistantAgentWorkSetupComponent } from './run-config/nh-assistant-ag
 import { NhAssistantRunSettingsFormComponent } from './run-config/nh-assistant-run-settings-form.component';
 import { NhAssistantSkillFormComponent, SkillFormSaved } from './run-config/nh-assistant-skill-form.component';
 import { NhAssistantTriggerFormComponent } from './run-config/nh-assistant-trigger-form.component';
+import { NhAssistantWebhookTriggerComponent } from './run-config/nh-assistant-webhook-trigger.component';
 import { alertKindNameKeys, describePolicy, isRegisteredAlertKind, runConfigLimits } from './run-config/run-config-shared';
 import { TriggerChange, isConflict, triggerChanges, triggerFieldKeys, versionSummary } from './run-config/trigger-versions';
 import { NhAssistantAgentStateControlComponent } from './page/nh-assistant-agent-state-control.component';
@@ -133,6 +134,7 @@ interface Confirmation {
     NhAssistantRunSettingsFormComponent,
     NhAssistantSkillFormComponent,
     NhAssistantTriggerFormComponent,
+    NhAssistantWebhookTriggerComponent,
     NhAssistantConsultationFormComponent,
     NhAssistantAccountNamesErrorComponent,
     NhAssistantAccountLabelComponent,
@@ -239,6 +241,11 @@ export class NhAssistantAgentRunConfigurationComponent implements OnInit {
   readonly editingSkill = signal<DataSkill | null>(null);
   /** The trigger being changed; `null` with the trigger form open adds a new trigger. */
   readonly editingTrigger = signal<DataTrigger | null>(null);
+  /**
+   * The webhook trigger that was just created, whose secret its panel fetches at once and shows once
+   * (AO-10); `null` otherwise.
+   */
+  readonly revealSecretOf = signal<string | null>(null);
   /** The consultation being changed; `null` with the consultation form open adds a new one. */
   readonly editingConsultation = signal<DataConsultation | null>(null);
   /** Counts the loads, so the route switches read the agent's routes again after a change. */
@@ -646,11 +653,21 @@ export class NhAssistantAgentRunConfigurationComponent implements OnInit {
       result.skill.warnings ?? []);
   }
 
-  onTriggerSaved(result: { added: boolean; candidate: boolean }): void {
+  onTriggerSaved(result: { trigger: DataTrigger; added: boolean; candidate: boolean }): void {
+    // A new webhook's secret waits to be fetched: its panel fetches it once and shows it once.
+    this.revealSecretOf.set(result.added && result.trigger.source === 'webhook' ? result.trigger.triggerId : null);
     this.finish(
       result.candidate
         ? 'nh-assistant.admin.run-config.triggers.saved-candidate'
         : result.added ? 'nh-assistant.admin.run-config.triggers.added' : 'nh-assistant.admin.run-config.triggers.saved');
+  }
+
+  /** A webhook's secret was fetched or rotated: its state changed, while its panel shows the secret once. */
+  onWebhookSecretChanged(trigger: DataTrigger): void {
+    if (this.revealSecretOf() === trigger.triggerId) {
+      this.revealSecretOf.set(null);
+    }
+    this.load();
   }
 
   confirm(action: Confirmation['action'], id: string): void {

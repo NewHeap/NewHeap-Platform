@@ -583,6 +583,7 @@
             [agentId]="config.agentId"
             [catalog]="catalog()"
             [worksOn]="agent()"
+            [createdInAdministration]="agent().source === 'admin'"
             [skills]="skillOptions()"
             [trigger]="editingTrigger()"
             [lock]="packageLockOf(editingTrigger()?.package)"
@@ -630,6 +631,13 @@
                     @if (trigger.filters?.length) {
                       <span data-trigger-filters>{{ 'nh-assistant.admin.run-config.triggers.filters.applied' | translate: { filters: trigger.filters!.join(', ') } }}</span>
                     }
+                  } @else if (trigger.source === 'webhook') {
+                    <!-- What the webhook starts the agent on: the object a field of the payload names, or the whole application. -->
+                    @if (trigger.subjectType) {
+                      <span data-webhook-subject>{{ 'nh-assistant.admin.run-config.triggers.webhook.subject-value' | translate: { type: typeName(trigger.subjectType), field: trigger.subjectField } }}</span>
+                    } @else {
+                      <span data-trigger-target>{{ 'nh-assistant.admin.run-config.triggers.target.application' | translate }}</span>
+                    }
                   } @else {
                     <span class="mono">{{ trigger.cron }} {{ trigger.timeZone ?? 'UTC' }}</span>
                     @if (trigger.subjectSet) {
@@ -644,6 +652,14 @@
                   <span>{{ 'nh-assistant.admin.agents.version' | translate: { version: trigger.version } }}</span>
                 </div>
                 <nh-assistant-package-lock [lock]="packageLockOf(trigger.package)" [agentId]="config.agentId" [part]="'trigger:' + trigger.triggerId" (unlinked)="load()" />
+                @if (trigger.source === 'webhook') {
+                  <!-- Its address and its secret, which shows once: at once for a trigger that was just created. -->
+                  <nh-assistant-webhook-trigger
+                    [agentId]="config.agentId"
+                    [trigger]="trigger"
+                    [reveal]="revealSecretOf() === trigger.triggerId"
+                    (changed)="onWebhookSecretChanged(trigger)" />
+                }
                 @if (trigger.candidate; as candidate) {
                   <!-- The candidate fires in shadow next to the live version, which keeps working. -->
                   <div class="subsection" data-trigger-candidate>
