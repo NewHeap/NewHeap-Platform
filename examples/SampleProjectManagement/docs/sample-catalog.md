@@ -449,6 +449,16 @@ a rotation). The administrator maps the payload's `project.id` to the project an
 receives; the platform generates the secret and gives it out once. A call signed with it starts the reviewer
 in shadow with the verdict as payload for its rules; a replay, a stale timestamp and a wrong signature start
 nothing. `AssistantWebhookTriggerSamplesTests` runs it.
+A schedule's objects can come from the application's data without a developer (SPM-417):
+`SampleSubjectSetsComposition` declares the gateway's resources `project` and `project-mine` as sources of
+projects, with the id in `id` and at most 50 a tick. In the administration's Subject sets, which
+`?section=subject-sets` opens, an administrator composes the active projects of the reading account, the
+earliest deadline first, at most ten a tick, from the filters and order fields the gateway offers, previews
+them with their own rights and keeps the versions. An agent created in the administration answers to a
+technical account with gateway reads, and its daily schedule names the set as it names one in code. Each tick
+reads the set with that account's delegated gateway read, so it starts the agent on the account's active
+projects in their order and never on a project the account's rights do not list; an agent without gateway reads
+cannot name the set. `AssistantSubjectSetSamplesTests` runs it.
 The agent's work also appears on the project itself (SPM-280): the project directory shows a
 badge per project from one summary request, the project dialog shows the open proposals of
 every agent on the project with the viewer's decision rights, and opening the conversation with

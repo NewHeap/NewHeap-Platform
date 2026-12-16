@@ -7,7 +7,7 @@ import { NhAssistantAdminLocation, NhAssistantAdminTab, nhAssistantAgentTab } fr
  * The sections a link may name besides the agents. A host that switches over `NhAssistantAdminTab`
  * exhaustively adds a section the library adds, as `without-approval` was (SPM-413).
  */
-const sections: readonly NhAssistantAdminTab[] = ['proposal-kinds', 'without-approval', 'alert-kinds', 'mcp-servers', 'context'];
+const sections: readonly NhAssistantAdminTab[] = ['proposal-kinds', 'without-approval', 'alert-kinds', 'subject-sets', 'mcp-servers', 'context'];
 
 /** Where the administration is, as the page's URL keeps it, and how a navigation in it updates the URL. */
 export interface SampleAssistantAdminLocation {
@@ -32,8 +32,9 @@ export function sampleAssistantAdminLocation(): SampleAssistantAdminLocation {
     const agentId = params.get('agent');
     return {
       // SPM-279: `?section=proposal-kinds` opens the view per kind of action over all agents,
-      // SPM-392 `?section=alert-kinds` the administration of the kinds of alert, and SPM-413
-      // `?section=without-approval` what ran without approval over all agents ("Ran on its own").
+      // SPM-392 `?section=alert-kinds` the administration of the kinds of alert, SPM-413
+      // `?section=without-approval` what ran without approval over all agents ("Ran on its own"), and
+      // SPM-417 `?section=subject-sets` the subject sets composed over the gateway's project resources.
       tab: sections.find(item => item === section) ?? 'agents',
       agentId,
       agentTab: agentId ? nhAssistantAgentTab(params.get('view')) : null

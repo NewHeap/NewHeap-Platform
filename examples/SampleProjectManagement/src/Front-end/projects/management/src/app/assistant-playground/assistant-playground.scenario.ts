@@ -563,6 +563,51 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
         lastTestCode: null
       }]
     },
+    // SPM-417: the gateway's project resources the API declares as sources of subject sets
+    // (AddGatewaySubjectSource), and the operations lead's set of active projects, the earliest deadline first.
+    // The preview reads the mock's projects with the administrator's own rights; a schedule reads with its
+    // agent's technical account.
+    subjectSets: {
+      sources: [
+        {
+          name: 'project',
+          subjectType: 'project',
+          maxSubjectsPerTick: 50,
+          title: 'Projects',
+          filterFields: [
+            { key: 'status', type: 'enum', operators: ['==', '!='], enumValues: ['Draft', 'Active', 'OnHold', 'Completed', 'Archived'] },
+            { key: 'deadline', type: 'date-time', operators: ['<=', '>='] }
+          ],
+          orderFields: ['name', 'deadline']
+        },
+        {
+          name: 'project-mine',
+          subjectType: 'project',
+          maxSubjectsPerTick: 50,
+          title: 'Project (get mine)',
+          filterFields: [{ key: 'status', type: 'enum', operators: ['==', '!='], enumValues: ['Draft', 'Active', 'OnHold', 'Completed', 'Archived'] }],
+          orderFields: ['name', 'deadline']
+        }
+      ],
+      sets: [{
+        name: 'operations.active-projects',
+        description: 'Active projects of the operations account, the earliest deadline first.',
+        source: 'project-mine',
+        filters: [{ key: 'status', operator: '==', value: 'Active' }],
+        orderBy: [{ key: 'deadline', direction: 'asc' }],
+        maxSubjectsPerTick: 10
+      }],
+      objects: {
+        project: [
+          { id: 'roadmap', name: 'Roadmap', status: 'Active', deadline: '2026-12-22' },
+          { id: 'launch', name: 'Launch', status: 'Active', deadline: '2026-12-19' },
+          { id: 'archive', name: 'Archive', status: 'Completed', deadline: '2026-11-30' }
+        ],
+        'project-mine': [
+          { id: 'roadmap', name: 'Roadmap', status: 'Active', deadline: '2026-12-22' }
+        ]
+      }
+    },
     // SPM-393: the code's ceiling of rule scripts (UseRuleScriptsAsData), as the API sets it for the document
     // check: its one write is the review request, one per run, and another administrator than a version's
     // author sets it live. The project lead wrote the live version and a candidate that runs in shadow, so the

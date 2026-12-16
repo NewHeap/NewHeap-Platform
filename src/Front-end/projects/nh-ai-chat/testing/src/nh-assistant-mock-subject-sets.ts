@@ -30,7 +30,8 @@ export interface NhAssistantMockSubjectSetHost {
  * Subject sets composed in the administration (AO-9), as the server keeps them: `admin/subject-sets` with the
  * sources code declares, the sets with their append-only versions, a save, a removal and a preview. A scenario
  * names the sources and, per source, the objects the preview reads with the administrator's own rights; the
- * gateway's filters `eq`, `neq`, `contains`, `gte`, `gt`, `lte` and `lt` and its order apply to them. Without
+ * gateway's filters `==` (`eq`), `!=` (`neq`), `LIKE` (`contains`), `>=`, `>`, `<=` and `<` and its order apply
+ * to them. Without
  * `admin.subjectSets` the sources and sets are empty, as on a server whose code declares no source.
  */
 export class NhAssistantMockSubjectSets {
@@ -300,7 +301,10 @@ function matches(value: unknown, filter: SubjectSetFilter, fields: SubjectSource
   const text = value === null || value === undefined ? null : String(value);
   const wanted = filter.value;
   const isText = fields.find(field => field.key === filter.key)?.type === 'string';
-  switch (filter.operator) {
+  // The canonical NewHeap operators next to their names.
+  const operator = ({ '==': 'eq', '!=': 'neq', '>=': 'gte', '>': 'gt', '<=': 'lte', '<': 'lt', LIKE: 'contains' } as Record<string, string>)[filter.operator.toUpperCase()]
+    ?? filter.operator.toLowerCase();
+  switch (operator) {
     case 'eq':
       return text === wanted;
     case 'neq':
