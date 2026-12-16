@@ -10,7 +10,8 @@ namespace NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 /// agent, tool and day the runs a live switch let through with their outcomes, the newest runs with the
 /// version of the switch that let each run, the switches that are not off with their daily maximum in
 /// effect, and the switches the platform returned to shadow and why. Runs count on the application's clock
-/// (UTC dates). It reads only; put an endpoint behind the administration policy before showing it to people.
+/// (UTC dates). It reads only; <c>GET admin/without-approval/report</c> serves it behind the administration
+/// policy, which the view "Ran on its own" of <c>nh-assistant-admin</c> reads.
 /// </summary>
 public interface INhAssistantWithoutApprovalReport
 {
