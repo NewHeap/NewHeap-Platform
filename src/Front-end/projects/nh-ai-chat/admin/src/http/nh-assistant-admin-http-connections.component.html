@@ -1,0 +1,121 @@
+@if (available()) {
+  @if (editing() !== undefined && settings(); as current) {
+    <nh-assistant-admin-http-connection-editor [connection]="editing() ?? null" [settings]="current" (saved)="onSaved($event)" (cancelled)="editing.set(undefined)" />
+  } @else {
+    <section class="section" data-http-connections [attr.aria-labelledby]="id + '-title'" [attr.aria-busy]="loading()">
+      <header class="section-header">
+        <div>
+          <h3 [id]="id + '-title'">{{ 'nh-assistant.admin.http.title' | translate }}</h3>
+          <p class="muted">{{ 'nh-assistant.admin.http.description' | translate }}</p>
+          @if (settings(); as current) {
+            @if (current.allowedHosts.length === 0) {
+              <p class="message warning" role="note" data-http-no-hosts><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.http.no-allowed-hosts' | translate }}</p>
+            }
+            @if (!current.sendEnabled) {
+              <p class="muted" data-http-read-only>{{ 'nh-assistant.admin.http.read-only' | translate }}</p>
+            }
+          }
+          @if (!mayChangeRights()) {
+            <nh-assistant-agent-rights-hint [hintId]="id + '-rights'" />
+          }
+        </div>
+        <button
+          class="primary"
+          type="button"
+          data-http-new
+          [disabled]="loading() || loadFailed() || !mayChangeRights()"
+          [attr.aria-describedby]="mayChangeRights() ? null : id + '-rights'"
+          (click)="create()">
+          <nh-assistant-icon name="plus" />{{ 'nh-assistant.admin.http.new' | translate }}
+        </button>
+      </header>
+
+      @if (error(); as failure) {
+        <p class="message error" role="alert"><nh-assistant-icon name="warning" />{{ errorKeys() | nhAssistantTranslate: failure.code }}</p>
+      }
+
+      @if (loading()) {
+        <p class="state" role="status">{{ 'nh-assistant.admin.loading' | translate }}</p>
+      } @else if (loadFailed()) {
+        <div class="state" role="alert">
+          <p>{{ 'nh-assistant.admin.load-failed' | translate }}</p>
+          <button class="secondary" type="button" (click)="load()">{{ 'nh-assistant.admin.retry' | translate }}</button>
+        </div>
+      } @else if (connections().length === 0) {
+        <p class="state" data-http-empty>{{ 'nh-assistant.admin.http.empty' | translate }}</p>
+      } @else {
+        <ul class="cards">
+          @for (connection of connections(); track connection.id) {
+            <li class="card" data-http-connection [class.inactive]="!connection.isEnabled">
+              <div class="card-header">
+                <strong>{{ connection.displayName }}</strong>
+                <span class="mono muted">{{ connection.id }}</span>
+                <span class="badge" [class.success]="connection.isEnabled">{{ (connection.isEnabled ? 'nh-assistant.admin.enabled' : 'nh-assistant.admin.disabled') | translate }}</span>
+              </div>
+              <span class="mono muted url">{{ connection.url }}</span>
+              <div class="meta">
+                <span>{{ modeKeys(connection.authMode) | nhAssistantTranslate: connection.authMode }}</span>
+                @if (usesSecret(connection)) {
+                  @if (connection.secretReference; as reference) {
+                    <span class="badge success">{{ 'nh-assistant.admin.http.secret-reference-set' | translate: { reference: reference } }}</span>
+                  } @else {
+                    <span class="badge" [class.success]="connection.hasSecret" [class.warning]="!connection.hasSecret">
+                      {{ (connection.hasSecret ? 'nh-assistant.admin.http.secret-set' : 'nh-assistant.admin.http.no-secret') | translate }}
+                    </span>
+                  }
+                }
+                @if (connection.authModeAllowed === false) {
+                  <span class="badge danger" data-http-mode-refused>{{ 'nh-assistant.admin.http.mode-not-allowed' | translate }}</span>
+                }
+                @if (connection.lastTestAt; as testedAt) {
+                  @if (connection.lastTestCode; as code) {
+                    <span class="badge danger">{{ 'nh-assistant.admin.http.test-failed-at' | translate: { date: (testedAt | date: 'medium') } }}</span>
+                    <span>{{ codeKeys(code) | nhAssistantTranslate: code }}</span>
+                  } @else {
+                    <span>{{ 'nh-assistant.admin.http.tested-at' | translate: { date: (testedAt | date: 'medium') } }}</span>
+                  }
+                } @else {
+                  <span>{{ 'nh-assistant.admin.http.never-tested' | translate }}</span>
+                }
+              </div>
+
+              @if (testState(connection.id); as state) {
+                @if (state.running) {
+                  <p class="muted" role="status">{{ 'nh-assistant.admin.http.testing' | translate }}</p>
+                } @else if (state.result?.ok) {
+                  <p class="message success" role="status" data-http-test-ok><nh-assistant-icon name="check" />{{ 'nh-assistant.admin.http.test-ok' | translate: { status: state.result?.status ?? '' } }}</p>
+                } @else {
+                  <p class="message error" role="alert" data-http-test-failed>
+                    <nh-assistant-icon name="warning" />{{ codeKeys(state.result?.code) | nhAssistantTranslate: (state.result?.code ?? '') }}
+                    @if (state.result?.status; as status) {
+                      {{ 'nh-assistant.admin.http.test-status' | translate: { status: status } }}
+                    }
+                  </p>
+                }
+              }
+
+              <div class="card-actions">
+                <button class="secondary" type="button" data-http-edit (click)="edit(connection)">
+                  @if (mayChangeRights()) {
+                    <nh-assistant-icon name="edit" />{{ 'nh-assistant.admin.edit' | translate }}
+                  } @else {
+                    <nh-assistant-icon name="list" />{{ 'nh-assistant.admin.http.view' | translate }}
+                  }
+                </button>
+                <button class="secondary" type="button" data-http-test [disabled]="testState(connection.id)?.running" (click)="test(connection)">
+                  <nh-assistant-icon name="link" />{{ 'nh-assistant.admin.http.test' | translate }}
+                </button>
+                @if (confirmingDelete() === connection.id) {
+                  <button class="danger" type="button" data-http-confirm-delete (click)="remove(connection)">{{ 'nh-assistant.admin.confirm-delete' | translate }}</button>
+                  <button class="secondary" type="button" (click)="confirmingDelete.set(null)">{{ 'nh-assistant.admin.cancel' | translate }}</button>
+                } @else {
+                  <button class="danger" type="button" data-http-delete (click)="confirmingDelete.set(connection.id)"><nh-assistant-icon name="trash" />{{ 'nh-assistant.admin.delete' | translate }}</button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+}

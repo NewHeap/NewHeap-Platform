@@ -46,6 +46,10 @@ Source release: `newheap-platform-plugin-v1.14.5`
 
 - [Immutable guide and executable evidence](https://github.com/NewHeap/NewHeap-Platform/blob/newheap-platform-plugin-v1.14.5/docs/consumer-guide/ai-durable-runs.md)
 
+## Ai Http Connections
+
+- [Immutable guide and executable evidence](https://github.com/NewHeap/NewHeap-Platform/blob/newheap-platform-plugin-v1.14.5/docs/consumer-guide/ai-http-connections.md)
+
 ## Ai Ingestion
 
 - [Immutable guide and executable evidence](https://github.com/NewHeap/NewHeap-Platform/blob/newheap-platform-plugin-v1.14.5/docs/consumer-guide/ai-ingestion.md)

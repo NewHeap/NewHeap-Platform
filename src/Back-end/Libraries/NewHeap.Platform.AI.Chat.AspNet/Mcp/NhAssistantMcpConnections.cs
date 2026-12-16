@@ -158,6 +158,17 @@ internal sealed class NhAssistantMcpHostGuard(
     /// </summary>
     public string? CheckUri(Uri uri)
     {
+        return CheckUri(uri, options.CurrentValue.Mcp.AllowedHosts, requireListed: false);
+    }
+
+    /// <summary>
+    /// Returns an error code when the URL is not allowed under <paramref name="allowedHosts"/> instead of
+    /// <see cref="NhAssistantMcpOptions.AllowedHosts"/>, with every other rule of <see cref="CheckUri(Uri)"/>.
+    /// With <paramref name="requireListed"/> an empty list allows no host, as for HTTP connections.
+    /// </summary>
+    public string? CheckUri(Uri uri, IList<string> allowedHosts, bool requireListed)
+    {
+        ArgumentNullException.ThrowIfNull(allowedHosts);
         var mcp = options.CurrentValue.Mcp;
         if (!uri.IsAbsoluteUri || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
@@ -177,7 +188,7 @@ internal sealed class NhAssistantMcpHostGuard(
         {
             return NhAssistantAdminErrorCodes.McpHostBlocked;
         }
-        if (mcp.AllowedHosts.Count > 0 && !mcp.AllowedHosts.Any(pattern => MatchesHost(pattern, host)))
+        if ((requireListed || allowedHosts.Count > 0) && !allowedHosts.Any(pattern => MatchesHost(pattern, host)))
         {
             return NhAssistantAdminErrorCodes.McpHostBlocked;
         }
@@ -186,10 +197,20 @@ internal sealed class NhAssistantMcpHostGuard(
 
     /// <summary>
     /// Returns an error code when a request of a connection may not go to <paramref name="target"/>:
-    /// it must stay on the origin of the planned endpoint and pass <see cref="CheckUri"/>, including
+    /// it must stay on the origin of the planned endpoint and pass <see cref="CheckUri(Uri)"/>, including
     /// <see cref="NhAssistantMcpOptions.AllowedHosts"/> as they are now.
     /// </summary>
     public string? CheckRequest(Uri? target, Uri endpoint)
+    {
+        return CheckRequest(target, endpoint, null);
+    }
+
+    /// <summary>
+    /// <see cref="CheckRequest(Uri?, Uri)"/> under <paramref name="allowedHosts"/>, a list that must name the
+    /// host, instead of <see cref="NhAssistantMcpOptions.AllowedHosts"/>; <see langword="null"/> keeps the MCP
+    /// list.
+    /// </summary>
+    public string? CheckRequest(Uri? target, Uri endpoint, IList<string>? allowedHosts)
     {
         if (target is null || !target.IsAbsoluteUri)
         {
@@ -202,7 +223,9 @@ internal sealed class NhAssistantMcpHostGuard(
         {
             return NhAssistantAdminErrorCodes.McpHostBlocked;
         }
-        return CheckUri(target);
+        return allowedHosts is null
+            ? CheckUri(target)
+            : CheckUri(target, allowedHosts, requireListed: true);
     }
 
     public bool IsBlocked(IPAddress address)
@@ -251,6 +274,16 @@ internal sealed class NhAssistantMcpHostGuard(
     public Task<IReadOnlyList<IPAddress>> ResolveAllowedForOAuthAsync(string host, string scheme, CancellationToken cancellationToken)
     {
         return ResolveAllowedAsync(host, scheme, !IsExplicitlyAllowed(host), cancellationToken);
+    }
+
+    /// <summary>
+    /// Resolves the host of an HTTP connection's request: private networks are blocked whenever
+    /// <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/> is on. The connections' own list of allowed
+    /// hosts must always name the host, so being on it lifts nothing.
+    /// </summary>
+    public Task<IReadOnlyList<IPAddress>> ResolveAllowedStrictAsync(string host, string scheme, CancellationToken cancellationToken)
+    {
+        return ResolveAllowedAsync(host, scheme, options.CurrentValue.Mcp.BlockPrivateNetworks, cancellationToken);
     }
 
     private async Task<IReadOnlyList<IPAddress>> ResolveAllowedAsync(
@@ -778,7 +811,7 @@ internal sealed partial class NhAssistantMcpToolSource(
         var planned = new List<PlannedConnection>(request.Agent.McpServerIds.Count);
         foreach (var serverId in request.Agent.McpServerIds)
         {
-            var server = await store.FindMcpServerAsync(serverId, cancellationToken);
+            var server = await store.FindMcpServerAsync(serverId, NhAssistantMcpServerKinds.Mcp, cancellationToken);
             if (server is null || !server.IsEnabled)
             {
                 continue;

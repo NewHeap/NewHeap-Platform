@@ -55,11 +55,17 @@
             <nh-assistant-without-approval-action [candidate]="candidate" />
           </ng-template>
         }
+        @case ('without-approval') {
+          <!-- AO-12: what ran without approval over all agents; a switch changes on its agent's Rollout. -->
+          <nh-assistant-admin-without-approval-report (openSwitch)="openSwitch($event)" />
+        }
         @case ('alert-kinds') {
           <nh-assistant-admin-alert-kinds />
         }
         @case ('mcp-servers') {
           <nh-assistant-admin-mcp-servers />
+          <!-- AO-8: the HTTP connections, only when the server has them. -->
+          <nh-assistant-admin-http-connections class="next-section" />
         }
       }
     </div>

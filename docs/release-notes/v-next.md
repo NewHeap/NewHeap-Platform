@@ -181,3 +181,74 @@ rule scripts, and refuses a longer script or more dry run subjects as the server
 | Breaking change | Required action |
 |---|---|
 | The mock API's `GET admin/agents/{id}/without-approval` and switch answers carry the new fields (`setting`, `setMode`, `runsToday`, ...). | Use `jasmine.objectContaining` or add the fields in a spec that compares the whole answer. |
+
+## NewHeap.Platform.AI.Chat.AspNet: what ran without approval across agents over HTTP (AO-12)
+
+`GET admin/without-approval/report` serves `INhAssistantWithoutApprovalReport` behind the administration policy, for the
+view "Ran on its own": the setting in effect, per agent, tool and day the runs without approval with their outcomes, the
+newest runs with the switch version that let each run, its source, outcome and the run and conversation to open it with,
+the switches that are not off and the switches the platform returned to shadow. Filters `from` and `to` (days as
+`yyyy-MM-dd`, the last 30 days by default, at most 366 days), `agentId`, `toolId` and `maxRuns` (1 to 1,000, 200 by
+default). A refused filter answers `400 assistant-run-filter-invalid` with the refused fields, as the runs view does; a
+caller without the administration policy gets `403`. Nothing changes for an application that does not call it.
+
+## @newheap/platform-ai-chat: the view "Ran on its own" in the administration (AO-12)
+
+- `nh-assistant-admin` has the section "Ran on its own" after "Kinds of action" (`NhAssistantAdminWithoutApprovalReportComponent`,
+  `nh-assistant-admin-without-approval-report`): the setting in effect, per kind of action and agent the runs with their
+  outcomes and the busiest day against the daily maximum, the switches that are not off, the switches that fell back to
+  shadow with their reason and time, and the newest runs with the switch version that let each run, which open as in the
+  runs view. Filters on agent, kind of action and period. `openSwitch` (`NhAssistantWithoutApprovalSwitchTarget`) opens a
+  switch on its agent's Rollout, which the page reports through `locationChange`. English and Dutch texts.
+- `NhAssistantAdminApiService.getWithoutApprovalReport` with the models `WithoutApprovalReport`,
+  `WithoutApprovalReportFilter`, `WithoutApprovalReportDay`, `WithoutApprovalReportRun`, `WithoutApprovalReportSwitch`,
+  `WithoutApprovalFallback`, `WithoutApprovalOutcome`, `WithoutApprovalSource` and the constant
+  `NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_RUNS`.
+- The mock API of `@newheap/platform-ai-chat/testing` answers `GET admin/without-approval/report` with a fixed example over
+  the first agent, or the scenario's `admin.withoutApproval.report` (`NhAssistantMockWithoutApprovalReport`), within the
+  filters, and refuses a filter as the server does.
+
+| Breaking change | Required action |
+|---|---|
+| `NhAssistantAdminTab` has the new section `without-approval`, which `nh-assistant-admin` shows after `proposal-kinds`. | Add a case to an exhaustive `switch` over `NhAssistantAdminTab`, for example where a host keeps the section in its URL. |
+## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: the governed HTTP tool on named connections (AO-8)
+
+- `AddNewHeapAssistant(assistant => assistant.AddHttpConnections(...))` opts in to `http.get` and `http.send`: governed
+  tools that reach an ordinary API through a connection an administrator set up, by name and relative path, never by
+  address. Without the call nothing changes. The code chooses the kinds of connection (`AllowAuthModes`: `none`,
+  `bearer`, `api-key`, `basic` and the application's organization modes of `AddMcpCredentialProvider`), the tools'
+  policy (`RequirePolicy`), the approvers' policy (`UseApprovalPolicy`), `ReadOnly()` and the classification;
+  agents use the tools by tool selector and grant.
+- `NewHeap:AI:Assistant:HttpConnections` (`NhAssistantOptions.HttpConnections`, `NhAssistantHttpConnectionOptions`)
+  lists the hosts connections may use (`AllowedHosts`, none while empty) and bounds a request (`RequestTimeout`,
+  `MaxResponseBytes`, `MaxRequestBytes`); the other network rules of `NewHeap:AI:Assistant:Mcp` apply, and a
+  connection in a private network is refused while `BlockPrivateNetworks` is on.
+- `http.get` is a read; `http.send` is an external side effect with approval, decided on its own and never run
+  without approval; a rule script needs it in `AllowWrites` and its write becomes a proposal. A dry run and a shadow
+  run record the request without sending it. Only JSON, text and CSV come back, marked untrusted
+  (`NhAssistantHttpResponse`); a full address, a redirect, a too-large answer and another type are refused with the
+  codes of `NhAssistantHttpCodes`.
+- `INhAssistantHttpConnections` and `admin/http-connections` (with `settings` and `{id}/test`, behind the
+  administration policy, mapped only with `AddHttpConnections`) create, change, test and remove connections; the
+  secret is protected, never returned and audited content-free as `AdminHttpConnectionCreated` to
+  `AdminHttpConnectionTested`. Connections are rows of `AssistantMcpServer` with `Kind = http`
+  (`NhAssistantMcpServerKinds`), sharing the namespace of MCP server ids; the MCP administration never lists or
+  changes them.
+
+| Breaking change | Required action |
+|---|---|
+| The `HttpConnections` migrations add the column `Kind` (default `mcp`) to `AssistantMcpServer` on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
+
+## @newheap/platform-ai-chat: HTTP connections in the administration (AO-8)
+
+- The Tools & connections tab of `nh-assistant-admin` shows "HTTP connections" below the MCP servers when the server
+  has them (`NhAssistantAdminHttpConnectionsComponent`, `NhAssistantAdminHttpConnectionEditorComponent`): list,
+  create and edit with a write-only secret, test and remove, with the allowed hosts and the server's refusals. A server
+  without them answers `404` and the section stays out.
+- `NhAssistantAdminApiService.getHttpConnectionSettings`, `getHttpConnections`, `createHttpConnection`,
+  `updateHttpConnection`, `deleteHttpConnection` and `testHttpConnection` with the models `HttpConnection`,
+  `HttpConnectionInput`, `HttpConnectionTestResult`, `HttpConnectionSettings` and the constants
+  `NH_ASSISTANT_HTTP_CONNECTION_MAX_ID` and `NH_ASSISTANT_HTTP_TOOL_IDS`; the codes `assistant-http-*` in
+  `NH_ASSISTANT_SERVER_ERROR_CODES` with English and Dutch texts.
+- The mock API of `@newheap/platform-ai-chat/testing` serves `admin/http-connections` from a scenario's
+  `admin.httpConnections` (`NhAssistantMockHttpConnectionSetup`) and keeps the shared namespace with MCP servers.

@@ -67,6 +67,8 @@ export interface NhAssistantMockMcpContext {
   canAdminister(): boolean;
   /** The refusal of changes of an agent's rights by a caller who may not make them; `null` when they may go ahead. */
   rightsRefusal(changes: readonly string[]): NhAssistantMockResult | null;
+  /** Whether an HTTP connection has the id (AO-8); connections and servers share one namespace. */
+  hasHttpConnection?(id: string): boolean;
 }
 
 const authModes = ['none', 'bearer', 'api-key', 'basic', 'forward-user-token', 'oauth', 'oauth-client-credentials'];
@@ -391,7 +393,7 @@ export class NhAssistantMockAdminMcp {
       if (createRefused) {
         return createRefused;
       }
-      if (this.servers.has(input.id)) {
+      if (this.servers.has(input.id) || this.context.hasHttpConnection?.(input.id)) {
         return failure('assistant-mcp-server-exists');
       }
       const oauth = this.confirmOAuth(input, null);

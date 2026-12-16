@@ -751,7 +751,22 @@
       "assistant-rule-script-not-candidate": "Only the candidate can go live, run in shadow or be discarded. Reload the rule script to see where its versions stand.",
       "assistant-rule-script-four-eyes": "The application requires four eyes: the person who saved this version cannot set it live. Ask another administrator to set it live.",
       "assistant-rule-script-subjects-invalid": "Choose one to twenty subjects the agent works on for the dry run.",
-      "assistant-rule-script-dry-run": "A write of a rule script in shadow or in a dry run was recorded and did not happen."
+      "assistant-rule-script-dry-run": "A write of a rule script in shadow or in a dry run was recorded and did not happen.",
+      "assistant-http-connection-not-found": "This HTTP connection no longer exists. Reload the connections.",
+      "assistant-http-connection-exists": "An HTTP connection or MCP server already has this name. Choose another name.",
+      "assistant-http-connection-disabled": "This HTTP connection is switched off. An administrator switches it on in the assistant administration.",
+      "assistant-http-auth-mode-not-allowed": "The application no longer allows this connection's authentication. An administrator chooses another one.",
+      "assistant-http-host-blocked": "This address is not allowed. Use a host the application allows for HTTP connections, over https.",
+      "assistant-http-path-invalid": "Give a path below the connection's address, such as /orders/42, never a full address.",
+      "assistant-http-query-invalid": "The query must name at most 32 parameters, each with a text, number or yes/no value.",
+      "assistant-http-method-invalid": "Choose POST, PUT, PATCH or DELETE to send a change.",
+      "assistant-http-body-too-large": "The content to send is larger than the application allows.",
+      "assistant-http-redirect-refused": "The other system answered with a redirect, which the assistant does not follow. Check the connection's address.",
+      "assistant-http-response-too-large": "The other system's answer is larger than the application reads.",
+      "assistant-http-content-type-refused": "The other system did not answer with text, JSON or CSV, so the answer was not read.",
+      "assistant-http-unreachable": "The other system could not be reached. Check the address and try again later.",
+      "assistant-http-timeout": "The other system took too long to answer. Try again later.",
+      "assistant-http-error-status": "The other system answered with an error. Check the connection's address and credential."
     },
     "notices": {
       "no-answer": "The assistant finished without an answer. Try again or rephrase your question.",

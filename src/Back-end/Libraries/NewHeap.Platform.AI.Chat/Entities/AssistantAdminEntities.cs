@@ -313,6 +313,13 @@ public sealed class AssistantMcpServer
 {
     public string Id { get; set; } = string.Empty;
 
+    /// <summary>
+    /// What the row connects: an MCP server, or a named HTTP connection of the governed HTTP tools
+    /// (<see cref="NhAssistantMcpServerKinds"/>). Every row stored before HTTP connections existed is an
+    /// MCP server.
+    /// </summary>
+    public string Kind { get; set; } = NhAssistantMcpServerKinds.Mcp;
+
     public string DisplayName { get; set; } = string.Empty;
 
     public string Url { get; set; } = string.Empty;

@@ -1,0 +1,229 @@
+<form class="section card" data-http-editor [attr.aria-labelledby]="id + '-title'" [attr.aria-busy]="saving()" autocomplete="off" (submit)="$event.preventDefault(); save()">
+  <h3 [id]="id + '-title'">
+    @if (connection(); as current) {
+      {{ 'nh-assistant.admin.http.edit-title' | translate: { name: current.displayName } }}
+    } @else {
+      {{ 'nh-assistant.admin.http.new-title' | translate }}
+    }
+  </h3>
+
+  @if (!mayChangeRights()) {
+    <nh-assistant-agent-rights-hint [hintId]="id + '-rights'" />
+  }
+
+  <fieldset class="section" [disabled]="!mayChangeRights()" [attr.aria-describedby]="mayChangeRights() ? null : id + '-rights'">
+    <div class="grid">
+      <div class="field">
+        <label [for]="id + '-id'">{{ 'nh-assistant.admin.http.id' | translate }}</label>
+        <input
+          type="text"
+          class="mono"
+          data-http-id
+          [id]="id + '-id'"
+          [maxLength]="maxId"
+          [value]="connectionId()"
+          [disabled]="!isNew()"
+          [attr.aria-describedby]="describedBy(id + '-id-hint', 'id')"
+          [attr.aria-invalid]="(submitted() && idInvalid()) || serverInvalid('id') ? true : null"
+          (input)="connectionId.set(value($event)); touch('id')" />
+        <p class="hint" [id]="id + '-id-hint'">
+          <span [class.error-text]="submitted() && idInvalid()">
+            {{ (submitted() && idInvalid() ? 'nh-assistant.admin.invalid-id' : 'nh-assistant.admin.http.id-hint') | translate }}
+          </span>
+        </p>
+        @if (serverInvalid('id')) {
+          <p class="field-error" [id]="errorId('id')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('id') | nhAssistantTranslate }}</p>
+        }
+      </div>
+
+      <div class="field">
+        <label [for]="id + '-name'">{{ 'nh-assistant.admin.http.display-name' | translate }}</label>
+        <input
+          type="text"
+          data-http-name
+          [id]="id + '-name'"
+          maxlength="200"
+          [value]="displayName()"
+          [attr.aria-describedby]="describedBy(id + '-name-hint', 'displayName')"
+          [attr.aria-invalid]="(submitted() && nameMissing()) || serverInvalid('displayName') ? true : null"
+          (input)="displayName.set(value($event)); touch('displayName')" />
+        <p class="hint" [id]="id + '-name-hint'">
+          @if (submitted() && nameMissing()) {
+            <span class="error-text">{{ 'nh-assistant.admin.required' | translate }}</span>
+          }
+        </p>
+        @if (serverInvalid('displayName')) {
+          <p class="field-error" [id]="errorId('displayName')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('displayName') | nhAssistantTranslate }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="field">
+      <label [for]="id + '-url'">{{ 'nh-assistant.admin.http.url' | translate }}</label>
+      <input
+        type="url"
+        class="mono"
+        inputmode="url"
+        data-http-url
+        [id]="id + '-url'"
+        maxlength="2048"
+        [value]="url()"
+        [attr.aria-describedby]="describedBy(id + '-url-hint', 'url')"
+        [attr.aria-invalid]="(submitted() && urlInvalid()) || serverInvalid('url') ? true : null"
+        (input)="url.set(value($event)); touch('url')" />
+      <p class="hint" [id]="id + '-url-hint'">
+        <span [class.error-text]="submitted() && urlInvalid()">
+          {{ (submitted() && urlInvalid() ? 'nh-assistant.admin.http.url-invalid' : 'nh-assistant.admin.http.url-hint') | translate }}
+        </span>
+        @if (settings().allowedHosts.length > 0) {
+          <span>{{ 'nh-assistant.admin.http.allowed-hosts' | translate: { hosts: settings().allowedHosts.join(', ') } }}</span>
+        } @else {
+          <span class="error-text">{{ 'nh-assistant.admin.http.no-allowed-hosts' | translate }}</span>
+        }
+      </p>
+      @if (serverInvalid('url')) {
+        <p class="field-error" [id]="errorId('url')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('url') | nhAssistantTranslate }}</p>
+      }
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label [for]="id + '-mode'">{{ 'nh-assistant.admin.http.auth-mode' | translate }}</label>
+        <select
+          data-http-mode
+          [id]="id + '-mode'"
+          [value]="authMode()"
+          [attr.aria-describedby]="describedBy(id + '-mode-hint', 'authMode')"
+          [attr.aria-invalid]="serverInvalid('authMode') ? true : null"
+          (change)="authMode.set(value($event)); touch('authMode')">
+          @for (mode of settings().authModes; track mode) {
+            <option [value]="mode" [selected]="mode === authMode()">{{ modeKeys(mode) | nhAssistantTranslate: mode }}</option>
+          }
+          @if (connection(); as current) {
+            @if (!settings().authModes.includes(current.authMode)) {
+              <option [value]="current.authMode" [selected]="current.authMode === authMode()" disabled>{{ modeKeys(current.authMode) | nhAssistantTranslate: current.authMode }}</option>
+            }
+          }
+        </select>
+        <p class="hint" [id]="id + '-mode-hint'">{{ 'nh-assistant.admin.http.auth-mode-hint' | translate }}</p>
+        @if (serverInvalid('authMode')) {
+          <p class="field-error" [id]="errorId('authMode')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('authMode') | nhAssistantTranslate }}</p>
+        }
+      </div>
+
+      @if (authMode() === 'api-key') {
+        <div class="field">
+          <label [for]="id + '-header'">{{ 'nh-assistant.admin.http.header-name' | translate }}</label>
+          <input
+            type="text"
+            class="mono"
+            [id]="id + '-header'"
+            maxlength="128"
+            placeholder="X-Api-Key"
+            [value]="headerName()"
+            [attr.aria-invalid]="serverInvalid('headerName') ? true : null"
+            (input)="headerName.set(value($event)); touch('headerName')" />
+          @if (serverInvalid('headerName')) {
+            <p class="field-error" [id]="errorId('headerName')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('headerName') | nhAssistantTranslate }}</p>
+          }
+        </div>
+      }
+
+      @if (authMode() === 'basic') {
+        <div class="field">
+          <label [for]="id + '-user'">{{ 'nh-assistant.admin.http.user-name' | translate }}</label>
+          <input
+            type="text"
+            [id]="id + '-user'"
+            maxlength="256"
+            [value]="userName()"
+            [attr.aria-invalid]="(submitted() && userNameMissing()) || serverInvalid('userName') ? true : null"
+            (input)="userName.set(value($event)); touch('userName')" />
+          @if (submitted() && userNameMissing()) {
+            <p class="hint"><span class="error-text">{{ 'nh-assistant.admin.required' | translate }}</span></p>
+          }
+          @if (serverInvalid('userName')) {
+            <p class="field-error" [id]="errorId('userName')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('userName') | nhAssistantTranslate }}</p>
+          }
+        </div>
+      }
+    </div>
+
+    @if (usesSecret()) {
+      <div class="grid">
+        <div class="field">
+          <label [for]="id + '-secret'">{{ 'nh-assistant.admin.http.secret' | translate }}</label>
+          <!-- Write-only: a stored secret is never shown; an empty field keeps it. -->
+          <input
+            type="password"
+            class="mono"
+            data-http-secret
+            autocomplete="new-password"
+            maxlength="2000"
+            [id]="id + '-secret'"
+            [value]="secret()"
+            [placeholder]="keepsSecret() ? ('nh-assistant.admin.http.secret-kept' | translate) : ''"
+            [attr.aria-describedby]="describedBy(id + '-secret-hint', 'secret')"
+            [attr.aria-invalid]="(submitted() && secretMissing()) || serverInvalid('secret') ? true : null"
+            (input)="secret.set(value($event)); touch('secret')" />
+          <p class="hint" [id]="id + '-secret-hint'">
+            <span [class.error-text]="submitted() && secretMissing()">
+              {{ (submitted() && secretMissing() ? 'nh-assistant.admin.http.secret-required' : 'nh-assistant.admin.http.secret-hint') | translate }}
+            </span>
+          </p>
+          @if (connection()?.hasSecret) {
+            <label class="checkbox">
+              <input type="checkbox" data-http-clear-secret [checked]="clearSecret()" (change)="clearSecret.set(checked($event))" />
+              {{ 'nh-assistant.admin.http.clear-secret' | translate }}
+            </label>
+          }
+          @if (serverInvalid('secret')) {
+            <p class="field-error" [id]="errorId('secret')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('secret') | nhAssistantTranslate }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <label [for]="id + '-reference'">{{ 'nh-assistant.admin.http.secret-reference' | translate }}</label>
+          <input
+            type="text"
+            class="mono"
+            [id]="id + '-reference'"
+            maxlength="256"
+            placeholder="config:orders-api-key"
+            [value]="secretReference()"
+            [attr.aria-describedby]="describedBy(id + '-reference-hint', 'secretReference')"
+            [attr.aria-invalid]="serverInvalid('secretReference') ? true : null"
+            (input)="secretReference.set(value($event)); touch('secretReference')" />
+          <p class="hint" [id]="id + '-reference-hint'">{{ 'nh-assistant.admin.http.secret-reference-hint' | translate }}</p>
+          @if (serverInvalid('secretReference')) {
+            <p class="field-error" [id]="errorId('secretReference')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('secretReference') | nhAssistantTranslate }}</p>
+          }
+        </div>
+      </div>
+    }
+
+    <label class="checkbox">
+      <input type="checkbox" data-http-enabled [checked]="isEnabled()" (change)="isEnabled.set(checked($event))" />
+      {{ 'nh-assistant.admin.http.enabled' | translate }}
+    </label>
+  </fieldset>
+
+  @if (error(); as failure) {
+    <div class="message error" role="alert" data-http-error>
+      <nh-assistant-icon name="warning" />
+      <span>
+        {{ errorKeys() | nhAssistantTranslate: failure.code }}
+        @for (other of otherServerErrors(); track other.field) {
+          <span class="mono">{{ other.field }}</span>: {{ other.keys | nhAssistantTranslate }}
+        }
+      </span>
+    </div>
+  }
+
+  <div class="card-actions">
+    <button class="primary" type="submit" data-http-save [disabled]="saving() || !mayChangeRights()">
+      <nh-assistant-icon name="check" />{{ (saving() ? 'nh-assistant.admin.saving' : 'nh-assistant.admin.save') | translate }}
+    </button>
+    <button class="secondary" type="button" (click)="cancelled.emit()">{{ 'nh-assistant.admin.cancel' | translate }}</button>
+  </div>
+</form>

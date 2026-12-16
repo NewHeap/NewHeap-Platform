@@ -503,7 +503,7 @@ internal sealed class NhAssistantMcpServerService(
             // assignment that exists from before may still be removed.
             return TaskResult<NhAssistantMcpServerDto>.Failed(NhAssistantValidationErrors.Failed("agentId", NhAssistantFieldErrors.NotAllowed));
         }
-        if (await store.FindMcpServerAsync(serverId, cancellationToken) is null)
+        if (await store.FindMcpServerAsync(serverId, NhAssistantMcpServerKinds.Mcp, cancellationToken) is null)
         {
             return ServerNotFound();
         }
@@ -529,7 +529,7 @@ internal sealed class NhAssistantMcpServerService(
         if (changed.Outcome == NhAssistantStoreOutcome.NotFound)
         {
             // The server or the agent was deleted meanwhile.
-            return await store.FindMcpServerAsync(serverId, cancellationToken) is null ? ServerNotFound() : AgentNotFound();
+            return await store.FindMcpServerAsync(serverId, NhAssistantMcpServerKinds.Mcp, cancellationToken) is null ? ServerNotFound() : AgentNotFound();
         }
 
         if (changed.Value)
