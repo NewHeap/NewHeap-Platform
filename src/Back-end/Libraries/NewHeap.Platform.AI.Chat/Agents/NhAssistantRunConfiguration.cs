@@ -77,6 +77,13 @@ public static class NhAssistantAgentConfigurationLimits
     /// administration hold (AO-7), in characters. The memory itself stays within 16 KB.
     /// </summary>
     public const int MaxMemorySchemaLength = 8_000;
+
+    /// <summary>
+    /// The longest JSON Schema of the typed result a version of a data skill holds (AO-11), in characters,
+    /// as long as a memory schema. The result itself stays within the run result characters of the limits in
+    /// effect.
+    /// </summary>
+    public const int MaxResultSchemaLength = 8_000;
 }
 
 /// <summary>
@@ -840,7 +847,8 @@ internal sealed partial class NhAssistantRunConfigurationValidator(
             || definition.MaxTokensPerRun < 1
             || (definition.DailyToolCalls is null) != (definition.DailyTokens is null)
             || definition.DailyToolCalls < 1
-            || definition.DailyTokens < 1)
+            || definition.DailyTokens < 1
+            || (definition.ResultSchemaJson is not null && Runs.NhAssistantMemorySchema.ReadResult(definition.ResultSchemaJson) is null))
         {
             return NhAssistantRunConfigurationProblems.Invalid;
         }
@@ -1813,7 +1821,9 @@ internal sealed partial class NhAssistantRunConfigurations(
                 : null,
             // A data skill starts in shadow; an administrator puts it live like any skill.
             Shadow = true,
-            DataVersion = definition.Version
+            DataVersion = definition.Version,
+            // AO-11: the typed result its runs end with, checked when the version was saved.
+            ResultSchemaDefinition = Runs.NhAssistantMemorySchema.ReadResult(definition.ResultSchemaJson)
         };
         skill.SetToolSelectors(selectors);
         return skill;

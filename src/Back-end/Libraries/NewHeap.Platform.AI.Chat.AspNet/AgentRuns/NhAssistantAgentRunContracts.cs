@@ -850,6 +850,13 @@ public sealed record NhAssistantRunResultDto(
     /// <see langword="null"/> for a run whose agent kept none.
     /// </summary>
     public NhAssistantPlanDto? Plan { get; init; }
+
+    /// <summary>
+    /// The typed result the run ended with in a skill with a result schema (AO-11): a JSON object that fits
+    /// the schema, model or rule output that clients show as data, never as HTML; <see langword="null"/>
+    /// without one.
+    /// </summary>
+    public string? ResultJson { get; init; }
 }
 
 /// <summary>

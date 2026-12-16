@@ -169,6 +169,30 @@
     </fieldset>
   </fieldset>
 
+  <fieldset class="group" data-result-schema [attr.aria-describedby]="id + '-result-explain'">
+    <legend>{{ 'nh-assistant.admin.run-config.skills.result.title' | translate }}<nh-assistant-package-locked-mark [lock]="lockOf('resultSchema')" /></legend>
+    <p class="muted" [id]="id + '-result-explain'">{{ 'nh-assistant.admin.run-config.skills.result.explain' | translate }}</p>
+    <div class="field">
+      <label [for]="id + '-result-schema'">{{ 'nh-assistant.admin.run-config.skills.result.schema' | translate }}</label>
+      <textarea rows="8" class="memory-schema" spellcheck="false" autocomplete="off" data-result-schema-input
+        [id]="id + '-result-schema'"
+        [disabled]="locked('resultSchema')"
+        [value]="resultSchema()"
+        [attr.maxlength]="maxResultSchema"
+        [attr.placeholder]="'nh-assistant.admin.run-config.skills.result.placeholder' | translate"
+        [attr.aria-invalid]="fieldError('resultSchema') ? true : null"
+        [attr.aria-describedby]="describedBy(id + '-result-schema-hint', 'resultSchema', id + '-result-schema-error')"
+        (input)="setResultSchema(value($event))"></textarea>
+      <p class="hint" [id]="id + '-result-schema-hint'">{{ 'nh-assistant.admin.run-config.skills.result.hint' | translate: { max: maxResultSchema } }}</p>
+      @if (errorKey('resultSchema'); as key) {
+        <p class="field-error" [id]="id + '-result-schema-error'"><nh-assistant-icon name="warning" />{{ key | translate: fieldError('resultSchema')?.params }}</p>
+      }
+      @if (skill()?.resultSchema && resultSchema().trim() === '') {
+        <p class="hint" data-result-schema-removed>{{ 'nh-assistant.admin.run-config.skills.result.removed' | translate }}</p>
+      }
+    </div>
+  </fieldset>
+
   <fieldset class="group" [attr.aria-describedby]="rightsLocked('approvalPolicy') ? id + '-approval-rights' : null">
     <legend>{{ 'nh-assistant.admin.run-config.settings.approval.title' | translate }}</legend>
     <div class="field">

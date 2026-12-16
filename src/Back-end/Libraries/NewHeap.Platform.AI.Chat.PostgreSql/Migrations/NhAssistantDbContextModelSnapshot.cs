@@ -892,6 +892,10 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("ResultSchemaJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
                     b.Property<string>("RuleHandlerName")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -3580,6 +3584,9 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("EndSignalPending")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3632,6 +3639,10 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Result")
+                        .HasMaxLength(100000)
+                        .HasColumnType("character varying(100000)");
+
+                    b.Property<string>("ResultJson")
                         .HasMaxLength(100000)
                         .HasColumnType("character varying(100000)");
 
@@ -3705,6 +3716,8 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                     b.HasIndex("ReplayOfRunId");
 
                     b.HasIndex("ConversationId", "CreatedAt");
+
+                    b.HasIndex("EndSignalPending", "EndedAt");
 
                     b.HasIndex("Status", "CreatedAt");
 

@@ -918,6 +918,9 @@
           "memory-schema-json": "This is not valid JSON.",
           "memory-schema-object": "A memory schema describes an object: its root has \"type\": \"object\".",
           "memory-schema-unsupported": "The platform does not enforce this schema. Use only the keywords the hint names, with valid values.",
+          "result-schema-json": "This is not valid JSON.",
+          "result-schema-object": "A result schema describes an object: its root has \"type\": \"object\".",
+          "result-schema-unsupported": "The platform does not enforce this schema. Use only the keywords the hint names, with valid values.",
           "field-path": "Use property names of letters, digits, _ and -, joined by dots, such as project.id.",
           "webhook-application-not-worked-on": "The agent does not work on the whole application app-wide. Choose a kind of object, or let the agent work on the whole application first."
         },
@@ -1007,6 +1010,16 @@
           "edit-title": "Change skill {{skill}} (version {{version}})",
           "id": "Skill id",
           "id-hint": "Lowercase letters, digits and dashes, such as progress-note.",
+          "result": {
+            "title": "Typed result",
+            "explain": "For an application whose own flow starts the skill as a step: every run in the skill ends with a JSON object that fits this schema, which the flow continues on. Rules end with it, the model gives it at the end of its final answer, and a run whose result is missing or does not fit fails. Leave it empty for runs that end with text only.",
+            "schema": "JSON Schema of the result",
+            "placeholder": "{ \"type\": \"object\", \"properties\": { \"verdict\": { \"type\": \"string\", \"enum\": [\"on-time\", \"late\"] } }, \"required\": [\"verdict\"], \"additionalProperties\": false }",
+            "hint": "An object schema of at most {{max}} characters. It may use type, properties, required, additionalProperties, items, enum, const, format (date-time, date or uuid), uniqueItems and the minimum and maximum of lengths, counts and numbers, with title and description as notes. Other keywords are refused.",
+            "removed": "Saving without a schema removes the typed result: the skill's runs end with text only.",
+            "code": "Typed result, from the application's code",
+            "code-hint": "The schema of the type the application declares. It cannot change here."
+          },
           "description-label": "What the skill is for",
           "description-hint": "Triage and the model choose the skill by this description.",
           "instructions": "Instructions",

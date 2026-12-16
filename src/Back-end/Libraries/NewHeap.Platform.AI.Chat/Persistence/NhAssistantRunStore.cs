@@ -16,7 +16,10 @@ namespace NewHeap.Platform.AI.Chat.Persistence;
 /// clock (a registered <see cref="TimeProvider"/>, otherwise the system clock), which a proposal's
 /// lifetime follows; threads, runs and inputs keep the system clock.
 /// </summary>
-internal sealed class NhAssistantRunStore(NhAssistantDbContextFactory contextFactory, TimeProvider? timeProvider = null)
+internal sealed class NhAssistantRunStore(
+    NhAssistantDbContextFactory contextFactory,
+    TimeProvider? timeProvider = null,
+    Runs.NhAssistantRunEndSignalSwitch? endSignals = null)
 {
     internal static readonly TimeSpan DefaultMemberLockTimeout = TimeSpan.FromSeconds(15);
 
@@ -1109,7 +1112,8 @@ internal sealed class NhAssistantRunStore(NhAssistantDbContextFactory contextFac
     /// <paramref name="summary"/> is stored in the same update, at most
     /// <see cref="MaxRunSummaryLength"/> characters: the run's end writes its summary with the end
     /// itself, so a reader that sees the run ended also reads its summary, and only the call that
-    /// wins the end writes one.
+    /// wins the end writes one. An end is marked for the application's run-ended handlers in the same
+    /// update while it registers one (AO-11), so a signal whose queuing is lost is queued by the maintenance.
     /// </summary>
     public async Task<bool> TrySetRunStatusAsync(
         Guid runId,
@@ -1124,6 +1128,18 @@ internal sealed class NhAssistantRunStore(NhAssistantDbContextFactory contextFac
         await using var context = contextFactory.CreateDbContext();
         var now = DateTimeOffset.UtcNow;
         var terminal = NhAssistantRunStatuses.IsTerminal(status);
+        var signal = terminal && endSignals is { Enabled: true };
+        if (signal && !endSignals!.AllRuns)
+        {
+            // Only the handlers' filters want this end: read its agent and what started it (AO-11).
+            var started = await context.Runs
+                .AsNoTracking()
+                .Where(run => run.Id == runId)
+                .Join(context.Threads, run => run.ConversationId, thread => thread.ConversationId, (run, thread) => new { thread.AgentId, run.TriggerKind })
+                .SingleOrDefaultAsync(cancellationToken);
+            signal = started is not null && endSignals.Wants(started.AgentId, started.TriggerKind);
+        }
+
         var bounded = summary is { Length: > MaxRunSummaryLength } ? summary[..MaxRunSummaryLength] : summary;
         var updated = await context.Runs
             .Where(run => run.Id == runId && expected.Contains(run.Status))
@@ -1136,9 +1152,60 @@ internal sealed class NhAssistantRunStore(NhAssistantDbContextFactory contextFac
                     .SetProperty(run => run.StartedAt, run => run.StartedAt ?? now)
                     .SetProperty(run => run.EndedAt, run => terminal ? now : run.EndedAt)
                     .SetProperty(run => run.Summary, run => bounded ?? run.Summary)
+                    .SetProperty(run => run.EndSignalPending, run => signal ? true : run.EndSignalPending)
                     .SetProperty(run => run.ConcurrencyStamp, Guid.NewGuid()),
                 cancellationToken);
         return updated == 1;
+    }
+
+    /// <summary>
+    /// Keeps the typed result of a run (AO-11), checked against its skill's schema and bounded by the run
+    /// result characters of the limits in effect before the run ends.
+    /// </summary>
+    public async Task SetRunResultJsonAsync(Guid runId, string? resultJson, CancellationToken cancellationToken)
+    {
+        if (resultJson is { Length: > NhAssistantLimitOptions.HardMaxRunResultCharacters })
+        {
+            throw new ArgumentOutOfRangeException(nameof(resultJson), "A run's typed result is bounded before it is stored.");
+        }
+
+        await using var context = contextFactory.CreateDbContext();
+        await context.Runs
+            .Where(run => run.Id == runId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(run => run.ResultJson, resultJson), cancellationToken);
+    }
+
+    /// <summary>
+    /// The ended runs whose end still has to be signalled to the application (AO-11), ended before
+    /// <paramref name="endedBefore"/>, oldest first, at most <paramref name="take"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<(Guid RunId, DateTimeOffset EndedAt)>> GetPendingEndSignalsAsync(
+        DateTimeOffset endedBefore,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        var pending = await context.Runs
+            .AsNoTracking()
+            .Where(run => run.EndSignalPending && run.EndedAt != null && run.EndedAt < endedBefore)
+            .OrderBy(run => run.EndedAt)
+            .ThenBy(run => run.Id)
+            .Select(run => new { run.Id, run.EndedAt })
+            .Take(take)
+            .ToListAsync(cancellationToken);
+        return pending.Select(run => (run.Id, run.EndedAt!.Value)).ToArray();
+    }
+
+    /// <summary>
+    /// Clears the mark of an end whose signal was queued (AO-11), only while the run still ended at
+    /// <paramref name="endedAt"/>: a run restarted and ended again keeps the mark of its new end.
+    /// </summary>
+    public async Task ClearEndSignalAsync(Guid runId, DateTimeOffset endedAt, CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        await context.Runs
+            .Where(run => run.Id == runId && run.EndSignalPending && run.EndedAt == endedAt)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(run => run.EndSignalPending, false), cancellationToken);
     }
 
     /// <summary>

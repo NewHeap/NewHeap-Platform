@@ -508,6 +508,18 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
       ]
     },
     {
+      // SPM-418: a step of the application's own flow, started with typed input, ends with a typed result that
+      // the run's result shows as data next to its answer.
+      agentId: 'project-follow-up',
+      subjectType: 'project',
+      subjectId: 'PRJ-ALPHA',
+      triggerId: 'application-step',
+      createdAt: '2026-10-15T09:00:00Z',
+      durationSeconds: 1,
+      result: '4 x Laptop arrive on 2026-10-29, 4 days after 2026-10-25.',
+      resultJson: '{"expectedOn":"2026-10-29","inTime":false,"daysLate":4}'
+    },
+    {
       agentId: 'project-follow-up',
       subjectType: 'project',
       subjectId: 'PRJ-GAMMA',

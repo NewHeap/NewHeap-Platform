@@ -195,7 +195,16 @@ public sealed record NhAssistantPackageSkill(
     int? MaxFilePages = null,
     int? MaxFilesPerTurn = null,
     int? MaxFileTokensPerTurn = null,
-    bool? StartsOff = null);
+    bool? StartsOff = null)
+{
+    /// <summary>
+    /// The JSON Schema of the typed result the skill's runs end with (AO-11): written only when the skill
+    /// holds one, so the hash of a skill without it is the one it had before the schema existed. Left out
+    /// removes the importing host's schema. The import checks it as a save does (<c>resultSchema: invalid</c>);
+    /// a host before this field refuses such a package as an unknown property.
+    /// </summary>
+    public string? ResultSchema { get; init; }
+}
 
 /// <summary>
 /// The live version of a data trigger, mapped to <see cref="NhAssistantDataTriggerRequest"/> on

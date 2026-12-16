@@ -41,7 +41,8 @@ internal sealed class NhAiRuleScriptEngine(
         // In shadow and in a dry run the patch is checked and recorded with what the memory would become, and never kept.
         declare function updateMemory(patch: object): Promise<{ updated: boolean; memory: { [name: string]: unknown } | null; code?: "assistant-memory-not-configured" | "assistant-memory-invalid" | "assistant-memory-conflict" | "assistant-rule-script-dry-run"; message?: string }>;
         // End the run once: with a summary, by handing it to the agent's model, or in one of the agent's skills.
-        declare function done(summary: string): void;
+        // A skill with a result schema ends with its typed result: done(summary, result), an object that fits the schema.
+        declare function done(summary: string, result?: object): void;
         declare function handOver(reason: string): void;
         declare function useSkill(skillId: string, reason: string): void;
         """;
@@ -337,7 +338,7 @@ internal sealed class NhAiRuleScriptEngine(
                 new NhAiScriptHostFunction("alerts.resolve", Resolve),
                 new NhAiScriptHostFunction("propose", ProposeAsync),
                 new NhAiScriptHostFunction("updateMemory", UpdateMemoryAsync),
-                new NhAiScriptHostFunction("done", arguments => Finish(NhAssistantRuleScriptEndKind.Done, null, Text(arguments, 0))),
+                new NhAiScriptHostFunction("done", Done),
                 new NhAiScriptHostFunction("handOver", arguments => Finish(NhAssistantRuleScriptEndKind.HandOver, null, Text(arguments, 0))),
                 new NhAiScriptHostFunction("useSkill", arguments => Finish(NhAssistantRuleScriptEndKind.UseSkill, Text(arguments, 0), Text(arguments, 1)))
             ];
@@ -505,7 +506,26 @@ internal sealed class NhAiRuleScriptEngine(
             }));
         }
 
-        private NhAiScriptHostReply Finish(NhAssistantRuleScriptEndKind kind, string? skillId, string? text)
+        /// <summary>
+        /// <c>done(summary, result?)</c>: the run ends with the summary and, for a skill with a result schema,
+        /// the typed result (AO-11), an object the run checks against the schema when it completes.
+        /// </summary>
+        private NhAiScriptHostReply Done(IReadOnlyList<JsonElement> arguments)
+        {
+            var result = arguments.Count > 1 ? arguments[1] : default;
+            if (result.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+            {
+                return Finish(NhAssistantRuleScriptEndKind.Done, null, Text(arguments, 0));
+            }
+            if (result.ValueKind != JsonValueKind.Object)
+            {
+                return NhAiScriptHostReply.Failed("done takes the run's result as an object, after its summary.");
+            }
+
+            return Finish(NhAssistantRuleScriptEndKind.Done, null, Text(arguments, 0), result.GetRawText());
+        }
+
+        private NhAiScriptHostReply Finish(NhAssistantRuleScriptEndKind kind, string? skillId, string? text, string? resultJson = null)
         {
             if (End is not null)
             {
@@ -529,7 +549,7 @@ internal sealed class NhAiRuleScriptEngine(
                 return NhAiScriptHostReply.Failed($"{name} takes a text of 1 to {NhAssistantRuleResult.MaxSummaryLength} characters.");
             }
 
-            End = new NhAssistantRuleScriptEnd(kind, trimmed) { SkillId = skillId };
+            End = new NhAssistantRuleScriptEnd(kind, trimmed) { SkillId = skillId, ResultJson = resultJson };
             return NhAiScriptHostReply.Nothing;
         }
 

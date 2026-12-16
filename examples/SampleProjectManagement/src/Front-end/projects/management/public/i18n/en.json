@@ -788,6 +788,10 @@
       "sample-task-keeper": {
         "name": "Task keeper",
         "description": "Ticks off the routine tasks of running projects every evening and has the planning desk schedule the next one; its rules are a rule script that may run without approval once an administrator allows it."
+      },
+      "sample-procurement-planner": {
+        "name": "Procurement planner",
+        "description": "Estimates when an item a project orders arrives, as a step of the procurement flow, which continues on its typed result."
       }
     },
     "policies": {

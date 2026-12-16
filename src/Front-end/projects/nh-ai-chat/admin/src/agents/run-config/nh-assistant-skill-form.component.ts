@@ -5,6 +5,7 @@ import {
   DataSkill,
   DataSkillRequest,
   InstructionAssetReference,
+  NH_ASSISTANT_MAX_RESULT_SCHEMA_LENGTH,
   NhAssistantAdminApiService,
   RunCatalog,
   ToolCatalogEntry,
@@ -23,6 +24,7 @@ import { PackageLockView } from '../agent-packages/package-parts';
 import { NhAssistantFileLimitsFieldsComponent } from './nh-assistant-file-limits-fields.component';
 import { InstructionsSource, NhAssistantInstructionsAssetComponent, sameInstructionAsset } from './nh-assistant-instructions-asset.component';
 import { RunConfigForm } from './run-config-form';
+import { readableSchema, resultSchemaToSave } from './result-schema';
 import {
   RunConfigErrors,
   blank,
@@ -106,8 +108,9 @@ export class NhAssistantSkillFormComponent extends RunConfigForm implements OnIn
   protected readonly fields = [
     'skillId', 'description', 'instructions', 'instructionsAsset', 'instructionsAsset.hash', 'tools', 'ruleHandler', 'profile', 'dataClassification', 'approvalPolicy',
     'maxTokensPerRun', 'dailyToolCalls', 'dailyTokens', 'apply', 'startsOff', 'reason',
-    'maxFileBytes', 'maxFilePages', 'maxFilesPerTurn', 'maxFileTokensPerTurn'
+    'maxFileBytes', 'maxFilePages', 'maxFilesPerTurn', 'maxFileTokensPerTurn', 'resultSchema'
   ];
+  readonly maxResultSchema = NH_ASSISTANT_MAX_RESULT_SCHEMA_LENGTH;
   protected override readonly rightsLocks: Signal<readonly string[]> = computed(() =>
     mayChangeAgentRights(this.catalog()) ? [] : agentRightsSkillFields);
 
@@ -132,6 +135,8 @@ export class NhAssistantSkillFormComponent extends RunConfigForm implements OnIn
   readonly dailyToolCalls = signal('');
   readonly dailyTokens = signal('');
   readonly apply = signal<SkillApplyMode>('shadow');
+  /** The JSON Schema of the typed result its runs end with (AO-11); empty for text only. */
+  readonly resultSchema = signal('');
   /** A new skill takes work at once; without it, it starts off until someone switches it on. */
   readonly switchOnNow = signal(true);
   readonly reason = signal('');
@@ -179,6 +184,7 @@ export class NhAssistantSkillFormComponent extends RunConfigForm implements OnIn
     this.maxTokens.set(numberText(skill?.maxTokensPerRun));
     this.dailyToolCalls.set(numberText(skill?.dailyToolCalls));
     this.dailyTokens.set(numberText(skill?.dailyTokens));
+    this.resultSchema.set(readableSchema(skill?.resultSchema));
     // A real change is evaluated in shadow first; a small correction can go live at once.
     this.apply.set('shadow');
   }
@@ -216,6 +222,7 @@ export class NhAssistantSkillFormComponent extends RunConfigForm implements OnIn
     if (this.acceptsFiles()) {
       this.fileLimits.check(errors, this.catalog()?.fileLimits);
     }
+    const result = resultSchemaToSave(errors, this.resultSchema(), editing ? { ...editing, resultSchema: readableSchema(editing.resultSchema) } : null);
 
     const request: DataSkillRequest = {
       description: this.description().trim(),
@@ -233,6 +240,7 @@ export class NhAssistantSkillFormComponent extends RunConfigForm implements OnIn
       dailyTokens: toNumber(this.dailyTokens()),
       expectedVersion: editing?.version ?? null,
       reason: blank(this.reason()),
+      ...result,
       ...(editing ? { apply: this.apply() } : {}),
       ...(!editing && !this.switchOnNow() ? { startsOff: true } : {})
     };
@@ -243,8 +251,17 @@ export class NhAssistantSkillFormComponent extends RunConfigForm implements OnIn
     }));
   }
 
+  setResultSchema(text: string): void {
+    this.resultSchema.set(text);
+    this.touch('resultSchema');
+  }
+
   protected override mapServerErrors(errors: RunConfigErrors): RunConfigErrors {
-    return withAssetField(withBudgetField(errors, this.dailyToolCalls()));
+    const mapped = withAssetField(withBudgetField(errors, this.dailyToolCalls()));
+    // The server checks the schema against the subset it enforces; the hint names that subset.
+    return mapped['resultSchema']?.code === 'invalid'
+      ? { ...mapped, resultSchema: { code: 'result-schema-unsupported' } }
+      : mapped;
   }
 }
 

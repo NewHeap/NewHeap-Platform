@@ -1463,6 +1463,12 @@ public sealed record NhAssistantCodeSkillDto(string SkillId, string Description)
     /// The skill accepts files in code (<c>AcceptsFiles()</c>).
     /// </summary>
     public bool AcceptsFiles { get; init; }
+
+    /// <summary>
+    /// The JSON Schema of the typed result its runs end with, generated from the type of
+    /// <c>ResultSchema&lt;TResult&gt;()</c> in code (AO-11); read-only, <see langword="null"/> without one.
+    /// </summary>
+    public string? ResultSchema { get; init; }
 }
 
 /// <param name="Source"><c>event</c>, <c>schedule</c> or <c>webhook</c>.</param>
@@ -1559,6 +1565,12 @@ public sealed record NhAssistantDataSkillDto(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NhAssistantPackagePartLinkDto? Package { get; init; }
+
+    /// <summary>
+    /// The JSON Schema of the typed result a run in the skill ends with (AO-11); <see langword="null"/> for a
+    /// skill whose runs end with text only.
+    /// </summary>
+    public string? ResultSchema { get; init; }
 }
 
 /// <param name="Version">The candidate version the change is for.</param>
@@ -1864,6 +1876,18 @@ public sealed record NhAssistantDataSkillRequest(
     /// asset is the skill's next version, saved like any change.
     /// </summary>
     public NhAssistantInstructionAssetReference? InstructionsAsset { get; init; }
+
+    /// <summary>
+    /// The JSON Schema of the typed result a run in the skill ends with (AO-11), for an application whose
+    /// own flow starts the skill as a step: at most <see cref="NhAssistantAgentConfigurationLimits.MaxResultSchemaLength"/>
+    /// characters, an object schema within the subset of JSON Schema the platform enforces for a memory
+    /// schema. A rule ends with the result, a model gives it as the JSON object its final answer ends with,
+    /// and the run fails with <c>assistant-run-result-invalid</c> when it does not fit. <see langword="null"/>
+    /// keeps the schema of the live version, none for a new skill; an empty text removes it. A schema that is
+    /// not JSON, not an object schema or uses another keyword fails with <c>resultSchema: invalid</c> and a
+    /// message that names the place, a longer one with <c>resultSchema: too-long</c>.
+    /// </summary>
+    public string? ResultSchema { get; init; }
 }
 
 /// <summary>
@@ -2266,7 +2290,12 @@ internal sealed class NhAssistantAgentConfiguration(
             code is null
                 ? []
                 : code.Skills.Values
-                    .Select(skill => new NhAssistantCodeSkillDto(skill.Id, skill.Description) { StartsOff = skill.StartsOff, AcceptsFiles = skill.AcceptsFiles })
+                    .Select(skill => new NhAssistantCodeSkillDto(skill.Id, skill.Description)
+                    {
+                        StartsOff = skill.StartsOff,
+                        AcceptsFiles = skill.AcceptsFiles,
+                        ResultSchema = skill.ResultSchema
+                    })
                     .ToArray(),
             skills,
             registration.CodeTriggers.Values
@@ -2735,7 +2764,14 @@ internal sealed class NhAssistantAgentConfiguration(
             return (TaskResult<NhAssistantDataSkillDto>.Failed(NhAssistantErrorCodes.SkillInCode, "The skill is declared in code."), null);
         }
 
-        var (prepared, definition, tools) = await PrepareSkillAsync(agentId, skillId, request, actorId, cancellationToken);
+        var live = await LiveSkillsAsync(agentId, cancellationToken);
+        var (prepared, definition, tools) = await PrepareSkillAsync(
+            agentId,
+            skillId,
+            request,
+            actorId,
+            cancellationToken,
+            live.GetValueOrDefault(skillId));
         if (prepared is not null)
         {
             return (TaskResult<NhAssistantDataSkillDto>.Failed(prepared), null);
@@ -2746,7 +2782,6 @@ internal sealed class NhAssistantAgentConfiguration(
         }
 
         var asCandidate = request.Apply == NhAssistantSkillApplyModes.Shadow;
-        var live = await LiveSkillsAsync(agentId, cancellationToken);
         if (request.ExpectedVersion is null
             && !live.ContainsKey(skillId)
             && runAgent.CodeSkillIds.Count + live.Count >= NhAssistantAgentRunOptions.MaxSkills)
@@ -2816,12 +2851,15 @@ internal sealed class NhAssistantAgentConfiguration(
     /// request's fields and the asset its instructions name. Saving and importing a package share
     /// them; the agent, the validator's checks against it and the locks are checked apart.
     /// </summary>
+    /// <param name="stored">The live version of the skill, whose result schema a request without one keeps
+    /// (AO-11); <see langword="null"/> for a new skill and for a package's skill, which names its own.</param>
     internal async Task<(TaskResult? Failure, AssistantAgentSkillDefinition? Definition, IReadOnlyList<string> Tools)> PrepareSkillAsync(
         string agentId,
         string skillId,
         NhAssistantDataSkillRequest request,
         string actorId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AssistantAgentSkillDefinition? stored = null)
     {
         var reason = request.Reason;
         if (ValidateChange(actorId, ref reason) is { } invalid)
@@ -2856,6 +2894,8 @@ internal sealed class NhAssistantAgentConfiguration(
             // refuse every model call of the skill; saving and importing refuse it (LS7).
             .Require(validator.PermitsExecutionRegion(Blank(request.Profile)), "profile", NhAssistantFieldErrors.RegionNotPermitted);
         RequireFileLimits(errors, request.AcceptsFiles, request.MaxFileBytes, request.MaxFilePages, request.MaxFilesPerTurn, request.MaxFileTokensPerTurn);
+        // AO-11: the schema of the skill's typed result, kept from the live version when the request leaves it out.
+        var resultSchemaProblem = PrepareResultSchema(request.ResultSchema, stored, errors, out var resultSchemaJson);
         // The save asks the application's source: the asset must exist and have the hash it names.
         if (instructionsAsset is not null
             && await services.GetRequiredService<NhAssistantInstructionAssets>().ValidateForSaveAsync(
@@ -2868,7 +2908,9 @@ internal sealed class NhAssistantAgentConfiguration(
         }
         if (!errors.IsEmpty)
         {
-            return (errors.ToResult(), null, []);
+            return (resultSchemaProblem is null
+                ? errors.ToResult()
+                : errors.ToResult(NhAssistantAdminErrorCodes.ValidationFailed, "The input is invalid. " + resultSchemaProblem), null, []);
         }
 
         var definition = new AssistantAgentSkillDefinition
@@ -2893,11 +2935,40 @@ internal sealed class NhAssistantAgentConfiguration(
             DailyToolCalls = request.DailyToolCalls,
             DailyTokens = request.DailyTokens,
             ApprovalPolicyId = Blank(request.ApprovalPolicy),
+            ResultSchemaJson = resultSchemaJson,
             CreatedAt = DateTimeOffset.UtcNow,
             CreatedBy = actorId,
             Reason = reason
         };
         return (null, definition, tools);
+    }
+
+    /// <summary>
+    /// The result schema of a save of a data skill (AO-11): the request's, checked, that of
+    /// <paramref name="stored"/> when the request leaves it out, or none when it sends an empty text. Returns
+    /// why the schema is refused, for the failure's message, or <see langword="null"/>.
+    /// </summary>
+    private static string? PrepareResultSchema(
+        string? requested,
+        AssistantAgentSkillDefinition? stored,
+        NhAssistantValidationErrors errors,
+        out string? schemaJson)
+    {
+        if (requested is null)
+        {
+            schemaJson = stored?.ResultSchemaJson;
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(requested))
+        {
+            schemaJson = null;
+            return null;
+        }
+
+        var check = NhAssistantMemorySchema.ParseResult(requested);
+        errors.Require(check.Schema is not null, "resultSchema", check.Error ?? NhAssistantFieldErrors.Invalid);
+        schemaJson = check.Schema?.Json;
+        return check.Message is null ? null : "resultSchema: " + check.Message;
     }
 
     public async Task<TaskResult<NhAssistantDataSkillDto>> PromoteSkillCandidateAsync(
@@ -4319,7 +4390,8 @@ internal sealed class NhAssistantAgentConfiguration(
             MaxFilePages = item.MaxFilePages,
             MaxFilesPerTurn = item.MaxFilesPerTurn,
             MaxFileTokensPerTurn = item.MaxFileTokensPerTurn,
-            InstructionsAsset = NhAssistantInstructionAssets.ReferenceOf(item)
+            InstructionsAsset = NhAssistantInstructionAssets.ReferenceOf(item),
+            ResultSchema = item.ResultSchemaJson
         };
     }
 

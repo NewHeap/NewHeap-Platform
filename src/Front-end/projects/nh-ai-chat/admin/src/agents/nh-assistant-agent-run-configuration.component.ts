@@ -51,6 +51,7 @@ import { ConsultationFormSaved, NhAssistantConsultationFormComponent } from './r
 import { NhAssistantAgentFlowComponent } from './run-config/nh-assistant-agent-flow.component';
 import { NhAssistantAgentWorkSetupComponent } from './run-config/nh-assistant-agent-work-setup.component';
 import { NhAssistantRunSettingsFormComponent } from './run-config/nh-assistant-run-settings-form.component';
+import { readableSchema } from './run-config/result-schema';
 import { NhAssistantSkillFormComponent, SkillFormSaved } from './run-config/nh-assistant-skill-form.component';
 import { NhAssistantTriggerFormComponent } from './run-config/nh-assistant-trigger-form.component';
 import { NhAssistantWebhookTriggerComponent } from './run-config/nh-assistant-webhook-trigger.component';
@@ -193,6 +194,8 @@ export class NhAssistantAgentRunConfigurationComponent implements OnInit {
   readonly id = `nh-assistant-run-configuration-${nextId++}`;
   readonly maxReason = runConfigLimits.reason;
   readonly skillNameKeys = skillNameKeys;
+  /** A skill's result schema as people read it (AO-11). */
+  readonly readableSchema = readableSchema;
   readonly warningKeys = warningKeys;
   readonly skillDescriptionKeys = skillDescriptionKeys;
   readonly readableId = readableId;

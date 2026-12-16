@@ -94,7 +94,9 @@ internal static class NhAssistantPackageFields
             ["dailyBudget"] = Budget(row.DailyToolCalls, row.DailyTokens),
             ["approvalPolicy"] = Text(row.ApprovalPolicyId),
             ["dataClassification"] = Text(row.DataClassification),
-            ["files"] = Files(row.AcceptsFiles, row.MaxFileBytes, row.MaxFilePages, row.MaxFilesPerTurn, row.MaxFileTokensPerTurn)
+            ["files"] = Files(row.AcceptsFiles, row.MaxFileBytes, row.MaxFilePages, row.MaxFilesPerTurn, row.MaxFileTokensPerTurn),
+            // AO-11: by the canonical JSON of the schema, so a schema written differently is the same value.
+            ["resultSchema"] = row.ResultSchemaJson is null ? "null" : Canonical(row.ResultSchemaJson)
         };
     }
 

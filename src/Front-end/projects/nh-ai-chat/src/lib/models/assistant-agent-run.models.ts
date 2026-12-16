@@ -422,6 +422,11 @@ export interface AgentRunResult {
    * servers.
    */
   plan?: AgentPlan | null;
+  /**
+   * The typed result the run ended with in a skill with a result schema (AO-11): a JSON object that fits the
+   * schema, model or rule output shown as data. `null` without one; missing on older servers.
+   */
+  resultJson?: string | null;
 }
 
 export interface StartAgentRequest {

@@ -408,6 +408,8 @@ public sealed class NhAssistantDbContext : DbContext
             run.Property(item => item.Result).HasMaxLength(NhAssistantLimitOptions.HardMaxRunResultCharacters);
             // At most eight cultures of at most the run result limit each, bounded before it is stored.
             run.Property(item => item.ResultsJson);
+            // AO-11: the typed result, bounded like the run's result to the hard maximum.
+            run.Property(item => item.ResultJson).HasMaxLength(NhAssistantLimitOptions.HardMaxRunResultCharacters);
             run.Property(item => item.McpConnectionSkips).HasMaxLength(NewHeap.Platform.AI.Chat.Runs.NhAssistantRunMcpSkips.MaxLength);
             run.Property(item => item.Kind)
                 .HasMaxLength(24)
@@ -423,6 +425,8 @@ public sealed class NhAssistantDbContext : DbContext
             run.HasIndex(item => new { item.ConversationId, item.CreatedAt });
             run.HasIndex(item => new { item.Status, item.CreatedAt });
             run.HasIndex(item => item.BackgroundOperationId);
+            // AO-11: the maintenance finds the ends whose signal was not queued yet.
+            run.HasIndex(item => new { item.EndSignalPending, item.EndedAt });
             run.HasOne<AssistantConversation>()
                 .WithMany()
                 .HasForeignKey(item => item.ConversationId)
@@ -738,6 +742,7 @@ public sealed class NhAssistantDbContext : DbContext
             definition.Property(item => item.DataClassification).HasMaxLength(16);
             definition.Property(item => item.RuleHandlerName).HasMaxLength(NhAssistantBlockNames.MaxLength);
             definition.Property(item => item.ApprovalPolicyId).HasMaxLength(128);
+            definition.Property(item => item.ResultSchemaJson).HasMaxLength(NhAssistantAgentConfigurationLimits.MaxResultSchemaLength);
             definition.Property(item => item.CreatedBy).HasMaxLength(256).IsRequired();
             definition.Property(item => item.Reason).HasMaxLength(NhAssistantLimits.MaxStateReasonCharacters);
             definition.HasIndex(item => new { item.AgentId, item.SkillId, item.Version }).IsUnique();

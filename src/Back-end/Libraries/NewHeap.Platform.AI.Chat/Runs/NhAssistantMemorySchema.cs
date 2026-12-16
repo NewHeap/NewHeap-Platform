@@ -65,10 +65,17 @@ internal sealed class NhAssistantMemorySchema
 
     private static readonly HashSet<string> Assertions = new(AssertionNames, StringComparer.Ordinal);
 
-    private NhAssistantMemorySchema(JsonElement root, string json)
+    /// <summary>The name of what the schema describes, for the memory of an agent.</summary>
+    internal const string MemoryName = "memory";
+
+    /// <summary>The name of what the schema describes, for the typed result of a skill (AO-11).</summary>
+    internal const string ResultName = "result";
+
+    private NhAssistantMemorySchema(JsonElement root, string json, string name)
     {
         Root = root;
         Json = json;
+        Name = name;
     }
 
     /// <summary>The schema's root object.</summary>
@@ -76,6 +83,12 @@ internal sealed class NhAssistantMemorySchema
 
     /// <summary>The schema as the run settings store it.</summary>
     public string Json { get; }
+
+    /// <summary>
+    /// What the schema describes, <see cref="MemoryName"/> or <see cref="ResultName"/>: the root of the places
+    /// a problem names and the word its messages use.
+    /// </summary>
+    public string Name { get; }
 
     /// <summary>
     /// Reads a schema the run settings stored; <see langword="null"/> when <paramref name="json"/> is
@@ -87,19 +100,43 @@ internal sealed class NhAssistantMemorySchema
     }
 
     /// <summary>
+    /// Reads the result schema a version of a data skill stored (AO-11); <see langword="null"/> when
+    /// <paramref name="json"/> is <see langword="null"/> or no longer a schema the platform enforces.
+    /// </summary>
+    public static NhAssistantMemorySchema? ReadResult(string? json)
+    {
+        return json is null ? null : ParseResult(json).Schema;
+    }
+
+    /// <summary>
+    /// Checks <paramref name="text"/> as the result schema of a skill (AO-11) by the rules of a memory
+    /// schema: at most <see cref="NhAssistantAgentConfigurationLimits.MaxResultSchemaLength"/> characters,
+    /// JSON, an object schema at its root and only the keywords the platform enforces.
+    /// </summary>
+    public static NhAssistantMemorySchemaCheck ParseResult(string text)
+    {
+        return Parse(text, ResultName, NhAssistantAgentConfigurationLimits.MaxResultSchemaLength);
+    }
+
+    /// <summary>
     /// Checks <paramref name="text"/> as the memory schema of run settings: at most
     /// <see cref="NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength"/> characters, JSON, an object
     /// schema at its root and only the keywords the platform enforces, with valid values.
     /// </summary>
     public static NhAssistantMemorySchemaCheck Parse(string text)
     {
+        return Parse(text, MemoryName, NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength);
+    }
+
+    private static NhAssistantMemorySchemaCheck Parse(string text, string name, int maxLength)
+    {
         ArgumentNullException.ThrowIfNull(text);
         var trimmed = text.Trim();
-        if (trimmed.Length > NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength)
+        if (trimmed.Length > maxLength)
         {
             return NhAssistantMemorySchemaCheck.Refused(
                 NhAssistantFieldErrors.TooLong,
-                $"The memory schema is longer than {NhAssistantAgentConfigurationLimits.MaxMemorySchemaLength.ToString(CultureInfo.InvariantCulture)} characters.");
+                $"The {name} schema is longer than {maxLength.ToString(CultureInfo.InvariantCulture)} characters.");
         }
 
         JsonElement root;
@@ -112,7 +149,7 @@ internal sealed class NhAssistantMemorySchema
         {
             return NhAssistantMemorySchemaCheck.Refused(
                 NhAssistantFieldErrors.Invalid,
-                "The memory schema is not JSON: " + Shorten(exception.Message, 200));
+                $"The {name} schema is not JSON: " + Shorten(exception.Message, 200));
         }
 
         if (root.ValueKind != JsonValueKind.Object
@@ -122,12 +159,12 @@ internal sealed class NhAssistantMemorySchema
         {
             return NhAssistantMemorySchemaCheck.Refused(
                 NhAssistantFieldErrors.Invalid,
-                "The memory schema describes an object: its root has \"type\": \"object\".");
+                $"The {name} schema describes an object: its root has \"type\": \"object\".");
         }
 
-        var problem = CheckSchema(root, "memory", 0);
+        var problem = CheckSchema(root, name, name, 0);
         return problem is null
-            ? NhAssistantMemorySchemaCheck.Valid(new NhAssistantMemorySchema(root, trimmed))
+            ? NhAssistantMemorySchemaCheck.Valid(new NhAssistantMemorySchema(root, trimmed, name))
             : NhAssistantMemorySchemaCheck.Refused(NhAssistantFieldErrors.Invalid, problem);
     }
 
@@ -137,10 +174,10 @@ internal sealed class NhAssistantMemorySchema
     /// </summary>
     public string? Validate(JsonElement memory)
     {
-        return Validate(Root, memory, "memory", 0);
+        return Validate(Root, memory, Name, Name, 0);
     }
 
-    private static string? CheckSchema(JsonElement schema, string path, int depth)
+    private static string? CheckSchema(JsonElement schema, string name, string path, int depth)
     {
         if (schema.ValueKind is JsonValueKind.True or JsonValueKind.False)
         {
@@ -157,7 +194,7 @@ internal sealed class NhAssistantMemorySchema
 
         foreach (var keyword in schema.EnumerateObject())
         {
-            var problem = CheckKeyword(keyword, path, depth);
+            var problem = CheckKeyword(keyword, name, path, depth);
             if (problem is not null)
             {
                 return problem;
@@ -167,7 +204,7 @@ internal sealed class NhAssistantMemorySchema
         return null;
     }
 
-    private static string? CheckKeyword(JsonProperty keyword, string path, int depth)
+    private static string? CheckKeyword(JsonProperty keyword, string schemaName, string path, int depth)
     {
         var name = keyword.Name;
         var value = keyword.Value;
@@ -183,7 +220,7 @@ internal sealed class NhAssistantMemorySchema
         }
         if (!Assertions.Contains(name))
         {
-            return path + ": the keyword \"" + Shorten(name, MaxReportedLength) + "\" is not supported. A memory schema uses "
+            return path + ": the keyword \"" + Shorten(name, MaxReportedLength) + "\" is not supported. A " + schemaName + " schema uses "
                 + string.Join(", ", AssertionNames) + ".";
         }
 
@@ -199,7 +236,7 @@ internal sealed class NhAssistantMemorySchema
 
                 foreach (var property in value.EnumerateObject())
                 {
-                    var problem = CheckSchema(property.Value, Join(path, property.Name), depth + 1);
+                    var problem = CheckSchema(property.Value, schemaName, Join(path, property.Name), depth + 1);
                     if (problem is not null)
                     {
                         return problem;
@@ -214,11 +251,11 @@ internal sealed class NhAssistantMemorySchema
                         ? null
                         : path + ": \"required\" is an array of distinct property names.";
             case "additionalProperties":
-                return CheckSchema(value, path + ".*", depth + 1);
+                return CheckSchema(value, schemaName, path + ".*", depth + 1);
             case "items":
                 return value.ValueKind == JsonValueKind.Array
                     ? path + ": \"items\" is one schema for every item."
-                    : CheckSchema(value, path + "[]", depth + 1);
+                    : CheckSchema(value, schemaName, path + "[]", depth + 1);
             case "minProperties" or "maxProperties" or "minItems" or "maxItems" or "minLength" or "maxLength":
                 return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) && count >= 0
                     ? null
@@ -261,7 +298,7 @@ internal sealed class NhAssistantMemorySchema
             : path + ": \"type\" is one of " + string.Join(", ", Types) + ", or an array of distinct ones.";
     }
 
-    private static string? Validate(JsonElement schema, JsonElement value, string path, int depth)
+    private static string? Validate(JsonElement schema, JsonElement value, string name, string path, int depth)
     {
         if (schema.ValueKind == JsonValueKind.True || depth > MaxDepth + 1)
         {
@@ -295,8 +332,8 @@ internal sealed class NhAssistantMemorySchema
         {
             JsonValueKind.String => ValidateString(schema, value, path),
             JsonValueKind.Number => ValidateNumber(schema, value, path),
-            JsonValueKind.Array => ValidateArray(schema, value, path, depth),
-            JsonValueKind.Object => ValidateObject(schema, value, path, depth),
+            JsonValueKind.Array => ValidateArray(schema, value, name, path, depth),
+            JsonValueKind.Object => ValidateObject(schema, value, name, path, depth),
             _ => null
         };
     }
@@ -352,7 +389,7 @@ internal sealed class NhAssistantMemorySchema
         return null;
     }
 
-    private static string? ValidateArray(JsonElement schema, JsonElement value, string path, int depth)
+    private static string? ValidateArray(JsonElement schema, JsonElement value, string name, string path, int depth)
     {
         var count = value.GetArrayLength();
         if (schema.TryGetProperty("minItems", out var minItems) && count < minItems.GetInt32())
@@ -385,7 +422,7 @@ internal sealed class NhAssistantMemorySchema
         var position = 0;
         foreach (var item in value.EnumerateArray())
         {
-            var problem = Validate(itemSchema, item, path + "[" + position.ToString(CultureInfo.InvariantCulture) + "]", depth + 1);
+            var problem = Validate(itemSchema, item, name, path + "[" + position.ToString(CultureInfo.InvariantCulture) + "]", depth + 1);
             if (problem is not null)
             {
                 return problem;
@@ -397,7 +434,7 @@ internal sealed class NhAssistantMemorySchema
         return null;
     }
 
-    private static string? ValidateObject(JsonElement schema, JsonElement value, string path, int depth)
+    private static string? ValidateObject(JsonElement schema, JsonElement value, string name, string path, int depth)
     {
         var count = value.EnumerateObject().Count();
         if (schema.TryGetProperty("minProperties", out var minProperties) && count < minProperties.GetInt32())
@@ -410,11 +447,11 @@ internal sealed class NhAssistantMemorySchema
         }
         if (schema.TryGetProperty("required", out var required))
         {
-            foreach (var name in required.EnumerateArray().Select(item => item.GetString()!))
+            foreach (var requiredName in required.EnumerateArray().Select(item => item.GetString()!))
             {
-                if (!value.TryGetProperty(name, out _))
+                if (!value.TryGetProperty(requiredName, out _))
                 {
-                    return Join(path, name) + ": required.";
+                    return Join(path, requiredName) + ": required.";
                 }
             }
         }
@@ -425,7 +462,7 @@ internal sealed class NhAssistantMemorySchema
         {
             if (hasProperties && properties.TryGetProperty(property.Name, out var propertySchema))
             {
-                var problem = Validate(propertySchema, property.Value, Join(path, property.Name), depth + 1);
+                var problem = Validate(propertySchema, property.Value, name, Join(path, property.Name), depth + 1);
                 if (problem is not null)
                 {
                     return problem;
@@ -439,10 +476,10 @@ internal sealed class NhAssistantMemorySchema
             }
             if (additional.ValueKind == JsonValueKind.False)
             {
-                return Join(path, property.Name) + ": not a property of the memory schema.";
+                return Join(path, property.Name) + ": not a property of the " + name + " schema.";
             }
 
-            var additionalProblem = Validate(additional, property.Value, Join(path, property.Name), depth + 1);
+            var additionalProblem = Validate(additional, property.Value, name, Join(path, property.Name), depth + 1);
             if (additionalProblem is not null)
             {
                 return additionalProblem;

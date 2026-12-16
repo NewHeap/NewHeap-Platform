@@ -117,7 +117,11 @@ internal static class NhAssistantAgentPackageParts
             row.MaxFileBytes,
             row.MaxFilePages,
             row.MaxFilesPerTurn,
-            row.MaxFileTokensPerTurn);
+            row.MaxFileTokensPerTurn)
+        {
+            // Written only with a schema, so the hash of a skill without one stays as it was (AO-11).
+            ResultSchema = row.ResultSchemaJson
+        };
     }
 
     public static NhAssistantPackageTrigger TriggerOf(AssistantAgentTriggerDefinition row)
@@ -357,7 +361,9 @@ internal static class NhAssistantAgentPackageParts
             part.MaxFilesPerTurn,
             part.MaxFileTokensPerTurn)
         {
-            InstructionsAsset = part.InstructionsAsset
+            InstructionsAsset = part.InstructionsAsset,
+            // The package's result schema replaces the host's: left out removes it (AO-11).
+            ResultSchema = part.ResultSchema ?? string.Empty
         };
     }
 

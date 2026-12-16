@@ -401,6 +401,18 @@ internal sealed record NhAssistantAgentTurnResult(
     public IReadOnlyDictionary<string, string>? LocalizedAnswer { get; init; }
 
     /// <summary>
+    /// The typed result the rules ended the turn with (AO-11), as JSON; <see langword="null"/> for a model's
+    /// turn, whose result is the JSON object its answer ends with (<see cref="Answer"/>).
+    /// </summary>
+    public string? RuleResultJson { get; init; }
+
+    /// <summary>
+    /// The text of the turn's answer as the run kept it, for the typed result of a model's turn (AO-11);
+    /// set by the run, <see langword="null"/> for a turn that kept none.
+    /// </summary>
+    public string? Answer { get; init; }
+
+    /// <summary>
     /// The personal MCP servers the turn left out for want of a person's consent to background use or
     /// connection, or because it acted for someone other than the person who asked; the run records
     /// them and tells the person.

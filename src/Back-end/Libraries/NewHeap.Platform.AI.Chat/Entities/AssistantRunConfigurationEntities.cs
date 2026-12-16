@@ -96,6 +96,14 @@ public sealed class AssistantAgentSkillDefinition
 
     public string? ApprovalPolicyId { get; set; }
 
+    /// <summary>
+    /// The JSON Schema of the typed result a run in the skill ends with (AO-11), at most
+    /// <see cref="NhAssistantAgentConfigurationLimits.MaxResultSchemaLength"/> characters, within the subset
+    /// the platform enforces; <see langword="null"/> for a skill whose runs end with text only, as for
+    /// versions stored before it existed.
+    /// </summary>
+    public string? ResultSchemaJson { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public string CreatedBy { get; set; } = string.Empty;

@@ -154,7 +154,10 @@ public static class NhAssistantPackageLockFields
         "memorySchema"
     ];
 
-    /// <summary>The fields of a data skill.</summary>
+    /// <summary>
+    /// The fields of a data skill. <c>resultSchema</c> is the schema of the typed result its runs end with
+    /// (AO-11).
+    /// </summary>
     public static IReadOnlyList<string> Skill { get; } =
     [
         "description",
@@ -166,7 +169,8 @@ public static class NhAssistantPackageLockFields
         "dailyBudget",
         "approvalPolicy",
         "dataClassification",
-        "files"
+        "files",
+        "resultSchema"
     ];
 
     /// <summary>The fields of a data trigger.</summary>
