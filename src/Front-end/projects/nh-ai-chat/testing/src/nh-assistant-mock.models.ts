@@ -41,6 +41,7 @@ import {
   NhAssistantConsultationLeaveRoute,
   NhAssistantConsultationRoute,
   RunCatalog,
+  AssistantLimitsInEffect,
   ToolCatalogEntry,
   ToolResultPresentation
 } from '@newheap/platform-ai-chat';
@@ -462,6 +463,14 @@ export interface NhAssistantMockAdminScenario {
   /** Default `true`. Without it `admin/*` answers `403`. */
   canAdminister?: boolean;
   context?: string;
+  /**
+   * The limits of agent work in effect on the server (AO-6), as `ConfigureLimits` and
+   * `NewHeap:AI:Assistant:Limits` set them; what it leaves out has today's value
+   * (`NH_ASSISTANT_DEFAULT_LIMITS`). The run catalog and every rule script return them, and the rule
+   * scripts check the script length, the writes per run, the subjects of a dry run and the shadow runs
+   * kept against them.
+   */
+  limits?: Partial<AssistantLimitsInEffect>;
   /**
    * The application's default preferences, stored as version 1 as `UseDefaultPreferences` seeds them.
    * Without it the application has none until an administrator saves them (`admin/default-preferences`).

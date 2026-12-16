@@ -1072,6 +1072,7 @@
           "source-schedule-hint": "At fixed times, for every subject in a set.",
           "source-schedule-application-hint": "At fixed times, for the whole application or for every object in a set.",
           "debounce-hint": "Waits this long for more events about the same subject and handles them in one run.",
+          "payload-limit": "The event's data reaches the agent's rules as JSON of at most {{count}} characters.",
           "filters": {
             "title": "Filters",
             "hint": "Skip events this trigger should not start the agent on, such as changes the agent made itself. Every filter you select must let an event through.",
@@ -1509,7 +1510,9 @@
           "no-candidate": "None",
           "ceiling": "Allowed by code",
           "writes-per-run": "At most {{count}} write(s) per run",
-          "no-writes": "No writes: a script reads, raises alerts and proposes"
+          "no-writes": "No writes: a script reads, raises alerts and proposes",
+          "limits": "Limits in effect",
+          "limits-value": "Scripts of at most {{length}} characters, at most {{writes}} write(s) per run, dry runs on at most {{subjects}} subjects"
         },
         "notice": {
           "saved-candidate": "Version {{version}} was saved as the candidate.",

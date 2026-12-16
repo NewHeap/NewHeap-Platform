@@ -27,6 +27,7 @@ import {
   NhAssistantMockResult,
   mockFailure as failure,
   mockHashText as hashText,
+  mockLimitsOf,
   mockMaxInstructions as maxInstructions,
   mockValidationFailure as validationFailure
 } from './nh-assistant-mock-admin-shared';
@@ -153,7 +154,8 @@ export class NhAssistantMockAdmin {
     this.alertModel = new NhAssistantMockAlertModel(admin.alertModel, { find: agentId => this.agents.find(agentId) }, now);
     this.ruleScripts = new NhAssistantMockRuleScripts(admin.ruleScripts, {
       find: agentId => this.agents.find(agentId),
-      subjectTypes: () => scenario.subjectTypes ?? []
+      subjectTypes: () => scenario.subjectTypes ?? [],
+      limits: () => mockLimitsOf(admin)
     }, now);
     // What the application already holds: the caller's rights only count for what the caller changes.
     this.agentRights.withoutChecks(() => this.presetRunConfigurations(admin.agents ?? []));

@@ -1072,6 +1072,7 @@
           "source-schedule-hint": "Op vaste momenten, voor elk onderwerp in een verzameling.",
           "source-schedule-application-hint": "Op vaste momenten, voor de hele applicatie of voor elk object in een verzameling.",
           "debounce-hint": "Wacht zo lang op meer gebeurtenissen over hetzelfde onderwerp en behandelt ze in één run.",
+          "payload-limit": "De gegevens van de gebeurtenis bereiken de regels van de agent als JSON van hoogstens {{count}} tekens.",
           "filters": {
             "title": "Filters",
             "hint": "Sla gebeurtenissen over waarop deze trigger de agent niet moet starten, zoals wijzigingen die de agent zelf deed. Elk filter dat je kiest moet een gebeurtenis doorlaten.",
@@ -1509,7 +1510,9 @@
           "no-candidate": "Geen",
           "ceiling": "Toegestaan door code",
           "writes-per-run": "Hoogstens {{count}} wijziging(en) per run",
-          "no-writes": "Geen wijzigingen: een script leest, geeft attenties en stelt voor"
+          "no-writes": "Geen wijzigingen: een script leest, geeft attenties en stelt voor",
+          "limits": "Geldende grenzen",
+          "limits-value": "Scripts van hoogstens {{length}} tekens, hoogstens {{writes}} wijziging(en) per run, proefruns op hoogstens {{subjects}} onderwerpen"
         },
         "notice": {
           "saved-candidate": "Versie {{version}} is opgeslagen als kandidaat.",

@@ -27,7 +27,7 @@ import { NhAssistantMockAgentRights, mockRunSettingsRights, mockSkillRights } fr
 import { NhAssistantMockConsultations } from './nh-assistant-mock-consultations';
 import { NhAssistantMockAdminScenario } from './nh-assistant-mock.models';
 import { mockSystemSubjectType, mockWorksOnCovers } from './nh-assistant-mock-works-on';
-import { mockClassificationWarnings, mockFailure as failure, mockSnapshot } from './nh-assistant-mock-admin-shared';
+import { mockClassificationWarnings, mockFailure as failure, mockLimitsOf, mockSnapshot } from './nh-assistant-mock-admin-shared';
 import { NhAssistantMockInstructionAssets } from './nh-assistant-mock-instruction-assets';
 
 /** A mock response: status plus optional JSON body. */
@@ -154,6 +154,8 @@ export class NhAssistantMockRunConfiguration {
       divisions: scenario.runCatalog?.divisions ?? false,
       // The platform's default file limits, unless the scenario's application chose its own.
       fileLimits: scenario.runCatalog?.fileLimits ?? defaultFileLimits,
+      // The limits of agent work in effect (AO-6), today's values unless the scenario raised some.
+      limits: scenario.runCatalog?.limits ?? mockLimitsOf(scenario),
       consultationCeiling: this.consultations.applicationCeiling,
       instructionAssets: instructionAssets.supported,
       compositionCeiling: scenario.compositionsAsData ?? null,

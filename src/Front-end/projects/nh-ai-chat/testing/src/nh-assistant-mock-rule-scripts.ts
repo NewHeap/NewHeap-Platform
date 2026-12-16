@@ -1,5 +1,7 @@
 import {
   AdminAgent,
+  AssistantLimitsInEffect,
+  NH_ASSISTANT_DEFAULT_LIMITS,
   RuleScript,
   RuleScriptAlert,
   RuleScriptCall,
@@ -22,11 +24,8 @@ import {
   NhAssistantMockSubjectType
 } from './nh-assistant-mock.models';
 
-const maxScriptLength = 10_000;
 const maxReason = 500;
-const maxDryRunSubjects = 20;
 const maxWritesPerVersion = 32;
-const maxShadowRunsKept = 20;
 const currentUser = 'current-user';
 const systemType = 'nh-system';
 const systemGlobalId = 'global';
@@ -52,6 +51,8 @@ const platformDeclarations = [
 export interface NhAssistantMockRuleScriptHost {
   find(agentId: string): AdminAgent | undefined;
   subjectTypes(): readonly NhAssistantMockSubjectType[];
+  /** The limits of agent work in effect, as the scenario's `admin.limits` sets them; today's values by default. */
+  limits?(): AssistantLimitsInEffect;
 }
 
 /** One rule script of the mock: the versions of an agent's own rules or of one skill. */
@@ -75,7 +76,9 @@ interface MockRuleScript {
  * The mock does not run scripts. Its check balances brackets and quotes, and its dry run reads which tools and
  * alert kinds a script names: each named tool is a call in order, a write it opted in to is recorded as
  * `would-propose` (or `would-run` for a tool without approval), a write it did not opt in to stops it with
- * `ai-script-tool-refused`, and a named alert kind is raised with the key `mock`.
+ * `ai-script-tool-refused`, and a named alert kind is raised with the key `mock`. The limits in effect
+ * (`admin.limits`) bound the script length, the writes per run, the subjects of a dry run and the shadow
+ * runs kept, and every rule script returns them as `limits`.
  */
 export class NhAssistantMockRuleScripts {
   private readonly scripts = new Map<string, MockRuleScript>();
@@ -165,6 +168,11 @@ export class NhAssistantMockRuleScripts {
     return failure('assistant-not-found');
   }
 
+  /** The limits of agent work in effect. */
+  private limits(): AssistantLimitsInEffect {
+    return this.host.limits?.() ?? NH_ASSISTANT_DEFAULT_LIMITS;
+  }
+
   private agentCeiling(agentId: string): NhAssistantMockRuleScriptAgent | undefined {
     return this.ceiling.agents[agentId];
   }
@@ -184,11 +192,12 @@ export class NhAssistantMockRuleScripts {
       codeRule: (skillId === null ? agent?.codeRule : agent?.skillCodeRules?.[skillId]) ?? null,
       ceiling: {
         writes: [...(agent?.writes ?? [])],
-        maxWritesPerRun: agent?.maxWritesPerRun ?? 1,
+        maxWritesPerRun: Math.min(agent?.maxWritesPerRun ?? 1, this.limits().maxRuleScriptWritesPerRun),
         destructive: [...(agent?.destructive ?? [])],
         requireFourEyes: this.ceiling.requireFourEyes === true
       },
-      versions: [...(script?.versions ?? [])].reverse().map(version => ({ ...version, revision: script!.revision }))
+      versions: [...(script?.versions ?? [])].reverse().map(version => ({ ...version, revision: script!.revision })),
+      limits: { ...this.limits() }
     };
   }
 
@@ -209,8 +218,8 @@ export class NhAssistantMockRuleScripts {
       platformFunctions: platformDeclarations,
       maxToolCalls: 20,
       timeoutSeconds: 5,
-      maxScriptLength,
-      maxWritesPerRun: agent.maxWritesPerRun ?? 1
+      maxScriptLength: this.limits().maxScriptLength,
+      maxWritesPerRun: Math.min(agent.maxWritesPerRun ?? 1, this.limits().maxRuleScriptWritesPerRun)
     };
     return { status: 200, body };
   }
@@ -246,7 +255,7 @@ export class NhAssistantMockRuleScripts {
       return failure('assistant-rule-scripts-not-allowed');
     }
 
-    return { status: 200, body: checkScript(script) };
+    return { status: 200, body: checkScript(script, this.limits().maxScriptLength) };
   }
 
   private save(agentId: string, skillId: string | null, body: unknown): NhAssistantMockResult {
@@ -260,9 +269,9 @@ export class NhAssistantMockRuleScripts {
     const errors: Record<string, string[]> = {};
     if (script.trim().length === 0) {
       errors['script'] = ['required'];
-    } else if (script.length > maxScriptLength) {
+    } else if (script.length > this.limits().maxScriptLength) {
       errors['script'] = ['too-long'];
-    } else if (!checkScript(script).valid) {
+    } else if (!checkScript(script, this.limits().maxScriptLength).valid) {
       errors['script'] = ['invalid'];
     }
     const reason = typeof request.reason === 'string' && request.reason.trim().length > 0 ? request.reason.trim() : null;
@@ -360,7 +369,7 @@ export class NhAssistantMockRuleScripts {
     const subjects = (body as { subjects?: unknown } | undefined)?.subjects;
     const valid = Array.isArray(subjects)
       && subjects.length > 0
-      && subjects.length <= maxDryRunSubjects
+      && subjects.length <= this.limits().maxDryRunSubjects
       && subjects.every(item => typeof item?.type === 'string' && item.type.length > 0 && typeof item?.id === 'string' && item.id.length > 0);
     if (!valid) {
       return failure('assistant-rule-script-subjects-invalid', { subjects: ['invalid'] });
@@ -501,7 +510,7 @@ export class NhAssistantMockRuleScripts {
       completedCount: run.status === 'completed' ? 1 : 0,
       subjects: [run]
     });
-    script.shadowRuns.set(version.version, records.slice(0, maxShadowRunsKept));
+    script.shadowRuns.set(version.version, records.slice(0, this.limits().maxShadowRunsKept));
   }
 
   /** What a version would do on a subject, from the tools and alert kinds its script names. */
@@ -608,7 +617,7 @@ function positionOf(text: string, offset: number): { line: number; column: numbe
  * The mock's check: brackets and quotes balance, outside strings and comments. It names the first place that
  * does not, as the server's parser names a syntax error; it does not check the whole grammar.
  */
-function checkScript(script: string): RuleScriptCheck {
+function checkScript(script: string, maxScriptLength: number): RuleScriptCheck {
   if (script.length > maxScriptLength) {
     return { valid: false, code: 'ai-script-too-long', message: 'The script is longer than a version stores.', line: null, column: null };
   }

@@ -90,7 +90,6 @@ export class NhAssistantRuleScriptEditorComponent implements OnInit {
   readonly reloadRequested = output<void>();
 
   readonly id = `nh-assistant-rule-script-editor-${nextId++}`;
-  readonly maxLength = NH_ASSISTANT_RULE_SCRIPT_MAX_LENGTH;
   readonly maxReason = NH_ASSISTANT_RULE_SCRIPT_MAX_REASON;
   readonly codeKeys = ruleScriptCodeKeys;
   readonly script = signal('');
@@ -111,11 +110,13 @@ export class NhAssistantRuleScriptEditorComponent implements OnInit {
   readonly errorKeys = computed(() => nhAssistantErrorKeys(this.error()));
 
   readonly ceiling = computed(() => this.ruleScript().ceiling);
+  /** The longest script a version stores, of the limits in effect on the server. */
+  readonly maxLength = computed(() => this.ruleScript().limits?.maxScriptLength ?? NH_ASSISTANT_RULE_SCRIPT_MAX_LENGTH);
   readonly fourEyes = computed(() => this.ceiling().requireFourEyes);
   readonly live = computed(() => ruleScriptVersionOf(this.ruleScript().versions, this.ruleScript().liveVersion));
   readonly candidate = computed(() => ruleScriptVersionOf(this.ruleScript().versions, this.ruleScript().candidateVersion));
   readonly length = computed(() => this.script().length);
-  readonly tooLong = computed(() => this.length() > this.maxLength);
+  readonly tooLong = computed(() => this.length() > this.maxLength());
   readonly empty = computed(() => this.script().trim().length === 0);
   readonly checkCurrent = computed(() => this.checkedScript() === this.script() ? this.check() : null);
   /** The writes the ceiling allows, with the catalog's tool where it names one. */
