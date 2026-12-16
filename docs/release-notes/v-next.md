@@ -397,3 +397,50 @@ application that does not call it.
 | Breaking change | Required action |
 |---|---|
 | `NhAssistantAdminTab` has the new section `schedule`, which `nh-assistant-admin` shows after `without-approval`. | Add a case to an exhaustive `switch` over `NhAssistantAdminTab`, for example where a host keeps the section in its URL. |
+
+## NewHeap.Platform.AI.Common, NewHeap.Platform.AI.AspNet.Mvc, NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: subject sets composed in the administration (AO-9)
+
+`NhAssistantBuilder.AddGatewaySubjectSource(resource, subjectType, idField, maxSubjectsPerTick)` declares that a
+resource of the API bridge gateway lists objects of a registered subject type, with their id in a result field
+(`id` by default) and at most `maxSubjectsPerTick` (100 by default, `NhAssistantSubjectSetLimits.HardMaxSubjectsPerTick`
+500) per tick; startup checks it against the gateway once the pipeline is configured. Administrators, and the agent
+builder for them after an approval (`builder_save_subject_set`, with the sources in `builder_read_catalog`'s
+`subjectSources`), then compose subject sets over it as data through `INhAssistantSubjectSets` and `admin/subject-sets`:
+filters and an order the gateway offers for the resource (`NhAssistantSubjectSetFilter`, `NhAssistantSubjectSetOrder`)
+and a maximum per tick within the source's. Sets have append-only versions (`GET admin/subject-sets/{name}/versions`),
+are audited as `AdminSubjectSetDefinitionChanged`, and a data schedule names one as `subjectSet` exactly as it names a
+set of `AddSubjectSet`; the run catalog lists them with `NhAssistantRunBlockDto.DefinedAsData` and their subject type.
+Every tick reads the set through the gateway's own `query` in the agent's scope, with the delegated gateway read of
+the technical account the agent answers to, so an agent never starts on an object that account may not read; an agent
+without gateway reads or a technical account cannot use a set (`assistant-subject-set-unreadable` at save and at a
+tick, which then starts nothing, audited as `AgentSubjectSetRefused`). `POST admin/subject-sets/preview` reads what a
+definition selects now with the administrator's own rights, with the count and at most 20 objects. Refusals have their
+codes: `assistant-subject-source-not-found`, `assistant-subject-set-field-invalid` (with a field error per filter or
+order), `assistant-subject-set-in-code`, `assistant-subject-set-in-use` and `assistant-subject-set-not-found`. The
+gateway's internal seam for NewHeap's own code gains the resource's query shape and its `query` with the current
+reader. Without `AddGatewaySubjectSource` nothing changes.
+
+| Breaking change | Required action |
+| --- | --- |
+| The `SubjectSetDefinitions` migrations add the table `AssistantSubjectSetDefinition` on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
+| `NhAssistantAuditEventKind` has the new members `AdminSubjectSetDefinitionChanged` (230) and `AgentSubjectSetRefused` (231). | Add them to an exhaustive mapping of audit kinds in a business audit sink. |
+| The agent builder has the tool `builder_save_subject_set`, and its instructions are version 5 of their asset. | Nothing, unless an application pins the builder's tool list or the hash of its instructions. |
+
+## @newheap/platform-ai-chat: subject sets in the administration (AO-9)
+
+`nh-assistant-admin` has the section "Subject sets" after "Alerts" (`NhAssistantAdminSubjectSetsComponent`,
+`nh-assistant-admin-subject-sets`): the sources the application declares with the fields the gateway offers, the sets
+with their filters, order, maximum, the triggers that name them and whether they are in effect, a form that composes
+a set from the source's filter and order fields, a preview with the administrator's own rights and the count, the
+versions of a set and its removal after an in-page confirmation. The trigger form and the work setup offer a set
+composed here only to an agent that works on its objects and say that it is read with the agent's gateway reads.
+Models `SubjectSets`, `SubjectSource`, `SubjectSourceField`, `SubjectSet`, `SubjectSetFilter`, `SubjectSetOrder`,
+`SubjectSetUse`, `SubjectSetVersion`, `SubjectSetRequest`, `SubjectSetPreview` and `SubjectSetPreviewSubject`,
+`RunBlock.definedAsData` and the constant `NH_ASSISTANT_SUBJECT_SET_LIMITS`; `NhAssistantAdminApiService.getSubjectSets`,
+`getSubjectSetVersions`, `saveSubjectSet`, `removeSubjectSet` and `previewSubjectSet`; English and Dutch texts and the
+messages of the six new server codes. The mock API takes `admin.subjectSets` with sources, sets and the objects a
+preview reads, and its run catalog lists the sets.
+
+| Breaking change | Required action |
+|---|---|
+| `NhAssistantAdminTab` has the new section `subject-sets`, which `nh-assistant-admin` shows after `alert-kinds`. | Add a case to an exhaustive `switch` over `NhAssistantAdminTab`, for example where a host keeps the section in its URL. |
