@@ -191,6 +191,27 @@ public sealed class NhAssistantBuilder
     }
 
     /// <summary>
+    /// Raises the limits of agent work above today's values (AO-6): the steps of one composition or script
+    /// call, the length of a script, the writes of one rule script run, the subjects of a dry run, the
+    /// shadow runs kept per version, the payload of a trigger for rules, the stored arguments and results
+    /// of a tool call and the result of a run (<see cref="NhAssistantLimitOptions"/>). What it sets is the
+    /// ceiling: <c>NewHeap:AI:Assistant:Limits</c> chooses within it per installation, from today's value
+    /// up to the value set here. A value outside its range, from today's value to its <c>HardMax…</c>
+    /// constant, or a script that would not fit the stored arguments when every character is escaped,
+    /// stops the host at startup with an <see cref="InvalidOperationException"/>. A later call starts from
+    /// what an earlier one set.
+    /// </summary>
+    public NhAssistantBuilder ConfigureLimits(Action<NhAssistantLimitOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var limits = _state.LimitOptions.Clone();
+        configure(limits);
+        limits.Validate();
+        _state.LimitOptions = limits;
+        return this;
+    }
+
+    /// <summary>
     /// Sets the authorization policy the administration endpoints require in addition to the
     /// access policy. Overrides <c>NewHeap:AI:Assistant:AdminPolicy</c> (default <c>app.assistant.admin</c>).
     /// </summary>
@@ -1603,6 +1624,12 @@ internal sealed class NhAssistantRegistrationState
     public bool AgentBuilderWithoutRightsChanges { get; set; }
 
     public NhAssistantLimits Limits { get; set; } = new();
+
+    /// <summary>
+    /// The ceiling of the limits of agent work that <see cref="NhAssistantBuilder.ConfigureLimits"/> set;
+    /// today's values without it.
+    /// </summary>
+    public NhAssistantLimitOptions LimitOptions { get; set; } = new();
 
     /// <summary>
     /// How people upload files to a conversation; see <see cref="NhAssistantBuilder.ConfigureUploads"/>.

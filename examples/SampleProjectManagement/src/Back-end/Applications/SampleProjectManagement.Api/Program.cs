@@ -401,6 +401,9 @@ builder.Services.AddSampleRuleScripts();
 // SPM-409 to SPM-411: the task keeper's rule script ticks off routine tasks and schedules their follow-ups
 // without approval once an administrator's switches are live, within the application's bounds.
 builder.Services.AddSampleRoutineTasks();
+// SPM-408: the limits of agent work raised at setup: longer rule scripts, larger trigger payloads and more
+// dry run subjects; NewHeap:AI:Assistant:Limits chooses within them per installation.
+builder.Services.AddSampleWorkLimits();
 // SPM-395: an agent created in the administration lists the alert kinds it may raise in its run settings.
 builder.Services.AddSampleAlertKindsAsData();
 // SPM-394: the agent builder helps administrators build agents and their rule scripts, each change after their approval.

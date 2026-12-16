@@ -121,6 +121,16 @@ public sealed class NhAssistantOptions
     /// </summary>
     public NhAssistantWithoutApprovalOptions WithoutApproval { get; set; } = new();
 
+    /// <summary>
+    /// The limits of agent work (<c>NewHeap:AI:Assistant:Limits</c>, AO-6): steps of one composition or
+    /// script call, the length of a script, writes of one rule script run, subjects of a dry run, shadow
+    /// runs kept, the payload of a trigger for rules, the stored arguments and results of a tool call and
+    /// the result of a run. It starts as the ceiling <c>NhAssistantBuilder.ConfigureLimits</c> set, today's
+    /// values without it; a configured value counts from today's value up to that ceiling, and a value
+    /// outside that range as its nearest bound. Read for every piece of work these limits bound.
+    /// </summary>
+    public NhAssistantLimitOptions Limits { get; set; } = new();
+
     public const string DefaultHubPath = "/hub/assistant";
 
     /// <summary>

@@ -4,8 +4,8 @@ title: "Let administrators write an agent's rules as a script stored as data"
 area: backend
 reference: ai-scripting
 summary: "Set the ceiling of rule scripts in code, let a live version replace a code rule without a model, opt writes in per version within the ceiling, dry-run versions and go live with the administration policy and optional four eyes; administrators write, check, dry-run, compare and set versions live in the rule script section of the agent's Build tab in nh-assistant-admin."
-sample-cases: ["SPM-393", "SPM-395", "SPM-412"]
-public-symbols: ["UseRuleScriptsAsData", "NhAssistantRuleScriptCeiling", "NhAssistantRuleScriptAgentCeiling", "NhAssistantRuleScriptCeilingBuilder", "NhAssistantRuleScriptAgentCeilingBuilder", "NhAssistantRuleScriptLimits", "NhAssistantRuleScriptStatuses", "NhAssistantRuleScriptAuthor", "INhAssistantRuleScriptEngine", "NhAssistantRuleScriptMode", "NhAssistantRuleScriptRun", "NhAssistantRuleScriptProblem", "NhAssistantRuleScriptEndKind", "NhAssistantRuleScriptEnd", "NhAssistantRuleScriptCall", "NhAssistantRuleScriptOutcome", "NhAssistantRuleScriptDeclarations", "NhAssistantRuleScriptToolSignature", "NhAssistantRuleScriptTool", "NhAssistantRuleScriptCallInput", "INhAssistantRuleScripts", "NhAssistantRuleScriptCodes", "NhAssistantRuleScriptWouldOutcomes", "NhAssistantRuleScriptDto", "NhAssistantRuleScriptCeilingDto", "NhAssistantRuleScriptVersionDto", "NhAssistantRuleScriptSaveRequest", "NhAssistantRuleScriptChangeRequest", "NhAssistantRuleScriptShadowRequest", "NhAssistantRuleScriptDryRunRequest", "NhAssistantRuleScriptSubjectDto", "NhAssistantRuleScriptLiveDto", "NhAssistantRuleScriptCheckDto", "NhAssistantRuleScriptCatalogDto", "NhAssistantRuleScriptToolDto", "NhAssistantRuleScriptRunRecordDto", "NhAssistantRuleScriptSubjectRunDto", "NhAssistantRuleScriptEndDto", "NhAssistantRuleScriptCallDto", "NhAssistantRuleScriptWriteDto", "NhAssistantRuleScriptProposalDto", "NhAssistantRuleScriptAlertDto", "NhAssistantRuleScriptAlertKeyDto", "NhAssistantRuleScriptComparisonDto", "NhAssistantRuleScriptLineDto", "NhAssistantRuleScriptCheckRequest", "NhAssistantRuleScriptMemoryUpdate", "NhAssistantRuleScriptMemoryPatchDto", "NhAssistantRuleScriptMemoryOutcomes", "MaxMemorySchemaLength", "RuleScriptMemoryPatch", "RuleScriptMemoryOutcome", "NH_ASSISTANT_MAX_MEMORY_SCHEMA_LENGTH", "AssistantRuleScript", "AssistantRuleScriptVersion", "AssistantRuleScriptRunRecord", "NhAssistantRuleScriptRunKinds", "NhAssistantPackageRuleScript", "ConfigureRuleScripts", "RuleScriptLimitsOf", "getRuleScript", "getRuleScriptCatalog", "checkRuleScript", "saveRuleScriptVersion", "dryRunRuleScriptVersion", "getRuleScriptDryRun", "getRuleScriptShadowRuns", "setRuleScriptVersionLive", "setRuleScriptVersionShadow", "discardRuleScriptVersion", "compareRuleScriptVersions", "RuleScript", "RuleScriptStatus", "RuleScriptCeiling", "RuleScriptVersion", "RuleScriptSaveRequest", "RuleScriptChangeRequest", "RuleScriptShadowRequest", "RuleScriptSubject", "RuleScriptDryRunRequest", "RuleScriptCheck", "RuleScriptTool", "RuleScriptCatalog", "RuleScriptRunKind", "RuleScriptSubjectRunStatus", "RuleScriptEnd", "RuleScriptCall", "RuleScriptWouldOutcome", "RuleScriptWrite", "RuleScriptProposal", "RuleScriptAlert", "RuleScriptAlertKey", "RuleScriptSubjectRun", "RuleScriptRunRecord", "RuleScriptLive", "RuleScriptLine", "RuleScriptComparison", "NH_ASSISTANT_RULE_SCRIPT_MAX_DRY_RUN_SUBJECTS", "NH_ASSISTANT_RULE_SCRIPT_MAX_LENGTH", "NH_ASSISTANT_RULE_SCRIPT_MAX_REASON", "NhAssistantMockRuleScriptCeiling", "NhAssistantMockRuleScriptAgent", "NhAssistantMockRuleScriptTool", "NhAssistantMockRuleScriptVersion"]
+sample-cases: ["SPM-393", "SPM-395", "SPM-412", "SPM-408"]
+public-symbols: ["UseRuleScriptsAsData", "NhAssistantRuleScriptCeiling", "NhAssistantRuleScriptAgentCeiling", "NhAssistantRuleScriptCeilingBuilder", "NhAssistantRuleScriptAgentCeilingBuilder", "NhAssistantRuleScriptLimits", "NhAssistantRuleScriptStatuses", "NhAssistantRuleScriptAuthor", "INhAssistantRuleScriptEngine", "NhAssistantRuleScriptMode", "NhAssistantRuleScriptRun", "NhAssistantRuleScriptProblem", "NhAssistantRuleScriptEndKind", "NhAssistantRuleScriptEnd", "NhAssistantRuleScriptCall", "NhAssistantRuleScriptOutcome", "NhAssistantRuleScriptDeclarations", "NhAssistantRuleScriptToolSignature", "NhAssistantRuleScriptTool", "NhAssistantRuleScriptCallInput", "INhAssistantRuleScripts", "NhAssistantRuleScriptCodes", "NhAssistantRuleScriptWouldOutcomes", "NhAssistantRuleScriptDto", "NhAssistantRuleScriptCeilingDto", "NhAssistantRuleScriptVersionDto", "NhAssistantRuleScriptSaveRequest", "NhAssistantRuleScriptChangeRequest", "NhAssistantRuleScriptShadowRequest", "NhAssistantRuleScriptDryRunRequest", "NhAssistantRuleScriptSubjectDto", "NhAssistantRuleScriptLiveDto", "NhAssistantRuleScriptCheckDto", "NhAssistantRuleScriptCatalogDto", "NhAssistantRuleScriptToolDto", "NhAssistantRuleScriptRunRecordDto", "NhAssistantRuleScriptSubjectRunDto", "NhAssistantRuleScriptEndDto", "NhAssistantRuleScriptCallDto", "NhAssistantRuleScriptWriteDto", "NhAssistantRuleScriptProposalDto", "NhAssistantRuleScriptAlertDto", "NhAssistantRuleScriptAlertKeyDto", "NhAssistantRuleScriptComparisonDto", "NhAssistantRuleScriptLineDto", "NhAssistantRuleScriptCheckRequest", "NhAssistantRuleScriptMemoryUpdate", "NhAssistantRuleScriptMemoryPatchDto", "NhAssistantRuleScriptMemoryOutcomes", "MaxMemorySchemaLength", "RuleScriptMemoryPatch", "RuleScriptMemoryOutcome", "NH_ASSISTANT_MAX_MEMORY_SCHEMA_LENGTH", "AssistantRuleScript", "AssistantRuleScriptVersion", "AssistantRuleScriptRunRecord", "NhAssistantRuleScriptRunKinds", "NhAssistantPackageRuleScript", "ConfigureRuleScripts", "RuleScriptLimitsOf", "getRuleScript", "getRuleScriptCatalog", "checkRuleScript", "saveRuleScriptVersion", "dryRunRuleScriptVersion", "getRuleScriptDryRun", "getRuleScriptShadowRuns", "setRuleScriptVersionLive", "setRuleScriptVersionShadow", "discardRuleScriptVersion", "compareRuleScriptVersions", "RuleScript", "RuleScriptStatus", "RuleScriptCeiling", "RuleScriptVersion", "RuleScriptSaveRequest", "RuleScriptChangeRequest", "RuleScriptShadowRequest", "RuleScriptSubject", "RuleScriptDryRunRequest", "RuleScriptCheck", "RuleScriptTool", "RuleScriptCatalog", "RuleScriptRunKind", "RuleScriptSubjectRunStatus", "RuleScriptEnd", "RuleScriptCall", "RuleScriptWouldOutcome", "RuleScriptWrite", "RuleScriptProposal", "RuleScriptAlert", "RuleScriptAlertKey", "RuleScriptSubjectRun", "RuleScriptRunRecord", "RuleScriptLive", "RuleScriptLine", "RuleScriptComparison", "NH_ASSISTANT_RULE_SCRIPT_MAX_DRY_RUN_SUBJECTS", "NH_ASSISTANT_RULE_SCRIPT_MAX_LENGTH", "NH_ASSISTANT_RULE_SCRIPT_MAX_REASON", "NhAssistantMockRuleScriptCeiling", "NhAssistantMockRuleScriptAgent", "NhAssistantMockRuleScriptTool", "NhAssistantMockRuleScriptVersion", "NhAssistantLimitsInEffectDto", "AssistantLimitsInEffect", "NH_ASSISTANT_DEFAULT_LIMITS"]
 skills: ["newheap-backend-development"]
 providers: ["provider-neutral"]
 risk: high
@@ -23,12 +23,18 @@ rule it replaces (`codeRule`).
 Set the ceiling in code with `UseRuleScriptsAsData(scripts => ...)`: `ForAgent(agentId, ...)` for an
 agent in code and `ForAgentsCreatedInAdministration(...)` for agents created in the administration;
 per agent the writing tools a version may opt in to (`AllowWrites`), the most writes one run makes
-(`MaxWritesPerRun`, one by default) and the destructive tools among them that may run in a script at all
+(`MaxWritesPerRun`, one by default, at most the writes per run of the limits in effect: 16 unless the
+assistant's `ConfigureLimits` raised `NhAssistantLimitOptions.MaxRuleScriptWritesPerRun`, up to 64; a
+ceiling above what `ConfigureLimits` allows stops the host) and the destructive tools among them that may run in a script at all
 (`AllowDestructive`); and `RequireFourEyes()` when another administrator than a version's author sets it
 live. Without the call no agent has rule scripts and nothing changes. Rule scripts run on the engine of
 `NewHeap.Platform.AI.Scripting`: call `AddNewHeapPlatformAIScripting`, whose `ConfigureRuleScripts` sets
 their `NhAiScriptLimits` (statements, time, memory, recursion, tool calls and result size); the writes per
-run follow the ceiling. The application fails at startup when the engine is missing.
+run follow the ceiling. A version stores a script of at most the script length of the limits in effect
+(`NhAssistantLimitOptions.MaxScriptLength`, 10,000 characters by default, up to 40,000 with
+`ConfigureLimits`; raise the agent's rule script limits with `ConfigureRuleScripts` along), keeps the
+newest shadow runs per version up to `MaxShadowRunsKept` (20 by default) and the dry run takes up to
+`MaxDryRunSubjects` subjects (20 by default); `NewHeap:AI:Assistant:Limits` chooses within what code set. The application fails at startup when the engine is missing.
 
 A script reads its run through frozen values and works through platform functions:
 
@@ -89,7 +95,7 @@ builder's tools call, behind the administration policy. Versions are append-only
 candidate, which may run in shadow next to the live rules and records what it would do, or straight live;
 set a candidate live, discard it or compare two versions. Every change expects the rule script's revision
 and is audited content-free (`AdminRuleScriptSaved` to `AdminRuleScriptDryRun`). A dry run runs a version
-on up to twenty chosen subjects without effects: reads run with the rights of the agent's runs, writes,
+on up to the dry run subjects of the limits in effect (twenty by default) without effects: reads run with the rights of the agent's runs, writes,
 proposals and alerts are recorded with what they would become and never happen. Going live returns the
 version's latest dry run, or says there is none; a dry run is not required. A version's live script
 travels in agent packages (part `ruleScript` or `ruleScript:{skillId}`) with the package's locks.
@@ -106,8 +112,8 @@ each with a helper that inserts its call. "Check" (`POST .../check`) names the l
 and moves the caret there. The writes are chosen only within the ceiling, with its writes per run; a version
 is saved as the candidate, as the candidate in shadow or, unless four eyes applies, straight live, with an
 optional reason and the rule script's revision. Every version lists with its author (a person, or an agent
-such as the builder for a person), reason and times, and opens its script, a dry run on up to twenty
-subjects chosen with the subject picker of "Run now", a comparison with another version (line diff, writes
+such as the builder for a person), reason and times, and opens its script, a dry run on up to the dry run
+subjects of the limits in effect chosen with the subject picker of "Run now", a comparison with another version (line diff, writes
 added and removed and both latest dry runs) and, for the candidate, shadow on or off, its shadow runs,
 discarding and going live. The catalog shows the working memory: its schema and version
 (`NhAssistantRuleScriptCatalogDto.MemorySchema`), or that the agent keeps none, with a helper that inserts
@@ -119,7 +125,10 @@ calls in order, writes with what they would become and their input, proposals, a
 and its log, and each patch of the working memory (`MemoryPatches`) with what the memory would become or why
 it would be refused. The calls are `NhAssistantAdminApiService` methods (`getRuleScript` to `compareRuleScriptVersions`)
 with the `RuleScript*` models; the mock API of `@newheap/platform-ai-chat/testing` serves the same routes from
-a scenario's `admin.ruleScripts`.
+a scenario's `admin.ruleScripts`. The section names the limits in effect (`RuleScript.limits`,
+`AssistantLimitsInEffect`): the longest script, the writes of one run and the subjects of a dry run; the
+editor counts against that script length and the dry run takes that many subjects. A server without
+limits reads as today's values (`NH_ASSISTANT_DEFAULT_LIMITS`), and the mock takes them from `admin.limits`.
 
 ## Avoid
 

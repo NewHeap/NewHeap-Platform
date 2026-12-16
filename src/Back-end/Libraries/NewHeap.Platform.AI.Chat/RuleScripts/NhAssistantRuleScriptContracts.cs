@@ -173,8 +173,9 @@ public static class NhAssistantRuleScriptCodes
     public const string FourEyes = "assistant-rule-script-four-eyes";
 
     /// <summary>
-    /// A dry run names no subject, more than <see cref="NhAssistantRuleScriptLimits.MaxDryRunSubjects"/> or
-    /// an invalid one; the field errors name <c>subjects</c>.
+    /// A dry run names no subject, more than the subjects of the limits in effect
+    /// (<see cref="NhAssistantLimitOptions.MaxDryRunSubjects"/>, 20 by default) or an invalid one; the field
+    /// errors name <c>subjects</c>.
     /// </summary>
     public const string SubjectsInvalid = "assistant-rule-script-subjects-invalid";
 
@@ -228,10 +229,55 @@ public sealed record NhAssistantRuleScriptDto(
     bool CandidateShadow,
     string? CodeRule,
     NhAssistantRuleScriptCeilingDto Ceiling,
-    IReadOnlyList<NhAssistantRuleScriptVersionDto> Versions);
+    IReadOnlyList<NhAssistantRuleScriptVersionDto> Versions)
+{
+    /// <summary>
+    /// The limits of agent work in effect (AO-6): among them the longest script a version stores, the
+    /// writes of one run, the subjects of a dry run and the shadow runs kept per version.
+    /// </summary>
+    public NhAssistantLimitsInEffectDto? Limits { get; init; }
+}
 
 /// <summary>
-/// What the code's ceiling allows the agent's rule scripts.
+/// The limits of agent work in effect on this host (<see cref="NhAssistantLimitOptions"/>, AO-6): the ceiling
+/// of <c>ConfigureLimits</c> and, within it, what <c>NewHeap:AI:Assistant:Limits</c> chose.
+/// </summary>
+/// <param name="MaxToolSteps">The most steps of one composition or script call.</param>
+/// <param name="MaxScriptLength">The longest script, in characters.</param>
+/// <param name="MaxRuleScriptWritesPerRun">The most writes one rule script run makes under any ceiling.</param>
+/// <param name="MaxDryRunSubjects">The most subjects of one dry run.</param>
+/// <param name="MaxShadowRunsKept">The shadow runs kept per rule script version.</param>
+/// <param name="MaxInputPayloadCharacters">The most characters of JSON a trigger stores with one event for rules.</param>
+/// <param name="MaxStoredJsonCharacters">The most characters stored of the arguments and of the result of a tool call.</param>
+/// <param name="MaxRunResultCharacters">The most characters of the answer a run keeps as its result.</param>
+public sealed record NhAssistantLimitsInEffectDto(
+    int MaxToolSteps,
+    int MaxScriptLength,
+    int MaxRuleScriptWritesPerRun,
+    int MaxDryRunSubjects,
+    int MaxShadowRunsKept,
+    int MaxInputPayloadCharacters,
+    int MaxStoredJsonCharacters,
+    int MaxRunResultCharacters)
+{
+    internal static NhAssistantLimitsInEffectDto Of(NhAssistantLimitValues limits)
+    {
+        ArgumentNullException.ThrowIfNull(limits);
+        return new NhAssistantLimitsInEffectDto(
+            limits.MaxToolSteps,
+            limits.MaxScriptLength,
+            limits.MaxRuleScriptWritesPerRun,
+            limits.MaxDryRunSubjects,
+            limits.MaxShadowRunsKept,
+            limits.MaxInputPayloadCharacters,
+            limits.MaxStoredJsonCharacters,
+            limits.MaxRunResultCharacters);
+    }
+}
+
+/// <summary>
+/// What the code's ceiling allows the agent's rule scripts. <see cref="MaxWritesPerRun"/> is the writes
+/// per run in effect: the ceiling's, at most the writes per run of the limits in effect.
 /// </summary>
 public sealed record NhAssistantRuleScriptCeilingDto(
     IReadOnlyList<string> Writes,
@@ -268,7 +314,8 @@ public sealed record NhAssistantRuleScriptVersionDto(
 /// <summary>
 /// A new version of a rule script.
 /// </summary>
-/// <param name="Script">The body of an async JavaScript function, at most <see cref="NhAssistantRuleScriptLimits.MaxScriptLength"/> characters.</param>
+/// <param name="Script">The body of an async JavaScript function, at most the script length of the limits in
+/// effect (<see cref="NhAssistantLimitOptions.MaxScriptLength"/>, 10,000 characters by default).</param>
 /// <param name="Writes">The writing tools it may call, by id, within the ceiling; empty or <see langword="null"/> for none.</param>
 /// <param name="ExpectedRevision">The rule script's revision, 0 or <see langword="null"/> before the first version.</param>
 /// <param name="Reason">Why, at most 500 characters; kept with the version and left out of the audit.</param>
@@ -293,7 +340,8 @@ public sealed record NhAssistantRuleScriptChangeRequest(int? ExpectedRevision, s
 public sealed record NhAssistantRuleScriptShadowRequest(int? ExpectedRevision, bool Shadow, string? Reason = null);
 
 /// <summary>
-/// The subjects a dry run runs a version on, at most <see cref="NhAssistantRuleScriptLimits.MaxDryRunSubjects"/>;
+/// The subjects a dry run runs a version on, at most the subjects of the limits in effect
+/// (<see cref="NhAssistantLimitOptions.MaxDryRunSubjects"/>, 20 by default);
 /// <c>nh-system</c>/<c>global</c> runs it on the whole application.
 /// </summary>
 public sealed record NhAssistantRuleScriptDryRunRequest(IReadOnlyList<NhAssistantRuleScriptSubjectDto>? Subjects);

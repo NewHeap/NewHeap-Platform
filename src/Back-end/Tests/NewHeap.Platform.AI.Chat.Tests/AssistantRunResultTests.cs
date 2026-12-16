@@ -46,16 +46,16 @@ public sealed class AssistantRunResultTests(AssistantDatabaseFixture database) :
     [Fact]
     public void A_result_appends_the_answers_of_a_runs_turns_within_its_bound()
     {
-        Assert.Equal(("First.", false), NhAssistantRunResults.Append(null, false, "  First.  "));
-        Assert.Equal(("First." + NhAssistantRunResults.TurnSeparator + "Second.", false), NhAssistantRunResults.Append("First.", false, "Second."));
-        Assert.Equal(("First.", false), NhAssistantRunResults.Append("First.", false, "   "));
+        Assert.Equal(("First.", false), NhAssistantRunResults.Append(null, false, "  First.  ", NhAssistantLimits.MaxRunResultCharacters));
+        Assert.Equal(("First." + NhAssistantRunResults.TurnSeparator + "Second.", false), NhAssistantRunResults.Append("First.", false, "Second.", NhAssistantLimits.MaxRunResultCharacters));
+        Assert.Equal(("First.", false), NhAssistantRunResults.Append("First.", false, "   ", NhAssistantLimits.MaxRunResultCharacters));
 
         // A longer answer keeps its beginning, never half a character, and nothing follows a cut.
         var almost = new string('a', NhAssistantLimits.MaxRunResultCharacters - 1);
-        var (cut, truncated) = NhAssistantRunResults.Append(null, false, almost + "\U0001F600tail");
+        var (cut, truncated) = NhAssistantRunResults.Append(null, false, almost + "\U0001F600tail", NhAssistantLimits.MaxRunResultCharacters);
         Assert.True(truncated);
         Assert.Equal(almost, cut);
-        Assert.Equal((cut, true), NhAssistantRunResults.Append(cut, true, "More."));
+        Assert.Equal((cut, true), NhAssistantRunResults.Append(cut, true, "More.", NhAssistantLimits.MaxRunResultCharacters));
 
         // The preview of a listing is the beginning of the stored answer; without one, the summary.
         var run = new AssistantRun { Summary = "2026-10-20 07:00 UTC, trigger manual, completed.", Result = new string('r', 400) };
@@ -68,7 +68,7 @@ public sealed class AssistantRunResultTests(AssistantDatabaseFixture database) :
     public void A_result_the_rules_wrote_per_culture_reads_in_the_readers_language()
     {
         // A model's answer stays in one language: nothing per culture.
-        Assert.Null(NhAssistantRunResults.AppendLocalized(null, null, false, "A model's answer.", null));
+        Assert.Null(NhAssistantRunResults.AppendLocalized(null, null, false, "A model's answer.", null, NhAssistantLimits.MaxRunResultCharacters));
 
         // A rule turn answers per culture; the run's own culture (Dutch here) is one of them.
         var localized = NhAssistantRunResults.AppendLocalized(
@@ -76,7 +76,7 @@ public sealed class AssistantRunResultTests(AssistantDatabaseFixture database) :
             null,
             false,
             "Er zijn **5** projecten open.",
-            new Dictionary<string, string> { ["nl-NL"] = "Er zijn **5** projecten open.", ["en-US"] = "**5** projects are open." });
+            new Dictionary<string, string> { ["nl-NL"] = "Er zijn **5** projecten open.", ["en-US"] = "**5** projects are open." }, NhAssistantLimits.MaxRunResultCharacters);
         var run = new AssistantRun { Summary = "Ended completed.", Result = "Er zijn **5** projecten open.", ResultsJson = localized };
 
         // The exact culture, a parent or another culture of the same language, else the run's own culture.
@@ -91,7 +91,7 @@ public sealed class AssistantRunResultTests(AssistantDatabaseFixture database) :
 
         // A later model turn adds the same answer to every culture; a culture the rules left out of a
         // turn starts from the result so far and takes the run's own answer.
-        var withModel = NhAssistantRunResults.AppendLocalized(localized, run.Result, false, "Ik heb ook naar PRJ-1 gekeken.", null);
+        var withModel = NhAssistantRunResults.AppendLocalized(localized, run.Result, false, "Ik heb ook naar PRJ-1 gekeken.", null, NhAssistantLimits.MaxRunResultCharacters);
         run.ResultsJson = withModel;
         Assert.Equal("**5** projects are open." + NhAssistantRunResults.TurnSeparator + "Ik heb ook naar PRJ-1 gekeken.", NhAssistantRunResults.ResultOf(run, English).Text);
         var withGerman = NhAssistantRunResults.AppendLocalized(
@@ -99,7 +99,7 @@ public sealed class AssistantRunResultTests(AssistantDatabaseFixture database) :
             run.Result,
             false,
             "Nog een regel.",
-            new Dictionary<string, string> { ["de-DE"] = "Noch eine Regel.", ["en-US"] = "One more rule." });
+            new Dictionary<string, string> { ["de-DE"] = "Noch eine Regel.", ["en-US"] = "One more rule." }, NhAssistantLimits.MaxRunResultCharacters);
         run.ResultsJson = withGerman;
         Assert.Equal("**5** projects are open." + NhAssistantRunResults.TurnSeparator + "One more rule.", NhAssistantRunResults.ResultOf(run, English).Text);
         Assert.Equal("Er zijn **5** projecten open." + NhAssistantRunResults.TurnSeparator + "Nog een regel.", NhAssistantRunResults.ResultOf(run, Dutch).Text);
@@ -111,8 +111,8 @@ public sealed class AssistantRunResultTests(AssistantDatabaseFixture database) :
             null,
             false,
             "Kort.",
-            new Dictionary<string, string> { ["nl-NL"] = "Kort.", ["en-US"] = new string('e', NhAssistantLimits.MaxRunResultCharacters + 10) });
-        run.ResultsJson = NhAssistantRunResults.AppendLocalized(cut, "Kort.", false, "Meer.", null);
+            new Dictionary<string, string> { ["nl-NL"] = "Kort.", ["en-US"] = new string('e', NhAssistantLimits.MaxRunResultCharacters + 10) }, NhAssistantLimits.MaxRunResultCharacters);
+        run.ResultsJson = NhAssistantRunResults.AppendLocalized(cut, "Kort.", false, "Meer.", null, NhAssistantLimits.MaxRunResultCharacters);
         Assert.Equal((new string('e', NhAssistantLimits.MaxRunResultCharacters), true), NhAssistantRunResults.ResultOf(run, English));
         Assert.Equal(("Kort." + NhAssistantRunResults.TurnSeparator + "Meer.", false), NhAssistantRunResults.ResultOf(run, Dutch));
     }

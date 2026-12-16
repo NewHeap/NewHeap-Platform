@@ -155,7 +155,7 @@ internal sealed partial class NhAssistantTurnRunner
         var functionResult = AskerDecisionResult(askingCall.ResultJson, approval.Id, outcome);
         askingCall.Status = NhAssistantToolCallStatuses.Succeeded;
         askingCall.ResultCode = null;
-        askingCall.ResultJson = NhAssistantContent.SerializeResult(functionResult);
+        askingCall.ResultJson = NhAssistantContent.SerializeResult(functionResult, NhAssistantLimitResolver.CurrentOf(services).MaxStoredJsonCharacters);
         askingCall.CompletedAt = DateTimeOffset.UtcNow;
         await store.UpdateToolInvocationAsync(askingCall, CancellationToken.None);
         await state.EmitAsync(new NhAssistantToolCompletedEvent(

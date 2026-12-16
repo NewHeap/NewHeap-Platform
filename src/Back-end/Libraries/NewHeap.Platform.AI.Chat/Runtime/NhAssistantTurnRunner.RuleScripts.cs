@@ -94,7 +94,8 @@ internal sealed partial class NhAssistantTurnRunner
             // The agent's own run proposes every effect of an agent that only proposes, and of a shadow thread.
             proposeWrites: !state.Scope.Agent.CanMutate || IsShadowRunTurn(agentTurn),
             services);
-        var session = StepsOf(version, writes, ceiling, scriptTools, origin, host);
+        var limits = NhAssistantLimitResolver.CurrentOf(services);
+        var session = StepsOf(version, writes, ceiling, limits, scriptTools, origin, host);
         var memoryJson = await RuleScriptMemoryAsync(state, cancellationToken);
         var run = new NhAssistantRuleScriptRun((tool, input, rationale, token) =>
             ProposeFromScriptAsync(state, interceptor, tools, origin, tool, input, rationale, token))
@@ -113,7 +114,7 @@ internal sealed partial class NhAssistantTurnRunner
             Tools = scriptTools,
             Writes = writes,
             Destructive = ceiling.Destructive.Where(writes.Contains).ToHashSet(StringComparer.Ordinal),
-            MaxWrites = writes.Count == 0 ? 0 : ceiling.MaxWritesPerRun,
+            MaxWrites = NhAssistantRuleScriptRuntime.MaxWritesOf(writes, ceiling, limits),
             Steps = session,
             // AO-7: the thread's working memory, kept by a patch that fits its schema.
             MemoryJson = NhAssistantRuleScriptMemory.ValueOf(agentTurn.Options, memoryJson),
@@ -171,6 +172,7 @@ internal sealed partial class NhAssistantTurnRunner
         try
         {
             var recording = new NhAssistantRuleScriptRecording();
+            var limits = NhAssistantLimitResolver.CurrentOf(services);
             var writes = NhAssistantRuleScriptRuntime.WritesInEffect(version, ceiling);
             var scriptTools = NhAssistantRuleScriptRuntime.ToolsOf(tools);
             var origin = new NhAiToolCallOrigin(NhAiToolCallOriginKind.Script, NhAssistantRuleScriptTool.ToolId, version.ScriptHash)
@@ -200,8 +202,8 @@ internal sealed partial class NhAssistantTurnRunner
                 Tools = scriptTools,
                 Writes = writes,
                 Destructive = ceiling.Destructive.Where(writes.Contains).ToHashSet(StringComparer.Ordinal),
-                MaxWrites = writes.Count == 0 ? 0 : ceiling.MaxWritesPerRun,
-                Steps = StepsOf(version, writes, ceiling, scriptTools, origin, host),
+                MaxWrites = NhAssistantRuleScriptRuntime.MaxWritesOf(writes, ceiling, limits),
+                Steps = StepsOf(version, writes, ceiling, limits, scriptTools, origin, host),
                 // AO-7: the memory the live rules read; a patch is checked and recorded, never kept.
                 MemoryJson = NhAssistantRuleScriptMemory.ValueOf(agentTurn.Options, memoryJson),
                 UpdateMemory = NhAssistantRuleScriptMemory.Recorded(agentTurn.Options, memoryJson, recording)
@@ -225,7 +227,7 @@ internal sealed partial class NhAssistantTurnRunner
                     CompletedCount = outcome.Completed ? 1 : 0,
                     RecordJson = NhAssistantRuleScriptRuntime.Serialize([record])
                 },
-                NhAssistantRuleScriptLimits.MaxShadowRunsKept,
+                limits.MaxShadowRunsKept,
                 CancellationToken.None);
         }
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
@@ -259,22 +261,19 @@ internal sealed partial class NhAssistantTurnRunner
 
     /// <summary>
     /// The step session of one run of a script: every read of the run's tools and the writes the version
-    /// may call, at most the ceiling's writes per run, marked with the version's origin.
+    /// may call, at most the ceiling's writes per run and the limits in effect, marked with the version's
+    /// origin.
     /// </summary>
     private static NhAssistantToolStepSession StepsOf(
         AssistantRuleScriptVersion version,
         IReadOnlySet<string> writes,
         NhAssistantRuleScriptAgentCeiling ceiling,
+        NhAssistantLimitValues limits,
         IReadOnlyList<NhAiToolDescriptor> scriptTools,
         NhAiToolCallOrigin origin,
         INhAssistantStepHost host)
     {
-        var request = new NhAssistantToolStepRequest(NhAssistantRuleScriptTool.Descriptor, NhAiToolCallOriginKind.Script)
-        {
-            Hash = version.ScriptHash,
-            MaxSteps = NhAssistantToolStepLimits.MaxSteps,
-            MaxMutationSteps = writes.Count == 0 ? 0 : Math.Min(ceiling.MaxWritesPerRun, NhAssistantToolStepLimits.MaxSteps)
-        };
+        var request = NhAssistantRuleScriptRuntime.StepRequestOf(version, writes, ceiling, limits);
         var callable = scriptTools
             .Where(tool => tool.Effect == NhAiToolEffect.ReadOnly || writes.Contains(tool.Id))
             .ToArray();

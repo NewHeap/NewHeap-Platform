@@ -1,3 +1,4 @@
+import { AssistantLimitsInEffect, NH_ASSISTANT_DEFAULT_LIMITS } from '@newheap/platform-ai-chat';
 import { mockStatusOf } from './nh-assistant-mock-status';
 
 /** A mock response: status plus optional JSON body. */
@@ -23,6 +24,14 @@ export const mockMaxStateReason = 500;
  * A contract error response: `{ code, messageKey, errors? }`, never free text, with the one status the
  * server's table gives the code (`mockStatusOf`). Field errors may come with any code.
  */
+/**
+ * The limits of agent work in effect of a scenario (`admin.limits`, AO-6): what it sets, today's values for
+ * the rest.
+ */
+export function mockLimitsOf(scenario: { limits?: Partial<AssistantLimitsInEffect> } | undefined): AssistantLimitsInEffect {
+  return { ...NH_ASSISTANT_DEFAULT_LIMITS, ...(scenario?.limits ?? {}) };
+}
+
 export function mockFailure(code: string, errors?: Record<string, string[]>): NhAssistantMockResult {
   return {
     status: mockStatusOf(code),

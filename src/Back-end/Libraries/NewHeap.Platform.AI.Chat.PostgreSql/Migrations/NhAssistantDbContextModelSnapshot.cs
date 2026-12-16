@@ -992,9 +992,6 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
-                    b.Property<int?>("MaxRunsPerDay")
-                        .HasColumnType("integer");
-
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1003,14 +1000,6 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
-
-                    b.Property<string>("ReasonCode")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<string>("RuleScriptsHash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("ToolId")
                         .IsRequired()
@@ -1659,10 +1648,6 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
 
                     b.Property<Guid>("TurnId")
                         .HasColumnType("uuid");
-
-                    b.Property<string>("WithoutApprovalMark")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
 
                     b.Property<int?>("WithoutApprovalVersion")
                         .HasColumnType("integer");
@@ -3268,8 +3253,8 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                         .HasColumnType("character varying(16)");
 
                     b.Property<string>("PayloadJson")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
+                        .HasMaxLength(32000)
+                        .HasColumnType("character varying(32000)");
 
                     b.Property<bool>("SkillCandidate")
                         .HasColumnType("boolean");
@@ -3445,8 +3430,8 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
 
                     b.Property<string>("Script")
                         .IsRequired()
-                        .HasMaxLength(10000)
-                        .HasColumnType("character varying(10000)");
+                        .HasMaxLength(40000)
+                        .HasColumnType("character varying(40000)");
 
                     b.Property<string>("ScriptHash")
                         .IsRequired()
@@ -3572,8 +3557,8 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Result")
-                        .HasMaxLength(20000)
-                        .HasColumnType("character varying(20000)");
+                        .HasMaxLength(100000)
+                        .HasColumnType("character varying(100000)");
 
                     b.Property<bool>("ResultTruncated")
                         .HasColumnType("boolean");
@@ -3932,88 +3917,6 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                     b.ToTable("AssistantUserPreference", "nhai");
                 });
 
-            modelBuilder.Entity("NewHeap.Platform.AI.Chat.Entities.AssistantWithoutApprovalRun", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("AgentId")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.Property<Guid?>("ApprovalId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset?>("ClosedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("ConversationId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateOnly>("Day")
-                        .HasColumnType("date");
-
-                    b.Property<bool>("ExecutedByApplication")
-                        .HasColumnType("boolean");
-
-                    b.Property<Guid>("InvocationId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Number")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Outcome")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<string>("OutcomeCode")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.Property<DateTimeOffset>("RanAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("RuleScriptHash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<int?>("RuleScriptVersion")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid?>("RunId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Source")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<int>("SwitchVersion")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("ToolId")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ApprovalId");
-
-                    b.HasIndex("InvocationId");
-
-                    b.HasIndex("Day", "AgentId");
-
-                    b.HasIndex("AgentId", "ToolId", "Day", "Number")
-                        .IsUnique();
-
-                    b.HasIndex("AgentId", "ToolId", "SwitchVersion", "ClosedAt");
-
-                    b.ToTable("AssistantWithoutApprovalRun", "nhai");
-                });
-
             modelBuilder.Entity("NewHeap.Platform.AI.Chat.Entities.AssistantAgentAlertModelSwitch", b =>
                 {
                     b.HasOne("NewHeap.Platform.AI.Chat.Entities.AssistantAgent", null)
@@ -4355,15 +4258,6 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                     b.HasOne("NewHeap.Platform.AI.Chat.Entities.AssistantConversation", null)
                         .WithMany()
                         .HasForeignKey("ConversationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("NewHeap.Platform.AI.Chat.Entities.AssistantWithoutApprovalRun", b =>
-                {
-                    b.HasOne("NewHeap.Platform.AI.Chat.Entities.AssistantAgent", null)
-                        .WithMany()
-                        .HasForeignKey("AgentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

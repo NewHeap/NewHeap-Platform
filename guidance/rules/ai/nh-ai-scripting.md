@@ -4,8 +4,8 @@ title: "Let a model chain the tools of its turn with one sandboxed script"
 area: backend
 reference: ai-scripting
 summary: "Offer the opt-in script tool where an agent or MCP exposure allows scripts, keep its limits tight and let every call it makes get the decision the same call gets on its own."
-sample-cases: ["SPM-373", "SPM-374", "SPM-375"]
-public-symbols: ["AddNewHeapPlatformAIScripting", "NhAiScriptingBuilder", "NhAiScriptingOptions", "NhAiScriptLimits", "NhAiScriptTool", "NhAiScriptRunner", "NhAiScriptSignatures", "NhAiScriptFieldError", "NhAiScriptResult", "NhAiScriptCallRecord", "NhAiScriptStop", "NhAiScriptCodes", "NhAiScriptCallOutcomes", "NhAiScriptStatuses", "INhAiScriptHost", "NhAiScriptToolOffer", "NhAiScriptToolCall", "NhAiScriptCallOutcome", "NhAiScriptCallOutcomeKind", "NhAiScriptRunInput", "INhAiMcpToolContributor", "NhAiMcpToolContribution", "NhAiMcpExportedTool", "AddNewHeapPlatformAIMcpToolContributor", "NhAssistantToolStepTurn"]
+sample-cases: ["SPM-373", "SPM-374", "SPM-375", "SPM-408"]
+public-symbols: ["AddNewHeapPlatformAIScripting", "NhAiScriptingBuilder", "NhAiScriptingOptions", "NhAiScriptLimits", "NhAiScriptTool", "NhAiScriptRunner", "NhAiScriptSignatures", "NhAiScriptFieldError", "NhAiScriptResult", "NhAiScriptCallRecord", "NhAiScriptStop", "NhAiScriptCodes", "NhAiScriptCallOutcomes", "NhAiScriptStatuses", "INhAiScriptHost", "NhAiScriptToolOffer", "NhAiScriptToolCall", "NhAiScriptCallOutcome", "NhAiScriptCallOutcomeKind", "NhAiScriptRunInput", "INhAiMcpToolContributor", "NhAiMcpToolContribution", "NhAiMcpExportedTool", "AddNewHeapPlatformAIMcpToolContributor", "NhAssistantToolStepTurn", "NhAssistantLimitOptions", "ConfigureLimits"]
 skills: ["newheap-backend-development"]
 providers: ["provider-neutral"]
 risk: high
@@ -37,8 +37,17 @@ nothing, because each call is authorized on its own.
 Set the limits per agent with `ConfigureAgent(agentId, limits => ...)`, for MCP with `ConfigureMcp` and
 for every other agent with `ConfigureDefaults`. `NhAiScriptLimits` caps statements, wall-clock time
 with the tool calls included, allocated memory (what the program itself allocates, the tool results it
-reads included, but not what a tool allocates while it runs), recursion, tool calls (at most 64, the
-step runtime's ceiling), calls that change data (`MaxMutationsPerScript`) and the size of the returned value. Keep
+reads included, but not what a tool allocates while it runs), recursion, tool calls (at most the steps of
+one call of the limits in effect, 64 unless the assistant's `ConfigureLimits` raised
+`NhAssistantLimitOptions.MaxToolSteps`, up to 256), calls that change data (`MaxMutationsPerScript`) and
+the size of the returned value. A script is at most its `MaxScriptLength` and never longer than the
+script length of the limits in effect (`NhAssistantLimitOptions.MaxScriptLength`, 10,000 by default, up to
+40,000). `NhAiScriptLimits.Validate` accepts limits up to those hard maxima; the host stops at startup when
+an agent's, the MCP exposure's or the rule scripts' limits are above what `ConfigureLimits` allows, and a
+script runs with its limits cut to the limits in effect that configuration chose. `HardMaxScriptLength`
+and `HardMaxToolCalls` stay today's defaults. The script tool's own descriptor takes a script of the hard
+maximum with every character escaped; the schema a model or an MCP client reads names the length of its
+limits. Keep
 `MaxMutationsPerScript` at 0, the default, unless the agent's scripts must change data: a read-only
 script is not offered such tools at all. A destructive tool runs in a script only after
 `AllowDestructive(toolId)`. Every script gets a fresh Jint engine in strict mode without .NET access,

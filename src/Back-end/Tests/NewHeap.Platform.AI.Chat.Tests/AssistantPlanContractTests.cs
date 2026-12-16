@@ -123,8 +123,8 @@ public sealed class AssistantPlanContractTests
         var calls = new[]
         {
             new NhAssistantTurnToolResult(Guid.NewGuid(), "projects.search", "{}", "{}"),
-            new NhAssistantTurnToolResult(Guid.NewGuid(), PlanToolId, "{}", NhAssistantContent.SerializeResult(NhAssistantPlans.Updated([new("Read", NhAssistantPlanStepStatuses.InProgress)]))),
-            new NhAssistantTurnToolResult(Guid.NewGuid(), PlanToolId, "{}", NhAssistantContent.SerializeResult(result))
+            new NhAssistantTurnToolResult(Guid.NewGuid(), PlanToolId, "{}", NhAssistantContent.SerializeResult(NhAssistantPlans.Updated([new("Read", NhAssistantPlanStepStatuses.InProgress)]), NhAssistantLimits.MaxStoredJsonCharacters)),
+            new NhAssistantTurnToolResult(Guid.NewGuid(), PlanToolId, "{}", NhAssistantContent.SerializeResult(result, NhAssistantLimits.MaxStoredJsonCharacters))
         };
         var (read, updates) = NhAssistantPlans.OfTurn(calls);
 

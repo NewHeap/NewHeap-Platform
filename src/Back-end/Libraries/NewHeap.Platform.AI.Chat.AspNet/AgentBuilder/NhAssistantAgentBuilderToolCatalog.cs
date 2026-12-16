@@ -173,10 +173,11 @@ internal sealed class NhAssistantAgentBuilderToolCatalog : INhAiAttestedToolCata
             Approval = tool.Approval,
             // A retried call of the same invocation runs once: every effect needs an idempotency lease.
             Idempotency = tool.Effect == NhAiToolEffect.ReadOnly ? NhAiIdempotencySupport.None : NhAiIdempotencySupport.Required,
-            // A dry run runs a script on up to twenty subjects.
+            // A dry run runs a script on up to twenty subjects by default; the turn's deadline bounds more.
             Timeout = TimeSpan.FromSeconds(tool.Id == NhAssistantAgentBuilderTools.DryRunRuleScript ? 120 : 60),
             MaxConcurrency = 4,
-            MaxInputBytes = 65_536,
+            // A rule script of the hard maximum fits even when every character is escaped (AO-6).
+            MaxInputBytes = NhAssistantLimitOptions.HardMaxStoredJsonCharacters,
             // An agent with its instructions, skills and rule scripts reads as one result.
             MaxResultBytes = 262_144,
             DataClassification = NhAiDataClassification.Internal,

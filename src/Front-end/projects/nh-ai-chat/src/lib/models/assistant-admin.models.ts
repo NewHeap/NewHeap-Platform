@@ -8,6 +8,7 @@ import { AgentProposalFeedbackCategory, AgentProposalFeedbackGroup, AgentProposa
 import { AgentPackageLink, PackagePartLink } from './assistant-agent-package.models';
 import { ApprovalPresentation, NhAssistantConsultationRoute, StaleKind } from './assistant-api.models';
 import { AlertUrgency } from './assistant-alert.models';
+import { AssistantLimitsInEffect } from './assistant-rule-script.models';
 
 export type AssistantStyle = 'default' | 'direct' | 'personal' | 'detailed';
 
@@ -1731,6 +1732,11 @@ export interface RunCatalog {
    * can only lower them; missing on older servers.
    */
   fileLimits?: FileLimits | null;
+  /**
+   * The limits of agent work in effect (AO-6), such as the most characters of JSON a trigger stores with
+   * one event for rules; missing on older servers, which have today's values (`NH_ASSISTANT_DEFAULT_LIMITS`).
+   */
+  limits?: AssistantLimitsInEffect | null;
   /**
    * The application's ceiling of consultations defined as data (`UseConsultationsAsData`): what agents
    * created here may be consulted with. `null` while consultations exist in code only; missing on

@@ -60,6 +60,42 @@ internal static class NhAssistantRuleScriptRuntime
     }
 
     /// <summary>
+    /// The most writes one run of a version with <paramref name="writes"/> makes: the ceiling's writes per
+    /// run, at most the writes per run of the limits in effect (AO-6), and none without writes.
+    /// </summary>
+    public static int MaxWritesOf(IReadOnlySet<string> writes, NhAssistantRuleScriptAgentCeiling ceiling, NhAssistantLimitValues limits)
+    {
+        return writes.Count == 0 ? 0 : WritesPerRunOf(ceiling, limits);
+    }
+
+    /// <summary>
+    /// The writes per run of <paramref name="ceiling"/> in effect: at most the writes per run of the limits
+    /// in effect (AO-6).
+    /// </summary>
+    public static int WritesPerRunOf(NhAssistantRuleScriptAgentCeiling ceiling, NhAssistantLimitValues limits)
+    {
+        return Math.Min(ceiling.MaxWritesPerRun, limits.MaxRuleScriptWritesPerRun);
+    }
+
+    /// <summary>
+    /// The request of the step session of one run of <paramref name="version"/>: at most the steps of the
+    /// limits in effect, of which at most the run's writes change something.
+    /// </summary>
+    public static NhAssistantToolStepRequest StepRequestOf(
+        AssistantRuleScriptVersion version,
+        IReadOnlySet<string> writes,
+        NhAssistantRuleScriptAgentCeiling ceiling,
+        NhAssistantLimitValues limits)
+    {
+        return new NhAssistantToolStepRequest(NhAssistantRuleScriptTool.Descriptor, NhAiToolCallOriginKind.Script)
+        {
+            Hash = version.ScriptHash,
+            MaxSteps = limits.MaxToolSteps,
+            MaxMutationSteps = Math.Min(MaxWritesOf(writes, ceiling, limits), limits.MaxToolSteps)
+        };
+    }
+
+    /// <summary>
     /// The tools a script of the run may name, of the governed functions its rules may use: never a
     /// composition, the script tool or a consultation tool.
     /// </summary>
@@ -277,7 +313,7 @@ internal static class NhAssistantRuleScriptRuntime
             ContractHash = NhAssistantContent.Bound(descriptor.ContractHash, 128),
             DisplayName = descriptor.Id,
             Status = NhAssistantToolCallStatuses.Running,
-            ArgumentsJson = NhAssistantContent.SerializeArguments(values),
+            ArgumentsJson = NhAssistantContent.SerializeArguments(values, NhAssistantLimitResolver.CurrentOf(services).MaxStoredJsonCharacters),
             DataClassification = descriptor.DataClassification,
             RetentionCategory = descriptor.RetentionCategory,
             StartedAt = DateTimeOffset.UtcNow

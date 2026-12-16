@@ -1971,9 +1971,9 @@ internal sealed class NhAssistantAgentTriggers(
     }
 
     /// <summary>
-    /// The event's payload for rule handlers, as JSON within the stored limit.
+    /// The event's payload for rule handlers, as JSON within the payload limit in effect (AO-6).
     /// </summary>
-    private static string? PayloadOf(NhAssistantTriggerDefinition trigger, object evt)
+    private string? PayloadOf(NhAssistantTriggerDefinition trigger, object evt)
     {
         if (trigger.Payload?.Invoke(evt) is not { } payload)
         {
@@ -1981,10 +1981,11 @@ internal sealed class NhAssistantAgentTriggers(
         }
 
         var json = JsonSerializer.Serialize(payload, payload.GetType(), JsonSerializerOptions.Web);
-        if (json.Length > NhAssistantLimits.MaxInputPayloadCharacters)
+        var maxCharacters = NhAssistantLimitResolver.CurrentOf(services).MaxInputPayloadCharacters;
+        if (json.Length > maxCharacters)
         {
             throw new InvalidOperationException(
-                $"The payload of trigger '{trigger.Id}' exceeds {NhAssistantLimits.MaxInputPayloadCharacters} characters of JSON.");
+                $"The payload of trigger '{trigger.Id}' exceeds {maxCharacters} characters of JSON.");
         }
 
         return json;

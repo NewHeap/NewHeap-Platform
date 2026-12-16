@@ -1,4 +1,5 @@
 using System.Text.Json;
+using NewHeap.Platform.AI.Chat;
 using Xunit;
 
 namespace NewHeap.Platform.AI.Scripting.Tests;
@@ -489,8 +490,10 @@ public sealed class NhAiScriptRunnerTests
     [Fact]
     public void Limits_outside_their_range_are_refused()
     {
-        Assert.Throws<InvalidOperationException>(() => new NhAiScriptLimits { MaxScriptLength = NhAiScriptLimits.HardMaxScriptLength + 1 }.Validate());
-        Assert.Throws<InvalidOperationException>(() => new NhAiScriptLimits { MaxToolCalls = NhAiScriptLimits.HardMaxToolCalls + 1 }.Validate());
+        Assert.Throws<InvalidOperationException>(() => new NhAiScriptLimits { MaxScriptLength = NhAssistantLimitOptions.HardMaxScriptLength + 1 }.Validate());
+        Assert.Throws<InvalidOperationException>(() => new NhAiScriptLimits { MaxToolCalls = NhAssistantLimitOptions.HardMaxToolSteps + 1 }.Validate());
+        // Up to the hard maxima a limit is valid; the host checks it against ConfigureLimits when it starts.
+        new NhAiScriptLimits { MaxScriptLength = NhAssistantLimitOptions.HardMaxScriptLength, MaxToolCalls = NhAssistantLimitOptions.HardMaxToolSteps }.Validate();
         Assert.Throws<InvalidOperationException>(() => new NhAiScriptLimits { MaxToolCalls = 2, MaxMutationsPerScript = 3 }.Validate());
         Assert.Throws<InvalidOperationException>(() => new NhAiScriptLimits { Timeout = TimeSpan.Zero }.Validate());
         new NhAiScriptLimits().Validate();

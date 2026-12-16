@@ -136,7 +136,67 @@ public sealed class NhAiScriptToolTests
         var services = new ServiceCollection();
 
         Assert.Throws<InvalidOperationException>(() => services.AddNewHeapPlatformAIScripting(scripting => scripting
-            .ConfigureAgent("project-assistant", limits => limits.MaxToolCalls = 100)));
+            .ConfigureAgent("project-assistant", limits => limits.MaxToolCalls = NhAssistantLimitOptions.HardMaxToolSteps + 1)));
+    }
+
+    [Fact]
+    public void Script_limits_above_the_platform_limits_stop_the_host_until_ConfigureLimits_raises_them()
+    {
+        var services = new ServiceCollection();
+        services.AddNewHeapPlatformAIScripting(scripting => scripting
+            .ConfigureAgent("project-assistant", limits =>
+            {
+                limits.MaxToolCalls = 100;
+                limits.MaxScriptLength = 20_000;
+            }));
+        using var provider = services.BuildServiceProvider();
+        var check = Assert.Single(provider.GetServices<INhAssistantLimitCheck>());
+
+        var stopped = Assert.Throws<InvalidOperationException>(() => check.Check(new NhAssistantLimitOptions()));
+        var tooManyCalls = Assert.Throws<InvalidOperationException>(() => check.Check(new NhAssistantLimitOptions
+        {
+            MaxScriptLength = 20_000,
+            MaxStoredJsonCharacters = NhAssistantLimitOptions.StoredArgumentsFor(20_000)
+        }));
+        check.Check(new NhAssistantLimitOptions
+        {
+            MaxToolSteps = 100,
+            MaxScriptLength = 20_000,
+            MaxStoredJsonCharacters = NhAssistantLimitOptions.StoredArgumentsFor(20_000)
+        });
+
+        Assert.Contains("agent 'project-assistant'", stopped.Message, StringComparison.Ordinal);
+        Assert.Contains("MaxScriptLength 20000", stopped.Message, StringComparison.Ordinal);
+        Assert.Contains("MaxToolCalls 100", tooManyCalls.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_script_runs_within_the_limits_in_effect_and_the_tool_takes_a_script_of_the_hard_maximum()
+    {
+        var limits = new NhAiScriptLimits { MaxScriptLength = 30_000, MaxToolCalls = 200, MaxMutationsPerScript = 150 };
+        var raised = NhAssistantLimitValues.Resolve(new NhAssistantLimitOptions
+        {
+            MaxToolSteps = NhAssistantLimitOptions.HardMaxToolSteps,
+            MaxScriptLength = NhAssistantLimitOptions.HardMaxScriptLength,
+            MaxStoredJsonCharacters = NhAssistantLimitOptions.HardMaxStoredJsonCharacters
+        }, null);
+
+        var atDefaults = limits.Within(NhAssistantLimitValues.Defaults);
+
+        // Today's limits cut the agent's limits; raised limits leave them as they are.
+        Assert.Equal((10_000, 64, 64), (atDefaults.MaxScriptLength, atDefaults.MaxToolCalls, atDefaults.MaxMutationsPerScript));
+        Assert.Equal((30_000, 200), (limits.MaxScriptLength, limits.MaxToolCalls));
+        Assert.Same(limits, limits.Within(raised));
+        // The descriptor accepts the longest script with every character escaped; the schema a model reads
+        // names the length of its limits.
+        using var schema = JsonDocument.Parse(NhAiScriptTool.Descriptor.InputSchemaJson);
+        Assert.Equal(
+            NhAssistantLimitOptions.HardMaxScriptLength,
+            schema.RootElement.GetProperty("properties").GetProperty("script").GetProperty("maxLength").GetInt32());
+        Assert.True(NhAiScriptTool.Descriptor.MaxInputBytes >= NhAssistantLimitOptions.StoredArgumentsFor(NhAssistantLimitOptions.HardMaxScriptLength));
+        Assert.Equal(
+            10_000,
+            NhAiScriptTool.CreateInputSchema(atDefaults).GetProperty("properties").GetProperty("script").GetProperty("maxLength").GetInt32());
     }
 
     [Theory]

@@ -44,9 +44,13 @@ public static class NhAiScriptTool
     /// </summary>
     private static readonly TimeSpan InvocationTimeout = TimeSpan.FromMinutes(10) + TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// The schema of the descriptor: a script of at most the hard maximum (AO-6). The schema a model or an
+    /// MCP client reads names the script length of its limits in effect (<see cref="CreateInputSchema"/>).
+    /// </summary>
     private static readonly string InputSchemaJson =
         "{\"type\":\"object\",\"properties\":{\"script\":{\"type\":\"string\",\"maxLength\":"
-        + NhAiScriptLimits.HardMaxScriptLength.ToString(CultureInfo.InvariantCulture)
+        + NhAssistantLimitOptions.HardMaxScriptLength.ToString(CultureInfo.InvariantCulture)
         + "}},\"required\":[\"script\"],\"additionalProperties\":false}";
 
     /// <summary>
@@ -212,7 +216,8 @@ public static class NhAiScriptTool
             OpenWorldHint = NhAiToolHint.True,
             Timeout = InvocationTimeout,
             MaxConcurrency = 16,
-            MaxInputBytes = 65_536,
+            // A script of the hard maximum fits even when every character is escaped (AO-6).
+            MaxInputBytes = NhAssistantLimitOptions.HardMaxStoredJsonCharacters,
             MaxResultBytes = 2 * 1024 * 1024,
             // The value of a script can carry data of every tool it called.
             DataClassification = NhAiDataClassification.Confidential,
@@ -260,7 +265,7 @@ internal sealed class NhAiScriptFunction : AIFunction
     {
         get
         {
-            var scope = _scope();
+            var scope = Scope();
             lock (_sync)
             {
                 if (scope.Tools is null && _description is not null)
@@ -278,7 +283,7 @@ internal sealed class NhAiScriptFunction : AIFunction
                 "\n",
                 callable.Select(offer => offer.Name + "=" + offer.Descriptor.Id + "@"
                     + offer.Descriptor.Version.ToString(CultureInfo.InvariantCulture) + ":" + offer.Descriptor.ContractHash))
-                + "|" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(scope.Limits).ToString(CultureInfo.InvariantCulture);
+                + "|" + LimitsKey(scope.Limits);
             lock (_sync)
             {
                 if (!string.Equals(key, _describedKey, StringComparison.Ordinal) || _description is null)
@@ -292,7 +297,7 @@ internal sealed class NhAiScriptFunction : AIFunction
         }
     }
 
-    public override JsonElement JsonSchema => NhAiScriptTool.CreateInputSchema(_scope().Limits);
+    public override JsonElement JsonSchema => NhAiScriptTool.CreateInputSchema(Scope().Limits);
 
     public override JsonSerializerOptions JsonSerializerOptions => ResultOptions;
 
@@ -301,7 +306,7 @@ internal sealed class NhAiScriptFunction : AIFunction
         CancellationToken cancellationToken)
     {
         var script = ReadScript(arguments);
-        var limits = _scope().Limits;
+        var limits = Scope().Limits;
         var begun = await _services.GetRequiredService<INhAssistantToolSteps>().BeginAsync(
             new NhAssistantToolStepRequest(_descriptor, NhAiToolCallOriginKind.Script)
             {
@@ -334,6 +339,30 @@ internal sealed class NhAiScriptFunction : AIFunction
 
         await session.CompleteAsync(result, cancellationToken);
         return result;
+    }
+
+    /// <summary>
+    /// The scope of this call, its limits within the limits of agent work in effect (AO-6).
+    /// </summary>
+    private NhAiScriptScope Scope()
+    {
+        var scope = _scope();
+        return scope with { Limits = scope.Limits.Within(NhAssistantLimitResolver.CurrentOf(_services)) };
+    }
+
+    /// <summary>
+    /// The limits the description depends on, by value.
+    /// </summary>
+    private static string LimitsKey(NhAiScriptLimits limits)
+    {
+        return string.Join(
+            ",",
+            limits.MaxScriptLength.ToString(CultureInfo.InvariantCulture),
+            limits.Timeout.Ticks.ToString(CultureInfo.InvariantCulture),
+            limits.MaxToolCalls.ToString(CultureInfo.InvariantCulture),
+            limits.MaxMutationsPerScript.ToString(CultureInfo.InvariantCulture),
+            limits.MaxResultBytes.ToString(CultureInfo.InvariantCulture),
+            limits.MaxDescriptionLength.ToString(CultureInfo.InvariantCulture));
     }
 
     private static string ReadScript(AIFunctionArguments arguments)

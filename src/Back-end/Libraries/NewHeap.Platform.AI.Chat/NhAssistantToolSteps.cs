@@ -87,7 +87,9 @@ public sealed record NhAssistantToolStepRequest
 
     /// <summary>
     /// The most steps the session runs, refused ones included; a further step is refused with
-    /// <see cref="NhAssistantToolStepCodes.StepLimitReached"/>. From 1 to <see cref="NhAssistantToolStepLimits.MaxSteps"/>.
+    /// <see cref="NhAssistantToolStepCodes.StepLimitReached"/>. From 1 to
+    /// <see cref="NhAssistantLimitOptions.HardMaxToolSteps"/>; a session runs at most the steps of the limits
+    /// in effect (<see cref="NhAssistantLimitOptions.MaxToolSteps"/>, 64 unless <c>ConfigureLimits</c> raised it).
     /// </summary>
     public int MaxSteps { get; init; } = NhAssistantToolStepLimits.DefaultMaxSteps;
 
@@ -113,8 +115,12 @@ public static class NhAssistantToolStepLimits
     /// <summary>The default <see cref="NhAssistantToolStepRequest.MaxSteps"/>.</summary>
     public const int DefaultMaxSteps = 16;
 
-    /// <summary>The largest <see cref="NhAssistantToolStepRequest.MaxSteps"/>.</summary>
-    public const int MaxSteps = 64;
+    /// <summary>
+    /// The largest <see cref="NhAssistantToolStepRequest.MaxSteps"/> by default: the default of
+    /// <see cref="NhAssistantLimitOptions.MaxToolSteps"/>, which <c>ConfigureLimits</c> may raise up to
+    /// <see cref="NhAssistantLimitOptions.HardMaxToolSteps"/>.
+    /// </summary>
+    public const int MaxSteps = NhAssistantLimitOptions.DefaultMaxToolSteps;
 
     /// <summary>The default <see cref="NhAssistantToolStepRequest.MaxMutationSteps"/>.</summary>
     public const int DefaultMaxMutationSteps = 4;

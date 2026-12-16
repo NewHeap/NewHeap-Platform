@@ -69,6 +69,10 @@
             <span class="muted block" data-rule-script-four-eyes>{{ 'nh-assistant.admin.rule-scripts.four-eyes-hint' | translate }}</span>
           }
         </dd>
+        <dt>{{ 'nh-assistant.admin.rule-scripts.summary.limits' | translate }}</dt>
+        <dd data-rule-script-limits-in-effect>
+          {{ 'nh-assistant.admin.rule-scripts.summary.limits-value' | translate: { length: limits().maxScriptLength, writes: limits().maxRuleScriptWritesPerRun, subjects: limits().maxDryRunSubjects } }}
+        </dd>
       </dl>
 
       @if (notice(); as shown) {
@@ -191,7 +195,7 @@
                           <p class="muted mono" [attr.title]="version.scriptHash">{{ 'nh-assistant.admin.rule-scripts.versions.hash' | translate: { hash: version.scriptHash.slice(0, 12) } }}</p>
                         }
                         @case ('dry-run') {
-                          <nh-assistant-rule-script-dry-run [agent]="agent()" [skillId]="scope()" [version]="version.version" [subjectTypes]="subjectTypes()" [names]="names()" />
+                          <nh-assistant-rule-script-dry-run [agent]="agent()" [skillId]="scope()" [version]="version.version" [subjectTypes]="subjectTypes()" [names]="names()" [maxSubjects]="limits().maxDryRunSubjects" />
                         }
                         @case ('compare') {
                           <nh-assistant-rule-script-comparison [agentId]="agentId" [skillId]="scope()" [version]="version.version" [versions]="current.versions" [names]="names()" />
@@ -250,7 +254,7 @@
                             }
                             <details class="live-dry-run">
                               <summary>{{ (liveReview()?.record ? 'nh-assistant.admin.rule-scripts.live.dry-run-again' : 'nh-assistant.admin.rule-scripts.live.dry-run-now') | translate }}</summary>
-                              <nh-assistant-rule-script-dry-run [agent]="agent()" [skillId]="scope()" [version]="version.version" [subjectTypes]="subjectTypes()" [names]="names()" (ran)="onDryRun($event)" />
+                              <nh-assistant-rule-script-dry-run [agent]="agent()" [skillId]="scope()" [version]="version.version" [subjectTypes]="subjectTypes()" [names]="names()" [maxSubjects]="limits().maxDryRunSubjects" (ran)="onDryRun($event)" />
                             </details>
                             <div class="field">
                               <label [for]="id + '-live-reason'">{{ 'nh-assistant.admin.agents.state.note-label' | translate }}</label>
