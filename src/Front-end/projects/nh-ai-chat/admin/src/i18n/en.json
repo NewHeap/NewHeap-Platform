@@ -9,6 +9,7 @@
         "agents": "Agents",
         "mcp-servers": "Tools & connections",
         "proposal-kinds": "Kinds of action",
+        "without-approval": "Ran on its own",
         "alert-kinds": "Alerts"
       },
       "loading": "Loading",
@@ -2503,6 +2504,95 @@
           "minutes": "{{count}} min",
           "hours": "{{hours}} h {{minutes}} min",
           "days": "{{days}} d {{hours}} h"
+        }
+      },
+      "without-approval-report": {
+        "title": "Ran on its own",
+        "description": "What agents ran without a person's approval, over all agents: per kind of action and agent the runs and how they ended against the daily maximum, the switches that let them run, the switches that returned to shadow and the newest runs with the version of the switch that let each one run.",
+        "audience": "Only the assistant's administrators see this view. It only reads: a switch changes on its agent's Rollout.",
+        "refresh": "Refresh",
+        "filters": "Filters of what ran on its own",
+        "agent": "Agent",
+        "any-agent": "Every agent",
+        "tool": "Kind of action",
+        "any-tool": "Every kind of action",
+        "period": "Period",
+        "filter-invalid": "This filter is not valid.",
+        "period-invalid": "This period is not valid: it may span at most 366 days and end today at the latest.",
+        "empty": "Nothing ran without approval in this period, and no switch lets anything run.",
+        "platform": "the platform",
+        "open": "Open on the Rollout",
+        "open-label": "Open the switch of {{kind}} for {{agent}} on the agent's Rollout",
+        "setting": {
+          "title": "The application's setting",
+          "allowed": "The application allows running without approval: a kind of action runs alone where an administrator put its switch live.",
+          "shadow-only": "The application allows shadow only: every live switch reads as shadow, so nothing runs without approval.",
+          "off": "The application has running without approval off: every switch reads as off, so nothing runs without approval.",
+          "max-per-day": "At most {{max}} runs per agent and kind of action a day.",
+          "no-max": "No daily maximum of the application.",
+          "fallback": "A live switch returns to shadow by itself after {{failures}} failed, stale or uncertain runs within {{hours}} hours.",
+          "no-fallback": "No automatic return to shadow."
+        },
+        "columns": {
+          "kind": "Kind of action",
+          "agent": "Agent",
+          "runs": "Runs",
+          "busiest-day": "Busiest day",
+          "busiest-day-hint": "The most runs on one day of the period, against the daily maximum in effect now."
+        },
+        "outcome": {
+          "pending": "Pending",
+          "succeeded": "Succeeded",
+          "failed": "Failed",
+          "stale": "Stale",
+          "uncertain": "Uncertain",
+          "refused": "Refused"
+        },
+        "kinds": {
+          "title": "Per kind of action and agent",
+          "empty": "Nothing ran without approval in this period.",
+          "busiest-day": "{{count}} of {{max}}",
+          "busiest-day-unbounded": "{{count}}, no maximum",
+          "at-maximum": "Daily maximum reached"
+        },
+        "switches": {
+          "title": "Switches that are not off",
+          "description": "As an administrator or the platform set them; the application's setting, a changed contract or a new rule script can make one read lower.",
+          "empty": "No switch is in shadow or live.",
+          "changed": "Version {{version}}, by {{user}} on {{date}}",
+          "max": "At most {{max}} a day",
+          "no-max": "No daily maximum",
+          "mode": {
+            "off": "Off",
+            "shadow": "Shadow",
+            "live": "Live"
+          }
+        },
+        "fallbacks": {
+          "title": "Fell back to shadow",
+          "item": "{{kind}} for {{agent}}",
+          "when": "on {{date}}: version {{version}} replaced live version {{live}}",
+          "reason": {
+            "repeated-failures": "Returned to shadow after repeated failed, stale or uncertain runs"
+          }
+        },
+        "runs": {
+          "title": "Newest runs",
+          "switch-version": "Switch version {{version}}",
+          "number": "Run {{number}} of the day",
+          "rule-script-version": "Rule script version {{version}}",
+          "closed": "Closed {{date}}",
+          "executed-by-application": "Approved for the application",
+          "source": {
+            "model": "Model",
+            "rule-script": "Rule script",
+            "rule": "Code rule"
+          },
+          "show-run": "Show the run",
+          "open-conversation": "Open the conversation",
+          "back": "Back to what ran on its own",
+          "truncated": "The period has more runs than the {{count}} listed here.",
+          "show-more": "Show up to {{count}} runs"
         }
       },
       "alert-kinds": {

@@ -12,22 +12,28 @@ import { NhAssistantAdminMcpServersComponent } from './mcp/nh-assistant-admin-mc
 import { NhAssistantAdminProposalKindsComponent } from './proposal-kinds/nh-assistant-admin-proposal-kinds.component';
 import { NhAssistantAdminAlertKindsComponent } from './alert-kinds/nh-assistant-admin-alert-kinds.component';
 import { NhAssistantWithoutApprovalActionComponent } from './agents/page/nh-assistant-without-approval-action.component';
-import { NhAssistantAdminLocation, NhAssistantAdminTab } from './nh-assistant-admin-location';
+import { NhAssistantAdminLocation, NhAssistantAdminTab, NhAssistantAgentTab } from './nh-assistant-admin-location';
 import { startNhAssistantAdminTranslations } from './i18n/nh-assistant-admin-translations';
+import {
+  NhAssistantAdminWithoutApprovalReportComponent,
+  NhAssistantWithoutApprovalSwitchTarget
+} from './without-approval/nh-assistant-admin-without-approval-report.component';
 
 let nextId = 0;
 
 /**
  * The assistant administration page with the sections Agents, Kinds of action (how people decide
- * each kind of action over all agents, with candidates for running without approval), Alerts (the
- * kinds of alert in code with their numbers and settings), Tools & connections (the MCP servers) and
- * Application context, which also holds the application's default preferences. The host routes to it and guards the route
- * with its admin permission; the component additionally shows a no-access state unless the server
- * reports `canAdminister`.
+ * each kind of action over all agents, with candidates for running without approval), Ran on its own
+ * (what ran without approval over all agents, AO-12), Alerts (the kinds of alert in code with their
+ * numbers and settings), Tools & connections (the MCP servers) and Application context, which also
+ * holds the application's default preferences. The host routes to it and guards the route with its
+ * admin permission; the component additionally shows a no-access state unless the server reports
+ * `canAdminister`.
  *
  * It opens on `initialTab`, Agents unless the host chooses otherwise. A host that keeps the section
  * and the open agent in its URL binds them to `location` and follows `locationChange`, which reports
- * every navigation of the administrator: a section, an agent's page and its tab, or the list.
+ * every navigation of the administrator: a section, an agent's page and its tab, or the list. A
+ * switch opened from Ran on its own opens its agent's Rollout, reported the same way.
  */
 @Component({
   selector: 'nh-assistant-admin',
@@ -42,7 +48,8 @@ let nextId = 0;
     NhAssistantAdminMcpServersComponent,
     NhAssistantAdminProposalKindsComponent,
     NhAssistantAdminAlertKindsComponent,
-    NhAssistantWithoutApprovalActionComponent
+    NhAssistantWithoutApprovalActionComponent,
+    NhAssistantAdminWithoutApprovalReportComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './nh-assistant-admin.component.html',
@@ -61,12 +68,14 @@ export class NhAssistantAdminComponent {
   readonly locationChange = output<NhAssistantAdminLocation>();
 
   readonly id = `nh-assistant-admin-${nextId++}`;
-  readonly tabs: readonly NhAssistantAdminTab[] = ['agents', 'proposal-kinds', 'alert-kinds', 'mcp-servers', 'context'];
+  readonly tabs: readonly NhAssistantAdminTab[] = ['agents', 'proposal-kinds', 'without-approval', 'alert-kinds', 'mcp-servers', 'context'];
   readonly activeTab = signal<NhAssistantAdminTab | null>(null);
   readonly ready = signal(false);
-  /** The agent and tab the agents section opens, as `location` names them. */
-  readonly agentId = computed(() => this.location()?.agentId ?? null);
-  readonly agentTab = computed(() => this.location()?.agentTab ?? null);
+  /** An agent page opened from another section, such as a switch in Ran on its own; a new location wins. */
+  private readonly openedAgent = signal<{ agentId: string; agentTab: NhAssistantAgentTab } | null>(null);
+  /** The agent and tab the agents section opens, as `location` names them or another section opened them. */
+  readonly agentId = computed(() => this.openedAgent()?.agentId ?? this.location()?.agentId ?? null);
+  readonly agentTab = computed(() => this.openedAgent()?.agentTab ?? this.location()?.agentTab ?? null);
 
   constructor() {
     startNhAssistantAdminTranslations();
@@ -78,7 +87,10 @@ export class NhAssistantAdminComponent {
     // A new location from the host, such as the browser's back button, wins over the section chosen here.
     effect(() => {
       this.location();
-      untracked(() => this.activeTab.set(null));
+      untracked(() => {
+        this.activeTab.set(null);
+        this.openedAgent.set(null);
+      });
     });
   }
 
@@ -91,7 +103,19 @@ export class NhAssistantAdminComponent {
       return;
     }
     this.activeTab.set(tab);
+    this.openedAgent.set(null);
     this.locationChange.emit({ tab, agentId: null, agentTab: null });
+  }
+
+  /**
+   * Opens the switch the administrator chose in Ran on its own on its agent's Rollout, where it changes,
+   * and moves the focus to the Agents tab, as showing the MCP servers does.
+   */
+  openSwitch(target: NhAssistantWithoutApprovalSwitchTarget): void {
+    this.activeTab.set('agents');
+    this.openedAgent.set({ agentId: target.agentId, agentTab: 'rollout' });
+    this.locationChange.emit({ tab: 'agents', agentId: target.agentId, agentTab: 'rollout' });
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`#${this.id}-tab-agents`)?.focus(), { injector: this.injector });
   }
 
   /** The agents section reports where the administrator went in it. */

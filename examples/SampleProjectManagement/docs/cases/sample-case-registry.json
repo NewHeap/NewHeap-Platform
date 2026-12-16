@@ -7837,6 +7837,29 @@
       ]
     },
     {
+      "id": "SPM-413",
+      "categoryId": "18",
+      "title": "The administration shows what ran on its own across agents: the task keeper's runs per kind of action against the daily maximum, the switch version that let each run, and the switch that fell back to shadow",
+      "surface": "The view \"Ran on its own\" (AO-12): `GET admin/without-approval/report` behind the administration policy in NewHeap.Platform.AI.Chat.AspNet, which serves `INhAssistantWithoutApprovalReport` with `NhAssistantWithoutApprovalReportQuery` (`from`, `to`, `agentId`, `toolId`, `maxRuns`) and answers `NhAssistantWithoutApprovalReportDto` with `NhAssistantWithoutApprovalDayDto`, `NhAssistantWithoutApprovalRunDto`, `NhAssistantWithoutApprovalReportSwitchDto` and `NhAssistantWithoutApprovalFallbackDto`, a refused filter as `400 assistant-run-filter-invalid` with the fields `from`, `agentId`, `toolId` and `maxRuns`; in @newheap/platform-ai-chat `NhAssistantAdminApiService.getWithoutApprovalReport` with the models `WithoutApprovalReport`, `WithoutApprovalReportFilter`, `WithoutApprovalReportDay`, `WithoutApprovalReportRun`, `WithoutApprovalReportSwitch`, `WithoutApprovalFallback`, `WithoutApprovalOutcome`, `WithoutApprovalSource` and the constant NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_RUNS; in @newheap/platform-ai-chat/admin `NhAssistantAdminWithoutApprovalReportComponent` (`nh-assistant-admin-without-approval-report`) with its `openSwitch` output (`NhAssistantWithoutApprovalSwitchTarget`), the section `without-approval` of `NhAssistantAdminTab` in `nh-assistant-admin`, which opens a switch on its agent's Rollout, the texts nh-assistant.admin.tabs.without-approval and nh-assistant.admin.without-approval-report.* in English and Dutch; and the mock API's fixed example with `withoutApproval.report` (`NhAssistantMockWithoutApprovalReport`)",
+      "outcome": "After the task keeper's evening round ticked a routine task off by itself, an administrator opens \"Ran on its own\" in the administration, next to \"Kinds of action\"; `?section=without-approval` opens it from a link. The view shows the application's setting in effect with the sample's bounds, per kind of action and agent the runs of the period with their outcomes and the busiest day against the daily maximum, the switches that are not off as they were set and by whom, the follow-up's switch that the platform returned to shadow with its reason and time, and the newest runs with the version of the switch that let each one run, their source (the rule script) and outcome. A run opens as in the runs view and the conversation opens in the assistant panel; a switch opens on the keeper's Rollout, where it changes. Filters narrow it to an agent, a kind of action and a period. The sample test reads the keeper's run over HTTP with the switch version, source, outcome and run, a person without the administration policy gets 403 and a refused filter 400. The library test proves on PostgreSQL that the endpoint answers what the report answers for the same query, within its filters and bounds; the report's queries are proven on both providers by lane WA's tests. The assistant lab shows the view on the mock API's example under the sample's bounds.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs",
+        "src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts",
+        "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalEndpoints.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantWithoutApprovalReportEndpointTests.cs",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/without-approval/nh-assistant-admin-without-approval-report.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/without-approval/nh-assistant-admin-without-approval-report.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/nh-assistant-admin.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-admin-api.service.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-report.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-without-approval-report.ts"
+      ]
+    },
+    {
       "id": "SPM-416",
       "categoryId": "18",
       "title": "A signed webhook defined as data starts the intake reviewer in shadow, and a replay, a stale timestamp and a wrong signature do not",
