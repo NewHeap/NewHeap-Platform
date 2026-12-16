@@ -36,6 +36,7 @@ import { NhAssistantMockInstructionAssets } from './nh-assistant-mock-instructio
 import { NhAssistantMockWithoutApproval } from './nh-assistant-mock-without-approval';
 import { NhAssistantMockAlertModel } from './nh-assistant-mock-alert-model';
 import { NhAssistantMockRuleScripts } from './nh-assistant-mock-rule-scripts';
+import { NhAssistantMockHttpConnections } from './nh-assistant-mock-http-connections';
 import { mockSystemSubjectType } from './nh-assistant-mock-works-on';
 
 export type { NhAssistantMockResult } from './nh-assistant-mock-admin-shared';
@@ -76,6 +77,8 @@ export class NhAssistantMockAdmin {
   private readonly alertKinds: NhAssistantMockAlertKinds;
   /** The rule scripts of agents and their skills within the code's ceiling (RB-1 to RB-6). */
   private readonly ruleScripts: NhAssistantMockRuleScripts;
+  /** The HTTP connections of the governed HTTP tools, when the scenario has them (AO-8). */
+  private readonly httpConnections: NhAssistantMockHttpConnections;
   /** The application's text assets for instructions. */
   readonly instructionAssets: NhAssistantMockInstructionAssets;
   /** Whether the caller may change an agent's rights (`UseAgentRightsPolicy`). */
@@ -144,7 +147,8 @@ export class NhAssistantMockAdmin {
       removeServer: serverId => this.agents.removeServer(serverId),
       setAssignment: (serverId, agentId, assign) => this.agents.setMcpAssignment(agentId, serverId, assign),
       canAdminister: () => this.canAdminister,
-      rightsRefusal: changes => this.agentRights.refusal(changes)
+      rightsRefusal: changes => this.agentRights.refusal(changes),
+      hasHttpConnection: id => this.httpConnections.has(id)
     });
     this.withoutApproval = new NhAssistantMockWithoutApproval({
       find: agentId => this.agents.find(agentId),
@@ -157,6 +161,10 @@ export class NhAssistantMockAdmin {
       subjectTypes: () => scenario.subjectTypes ?? [],
       limits: () => mockLimitsOf(admin),
       memorySchemaOf: agentId => this.runConfiguration.memorySchemaOf(agentId)
+    }, now);
+    this.httpConnections = new NhAssistantMockHttpConnections(admin.httpConnections, {
+      hasServer: serverId => this.mcp.hasServer(serverId),
+      rightsRefusal: changes => this.agentRights.refusal(changes)
     }, now);
     // What the application already holds: the caller's rights only count for what the caller changes.
     this.agentRights.withoutChecks(() => this.presetRunConfigurations(admin.agents ?? []));
@@ -458,6 +466,8 @@ export class NhAssistantMockAdmin {
         return this.agents.agentsEndpoint(method, id, action, body, segments.length);
       case 'mcp-servers':
         return this.mcp.serversEndpoint(method, id, action, child, body, segments.length);
+      case 'http-connections':
+        return this.httpConnections.handle(method, segments.slice(1), body);
       case 'mcp-auth-modes':
         return this.mcp.authModesEndpoint(method, segments.length);
       default:

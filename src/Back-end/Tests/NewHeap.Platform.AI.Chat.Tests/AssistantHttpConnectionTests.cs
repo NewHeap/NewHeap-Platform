@@ -1,0 +1,600 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using NewHeap.Platform.AI.Chat.AspNet;
+using NewHeap.Platform.AI.Chat.AspNet.Http;
+using NewHeap.Platform.AI.Chat.AspNet.Mcp;
+using NewHeap.Platform.AI.Chat.Entities;
+using NewHeap.Platform.AI.Chat.Persistence;
+using NewHeap.Platform.AI.Chat.Runtime;
+using NewHeap.Platform.AI.Chat.Tests.Infrastructure;
+using NewHeap.Platform.AI.Test;
+using NewHeap.Platform.Common.Models;
+using Xunit;
+
+namespace NewHeap.Platform.AI.Chat.Tests;
+
+/// <summary>
+/// AO-8: the governed HTTP tool on named connections. Administrators keep connections in the MCP server table as
+/// their own kind, with protected secrets that are never returned and a content-free audit, on both relational
+/// providers; <c>http.get</c> reads a local stub API with the connection's credential, <c>http.send</c> is a
+/// proposal that sends only after a person's approval and records without sending in a shadow run, and the
+/// outbound rules refuse a host outside the list, a private address, a redirect, a full address, a too-large
+/// answer and a refused content type while sending nothing. Without <c>AddHttpConnections</c> nothing appears.
+/// </summary>
+public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture database) : IClassFixture<AssistantDatabaseFixture>
+{
+    private const string Admin = "admin-1";
+    private const string AgentId = "http-reader";
+    private const string ConnectionId = "orders";
+    private const string Secret = "SECRET-ORDERS-TOKEN-4711";
+    private const string GetFunction = NhAssistantHttpConnections.GetExportName;
+    private const string SendFunction = NhAssistantHttpConnections.SendExportName;
+
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task Administrators_create_change_test_and_remove_a_connection_whose_secret_is_never_returned(AssistantTestProvider provider)
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        await using var host = await CreateHostAsync(provider, new NhAiScriptedChatClient());
+
+        var created = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin));
+
+        Assert.True(created.Success, string.Join(", ", created.AllErrorMessages));
+        Assert.Equal((ConnectionId, true, NhAssistantMcpAuthModes.Bearer), (created.Data!.Id, created.Data.HasSecret, created.Data.AuthMode));
+        Assert.DoesNotContain(Secret, JsonSerializer.Serialize(created.Data), StringComparison.Ordinal);
+        var stored = await FindRowAsync(host, ConnectionId);
+        Assert.Equal(NhAssistantMcpServerKinds.Http, stored.Kind);
+        Assert.DoesNotContain(Secret, stored.ProtectedSecret!, StringComparison.Ordinal);
+
+        // Null keeps the stored secret; the test request carries it.
+        var updated = await HttpAsync(host, http => http.UpdateAsync(Connection(api) with { DisplayName = "Order desk", Secret = null }, Admin));
+        Assert.True(updated.Success, string.Join(", ", updated.AllErrorMessages));
+        Assert.Equal(("Order desk", true), (updated.Data!.DisplayName, updated.Data.HasSecret));
+        var tested = await HttpAsync(host, http => http.TestAsync(ConnectionId, Admin));
+        Assert.Equal((true, (string?)null, (int?)200), (tested.Data!.Ok, tested.Data.Code, tested.Data.Status));
+        var request = Assert.Single(api.Requests);
+        Assert.Equal(("GET", "/api", "Bearer " + Secret), (request.Method, request.PathAndQuery, request.Authorization));
+        var listed = Assert.Single(await HttpAsync(host, http => http.ListAsync()));
+        Assert.Equal(("Order desk", (string?)null), (listed.DisplayName, listed.LastTestCode));
+        Assert.NotNull(listed.LastTestAt);
+
+        // The connection shares the table and the namespace of MCP servers, never their administration.
+        Assert.Empty(await McpAsync(host, mcp => mcp.ListAsync()));
+        Assert.Equal(NhAssistantAdminErrorCodes.McpServerNotFound, Code(await McpAsync(host, mcp => mcp.DeleteAsync(ConnectionId, Admin))));
+        Assert.Equal(NhAssistantAdminErrorCodes.McpServerNotFound, Code(await McpAsync(host, mcp => mcp.TestAsync(ConnectionId, Admin))));
+        Assert.Equal(NhAssistantAdminErrorCodes.McpServerNotFound, Code(await McpAsync(host, mcp => mcp.AssignAsync(ConnectionId, AssistantTestData.Agent().Id, Admin))));
+        Assert.Equal(NhAssistantAdminErrorCodes.McpServerExists, Code(await McpAsync(host, mcp => mcp.CreateAsync(
+            new NhAssistantMcpServerRequest(ConnectionId, "Orders", api.Origin + "/mcp", NhAssistantMcpAuthModes.None, null, null, null, true),
+            Admin))));
+        Assert.Empty(await host.Services.GetRequiredService<NhAssistantAdminStore>().FindExistingMcpServerIdsAsync([ConnectionId], CancellationToken.None));
+        Assert.Equal(NhAssistantHttpCodes.ConnectionExists, Code(await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin))));
+
+        var deleted = await HttpAsync(host, http => http.DeleteAsync(ConnectionId, Admin));
+        Assert.True(deleted.Success);
+        Assert.Empty(await HttpAsync(host, http => http.ListAsync()));
+        Assert.Equal(NhAssistantHttpCodes.ConnectionNotFound, Code(await HttpAsync(host, http => http.DeleteAsync(ConnectionId, Admin))));
+        Assert.Equal(NhAssistantHttpCodes.ConnectionNotFound, Code(await HttpAsync(host, http => http.TestAsync(ConnectionId, Admin))));
+
+        var events = host.Business.Events.ToArray();
+        foreach (var kind in new[]
+                 {
+                     NhAssistantAuditEventKind.AdminHttpConnectionCreated,
+                     NhAssistantAuditEventKind.AdminHttpConnectionUpdated,
+                     NhAssistantAuditEventKind.AdminHttpConnectionTested,
+                     NhAssistantAuditEventKind.AdminHttpConnectionDeleted
+                 })
+        {
+            var evt = Assert.Single(events, item => item.Kind == kind);
+            Assert.Equal((ConnectionId, Admin), (evt.ObjectId, evt.ActorId));
+        }
+        Assert.Equal("ok", Assert.Single(events, evt => evt.Kind == NhAssistantAuditEventKind.AdminHttpConnectionTested).ResultCode);
+        var captured = string.Join("\n", host.Logs.Messages.Concat(events.Select(evt => JsonSerializer.Serialize(evt))));
+        Assert.DoesNotContain(Secret, captured, StringComparison.Ordinal);
+        Assert.DoesNotContain(api.BaseUrl, string.Join("\n", events.Select(evt => JsonSerializer.Serialize(evt))), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_connection_takes_only_the_modes_and_hosts_the_setup_allows()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, new NhAiScriptedChatClient(), allowedHost: "api.example.org");
+
+        var forwarded = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { AuthMode = NhAssistantMcpAuthModes.ForwardUserToken }, Admin));
+        var oauth = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { AuthMode = NhAssistantMcpAuthModes.OAuthClientCredentials }, Admin));
+        var unknown = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { AuthMode = "telepathy" }, Admin));
+        var query = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Url = "https://api.example.org/v1?key=1", Secret = Secret }, Admin));
+        var noSecret = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Url = "https://api.example.org/v1" }, Admin));
+        var outside = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin));
+        var metadata = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Url = "http://169.254.169.254/latest", Secret = Secret }, Admin));
+        var allowed = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Url = "https://api.example.org/v1", Secret = Secret }, Admin));
+
+        Assert.Equal(["authMode:not-allowed"], Fields(forwarded));
+        Assert.Equal(["authMode:not-allowed"], Fields(oauth));
+        Assert.Equal(["authMode:invalid"], Fields(unknown));
+        Assert.Equal(["url:invalid"], Fields(query));
+        Assert.Equal(["secret:required"], Fields(noSecret));
+        // localhost is not on the connections' own list, whatever the MCP servers may use.
+        Assert.Equal(NhAssistantHttpCodes.HostBlocked, Code(outside));
+        Assert.Equal(NhAssistantHttpCodes.HostBlocked, Code(metadata));
+        Assert.True(allowed.Success, string.Join(", ", allowed.AllErrorMessages));
+        Assert.Empty(api.Requests);
+
+        var settings = await HttpAsync(host, http => Task.FromResult(http.GetSettings()));
+        Assert.Equal(NhAssistantHttpConnections.DefaultAuthModes, settings.AuthModes);
+        Assert.Equal(["api.example.org"], settings.AllowedHosts);
+        Assert.True(settings.SendEnabled);
+
+        // A setup that offers a person's credential or OAuth is refused in code.
+        Assert.Throws<ArgumentException>(() => CreateBuilder().AllowAuthModes(NhAssistantMcpAuthModes.ForwardUserToken));
+        Assert.Throws<ArgumentException>(() => CreateBuilder().AllowAuthModes(NhAssistantMcpAuthModes.OAuth));
+    }
+
+    [Fact]
+    public async Task Without_an_allowed_host_no_connection_can_be_saved()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, new NhAiScriptedChatClient(), allowedHost: null);
+
+        var refused = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin));
+
+        Assert.Equal(NhAssistantHttpCodes.HostBlocked, Code(refused));
+    }
+
+    [Fact]
+    public async Task Http_get_reads_json_and_csv_of_a_local_api_with_the_connections_credential()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall(GetFunction, new { input = new { connection = ConnectionId, path = "/orders", query = new { status = "open", limit = 5, all = true } } }, "call-1")
+            .RespondWithFunctionCall(GetFunction, new { input = new { connection = ConnectionId, path = "report.csv" } }, "call-2")
+            .RespondWithText("Two open orders.");
+        await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, model);
+        Assert.True((await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin))).Success);
+        var conversation = await host.CreateConversationAsync(agentId: AgentId);
+
+        await host.SendAsync(conversation.Id, "Which orders are open?");
+
+        Assert.Contains(model.Requests[0].Options!.Tools!, tool => tool.Name == GetFunction);
+        var orders = ResultOf(model, "call-1");
+        Assert.True(orders.GetProperty("success").GetBoolean(), orders.ToString());
+        var data = orders.GetProperty("data");
+        Assert.Equal((ConnectionId, "GET", "/orders", true, 200), (data.GetProperty("connection").GetString(), data.GetProperty("method").GetString(), data.GetProperty("path").GetString(), data.GetProperty("sent").GetBoolean(), data.GetProperty("status").GetInt32()));
+        Assert.True(data.GetProperty("untrusted").GetBoolean());
+        Assert.Equal("application/json", data.GetProperty("contentType").GetString());
+        Assert.Equal(2, data.GetProperty("json").GetProperty("orders").GetArrayLength());
+        var csv = ResultOf(model, "call-2").GetProperty("data");
+        Assert.Equal(("text/csv", "id,customer\no-1,Northwind\n"), (csv.GetProperty("contentType").GetString(), csv.GetProperty("text").GetString()));
+
+        Assert.Equal(
+            [("GET", "/api/orders?status=open&limit=5&all=true", "Bearer " + Secret), ("GET", "/api/report.csv", "Bearer " + Secret)],
+            api.Requests.Select(item => (item.Method, item.PathAndQuery, item.Authorization)));
+        // The secret is in no argument, result, audit record or log.
+        var captured = string.Join("\n", host.Logs.Messages
+            .Concat(host.Audit.Records.Select(record => JsonSerializer.Serialize(record)))
+            .Concat(host.Business.Events.Select(evt => JsonSerializer.Serialize(evt)))
+            .Concat(model.Requests.SelectMany(item => item.Messages).Select(message => JsonSerializer.Serialize(message))));
+        Assert.DoesNotContain(Secret, captured, StringComparison.Ordinal);
+        Assert.All(
+            host.Audit.Records.Where(record => record.ToolId == NhAssistantHttpConnections.GetToolId),
+            record => Assert.Null(record.ResultCode));
+    }
+
+    [Fact]
+    public async Task The_outbound_rules_refuse_with_a_code_and_send_nothing_they_refuse()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        var calls = new (string CallId, object Input)[]
+        {
+            ("full-address", new { connection = ConnectionId, path = "https://elsewhere.example.org/api/orders" }),
+            ("network-path", new { connection = ConnectionId, path = "//elsewhere.example.org/api/orders" }),
+            ("dot-segments", new { connection = ConnectionId, path = "/orders/../../admin/secrets" }),
+            ("encoded-dots", new { connection = ConnectionId, path = "%2e%2e/admin/secrets" }),
+            ("own-query", new { connection = ConnectionId, path = "/orders?status=open" }),
+            ("url-argument", new { connection = ConnectionId, path = "/orders", url = "https://elsewhere.example.org" }),
+            ("query-object", new { connection = ConnectionId, path = "/orders", query = new { nested = new { a = 1 } } }),
+            ("redirect", new { connection = ConnectionId, path = "/redirect" }),
+            ("too-large", new { connection = ConnectionId, path = "/large" }),
+            ("html", new { connection = ConnectionId, path = "/page" }),
+            ("missing", new { connection = ConnectionId, path = "/orders/missing" }),
+            ("unknown-connection", new { connection = "billing", path = "/orders" }),
+            ("other-host", new { connection = "loopback-ip", path = "/orders" }),
+            ("disabled", new { connection = "switched-off", path = "/orders" })
+        };
+        var model = new NhAiScriptedChatClient();
+        foreach (var (callId, input) in calls)
+        {
+            // One call per turn, so the turn's limit of tool calls never cuts the list short.
+            model.RespondWithFunctionCall(GetFunction, new { input }, callId).RespondWithText("That could not be read.");
+        }
+        await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, model, maxResponseBytes: 1_024);
+        Assert.True((await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin))).Success);
+        Assert.True((await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Id = "switched-off", Secret = Secret, IsEnabled = false }, Admin))).Success);
+        // A row saved before the hosts were narrowed: 127.0.0.1 is not on the list, so nothing is sent to it.
+        await AddRowAsync(host, "loopback-ip", api.BaseUrl.Replace("localhost", "127.0.0.1", StringComparison.Ordinal));
+        var conversation = await host.CreateConversationAsync(agentId: AgentId);
+
+        foreach (var (callId, _) in calls)
+        {
+            await host.SendAsync(conversation.Id, "Read the orders: " + callId);
+        }
+
+        var codes = calls.ToDictionary(call => call.CallId, call => ResultOf(model, call.CallId).GetProperty("code").GetString());
+        Assert.Equal(NhAssistantHttpCodes.PathInvalid, codes["full-address"]);
+        Assert.Equal(NhAssistantHttpCodes.PathInvalid, codes["network-path"]);
+        Assert.Equal(NhAssistantHttpCodes.PathInvalid, codes["dot-segments"]);
+        Assert.Equal(NhAssistantHttpCodes.PathInvalid, codes["encoded-dots"]);
+        Assert.Equal(NhAssistantHttpCodes.PathInvalid, codes["own-query"]);
+        Assert.Equal(NhAiToolFailureCodes.InputInvalid, codes["url-argument"]);
+        Assert.Equal(NhAssistantHttpCodes.QueryInvalid, codes["query-object"]);
+        Assert.Equal(NhAssistantHttpCodes.RedirectRefused, codes["redirect"]);
+        Assert.Equal(NhAssistantHttpCodes.ResponseTooLarge, codes["too-large"]);
+        Assert.Equal(NhAssistantHttpCodes.ContentTypeRefused, codes["html"]);
+        Assert.Equal(NhAssistantHttpCodes.ErrorStatus, codes["missing"]);
+        Assert.Equal(NhAssistantHttpCodes.ConnectionNotFound, codes["unknown-connection"]);
+        Assert.Equal(NhAssistantHttpCodes.HostBlocked, codes["other-host"]);
+        Assert.Equal(NhAssistantHttpCodes.ConnectionDisabled, codes["disabled"]);
+        // A refused status keeps what the server said as data.
+        var missing = ResultOf(model, "missing").GetProperty("data");
+        Assert.Equal((404, "not found"), (missing.GetProperty("status").GetInt32(), missing.GetProperty("json").GetProperty("error").GetString()));
+
+        // Only the requests the rules let through reached the API; the redirect was not followed.
+        Assert.Equal(
+            ["/api/redirect", "/api/large", "/api/page", "/api/orders/missing"],
+            api.Requests.Select(item => item.PathAndQuery));
+        // Every refusal is audited with the code the model read.
+        Assert.Contains(host.Audit.Records, record => record.ToolId == NhAssistantHttpConnections.GetToolId && record.ResultCode == NhAssistantHttpCodes.PathInvalid);
+    }
+
+    [Fact]
+    public async Task A_private_address_is_refused_when_private_networks_are_blocked()
+    {
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall(GetFunction, new { input = new { connection = "internal", path = "/orders" } }, "call-1")
+            .RespondWithText("It cannot be reached.");
+        await using var host = await CreateHostAsync(
+            AssistantTestProvider.PostgreSql,
+            model,
+            allowedHost: "10.20.30.40",
+            blockPrivateNetworks: true);
+        Assert.True((await HttpAsync(host, http => http.CreateAsync(
+            new NhAssistantHttpConnectionRequest("internal", "Internal", "https://10.20.30.40/api", NhAssistantMcpAuthModes.Bearer, null, Secret, true),
+            Admin))).Success);
+        var conversation = await host.CreateConversationAsync(agentId: AgentId);
+
+        await host.SendAsync(conversation.Id, "Read the internal orders.");
+
+        // The address is on the list, but it is in a private network: the socket is never opened.
+        Assert.Equal(NhAssistantHttpCodes.HostBlocked, ResultOf(model, "call-1").GetProperty("code").GetString());
+        var tested = await HttpAsync(host, http => http.TestAsync("internal", Admin));
+        Assert.Equal((false, NhAssistantHttpCodes.HostBlocked), (tested.Data!.Ok, tested.Data.Code));
+    }
+
+    [Fact]
+    public async Task Http_send_is_a_proposal_that_sends_only_after_a_persons_approval()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall(SendFunction, new { input = new { connection = ConnectionId, method = "POST", path = "/orders", body = new { customer = "Fabrikam", lines = 3 } } }, "call-1")
+            .RespondWithText("I proposed the order.")
+            .RespondWithText("The order was created.");
+        await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, model);
+        Assert.True((await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin))).Success);
+        var conversation = await host.CreateConversationAsync(agentId: AgentId);
+
+        var proposed = await host.SendAsync(conversation.Id, "Create an order for Fabrikam.");
+
+        var approval = proposed.Single<NhAssistantApprovalRequiredEvent>().Approval;
+        Assert.Equal(NhAssistantHttpConnections.SendToolId, approval.ToolId);
+        Assert.Empty(api.Requests);
+
+        await host.DecideAsync(conversation.Id, approval, approve: true);
+
+        var sent = Assert.Single(api.Requests);
+        Assert.Equal(("POST", "/api/orders", "Bearer " + Secret), (sent.Method, sent.PathAndQuery, sent.Authorization));
+        Assert.Equal("Fabrikam", JsonDocument.Parse(sent.Body).RootElement.GetProperty("customer").GetString());
+
+        // The tool is an external side effect with approval that a person decides on its own and that never runs
+        // without approval.
+        var descriptor = Descriptor(host, NhAssistantHttpConnections.SendToolId);
+        Assert.Equal(
+            (NhAiToolEffect.ExternalSideEffect, NhAiApprovalRequirement.Required, NhAiIdempotencySupport.Required, true, false, true),
+            (descriptor.Effect, descriptor.Approval, descriptor.Idempotency, descriptor.RequireIndividualDecision, NhAiWithoutApproval.IsAllowedBy(descriptor), descriptor.AllowAgentGrant));
+        Assert.Equal(NhAiToolEffect.ReadOnly, Descriptor(host, NhAssistantHttpConnections.GetToolId).Effect);
+    }
+
+    [Fact]
+    public async Task In_a_shadow_run_http_send_records_the_request_without_sending_it()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, new NhAiScriptedChatClient());
+        Assert.True((await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin))).Success);
+        var input = JsonSerializer.SerializeToElement(new { connection = ConnectionId, method = "PUT", path = "/orders/o-1", body = new { status = "shipped" } });
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var shadowTurn = new NhAssistantTurnScope
+        {
+            ConversationId = Guid.NewGuid(),
+            TurnId = Guid.NewGuid(),
+            Agent = AssistantTestData.Agent(AgentId),
+            OwnerActorId = AssistantTestHost.UserId,
+            AccountableOwnerId = AssistantTestHost.UserId,
+            ModelProfileName = "project-chat",
+            PromptVersion = "1",
+            PromptHash = AssistantTestData.Instructions.Manifest.ContentHash,
+            Deadline = DateTimeOffset.UtcNow.AddMinutes(2),
+            Limits = new NhAssistantLimits(),
+            ShadowRun = true
+        };
+        using (NhAssistantExecutionScope.EnterTurn(shadowTurn))
+        {
+            var recorded = await scope.ServiceProvider.GetRequiredService<NhAssistantHttpToolHandler>()
+                .SendAsync(input, new NhAiInvocationContext(AssistantTestHost.UserId, "test", new Dictionary<string, string>()), CancellationToken.None);
+
+            Assert.True(recorded.Success, string.Join(", ", recorded.AllErrorMessages));
+            Assert.Equal(
+                (ConnectionId, "PUT", "/orders/o-1", false, (int?)null, 20),
+                (recorded.Data!.Connection, recorded.Data.Method, recorded.Data.Path, recorded.Data.Sent, recorded.Data.Status, recorded.Data.RequestBytes));
+        }
+
+        Assert.Empty(api.Requests);
+    }
+
+    [Fact]
+    public async Task A_person_without_the_tools_policy_cannot_use_them()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall(GetFunction, new { input = new { connection = ConnectionId, path = "/orders" } }, "call-1")
+            .RespondWithText("I may not read the orders.");
+        await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, model, policy: "app.project.manage");
+        Assert.True((await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin))).Success);
+        var conversation = await host.CreateConversationAsync(agentId: AgentId);
+
+        await host.SendAsync(conversation.Id, "Which orders are open?");
+
+        var refused = ResultOf(model, "call-1");
+        Assert.False(refused.GetProperty("success").GetBoolean());
+        Assert.Equal(NhAiToolFailureCodes.AuthorizationDenied, refused.GetProperty("code").GetString());
+        Assert.Empty(api.Requests);
+    }
+
+    [Fact]
+    public async Task Without_AddHttpConnections_no_tool_service_or_endpoint_appears()
+    {
+        await using var host = await AssistantTestHost.CreateAsync(database, AssistantTestProvider.PostgreSql, new NhAiScriptedChatClient());
+
+        Assert.DoesNotContain(
+            host.Services.GetServices<INhAiToolCatalog>().SelectMany(catalog => NhAiToolCatalogViews.Of(catalog).Descriptors),
+            descriptor => descriptor.Id.StartsWith("http.", StringComparison.Ordinal));
+        await using var scope = host.Services.CreateAsyncScope();
+        Assert.Null(scope.ServiceProvider.GetService<INhAssistantHttpConnections>());
+
+        await using var app = await AssistantWebApplication.StartAsync(database, new NhAiScriptedChatClient());
+        using var admin = app.CreateClient(admin: true);
+        using var settings = await admin.GetAsync("/api/assistant/admin/http-connections/settings");
+        Assert.Equal(HttpStatusCode.NotFound, settings.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_endpoints_need_the_admin_policy_and_never_return_the_secret()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        await using var app = await AssistantWebApplication.StartAsync(
+            database,
+            new NhAiScriptedChatClient(),
+            configure: services => services.PostConfigure<NhAssistantOptions>(options => options.HttpConnections.AllowedHosts.Add("localhost")),
+            assistantBuilder: assistant => assistant.AddHttpConnections());
+        using var user = app.CreateClient();
+        using var admin = app.CreateClient(admin: true);
+        var body = new
+        {
+            id = ConnectionId,
+            displayName = "Orders",
+            url = api.BaseUrl,
+            authMode = NhAssistantMcpAuthModes.ApiKeyHeader,
+            headerName = "X-Orders-Key",
+            secret = Secret,
+            isEnabled = true
+        };
+
+        using (var forbidden = await user.GetAsync("/api/assistant/admin/http-connections"))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
+        using (var forbidden = await user.PostAsJsonAsync("/api/assistant/admin/http-connections", body))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
+        using (var created = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", body))
+        {
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            var text = await created.Content.ReadAsStringAsync();
+            Assert.DoesNotContain(Secret, text, StringComparison.Ordinal);
+            Assert.True(JsonDocument.Parse(text).RootElement.GetProperty("hasSecret").GetBoolean());
+        }
+        using (var taken = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", body))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
+            Assert.Equal(NhAssistantHttpCodes.ConnectionExists, JsonDocument.Parse(await taken.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString());
+        }
+        using (var forbidden = await user.PostAsync("/api/assistant/admin/http-connections/orders/test", null))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
+        using (var tested = await admin.PostAsync("/api/assistant/admin/http-connections/orders/test", null))
+        {
+            Assert.Equal(HttpStatusCode.OK, tested.StatusCode);
+            Assert.True(JsonDocument.Parse(await tested.Content.ReadAsStringAsync()).RootElement.GetProperty("ok").GetBoolean());
+        }
+        Assert.Equal(("GET", "/api"), (api.Requests.Single().Method, api.Requests.Single().PathAndQuery));
+        using (var listed = await admin.GetAsync("/api/assistant/admin/http-connections"))
+        {
+            var text = await listed.Content.ReadAsStringAsync();
+            Assert.DoesNotContain(Secret, text, StringComparison.Ordinal);
+            Assert.Equal(ConnectionId, JsonDocument.Parse(text).RootElement[0].GetProperty("id").GetString());
+        }
+        using (var forbidden = await user.DeleteAsync("/api/assistant/admin/http-connections/orders"))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
+        using (var deleted = await admin.DeleteAsync("/api/assistant/admin/http-connections/orders"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+        using (var gone = await admin.DeleteAsync("/api/assistant/admin/http-connections/orders"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("/orders/42", true)]
+    [InlineData("orders/42/lines", true)]
+    [InlineData("/orders/a%20b", true)]
+    [InlineData("/items/a:b", true)]
+    [InlineData("https://elsewhere.example.org/x", false)]
+    [InlineData("//elsewhere.example.org/x", false)]
+    [InlineData("mailto:someone", false)]
+    [InlineData("/a/../b", false)]
+    [InlineData("./b", false)]
+    [InlineData("%2E%2E/b", false)]
+    [InlineData("/a%2fb", false)]
+    [InlineData("/a\\b", false)]
+    [InlineData("/a?b=1", false)]
+    [InlineData("/a#b", false)]
+    [InlineData("/a\nb", false)]
+    public void A_path_is_relative_to_the_base_address_or_refused(string path, bool relative)
+    {
+        Assert.Equal(relative, NhAssistantHttpPaths.IsRelativePath(path));
+        var target = NhAssistantHttpPaths.Target(new Uri("https://api.example.org/v1"), path, [new KeyValuePair<string, string>("q", "a b&c")]);
+        Assert.Equal(relative, target.Success);
+        if (relative)
+        {
+            Assert.StartsWith("https://api.example.org/v1", target.Data!.AbsoluteUri, StringComparison.Ordinal);
+            Assert.EndsWith("?q=a%20b%26c", target.Data.AbsoluteUri, StringComparison.Ordinal);
+        }
+    }
+
+    private static NhAssistantHttpConnectionRequest Connection(HttpApiTestServer api)
+    {
+        return new NhAssistantHttpConnectionRequest(ConnectionId, "Orders", api.BaseUrl, NhAssistantMcpAuthModes.Bearer, null, null, true);
+    }
+
+    private Task<AssistantTestHost> CreateHostAsync(
+        AssistantTestProvider provider,
+        NhAiScriptedChatClient model,
+        string? allowedHost = "localhost",
+        int? maxResponseBytes = null,
+        bool blockPrivateNetworks = false,
+        string? policy = null)
+    {
+        return AssistantTestHost.CreateAsync(
+            database,
+            provider,
+            model,
+            configure: services => services.PostConfigure<NhAssistantOptions>(options =>
+            {
+                if (allowedHost is not null)
+                {
+                    options.HttpConnections.AllowedHosts.Add(allowedHost);
+                }
+                if (maxResponseBytes is { } max)
+                {
+                    options.HttpConnections.MaxResponseBytes = max;
+                }
+                options.Mcp.BlockPrivateNetworks = blockPrivateNetworks;
+            }),
+            assistantBuilder: assistant => assistant
+                .AddAgent(AssistantTestData.Agent(AgentId) with { ToolSelectors = ["http.*"] })
+                .AddHttpConnections(http =>
+                {
+                    if (policy is not null)
+                    {
+                        http.RequirePolicy(policy);
+                    }
+                }));
+    }
+
+    private static NhAssistantHttpConnectionsBuilder CreateBuilder()
+    {
+        NhAssistantHttpConnectionsBuilder? captured = null;
+        new NhAssistantBuilder(new ServiceCollection(), new NhAssistantRegistrationState()).AddHttpConnections(http => captured = http);
+        return captured!;
+    }
+
+    private static NhAiToolDescriptor Descriptor(AssistantTestHost host, string toolId)
+    {
+        return host.Services.GetServices<INhAiToolCatalog>()
+            .SelectMany(catalog => catalog.Descriptors)
+            .Single(descriptor => descriptor.Id == toolId);
+    }
+
+    private static async Task<T> HttpAsync<T>(AssistantTestHost host, Func<INhAssistantHttpConnections, Task<T>> action)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        AssistantTestHost.EnterUser(scope.ServiceProvider, Admin);
+        return await action(scope.ServiceProvider.GetRequiredService<INhAssistantHttpConnections>());
+    }
+
+    private static async Task<T> McpAsync<T>(AssistantTestHost host, Func<INhAssistantMcpServers, Task<T>> action)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        AssistantTestHost.EnterUser(scope.ServiceProvider, Admin);
+        return await action(scope.ServiceProvider.GetRequiredService<INhAssistantMcpServers>());
+    }
+
+    private static async Task<AssistantMcpServer> FindRowAsync(AssistantTestHost host, string id)
+    {
+        await using var context = host.Services.GetRequiredService<NhAssistantDbContextFactory>().CreateDbContext();
+        return await context.McpServers.AsNoTracking().SingleAsync(server => server.Id == id);
+    }
+
+    private static async Task AddRowAsync(AssistantTestHost host, string id, string url)
+    {
+        await using var context = host.Services.GetRequiredService<NhAssistantDbContextFactory>().CreateDbContext();
+        var now = DateTimeOffset.UtcNow;
+        context.McpServers.Add(new AssistantMcpServer
+        {
+            Id = id,
+            Kind = NhAssistantMcpServerKinds.Http,
+            DisplayName = id,
+            Url = url,
+            AuthMode = NhAssistantMcpAuthModes.None,
+            IsEnabled = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        await context.SaveChangesAsync();
+    }
+
+    private static JsonElement ResultOf(NhAiScriptedChatClient model, string callId)
+    {
+        var result = model.Requests
+            .SelectMany(request => request.Messages)
+            .SelectMany(message => message.Contents.OfType<FunctionResultContent>())
+            .Last(content => content.CallId == callId)
+            .Result;
+        return JsonSerializer.SerializeToElement(result);
+    }
+
+    private static string? Code(TaskResult result)
+    {
+        return result.GetResultItems().Select(item => item.Name).FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
+    }
+
+    private static IReadOnlyList<string> Fields(TaskResult result)
+    {
+        Assert.Equal(NhAssistantAdminErrorCodes.ValidationFailed, Code(result));
+        return NhAssistantResults.FieldErrorsOf(result)
+            .SelectMany(field => field.Value.Select(error => field.Key + ":" + error))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+    }
+}

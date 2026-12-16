@@ -51,7 +51,10 @@ import {
   RunCatalog,
   AssistantLimitsInEffect,
   ToolCatalogEntry,
-  ToolResultPresentation
+  ToolResultPresentation,
+  HttpConnection,
+  HttpConnectionSettings,
+  HttpConnectionTestResult
 } from '@newheap/platform-ai-chat';
 import type { NhAssistantMockUpload } from './nh-assistant-mock-files';
 
@@ -629,6 +632,23 @@ export interface NhAssistantMockAdminScenario {
    * starts. Default: everything allowed, no daily maximum, no fallback and no switch.
    */
   withoutApproval?: NhAssistantMockWithoutApprovalSetup;
+  /**
+   * HTTP connections (AO-8), as an application with `AddHttpConnections` has them: what the code and the
+   * configuration allow and the connections that exist before the mock starts. `admin/http-connections` then
+   * keeps connections as the server does. Without it every route answers `404`, as a server without HTTP
+   * connections, and the administration leaves their section out.
+   */
+  httpConnections?: NhAssistantMockHttpConnectionSetup;
+}
+
+/** HTTP connections in the mock (AO-8). */
+export interface NhAssistantMockHttpConnectionSetup {
+  /** What the code and the configuration allow; the server's defaults for the rest, with no allowed host. */
+  settings?: Partial<HttpConnectionSettings>;
+  /** Connections that exist before the mock starts. */
+  connections?: (Pick<HttpConnection, 'id' | 'displayName' | 'url' | 'authMode'> & Partial<HttpConnection>)[];
+  /** What a test of a connection reports, by id; `ok` with status 200 by default. */
+  testOutcomes?: Record<string, HttpConnectionTestResult>;
 }
 
 /** Running without approval in the mock. */

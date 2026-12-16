@@ -10,6 +10,7 @@
 - ai-assistant-ui: ./ai-assistant-ui.md
 - ai-context-retrieval: ./ai-context-retrieval.md
 - ai-durable-runs: ./ai-durable-runs.md
+- ai-http-connections: ./ai-http-connections.md
 - ai-ingestion: ./ai-ingestion.md
 - ai-local-tools: ./ai-local-tools.md
 - ai-mcp-imports: ./ai-mcp-imports.md

@@ -432,6 +432,16 @@ The administration shows what ran on its own across agents (SPM-413): the sectio
 kind of action against the daily maximum, the switches that are not off, the follow-up's switch that fell back to
 shadow and the newest runs with the switch version that let each run; a run opens as in the runs view and a
 switch on the keeper's Rollout. `AssistantWithoutApprovalBoundsSamplesTests` runs it.
+A rule script reaches a system outside the application through a named HTTP connection (SPM-414, SPM-415). The
+supplier's system has an ordinary API and no MCP server: an administrator sets up the connection `supplier` in the
+administration, with a base address on a host the configuration allows and a secret that is never shown again, and
+tests it with a harmless request. The delivery check's rule script reads a project's order there with `http.get`,
+naming the connection and a path, never an address; when the supplier reports the order delayed it asks for a new
+date with `http.send`, which leaves the application and so becomes a proposal for the project's approvers. A dry
+run reads the supplier for real and records the send without sending it. A host outside the list, an address in a
+private network, a redirect to another host, a full address in a path, a too-large answer and an HTML page are
+refused with their codes, and nothing refused reaches a server. `AssistantHttpConnectionSamplesTests` runs it
+against a stub API on loopback.
 The review board's verdict can also arrive through a webhook an administrator defines (SPM-416):
 `SampleWebhookTriggersComposition` lets administrators give the intake reviewer webhook triggers within limits
 code sets (16 KiB bodies, 30 calls per minute, five minutes of clock skew, a day for the previous secret after

@@ -9,6 +9,7 @@ import { NhAssistantAdminAgentsComponent, NhAssistantAgentsLocation } from './ag
 import { NhAssistantAdminContextComponent } from './context/nh-assistant-admin-context.component';
 import { NhAssistantAdminDefaultPreferencesComponent } from './context/nh-assistant-admin-default-preferences.component';
 import { NhAssistantAdminMcpServersComponent } from './mcp/nh-assistant-admin-mcp-servers.component';
+import { NhAssistantAdminHttpConnectionsComponent } from './http/nh-assistant-admin-http-connections.component';
 import { NhAssistantAdminProposalKindsComponent } from './proposal-kinds/nh-assistant-admin-proposal-kinds.component';
 import { NhAssistantAdminAlertKindsComponent } from './alert-kinds/nh-assistant-admin-alert-kinds.component';
 import { NhAssistantWithoutApprovalActionComponent } from './agents/page/nh-assistant-without-approval-action.component';
@@ -25,7 +26,8 @@ let nextId = 0;
  * The assistant administration page with the sections Agents, Kinds of action (how people decide
  * each kind of action over all agents, with candidates for running without approval), Ran on its own
  * (what ran without approval over all agents, AO-12), Alerts (the kinds of alert in code with their
- * numbers and settings), Tools & connections (the MCP servers) and Application context, which also
+ * numbers and settings), Tools & connections (the MCP servers and, when the server has them, the HTTP
+ * connections) and Application context, which also
  * holds the application's default preferences. The host routes to it and guards the route with its
  * admin permission; the component additionally shows a no-access state unless the server reports
  * `canAdminister`.
@@ -46,6 +48,7 @@ let nextId = 0;
     NhAssistantAdminDefaultPreferencesComponent,
     NhAssistantAdminAgentsComponent,
     NhAssistantAdminMcpServersComponent,
+    NhAssistantAdminHttpConnectionsComponent,
     NhAssistantAdminProposalKindsComponent,
     NhAssistantAdminAlertKindsComponent,
     NhAssistantWithoutApprovalActionComponent,

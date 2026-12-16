@@ -12,8 +12,8 @@ using NewHeap.Platform.AI.Chat.Persistence;
 namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
 {
     [DbContext(typeof(NhAssistantDbContext))]
-    [Migration("20261216140040_WebhookTriggersAsData")]
-    partial class WebhookTriggersAsData
+    [Migration("20261216135202_HttpConnections")]
+    partial class HttpConnections
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1104,15 +1104,7 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                         .HasColumnType("nvarchar(16)")
                         .HasDefaultValue("live");
 
-                    b.Property<string>("SubjectField")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<string>("SubjectSetName")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("SubjectType")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
@@ -1137,51 +1129,6 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                     b.HasIndex("Id", "Status");
 
                     b.ToTable("AssistantAgentTriggerDefinition", "nhai");
-                });
-
-            modelBuilder.Entity("NewHeap.Platform.AI.Chat.Entities.AssistantAgentWebhookSecret", b =>
-                {
-                    b.Property<string>("TriggerId")
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<Guid>("ConcurrencyStamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<DateTimeOffset?>("FetchedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("FetchedBy")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("PreviousProtectedSecret")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<DateTimeOffset?>("PreviousValidUntil")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("ProtectedSecret")
-                        .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<DateTimeOffset?>("RotatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.HasKey("TriggerId");
-
-                    b.ToTable("AssistantAgentWebhookSecret", "nhai");
                 });
 
             modelBuilder.Entity("NewHeap.Platform.AI.Chat.Entities.AssistantAlert", b =>
@@ -2764,6 +2711,13 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("mcp");
+
                     b.Property<DateTimeOffset?>("LastConnectAt")
                         .HasColumnType("datetimeoffset");
 
@@ -3986,26 +3940,6 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                     b.HasKey("ActorId");
 
                     b.ToTable("AssistantUserPreference", "nhai");
-                });
-
-            modelBuilder.Entity("NewHeap.Platform.AI.Chat.Entities.AssistantWebhookDelivery", b =>
-                {
-                    b.Property<string>("TriggerId")
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<string>("DeliveryId")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTimeOffset>("ReceivedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.HasKey("TriggerId", "DeliveryId");
-
-                    b.HasIndex("TriggerId", "ReceivedAt");
-
-                    b.ToTable("AssistantWebhookDelivery", "nhai");
                 });
 
             modelBuilder.Entity("NewHeap.Platform.AI.Chat.Entities.AssistantWithoutApprovalRun", b =>

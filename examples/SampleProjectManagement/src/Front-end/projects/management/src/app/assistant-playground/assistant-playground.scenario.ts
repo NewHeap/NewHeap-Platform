@@ -548,6 +548,21 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
     withoutApproval: {
       setting: { mode: 'allowed', maxRunsPerDay: 20, fallbackAfterFailures: 3, fallbackPeriodHours: 24 }
     },
+    // SPM-414: the named HTTP connections of http.get and http.send next to the MCP servers, as the API has
+    // them with AddHttpConnections and its development settings allow the supplier's host: the supplier's
+    // connection with its stored secret, tested once.
+    httpConnections: {
+      settings: { allowedHosts: ['localhost', 'suppliers.example.org'] },
+      connections: [{
+        id: 'supplier',
+        displayName: 'Supplier orders',
+        url: 'https://suppliers.example.org/api',
+        authMode: 'bearer',
+        hasSecret: true,
+        lastTestAt: '2026-12-16T08:00:00Z',
+        lastTestCode: null
+      }]
+    },
     // SPM-393: the code's ceiling of rule scripts (UseRuleScriptsAsData), as the API sets it for the document
     // check: its one write is the review request, one per run, and another administrator than a version's
     // author sets it live. The project lead wrote the live version and a candidate that runs in shadow, so the

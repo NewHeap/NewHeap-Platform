@@ -417,6 +417,28 @@ internal static class NhAssistantHttpErrors
             NhAssistantRuleScriptCodes.SubjectsInvalid);
         Add(statuses, StatusCodes.Status404NotFound,
             NhAssistantRuleScriptCodes.VersionNotFound);
+        // HTTP connections (AO-8): an unknown or taken name, an address the host rules refuse, and what the
+        // tools refuse before or after a request, which reaches an endpoint only through a connection's test.
+        Add(statuses, StatusCodes.Status404NotFound,
+            Http.NhAssistantHttpCodes.ConnectionNotFound);
+        Add(statuses, StatusCodes.Status409Conflict,
+            Http.NhAssistantHttpCodes.ConnectionExists,
+            Http.NhAssistantHttpCodes.ConnectionDisabled,
+            Http.NhAssistantHttpCodes.AuthModeNotAllowed);
+        Add(statuses, StatusCodes.Status400BadRequest,
+            Http.NhAssistantHttpCodes.HostBlocked,
+            Http.NhAssistantHttpCodes.PathInvalid,
+            Http.NhAssistantHttpCodes.QueryInvalid,
+            Http.NhAssistantHttpCodes.MethodInvalid);
+        Add(statuses, StatusCodes.Status413PayloadTooLarge,
+            Http.NhAssistantHttpCodes.BodyTooLarge);
+        Add(statuses, StatusCodes.Status502BadGateway,
+            Http.NhAssistantHttpCodes.RedirectRefused,
+            Http.NhAssistantHttpCodes.ResponseTooLarge,
+            Http.NhAssistantHttpCodes.ContentTypeRefused,
+            Http.NhAssistantHttpCodes.Unreachable,
+            Http.NhAssistantHttpCodes.Timeout,
+            Http.NhAssistantHttpCodes.ErrorStatus);
         // Webhook triggers defined as data (AO-10): a stale call, a replay, too many calls, a trigger the
         // code no longer allows, a save the code does not allow and a secret that was given out already.
         Add(statuses, StatusCodes.Status401Unauthorized,

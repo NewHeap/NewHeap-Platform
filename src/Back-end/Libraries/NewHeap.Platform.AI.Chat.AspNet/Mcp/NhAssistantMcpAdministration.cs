@@ -176,7 +176,7 @@ internal sealed partial class NhAssistantMcpAdministration(
         string actorId,
         CancellationToken cancellationToken)
     {
-        var existing = await store.FindMcpServerAsync(input.Id, cancellationToken);
+        var existing = await store.FindMcpServerAsync(input.Id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
         if (existing is null)
         {
             return NotFound<AssistantMcpServer>();
@@ -254,7 +254,7 @@ internal sealed partial class NhAssistantMcpAdministration(
         AssistantMcpServer? updated = null;
         for (var attempt = 0; attempt < 2 && updated is null; attempt++)
         {
-            var existing = await store.FindMcpServerAsync(id, cancellationToken);
+            var existing = await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
             if (existing is null)
             {
                 return NotFound<AssistantMcpServer>();
@@ -266,13 +266,13 @@ internal sealed partial class NhAssistantMcpAdministration(
             }
             if (await store.SetMcpHeadlessUseAsync(id, headlessUse, existing.AuthMode, existing.ConnectionScope, cancellationToken))
             {
-                updated = await store.FindMcpServerAsync(id, cancellationToken);
+                updated = await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
             }
         }
         if (updated is null)
         {
             // Deleted meanwhile, or its authentication changed twice while this was checked.
-            return await store.FindMcpServerAsync(id, cancellationToken) is null
+            return await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken) is null
                 ? NotFound<AssistantMcpServer>()
                 : TaskResult<AssistantMcpServer>.Failed(NhAssistantAdminErrorCodes.VersionConflict, "The server was changed by someone else.");
         }
@@ -283,7 +283,13 @@ internal sealed partial class NhAssistantMcpAdministration(
 
     public async Task<TaskResult> DeleteAsync(string id, string actorId, CancellationToken cancellationToken)
     {
-        if (await store.FindMcpServerAsync(id, cancellationToken) is { } existing && NhAssistantMcpAuthModes.IsOAuth(existing.AuthMode))
+        // An HTTP connection shares the table but is no MCP server: this route never removes one.
+        var existing = await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
+        if (existing is null)
+        {
+            return TaskResult.Failed(NhAssistantAdminErrorCodes.McpServerNotFound, "The MCP server was not found.");
+        }
+        if (NhAssistantMcpAuthModes.IsOAuth(existing.AuthMode))
         {
             // Revoke at the authorization server before the rows go with the server.
             await oauthConnections
@@ -311,7 +317,7 @@ internal sealed partial class NhAssistantMcpAdministration(
     /// </summary>
     public async Task<TaskResult<NhAssistantMcpTestResult>> TestAsync(string id, string? actorId, CancellationToken cancellationToken)
     {
-        var server = await store.FindMcpServerAsync(id, cancellationToken);
+        var server = await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
         if (server is null)
         {
             return NotFound<NhAssistantMcpTestResult>();
@@ -341,7 +347,7 @@ internal sealed partial class NhAssistantMcpAdministration(
         string actorId,
         CancellationToken cancellationToken)
     {
-        var server = await store.FindMcpServerAsync(id, cancellationToken);
+        var server = await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
         if (server is null)
         {
             return NotFound<IReadOnlyList<AssistantMcpTool>>();
@@ -405,7 +411,7 @@ internal sealed partial class NhAssistantMcpAdministration(
 
     public async Task<TaskResult<IReadOnlyList<AssistantMcpTool>>> ListToolsAsync(string id, CancellationToken cancellationToken)
     {
-        if (await store.FindMcpServerAsync(id, cancellationToken) is null)
+        if (await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken) is null)
         {
             return NotFound<IReadOnlyList<AssistantMcpTool>>();
         }
@@ -447,7 +453,7 @@ internal sealed partial class NhAssistantMcpAdministration(
         var settings = new ToolSettings(isEnabled, effect!, string.IsNullOrWhiteSpace(descriptionOverride) ? null : descriptionOverride.Trim());
         for (var attempt = 0; ; attempt++)
         {
-            if (await store.FindMcpServerAsync(serverId, cancellationToken) is null)
+            if (await store.FindMcpServerAsync(serverId, NhAssistantMcpServerKinds.Mcp, cancellationToken) is null)
             {
                 return NotFound<AssistantMcpTool>();
             }
@@ -619,10 +625,53 @@ internal sealed partial class NhAssistantMcpAdministration(
         await store.RecordMcpConnectAsync(server.Id, DateTimeOffset.UtcNow, code, CancellationToken.None);
     }
 
+    /// <summary>
+    /// Checks an HTTP connection (AO-8) with the field rules of an MCP server's settings: the id, the
+    /// display name, the address, the authentication mode with its header, user name, secret or reference
+    /// and client certificate, the stored secret kept only for the destination it was entered for. The
+    /// address must use a host of <paramref name="allowedHosts"/>, which replaces the allowed hosts of MCP
+    /// servers; a refused host fails with <see cref="NhAssistantAdminErrorCodes.McpHostBlocked"/>. The
+    /// fields of an MCP server alone (readers, transport, headless use, the wait of requests for input and
+    /// OAuth) are the caller's to leave out.
+    /// </summary>
+    internal Task<TaskResult> ValidateConnectionAsync(
+        NhAssistantMcpServerInput input,
+        AssistantMcpServer? existing,
+        IList<string> allowedHosts,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(allowedHosts);
+        return ValidateAsync(input, existing, cancellationToken, allowedHosts);
+    }
+
+    /// <summary>
+    /// Writes a checked HTTP connection's settings onto its row as an MCP server's are written: the
+    /// secret protected, a stored secret or reference cleared when its destination changed, and no OAuth
+    /// settings.
+    /// </summary>
+    internal void ApplyConnection(AssistantMcpServer server, NhAssistantMcpServerInput input, string actorId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+        ArgumentNullException.ThrowIfNull(input);
+        Apply(server, input);
+        ApplyOAuth(server, input, null, actorId, now);
+    }
+
+    /// <summary>
+    /// The refusal of a change of an HTTP connection by a person who may not change an agent's rights
+    /// (<c>UseAgentRightsPolicy</c>): a connection decides what agents with the HTTP tools can reach, as an
+    /// MCP server's settings do. <see langword="null"/> when the change is allowed.
+    /// </summary>
+    internal ValueTask<TaskResult?> CheckConnectionRightsAsync(string connectionId, string actorId, CancellationToken cancellationToken)
+    {
+        return CheckRightsAsync(connectionId, NhAssistantAgentRights.McpServer, actorId, cancellationToken);
+    }
+
     private async Task<TaskResult> ValidateAsync(
         NhAssistantMcpServerInput input,
         AssistantMcpServer? existing,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IList<string>? allowedHosts = null)
     {
         var headlessUse = input.HeadlessUse ?? existing?.HeadlessUse ?? NhAssistantMcpHeadlessUses.Never;
         var transport = input.Transport ?? existing?.Transport ?? NhAssistantMcpTransports.StreamableHttp;
@@ -695,7 +744,10 @@ internal sealed partial class NhAssistantMcpAdministration(
         {
             return errors.ToResult();
         }
-        if (guard.CheckUri(new Uri(input.Url)) is { } blocked)
+        var blocked = allowedHosts is null
+            ? guard.CheckUri(new Uri(input.Url))
+            : guard.CheckUri(new Uri(input.Url), allowedHosts, requireListed: true);
+        if (blocked is not null)
         {
             return TaskResult.Failed(blocked, "The MCP server address is not allowed.");
         }
@@ -1133,7 +1185,7 @@ internal sealed partial class NhAssistantMcpAdministration(
         string actorId,
         CancellationToken cancellationToken)
     {
-        var server = await store.FindMcpServerAsync(id, cancellationToken);
+        var server = await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
         if (server is null)
         {
             return NotFound<(AssistantMcpServer, AssistantMcpConnection?)>();
@@ -1158,7 +1210,7 @@ internal sealed partial class NhAssistantMcpAdministration(
         string? returnUrl,
         CancellationToken cancellationToken)
     {
-        var server = await store.FindMcpServerAsync(id, cancellationToken);
+        var server = await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
         if (server is null)
         {
             return NotFound<NhAssistantMcpAuthorizationStart>();
@@ -1192,7 +1244,7 @@ internal sealed partial class NhAssistantMcpAdministration(
     /// </summary>
     public async Task<TaskResult> DisconnectOrganizationAsync(string id, string actorId, CancellationToken cancellationToken)
     {
-        var server = await store.FindMcpServerAsync(id, cancellationToken);
+        var server = await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
         if (server is null)
         {
             return TaskResult.Failed(NhAssistantAdminErrorCodes.McpServerNotFound, "The MCP server was not found.");
@@ -1219,7 +1271,7 @@ internal sealed partial class NhAssistantMcpAdministration(
     /// </summary>
     public async Task<TaskResult<IReadOnlyDictionary<string, int>>> SummarizePersonalConnectionsAsync(string id, CancellationToken cancellationToken)
     {
-        var server = await store.FindMcpServerAsync(id, cancellationToken);
+        var server = await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
         if (server is null)
         {
             return NotFound<IReadOnlyDictionary<string, int>>();
@@ -1241,7 +1293,7 @@ internal sealed partial class NhAssistantMcpAdministration(
     /// </summary>
     public async Task<TaskResult<int>> RevokePersonalConnectionsAsync(string id, string actorId, CancellationToken cancellationToken)
     {
-        var server = await store.FindMcpServerAsync(id, cancellationToken);
+        var server = await store.FindMcpServerAsync(id, NhAssistantMcpServerKinds.Mcp, cancellationToken);
         if (server is null)
         {
             return NotFound<int>();

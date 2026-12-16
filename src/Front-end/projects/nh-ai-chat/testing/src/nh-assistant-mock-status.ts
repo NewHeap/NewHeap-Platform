@@ -59,6 +59,10 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-alert-kind-delivery-not-allowed',
     'assistant-alert-kind-delivery-invalid',
     'assistant-rule-script-write-not-allowed',
+    'assistant-http-host-blocked',
+    'assistant-http-path-invalid',
+    'assistant-http-query-invalid',
+    'assistant-http-method-invalid',
     'assistant-rule-script-subjects-invalid'
   ],
   401: [
@@ -121,7 +125,8 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-files-unavailable',
     'assistant-file-not-found',
     'assistant-bulk-decision-not-found',
-    'assistant-rule-script-version-not-found'
+    'assistant-rule-script-version-not-found',
+    'assistant-http-connection-not-found'
   ],
   409: [
     'assistant-conversation-busy',
@@ -202,6 +207,9 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-alert-model-not-allowed',
     'assistant-alert-model-shadow-first',
     'assistant-rule-scripts-not-allowed',
+    'assistant-http-connection-exists',
+    'assistant-http-connection-disabled',
+    'assistant-http-auth-mode-not-allowed',
     'assistant-rule-script-not-candidate',
     'assistant-rule-script-four-eyes',
     'assistant-rule-script-dry-run',
@@ -212,7 +220,8 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
   413: [
     'assistant-webhook-payload-too-large',
     'assistant-package-too-large',
-    'assistant-file-too-large'
+    'assistant-file-too-large',
+    'assistant-http-body-too-large'
   ],
   415: [
     'assistant-file-type-not-supported',
@@ -228,6 +237,12 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
   ],
   502: [
     'assistant-mcp-unreachable',
+    'assistant-http-redirect-refused',
+    'assistant-http-response-too-large',
+    'assistant-http-content-type-refused',
+    'assistant-http-unreachable',
+    'assistant-http-timeout',
+    'assistant-http-error-status',
     'assistant-mcp-unauthorized',
     'assistant-mcp-insufficient-scope',
     'assistant-mcp-delegated-token-unavailable',

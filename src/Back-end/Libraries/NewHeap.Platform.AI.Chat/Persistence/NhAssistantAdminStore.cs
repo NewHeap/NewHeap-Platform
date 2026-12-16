@@ -668,6 +668,10 @@ internal sealed class NhAssistantAdminStore(NhAssistantDbContextFactory contextF
 
     // ----- MCP servers and tools -----
 
+    /// <summary>
+    /// The MCP servers with the agents each is assigned to, ordered by id; never an HTTP connection
+    /// (<see cref="NhAssistantMcpServerKinds.Http"/>), which shares the table.
+    /// </summary>
     public async Task<IReadOnlyList<(AssistantMcpServer Server, IReadOnlyList<string> AgentIds)>> ListMcpServersAsync(
         CancellationToken cancellationToken)
     {
@@ -675,6 +679,7 @@ internal sealed class NhAssistantAdminStore(NhAssistantDbContextFactory contextF
         var servers = await context.McpServers
             .AsNoTracking()
             .Include(server => server.Readers)
+            .Where(server => server.Kind == NhAssistantMcpServerKinds.Mcp)
             .OrderBy(server => server.Id)
             .ToListAsync(cancellationToken);
         var assignments = await context.AgentMcpServers.AsNoTracking().ToListAsync(cancellationToken);
@@ -698,7 +703,7 @@ internal sealed class NhAssistantAdminStore(NhAssistantDbContextFactory contextF
         var servers = await context.McpServers
             .AsNoTracking()
             .Include(server => server.Readers)
-            .Where(server => server.IsEnabled && server.Readers.Any())
+            .Where(server => server.Kind == NhAssistantMcpServerKinds.Mcp && server.IsEnabled && server.Readers.Any())
             .ToListAsync(cancellationToken);
 
         // Ordinal, so both providers ask the same reader first whatever their collation; the set of
@@ -711,12 +716,47 @@ internal sealed class NhAssistantAdminStore(NhAssistantDbContextFactory contextF
             .ToArray();
     }
 
+    /// <summary>
+    /// The row of <paramref name="id"/> of either kind (<see cref="NhAssistantMcpServerKinds"/>), as the
+    /// OAuth connections and the shared credential rules read it; the MCP administration reads only an
+    /// MCP server through <see cref="FindMcpServerAsync(string, string, CancellationToken)"/>.
+    /// </summary>
     public async Task<AssistantMcpServer?> FindMcpServerAsync(string id, CancellationToken cancellationToken)
     {
         await using var context = contextFactory.CreateDbContext();
         return await context.McpServers.AsNoTracking().SingleOrDefaultAsync(server => server.Id == id, cancellationToken);
     }
 
+    /// <summary>
+    /// The row of <paramref name="id"/> when it is of <paramref name="kind"/>; <see langword="null"/> for
+    /// an unknown id and for a row of the other kind.
+    /// </summary>
+    public async Task<AssistantMcpServer?> FindMcpServerAsync(string id, string kind, CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        return await context.McpServers
+            .AsNoTracking()
+            .SingleOrDefaultAsync(server => server.Id == id && server.Kind == kind, cancellationToken);
+    }
+
+    /// <summary>
+    /// The HTTP connections of the governed HTTP tools (<see cref="NhAssistantMcpServerKinds.Http"/>),
+    /// ordered by id.
+    /// </summary>
+    public async Task<IReadOnlyList<AssistantMcpServer>> ListHttpConnectionsAsync(CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        return await context.McpServers
+            .AsNoTracking()
+            .Where(server => server.Kind == NhAssistantMcpServerKinds.Http)
+            .OrderBy(server => server.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Which of <paramref name="ids"/> name an MCP server; an HTTP connection is never one an agent can
+    /// be assigned.
+    /// </summary>
     public async Task<IReadOnlyList<string>> FindExistingMcpServerIdsAsync(
         IReadOnlyCollection<string> ids,
         CancellationToken cancellationToken)
@@ -728,7 +768,7 @@ internal sealed class NhAssistantAdminStore(NhAssistantDbContextFactory contextF
         var candidates = ids.ToArray();
         await using var context = contextFactory.CreateDbContext();
         return await context.McpServers
-            .Where(server => candidates.Contains(server.Id))
+            .Where(server => server.Kind == NhAssistantMcpServerKinds.Mcp && candidates.Contains(server.Id))
             .Select(server => server.Id)
             .ToListAsync(cancellationToken);
     }
@@ -764,7 +804,7 @@ internal sealed class NhAssistantAdminStore(NhAssistantDbContextFactory contextF
     {
         await using var context = contextFactory.CreateDbContext();
         if (!await context.Agents.AnyAsync(agent => agent.Id == agentId, cancellationToken)
-            || !await context.McpServers.AnyAsync(server => server.Id == serverId, cancellationToken))
+            || !await context.McpServers.AnyAsync(server => server.Id == serverId && server.Kind == NhAssistantMcpServerKinds.Mcp, cancellationToken))
         {
             return NhAssistantStoreResult<bool>.Failed(NhAssistantStoreOutcome.NotFound);
         }

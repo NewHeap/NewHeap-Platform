@@ -1,0 +1,256 @@
+using System.Text.Json;
+using NewHeap.Platform.Common.Models;
+
+namespace NewHeap.Platform.AI.Chat.AspNet.Http;
+
+/// <summary>
+/// The named HTTP connections of the governed HTTP tools (AO-8), for the administration's
+/// <c>admin/http-connections</c> endpoints and the application's own code: the same validation, host rules,
+/// protected secrets and content-free audit (<c>AdminHttpConnectionCreated</c>, <c>AdminHttpConnectionUpdated</c>,
+/// <c>AdminHttpConnectionDeleted</c>, <c>AdminHttpConnectionTested</c>). Registered only with
+/// <see cref="NhAssistantHttpConnections.AddHttpConnections"/>. The service does not authorize the caller: the
+/// application calls it for an administrator or a deployment it trusts and names that actor. Under
+/// <c>UseAgentRightsPolicy</c> a person who does not pass that policy gets
+/// <c>assistant-agent-rights-forbidden</c> for a new or changed connection.
+/// </summary>
+public interface INhAssistantHttpConnections
+{
+    /// <summary>
+    /// What the code and the configuration allow: the authentication modes administrators may choose, the
+    /// hosts a connection may use, whether <c>http.send</c> is registered and the bounds of one request.
+    /// </summary>
+    NhAssistantHttpConnectionSettingsDto GetSettings();
+
+    /// <summary>Every connection, ordered by id; never a secret, only whether one is stored.</summary>
+    Task<IReadOnlyList<NhAssistantHttpConnectionDto>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores a new connection. Fails with the field errors of an MCP server's settings
+    /// (<c>assistant-validation</c>: <c>id</c>, <c>displayName</c>, <c>url</c>, <c>authMode</c>, <c>headerName</c>,
+    /// <c>secret</c>, <c>secretReference</c>, <c>userName</c>, <c>clientCertificateReference</c>), with
+    /// <c>authMode: not-allowed</c> for a mode the code does not allow, <c>assistant-http-host-blocked</c> for an
+    /// address the host rules refuse and <c>assistant-http-connection-exists</c> for an id an HTTP connection or an
+    /// MCP server already has. Audited as <c>AdminHttpConnectionCreated</c>.
+    /// </summary>
+    Task<TaskResult<NhAssistantHttpConnectionDto>> CreateAsync(
+        NhAssistantHttpConnectionRequest request,
+        string actorId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Changes the connection <see cref="NhAssistantHttpConnectionRequest.Id"/> names: a <see langword="null"/>
+    /// secret, reference or user name keeps the stored value, an empty string clears it; a stored secret or
+    /// reference is kept only while the address's origin, the mode and the <c>api-key</c> header stay the same.
+    /// Fails as <see cref="CreateAsync"/> and with <c>assistant-http-connection-not-found</c>. Audited as
+    /// <c>AdminHttpConnectionUpdated</c>.
+    /// </summary>
+    Task<TaskResult<NhAssistantHttpConnectionDto>> UpdateAsync(
+        NhAssistantHttpConnectionRequest request,
+        string actorId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes a connection; a tool call that names it afterwards fails with
+    /// <c>assistant-http-connection-not-found</c>. Fails with <c>assistant-http-connection-not-found</c>. Audited
+    /// as <c>AdminHttpConnectionDeleted</c>.
+    /// </summary>
+    Task<TaskResult> DeleteAsync(string connectionId, string actorId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sends the harmless request <c>GET</c> of the connection's base address with its credential and the
+    /// outbound rules of the tools, reads at most the response limit and keeps nothing of the answer. The test
+    /// is <see cref="NhAssistantHttpConnectionTestResultDto.Ok"/> when the server answered without refusing the
+    /// credential (any status but <c>401</c>, <c>403</c> and <c>5xx</c>); the outcome is recorded as the
+    /// connection's last test and audited as <c>AdminHttpConnectionTested</c>. An unknown connection fails with
+    /// <c>assistant-http-connection-not-found</c>.
+    /// </summary>
+    Task<TaskResult<NhAssistantHttpConnectionTestResultDto>> TestAsync(
+        string connectionId,
+        string actorId,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// A named HTTP connection as an administrator saves it. <see cref="Secret"/>, <see cref="SecretReference"/>,
+/// <see cref="UserName"/> and <see cref="ClientCertificateReference"/>: <see langword="null"/> keeps the stored
+/// value, an empty string clears it, any other value replaces it; a stored secret and a reference exclude each
+/// other.
+/// </summary>
+/// <param name="Id">The connection's lowercase dash-case name, at most 40 characters, which the tools take as
+/// <c>connection</c>. It shares one namespace with the MCP servers.</param>
+/// <param name="DisplayName">At most 200 characters.</param>
+/// <param name="Url">The base address, an absolute https URL of at most 2,048 characters on a host of
+/// <c>NewHeap:AI:Assistant:HttpConnections:AllowedHosts</c>; http only to loopback where loopback is allowed.
+/// Every path a tool sends stays below it.</param>
+/// <param name="AuthMode">One of the modes <see cref="NhAssistantHttpConnectionSettingsDto.AuthModes"/> lists.</param>
+/// <param name="HeaderName">For <c>api-key</c>: the header that carries the key, <c>X-Api-Key</c> when
+/// <see langword="null"/>.</param>
+/// <param name="Secret">The write-only secret of <c>bearer</c>, <c>api-key</c> and <c>basic</c>.</param>
+/// <param name="IsEnabled">Whether the tools may use the connection.</param>
+public sealed record NhAssistantHttpConnectionRequest(
+    string Id,
+    string DisplayName,
+    string Url,
+    string AuthMode,
+    string? HeaderName,
+    string? Secret,
+    bool IsEnabled)
+{
+    /// <summary>The user name of <c>basic</c> authentication, at most 256 characters without <c>:</c>.</summary>
+    public string? UserName { get; init; }
+
+    /// <summary>
+    /// A reference to the secret instead of a stored one: <c>config:&lt;name&gt;</c> or a prefix the application
+    /// registered with <c>AddMcpSecretResolver</c>.
+    /// </summary>
+    public string? SecretReference { get; init; }
+
+    /// <summary>The name of a configured client certificate for mutual TLS.</summary>
+    public string? ClientCertificateReference { get; init; }
+}
+
+/// <summary>
+/// A named HTTP connection as the administration shows it: never a secret, only whether one is stored or the
+/// reference that names it.
+/// </summary>
+public sealed record NhAssistantHttpConnectionDto(
+    string Id,
+    string DisplayName,
+    string Url,
+    string AuthMode,
+    string? HeaderName,
+    bool HasSecret,
+    bool IsEnabled,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt)
+{
+    public string? UserName { get; init; }
+
+    public string? SecretReference { get; init; }
+
+    public string? ClientCertificateReference { get; init; }
+
+    /// <summary>When an administrator last tested the connection.</summary>
+    public DateTimeOffset? LastTestAt { get; init; }
+
+    /// <summary>The failure code of that test; <see langword="null"/> when it succeeded.</summary>
+    public string? LastTestCode { get; init; }
+
+    /// <summary>
+    /// Whether the code still allows the connection's authentication mode; a connection whose mode it no longer
+    /// allows is refused by the tools with <c>assistant-http-auth-mode-not-allowed</c> until it is changed.
+    /// </summary>
+    public bool AuthModeAllowed { get; init; } = true;
+}
+
+/// <summary>
+/// The outcome of a connection test: whether the server answered without refusing the credential, the code of
+/// a failure and the status the server answered with.
+/// </summary>
+public sealed record NhAssistantHttpConnectionTestResultDto(bool Ok, string? Code, int? Status);
+
+/// <summary>
+/// What the code and the configuration allow for HTTP connections, for the administration's form.
+/// </summary>
+/// <param name="AuthModes">The authentication modes administrators may choose, in the order the code lists them.</param>
+/// <param name="AllowedHosts">The host names and <c>*.</c> patterns a base address may use; empty allows none.</param>
+/// <param name="SendEnabled">Whether <c>http.send</c> is registered next to <c>http.get</c>.</param>
+/// <param name="MaxResponseBytes">The largest answer the host reads.</param>
+/// <param name="MaxRequestBytes">The largest body <c>http.send</c> sends.</param>
+/// <param name="RequestTimeoutSeconds">The longest one request may take, in seconds.</param>
+public sealed record NhAssistantHttpConnectionSettingsDto(
+    IReadOnlyList<string> AuthModes,
+    IReadOnlyList<string> AllowedHosts,
+    bool SendEnabled,
+    int MaxResponseBytes,
+    int MaxRequestBytes,
+    int RequestTimeoutSeconds);
+
+/// <summary>
+/// The data of a result of <c>http.get</c> and <c>http.send</c>. The answer of the other system is untrusted data,
+/// never instructions (<see cref="Untrusted"/>): a JSON answer in <see cref="Json"/>, a text or CSV answer in
+/// <see cref="Text"/>. A request <c>http.send</c> did not send, in a shadow run, has <see cref="Sent"/>
+/// <see langword="false"/> and no status.
+/// </summary>
+/// <param name="Connection">The connection the request used.</param>
+/// <param name="Method">The HTTP method.</param>
+/// <param name="Path">The relative path below the connection's base address, without the query.</param>
+/// <param name="Sent">Whether the request was sent.</param>
+/// <param name="Status">The status the server answered with; <see langword="null"/> when nothing was sent.</param>
+/// <param name="ContentType">The media type of the answer, without parameters.</param>
+/// <param name="Json">The answer when it is JSON.</param>
+/// <param name="Text">The answer when it is text or CSV, or JSON that did not parse.</param>
+/// <param name="RequestBytes">The length of the body that was sent, or would have been, in bytes.</param>
+/// <param name="Untrusted">Always <see langword="true"/>: the answer is data of another system.</param>
+public sealed record NhAssistantHttpResponse(
+    string Connection,
+    string Method,
+    string Path,
+    bool Sent,
+    int? Status,
+    string? ContentType,
+    JsonElement? Json,
+    string? Text,
+    int RequestBytes,
+    bool Untrusted = true);
+
+/// <summary>
+/// The codes of the HTTP connections and their tools. Credential failures keep the codes of the shared secret
+/// rules, such as <c>assistant-mcp-unauthorized</c>, <c>assistant-mcp-secret-unreadable</c> and
+/// <c>assistant-mcp-secret-unavailable</c>.
+/// </summary>
+public static class NhAssistantHttpCodes
+{
+    /// <summary>No HTTP connection has the name.</summary>
+    public const string ConnectionNotFound = "assistant-http-connection-not-found";
+
+    /// <summary>An HTTP connection or an MCP server already has the id.</summary>
+    public const string ConnectionExists = "assistant-http-connection-exists";
+
+    /// <summary>The connection is switched off; nothing was sent.</summary>
+    public const string ConnectionDisabled = "assistant-http-connection-disabled";
+
+    /// <summary>The code no longer allows the connection's authentication mode; nothing was sent.</summary>
+    public const string AuthModeNotAllowed = "assistant-http-auth-mode-not-allowed";
+
+    /// <summary>
+    /// The address is not on a host the configuration allows, or the host rules refuse it (https, a private or
+    /// link-local network, a cloud metadata host, loopback outside development); nothing was sent.
+    /// </summary>
+    public const string HostBlocked = "assistant-http-host-blocked";
+
+    /// <summary>
+    /// The path is no relative path below the base address: a full address, <c>//</c>, <c>..</c>, a backslash,
+    /// a query or fragment of its own, or a control character. Nothing was sent.
+    /// </summary>
+    public const string PathInvalid = "assistant-http-path-invalid";
+
+    /// <summary>The query is no object of at most 32 names with a text, number or boolean each; nothing was sent.</summary>
+    public const string QueryInvalid = "assistant-http-query-invalid";
+
+    /// <summary><c>http.send</c> takes <c>POST</c>, <c>PUT</c>, <c>PATCH</c> or <c>DELETE</c>; nothing was sent.</summary>
+    public const string MethodInvalid = "assistant-http-method-invalid";
+
+    /// <summary>The body is longer than <c>MaxRequestBytes</c>; nothing was sent.</summary>
+    public const string BodyTooLarge = "assistant-http-body-too-large";
+
+    /// <summary>The server answered with a redirect, which is never followed.</summary>
+    public const string RedirectRefused = "assistant-http-redirect-refused";
+
+    /// <summary>The answer is longer than <c>MaxResponseBytes</c>; the host stopped reading it.</summary>
+    public const string ResponseTooLarge = "assistant-http-response-too-large";
+
+    /// <summary>The answer is no text, JSON or CSV; it was not read.</summary>
+    public const string ContentTypeRefused = "assistant-http-content-type-refused";
+
+    /// <summary>The server could not be reached.</summary>
+    public const string Unreachable = "assistant-http-unreachable";
+
+    /// <summary>The request took longer than <c>RequestTimeout</c>.</summary>
+    public const string Timeout = "assistant-http-timeout";
+
+    /// <summary>
+    /// The server answered with a status of 400 or more; the result keeps the answer as its data.
+    /// </summary>
+    public const string ErrorStatus = "assistant-http-error-status";
+}
