@@ -181,3 +181,33 @@ rule scripts, and refuses a longer script or more dry run subjects as the server
 | Breaking change | Required action |
 |---|---|
 | The mock API's `GET admin/agents/{id}/without-approval` and switch answers carry the new fields (`setting`, `setMode`, `runsToday`, ...). | Use `jasmine.objectContaining` or add the fields in a spec that compares the whole answer. |
+
+## NewHeap.Platform.AI.Chat.AspNet: what ran without approval across agents over HTTP (AO-12)
+
+`GET admin/without-approval/report` serves `INhAssistantWithoutApprovalReport` behind the administration policy, for the
+view "Ran on its own": the setting in effect, per agent, tool and day the runs without approval with their outcomes, the
+newest runs with the switch version that let each run, its source, outcome and the run and conversation to open it with,
+the switches that are not off and the switches the platform returned to shadow. Filters `from` and `to` (days as
+`yyyy-MM-dd`, the last 30 days by default, at most 366 days), `agentId`, `toolId` and `maxRuns` (1 to 1,000, 200 by
+default). A refused filter answers `400 assistant-run-filter-invalid` with the refused fields, as the runs view does; a
+caller without the administration policy gets `403`. Nothing changes for an application that does not call it.
+
+## @newheap/platform-ai-chat: the view "Ran on its own" in the administration (AO-12)
+
+- `nh-assistant-admin` has the section "Ran on its own" after "Kinds of action" (`NhAssistantAdminWithoutApprovalReportComponent`,
+  `nh-assistant-admin-without-approval-report`): the setting in effect, per kind of action and agent the runs with their
+  outcomes and the busiest day against the daily maximum, the switches that are not off, the switches that fell back to
+  shadow with their reason and time, and the newest runs with the switch version that let each run, which open as in the
+  runs view. Filters on agent, kind of action and period. `openSwitch` (`NhAssistantWithoutApprovalSwitchTarget`) opens a
+  switch on its agent's Rollout, which the page reports through `locationChange`. English and Dutch texts.
+- `NhAssistantAdminApiService.getWithoutApprovalReport` with the models `WithoutApprovalReport`,
+  `WithoutApprovalReportFilter`, `WithoutApprovalReportDay`, `WithoutApprovalReportRun`, `WithoutApprovalReportSwitch`,
+  `WithoutApprovalFallback`, `WithoutApprovalOutcome`, `WithoutApprovalSource` and the constant
+  `NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_RUNS`.
+- The mock API of `@newheap/platform-ai-chat/testing` answers `GET admin/without-approval/report` with a fixed example over
+  the first agent, or the scenario's `admin.withoutApproval.report` (`NhAssistantMockWithoutApprovalReport`), within the
+  filters, and refuses a filter as the server does.
+
+| Breaking change | Required action |
+|---|---|
+| `NhAssistantAdminTab` has the new section `without-approval`, which `nh-assistant-admin` shows after `proposal-kinds`. | Add a case to an exhaustive `switch` over `NhAssistantAdminTab`, for example where a host keeps the section in its URL. |

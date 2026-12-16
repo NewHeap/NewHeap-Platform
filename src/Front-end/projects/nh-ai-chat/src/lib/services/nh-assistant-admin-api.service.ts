@@ -79,6 +79,8 @@ import {
   UpdateApplicationContextRequest,
   UpdateApplicationDefaultPreferencesRequest,
   UpdateMcpToolRequest,
+  WithoutApprovalReport,
+  WithoutApprovalReportFilter,
   WithoutApprovalRequest,
   WithoutApprovalSwitch,
   WithoutApprovalVersion
@@ -267,6 +269,16 @@ export class NhAssistantAdminApiService {
     return this.request<WithoutApprovalVersion[]>(
       'GET',
       `admin/agents/${encodeURIComponent(agentId)}/tools/${encodeURIComponent(toolId)}/without-approval/versions`);
+  }
+
+  /**
+   * What ran without approval across agents (`GET admin/without-approval/report`, AO-12): the setting in
+   * effect, per agent, tool and day the runs with their outcomes, the newest runs with the switch version
+   * that let them run, the switches that are not off and those that fell back to shadow. A refused filter
+   * fails with `assistant-run-filter-invalid` and the refused fields (`from`, `agentId`, `toolId`, `maxRuns`).
+   */
+  getWithoutApprovalReport(filter: WithoutApprovalReportFilter = {}): Observable<WithoutApprovalReport> {
+    return this.request<WithoutApprovalReport>('GET', withQuery('admin/without-approval/report', filter));
   }
 
   /**

@@ -1,0 +1,298 @@
+@if (opened(); as run) {
+  <div class="stack" data-report-run>
+    <div>
+      <button class="secondary" type="button" data-report-back (click)="closeRun()">
+        {{ 'nh-assistant.admin.without-approval-report.runs.back' | translate }}
+      </button>
+    </div>
+    <nh-assistant-run-result [runId]="run.runId!" (openConversation)="openConversation($event)" />
+  </div>
+} @else {
+  <section class="section without-approval-report" [attr.aria-labelledby]="id + '-title'" [attr.aria-busy]="loading()" data-without-approval-report>
+    <header class="section-header">
+      <div>
+        <h3 [id]="id + '-title'">{{ 'nh-assistant.admin.without-approval-report.title' | translate }}</h3>
+        <p class="muted">{{ 'nh-assistant.admin.without-approval-report.description' | translate }}</p>
+      </div>
+      <div class="header-actions">
+        <button class="secondary" type="button" data-report-refresh [disabled]="loading()" (click)="load()">
+          <nh-assistant-icon name="refresh" />{{ 'nh-assistant.admin.without-approval-report.refresh' | translate }}
+        </button>
+      </div>
+    </header>
+
+    <div class="message info" role="note">
+      <nh-assistant-icon name="lock" />
+      <span>{{ 'nh-assistant.admin.without-approval-report.audience' | translate }}</span>
+    </div>
+
+    <form class="filters" [attr.aria-label]="'nh-assistant.admin.without-approval-report.filters' | translate" (submit)="$event.preventDefault()">
+      <div class="field">
+        <label [for]="id + '-agent'">{{ 'nh-assistant.admin.without-approval-report.agent' | translate }}</label>
+        <select
+          [id]="id + '-agent'"
+          data-report-agent
+          [attr.aria-invalid]="fieldError('agentId') ? true : null"
+          [attr.aria-describedby]="fieldError('agentId') ? id + '-agent-error' : null"
+          (change)="onAgent($event)">
+          <option value="" [selected]="agentFilter() === ''">{{ 'nh-assistant.admin.without-approval-report.any-agent' | translate }}</option>
+          @for (agent of agentOptions(); track agent.id) {
+            <option [value]="agent.id" [selected]="agentFilter() === agent.id">{{ agent.name }}</option>
+          }
+        </select>
+        @if (fieldError('agentId')) {
+          <p class="field-error" [id]="id + '-agent-error'"><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.without-approval-report.filter-invalid' | translate }}</p>
+        }
+      </div>
+      <div class="field">
+        <label [for]="id + '-tool'">{{ 'nh-assistant.admin.without-approval-report.tool' | translate }}</label>
+        <select
+          [id]="id + '-tool'"
+          data-report-tool
+          [attr.aria-invalid]="fieldError('toolId') ? true : null"
+          [attr.aria-describedby]="fieldError('toolId') ? id + '-tool-error' : null"
+          (change)="onTool($event)">
+          <option value="" [selected]="toolFilter() === ''">{{ 'nh-assistant.admin.without-approval-report.any-tool' | translate }}</option>
+          @for (tool of toolOptions(); track tool) {
+            <option [value]="tool" [selected]="toolFilter() === tool">{{ tool }}</option>
+          }
+        </select>
+        @if (fieldError('toolId')) {
+          <p class="field-error" [id]="id + '-tool-error'"><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.without-approval-report.filter-invalid' | translate }}</p>
+        }
+      </div>
+      <div class="field">
+        <label [for]="id + '-period'">{{ 'nh-assistant.admin.without-approval-report.period' | translate }}</label>
+        <select
+          [id]="id + '-period'"
+          data-report-period
+          [attr.aria-invalid]="fieldError('from') ? true : null"
+          [attr.aria-describedby]="fieldError('from') ? id + '-period-error' : null"
+          (change)="onPeriod($event)">
+          @for (days of periods; track days) {
+            <option [value]="days" [selected]="period() === days">{{ 'nh-assistant.admin.feedback.periods.last-' + days + '-days' | translate }}</option>
+          }
+        </select>
+        @if (fieldError('from')) {
+          <p class="field-error" [id]="id + '-period-error'"><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.without-approval-report.period-invalid' | translate }}</p>
+        }
+      </div>
+    </form>
+
+    @if (setting(); as current) {
+      <section class="subsection" [attr.aria-labelledby]="id + '-setting-title'" data-report-setting [attr.data-setting]="current.mode">
+        <h4 [id]="id + '-setting-title'">{{ 'nh-assistant.admin.without-approval-report.setting.title' | translate }}</h4>
+        <p [class]="current.mode === 'allowed' ? 'muted' : 'message warning'">
+          @if (current.mode !== 'allowed') {
+            <nh-assistant-icon name="warning" />
+          }
+          <span>{{ 'nh-assistant.admin.without-approval-report.setting.' + current.mode | translate }}</span>
+        </p>
+        <ul class="bounds">
+          <li data-report-max-per-day>
+            {{ (current.maxRunsPerDay === null ? 'nh-assistant.admin.without-approval-report.setting.no-max' : 'nh-assistant.admin.without-approval-report.setting.max-per-day') | translate: { max: current.maxRunsPerDay } }}
+          </li>
+          <li data-report-fallback>
+            {{ (current.fallbackAfterFailures === null ? 'nh-assistant.admin.without-approval-report.setting.no-fallback' : 'nh-assistant.admin.without-approval-report.setting.fallback') | translate: { failures: current.fallbackAfterFailures, hours: current.fallbackPeriodHours } }}
+          </li>
+        </ul>
+      </section>
+    }
+
+    @if (loading() && report() === null) {
+      <p class="state" role="status">{{ 'nh-assistant.admin.loading' | translate }}</p>
+    } @else if (error(); as failure) {
+      <div class="state" role="alert" data-report-error>
+        <p>{{ errorKeys() | nhAssistantTranslate: failure.code }}</p>
+        <button class="secondary" type="button" data-report-retry (click)="load()">{{ 'nh-assistant.admin.retry' | translate }}</button>
+      </div>
+    } @else if (rows().length === 0 && runs().length === 0 && switches().length === 0 && fallbacks().length === 0) {
+      <p class="state" data-report-empty>{{ 'nh-assistant.admin.without-approval-report.empty' | translate }}</p>
+    } @else {
+      @if (fallbacks().length > 0) {
+        <section class="subsection" [attr.aria-labelledby]="id + '-fallbacks-title'" data-report-fallbacks>
+          <h4 [id]="id + '-fallbacks-title'">{{ 'nh-assistant.admin.without-approval-report.fallbacks.title' | translate }}</h4>
+          <ul class="items">
+            @for (fallback of fallbacks(); track fallback.agentId + '/' + fallback.toolId + '/' + fallback.version) {
+              <li class="item fell-back" [attr.data-report-fallback-for]="fallback.agentId + '/' + fallback.toolId">
+                <nh-assistant-icon class="item-icon" name="warning" />
+                <span class="grow">
+                  <strong>{{ 'nh-assistant.admin.without-approval-report.fallbacks.item' | translate: { kind: fallback.toolId, agent: agentName(fallback.agentId) } }}</strong>
+                  <span class="muted">
+                    {{ 'nh-assistant.admin.without-approval-report.fallbacks.reason.' + fallback.reasonCode | translate }}
+                    · {{ 'nh-assistant.admin.without-approval-report.fallbacks.when' | translate: { date: (fallback.at | date: 'medium'), version: fallback.version, live: fallback.liveVersion } }}
+                  </span>
+                </span>
+                <button
+                  class="secondary"
+                  type="button"
+                  data-report-open-switch
+                  [attr.aria-label]="'nh-assistant.admin.without-approval-report.open-label' | translate: { kind: fallback.toolId, agent: agentName(fallback.agentId) }"
+                  (click)="open(fallback)">
+                  <nh-assistant-icon name="settings" />{{ 'nh-assistant.admin.without-approval-report.open' | translate }}
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <section class="subsection" [attr.aria-labelledby]="id + '-kinds-title'" data-report-kinds>
+        <h4 [id]="id + '-kinds-title'">{{ 'nh-assistant.admin.without-approval-report.kinds.title' | translate }}</h4>
+        @if (rows().length === 0) {
+          <p class="muted" data-report-kinds-empty>{{ 'nh-assistant.admin.without-approval-report.kinds.empty' | translate }}</p>
+        } @else {
+          <div class="table-container">
+            <table class="kinds-table" [attr.aria-labelledby]="id + '-kinds-title'">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'nh-assistant.admin.without-approval-report.columns.kind' | translate }}</th>
+                  <th scope="col">{{ 'nh-assistant.admin.without-approval-report.columns.agent' | translate }}</th>
+                  <th scope="col" class="number">{{ 'nh-assistant.admin.without-approval-report.columns.runs' | translate }}</th>
+                  <th scope="col" class="number">{{ 'nh-assistant.admin.without-approval-report.outcome.succeeded' | translate }}</th>
+                  <th scope="col" class="number">{{ 'nh-assistant.admin.without-approval-report.outcome.failed' | translate }}</th>
+                  <th scope="col" class="number">{{ 'nh-assistant.admin.without-approval-report.outcome.stale' | translate }}</th>
+                  <th scope="col" class="number">{{ 'nh-assistant.admin.without-approval-report.outcome.uncertain' | translate }}</th>
+                  <th scope="col" class="number">{{ 'nh-assistant.admin.without-approval-report.outcome.refused' | translate }}</th>
+                  <th scope="col" class="number">{{ 'nh-assistant.admin.without-approval-report.outcome.pending' | translate }}</th>
+                  <th scope="col" class="number" [attr.title]="'nh-assistant.admin.without-approval-report.columns.busiest-day-hint' | translate">
+                    {{ 'nh-assistant.admin.without-approval-report.columns.busiest-day' | translate }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of rows(); track row.toolId + '/' + row.agentId) {
+                  <tr [attr.data-report-kind]="row.toolId" [attr.data-report-agent-id]="row.agentId">
+                    <th scope="row" class="mono" [attr.data-label]="'nh-assistant.admin.without-approval-report.columns.kind' | translate">{{ row.toolId }}</th>
+                    <td [attr.data-label]="'nh-assistant.admin.without-approval-report.columns.agent' | translate">{{ agentName(row.agentId) }}</td>
+                    <td class="number" data-report-runs [attr.data-label]="'nh-assistant.admin.without-approval-report.columns.runs' | translate">{{ row.runs }}</td>
+                    <td class="number" data-report-succeeded [attr.data-label]="'nh-assistant.admin.without-approval-report.outcome.succeeded' | translate">{{ row.succeeded }}</td>
+                    <td class="number" data-report-failed [class.danger]="row.failed > 0" [attr.data-label]="'nh-assistant.admin.without-approval-report.outcome.failed' | translate">{{ row.failed }}</td>
+                    <td class="number" [attr.data-label]="'nh-assistant.admin.without-approval-report.outcome.stale' | translate">{{ row.stale }}</td>
+                    <td class="number" [attr.data-label]="'nh-assistant.admin.without-approval-report.outcome.uncertain' | translate">{{ row.uncertain }}</td>
+                    <td class="number" [attr.data-label]="'nh-assistant.admin.without-approval-report.outcome.refused' | translate">{{ row.refused }}</td>
+                    <td class="number" [attr.data-label]="'nh-assistant.admin.without-approval-report.outcome.pending' | translate">{{ row.pending }}</td>
+                    <td class="number" data-report-busiest-day [attr.data-label]="'nh-assistant.admin.without-approval-report.columns.busiest-day' | translate">
+                      @if (row.maxRunsPerDay === null) {
+                        {{ 'nh-assistant.admin.without-approval-report.kinds.busiest-day-unbounded' | translate: { count: row.busiestDay } }}
+                      } @else {
+                        {{ 'nh-assistant.admin.without-approval-report.kinds.busiest-day' | translate: { count: row.busiestDay, max: row.maxRunsPerDay } }}
+                        @if (row.busiestDay >= row.maxRunsPerDay) {
+                          <span class="badge warning" data-report-at-maximum>{{ 'nh-assistant.admin.without-approval-report.kinds.at-maximum' | translate }}</span>
+                        }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="subsection" [attr.aria-labelledby]="id + '-switches-title'" data-report-switches>
+        <h4 [id]="id + '-switches-title'">{{ 'nh-assistant.admin.without-approval-report.switches.title' | translate }}</h4>
+        <p class="muted">{{ 'nh-assistant.admin.without-approval-report.switches.description' | translate }}</p>
+        @if (switches().length === 0) {
+          <p class="muted" data-report-switches-empty>{{ 'nh-assistant.admin.without-approval-report.switches.empty' | translate }}</p>
+        } @else {
+          <ul class="items">
+            @for (item of switches(); track item.agentId + '/' + item.toolId) {
+              <li class="item" [attr.data-report-switch-for]="item.agentId + '/' + item.toolId" [attr.data-report-switch-mode]="item.setMode">
+                <span class="grow">
+                  <strong>
+                    <span class="mono">{{ item.toolId }}</span>
+                    · {{ agentName(item.agentId) }}
+                  </strong>
+                  <span class="muted">
+                    {{ 'nh-assistant.admin.without-approval-report.switches.changed' | translate: { version: item.version, user: changedBy(item), date: (item.changedAt | date: 'medium') } }}
+                    ·
+                    @if (item.maxRunsPerDayInEffect === null) {
+                      {{ 'nh-assistant.admin.without-approval-report.switches.no-max' | translate }}
+                    } @else {
+                      {{ 'nh-assistant.admin.without-approval-report.switches.max' | translate: { max: item.maxRunsPerDayInEffect } }}
+                    }
+                    @if (item.reasonCode) {
+                      · {{ 'nh-assistant.admin.without-approval-report.fallbacks.reason.' + item.reasonCode | translate }}
+                    }
+                  </span>
+                </span>
+                <span class="badge" [class.success]="item.setMode === 'live'" [class.warning]="item.setMode === 'shadow'">
+                  {{ 'nh-assistant.admin.without-approval-report.switches.mode.' + item.setMode | translate }}
+                </span>
+                <button
+                  class="secondary"
+                  type="button"
+                  data-report-open-switch
+                  [attr.aria-label]="'nh-assistant.admin.without-approval-report.open-label' | translate: { kind: item.toolId, agent: agentName(item.agentId) }"
+                  (click)="open(item)">
+                  <nh-assistant-icon name="settings" />{{ 'nh-assistant.admin.without-approval-report.open' | translate }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="subsection" [attr.aria-labelledby]="id + '-runs-title'" data-report-runs>
+        <h4 [id]="id + '-runs-title'">{{ 'nh-assistant.admin.without-approval-report.runs.title' | translate }}</h4>
+        @if (runs().length === 0) {
+          <p class="muted">{{ 'nh-assistant.admin.without-approval-report.kinds.empty' | translate }}</p>
+        } @else {
+          <ol class="cards" [attr.aria-labelledby]="id + '-runs-title'">
+            @for (run of runs(); track run.id) {
+              <li class="card" [attr.data-report-run-id]="run.id" [attr.data-report-outcome]="run.outcome">
+                <div class="card-header">
+                  <strong><time [attr.datetime]="run.ranAt">{{ run.ranAt | date: 'medium' }}</time></strong>
+                  <span
+                    class="badge"
+                    [class.success]="run.outcome === 'succeeded'"
+                    [class.warning]="run.outcome === 'pending' || run.outcome === 'uncertain' || run.outcome === 'stale'"
+                    [class.danger]="run.outcome === 'failed'">{{ 'nh-assistant.admin.without-approval-report.outcome.' + run.outcome | translate }}</span>
+                  <span class="badge">{{ 'nh-assistant.admin.without-approval-report.runs.source.' + run.source | translate }}</span>
+                  @if (run.executedByApplication) {
+                    <span class="badge" data-report-executed-by-application>{{ 'nh-assistant.admin.without-approval-report.runs.executed-by-application' | translate }}</span>
+                  }
+                </div>
+                <p class="run-kind"><span class="mono">{{ run.toolId }}</span> · {{ agentName(run.agentId) }}</p>
+                <div class="meta">
+                  <span data-report-switch-version>{{ 'nh-assistant.admin.without-approval-report.runs.switch-version' | translate: { version: run.switchVersion } }}</span>
+                  <span>{{ 'nh-assistant.admin.without-approval-report.runs.number' | translate: { number: run.number } }}</span>
+                  @if (run.ruleScriptVersion !== null) {
+                    <span>{{ 'nh-assistant.admin.without-approval-report.runs.rule-script-version' | translate: { version: run.ruleScriptVersion } }}</span>
+                  }
+                  @if (run.closedAt) {
+                    <span>{{ 'nh-assistant.admin.without-approval-report.runs.closed' | translate: { date: (run.closedAt | date: 'medium') } }}</span>
+                  }
+                  @if (run.outcomeCode; as code) {
+                    <span data-report-outcome-code>{{ codeKeys(code) | nhAssistantTranslate: code }}</span>
+                  }
+                </div>
+                <div class="card-actions">
+                  @if (run.runId) {
+                    <button class="secondary" type="button" [attr.data-report-open-run]="run.id" (click)="openRun(run)">
+                      <nh-assistant-icon name="page" />{{ 'nh-assistant.admin.without-approval-report.runs.show-run' | translate }}
+                    </button>
+                  }
+                  <button class="secondary" type="button" [attr.data-report-open-conversation]="run.conversationId" (click)="openConversation(run.conversationId)">
+                    <nh-assistant-icon name="assistant" />{{ 'nh-assistant.admin.without-approval-report.runs.open-conversation' | translate }}
+                  </button>
+                </div>
+              </li>
+            }
+          </ol>
+          @if (report()?.runsTruncated) {
+            <div class="more" data-report-truncated>
+              <p class="muted">{{ 'nh-assistant.admin.without-approval-report.runs.truncated' | translate: { count: runs().length } }}</p>
+              @if (maxRuns() < allRuns) {
+                <button class="secondary" type="button" data-report-more [disabled]="loading()" (click)="showMoreRuns()">
+                  {{ 'nh-assistant.admin.without-approval-report.runs.show-more' | translate: { count: allRuns } }}
+                </button>
+              }
+            </div>
+          }
+        }
+      </section>
+    }
+  </section>
+}

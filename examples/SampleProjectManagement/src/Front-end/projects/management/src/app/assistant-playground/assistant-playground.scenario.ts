@@ -542,6 +542,12 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
     // settings choose within them: the rule script section, the editor, the dry run and the trigger form
     // show them.
     limits: { maxScriptLength: 20_000, maxInputPayloadCharacters: 16_000, maxDryRunSubjects: 30 },
+    // SPM-411 and SPM-413: the bounds of running without approval as the API sets them with
+    // ConfigureWithoutApproval; the administration's "Ran on its own" shows them with the mock's example of
+    // what ran without approval and a switch that fell back to shadow.
+    withoutApproval: {
+      setting: { mode: 'allowed', maxRunsPerDay: 20, fallbackAfterFailures: 3, fallbackPeriodHours: 24 }
+    },
     // SPM-393: the code's ceiling of rule scripts (UseRuleScriptsAsData), as the API sets it for the document
     // check: its one write is the review request, one per run, and another administrator than a version's
     // author sets it live. The project lead wrote the live version and a candidate that runs in shadow, so the

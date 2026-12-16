@@ -9,6 +9,7 @@
         "agents": "Agents",
         "mcp-servers": "Tools en koppelingen",
         "proposal-kinds": "Soorten acties",
+        "without-approval": "Zelf uitgevoerd",
         "alert-kinds": "Attenties"
       },
       "loading": "Laden",
@@ -2469,6 +2470,95 @@
           "minutes": "{{count}} min",
           "hours": "{{hours}} u {{minutes}} min",
           "days": "{{days}} d {{hours}} u"
+        }
+      },
+      "without-approval-report": {
+        "title": "Zelf uitgevoerd",
+        "description": "Wat agents uitvoerden zonder goedkeuring van een persoon, over alle agents: per soort actie en agent de keren en hoe ze afliepen tegenover het maximum per dag, de schakelaars die ze lieten draaien, de schakelaars die teruggingen naar schaduw en de nieuwste keren met de versie van de schakelaar die elke keer liet draaien.",
+        "audience": "Alleen de beheerders van de assistent zien dit overzicht. Het leest alleen: een schakelaar zet je om op de Uitrol van zijn agent.",
+        "refresh": "Vernieuwen",
+        "filters": "Filters van wat zelf werd uitgevoerd",
+        "agent": "Agent",
+        "any-agent": "Alle agents",
+        "tool": "Soort actie",
+        "any-tool": "Alle soorten acties",
+        "period": "Periode",
+        "filter-invalid": "Dit filter is niet geldig.",
+        "period-invalid": "Deze periode is niet geldig: ze beslaat hoogstens 366 dagen en eindigt uiterlijk vandaag.",
+        "empty": "In deze periode draaide niets zonder goedkeuring, en geen schakelaar laat iets draaien.",
+        "platform": "het platform",
+        "open": "Openen op de Uitrol",
+        "open-label": "De schakelaar van {{kind}} voor {{agent}} openen op de Uitrol van de agent",
+        "setting": {
+          "title": "De instelling van de applicatie",
+          "allowed": "De applicatie staat draaien zonder goedkeuring toe: een soort actie draait zelf waar een beheerder de schakelaar live zette.",
+          "shadow-only": "De applicatie staat alleen schaduw toe: elke live schakelaar blijft in schaduw, dus niets draait zonder goedkeuring.",
+          "off": "De applicatie heeft draaien zonder goedkeuring uit: elke schakelaar staat effectief uit, dus niets draait zonder goedkeuring.",
+          "max-per-day": "Hoogstens {{max}} keer per agent en soort actie per dag.",
+          "no-max": "Geen maximum per dag van de applicatie.",
+          "fallback": "Een live schakelaar gaat vanzelf terug naar schaduw na {{failures}} mislukte, verouderde of onzekere keren binnen {{hours}} uur.",
+          "no-fallback": "Geen automatische terugkeer naar schaduw."
+        },
+        "columns": {
+          "kind": "Soort actie",
+          "agent": "Agent",
+          "runs": "Keren",
+          "busiest-day": "Drukste dag",
+          "busiest-day-hint": "De meeste keren op één dag van de periode, tegenover het maximum per dag dat nu geldt."
+        },
+        "outcome": {
+          "pending": "Bezig",
+          "succeeded": "Gelukt",
+          "failed": "Mislukt",
+          "stale": "Verouderd",
+          "uncertain": "Onzeker",
+          "refused": "Geweigerd"
+        },
+        "kinds": {
+          "title": "Per soort actie en agent",
+          "empty": "In deze periode draaide niets zonder goedkeuring.",
+          "busiest-day": "{{count}} van {{max}}",
+          "busiest-day-unbounded": "{{count}}, geen maximum",
+          "at-maximum": "Maximum per dag bereikt"
+        },
+        "switches": {
+          "title": "Schakelaars die niet uit staan",
+          "description": "Zoals een beheerder of het platform ze zette; de instelling van de applicatie, een gewijzigd contract of een nieuw regelscript kan er een lager laten uitvallen.",
+          "empty": "Geen schakelaar staat in schaduw of live.",
+          "changed": "Versie {{version}}, door {{user}} op {{date}}",
+          "max": "Hoogstens {{max}} per dag",
+          "no-max": "Geen maximum per dag",
+          "mode": {
+            "off": "Uit",
+            "shadow": "Schaduw",
+            "live": "Live"
+          }
+        },
+        "fallbacks": {
+          "title": "Teruggegaan naar schaduw",
+          "item": "{{kind}} voor {{agent}}",
+          "when": "op {{date}}: versie {{version}} verving live versie {{live}}",
+          "reason": {
+            "repeated-failures": "Teruggezet naar schaduw na herhaald mislukte, verouderde of onzekere keren"
+          }
+        },
+        "runs": {
+          "title": "Nieuwste keren",
+          "switch-version": "Schakelaarversie {{version}}",
+          "number": "Keer {{number}} van de dag",
+          "rule-script-version": "Regelscriptversie {{version}}",
+          "closed": "Afgerond {{date}}",
+          "executed-by-application": "Goedgekeurd voor de applicatie",
+          "source": {
+            "model": "Model",
+            "rule-script": "Regelscript",
+            "rule": "Coderegel"
+          },
+          "show-run": "De run tonen",
+          "open-conversation": "Het gesprek openen",
+          "back": "Terug naar wat zelf werd uitgevoerd",
+          "truncated": "De periode heeft meer keren dan de {{count}} die hier staan.",
+          "show-more": "Tot {{count}} keren tonen"
         }
       },
       "alert-kinds": {

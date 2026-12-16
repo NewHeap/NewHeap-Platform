@@ -7,8 +7,12 @@ import {
   PlanStep,
   AdminAlertKind,
   AlertModelSwitch,
+  WithoutApprovalFallback,
   WithoutApprovalMode,
   WithoutApprovalReasonCode,
+  WithoutApprovalReportDay,
+  WithoutApprovalReportRun,
+  WithoutApprovalReportSwitch,
   WithoutApprovalSetting,
   AgentPackage,
   AgentConsultationStatus,
@@ -630,6 +634,20 @@ export interface NhAssistantMockWithoutApprovalSetup {
   rules?: Record<string, { ruleScripts?: boolean; rules?: boolean }>;
   /** Switches set before the mock starts, each as its first version. */
   switches?: NhAssistantMockWithoutApprovalSwitch[];
+  /**
+   * What `GET admin/without-approval/report` lists before its filters (AO-12, "Ran on its own"); a part left
+   * out lists nothing. Default: a fixed example over the first agent, with runs on the last three days and a
+   * switch that fell back to shadow.
+   */
+  report?: NhAssistantMockWithoutApprovalReport;
+}
+
+/** What ran without approval in the mock, which `GET admin/without-approval/report` narrows to its filters. */
+export interface NhAssistantMockWithoutApprovalReport {
+  days?: WithoutApprovalReportDay[];
+  runs?: WithoutApprovalReportRun[];
+  switches?: WithoutApprovalReportSwitch[];
+  fallbacks?: WithoutApprovalFallback[];
 }
 
 /** A switch of the mock set before it starts. */
