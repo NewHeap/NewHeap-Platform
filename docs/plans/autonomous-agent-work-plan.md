@@ -1,0 +1,415 @@
+# Autonomous Agent Work Plan
+
+The agents of NewHeap already work in every way an application needs. An agent works on code alone (a code rule
+or a rule script), on a model alone, or on rules that hand over to a model. It starts on events and schedules, proposes
+changes, and runs a routine kind of action without approval once an administrator switches that on.
+
+Applications now want agents that run part of a business by themselves: first proposing, later acting, on a
+schedule or on events, also against systems outside the application. Six things stand in the way:
+
+- **Acting alone stops at two places.** The switch for running without approval never applies in a rule turn, nor
+  to a tool the application executes itself. An application whose changes all go through its own execution step can
+  therefore let no agent act alone, and a deterministic rule can never earn the trust a model can.
+- **There is no say for the whole application.** Whether anything may run without approval follows from a key on
+  each tool. An application cannot state in one place "never here" or "only in shadow on this installation".
+- **Some limits are constants.** They suit a chat. An application that processes lists or larger payloads cannot
+  change them at setup.
+- **Outside the application there is only MCP.** A system with an ordinary API needs a tool written in code.
+- **Some building blocks exist only in code:** subject sets, webhook triggers and the memory of a rule.
+- **An application's own flow cannot use an agent as a step**: it cannot choose the skill, pass typed input or read a
+  typed result.
+
+This plan closes these gaps in the libraries, so every application gets them by configuration.
+
+It is a plan, not usage documentation. Once it is built, the guidance rules, the release notes and the sample
+cases are authoritative.
+
+## Status
+
+Proposed on 2026-12-15. Decided by Lars on 2026-12-16: all as advised, to be built in trains A, B and C and
+released. AO-4 is decided as advised (a): the rule is settled here and built after train A has proven its
+bounds, so these trains do not build it. AO-8 is amended in one respect: the HTTP tools ship inside
+`NewHeap.Platform.AI.Chat.AspNet` behind an opt-in registration instead of a new package, because they reuse the
+MCP connection storage, secret resolution and outbound rules that live there, and a new package name would need
+its own registry setup. Names of new methods, options, configuration keys and codes are suggestions for the
+lanes; the lane choices record what was built.
+
+## Proposed decisions
+
+| # | Decision | Train |
+|---|---|---|
+| AO-1 | **One setting for running without approval**, for the whole application: off, shadow only, or allowed. Code sets the ceiling, configuration may lower it per installation. | A |
+| AO-2 | **Rules can run a routine write alone.** The switch per agent and tool also applies to the writes of a live rule script and of a code rule, where the agent's registration allows it. | A |
+| AO-3 | **Tools the application executes can run alone.** A live switch approves the proposal and hands it to the application's executor, with the switch as evidence. | A |
+| AO-4 | **Effects outside the application** stay refused in train A; whether a tool may ever opt in is decided now and built later. | decide now |
+| AO-5 | **Bounds and a fallback**: a daily maximum per agent and tool, and an automatic return to shadow after failures. | A |
+| AO-6 | **Limits at one place**: the constants that bound agent work become options with today's values as defaults and a hard maximum. | A |
+| AO-7 | **Working memory in rule scripts**, as code rules have it. | A |
+| AO-8 | **A governed HTTP tool on named connections**, opt-in inside `NewHeap.Platform.AI.Chat.AspNet`. | B |
+| AO-9 | **Subject sets composed in the administration**, over the resources the gateway publishes. | B |
+| AO-10 | **Webhook triggers as data.** | B |
+| AO-11 | **An agent as a step of the application's own flow**: start with a skill and typed input, end with a typed result. | C |
+| AO-12 | **Two views across agents**: what starts when, and what ran without approval. | A and C |
+| AO-13 | **Agent packages as a folder of files**, next to the JSON document. | C |
+
+## What exists and is reused
+
+- **Rules.** `INhAssistantAgentRuleHandler` and `UseRuleHandler<T>`; rule scripts as data with a candidate, shadow,
+  dry runs, four eyes and a ceiling in code (`UseRuleScriptsAsData`, `AllowWrites`, `MaxWritesPerRun`). A rule may
+  end with `HandOver(reason)` and continue on the model in the same skill.
+- **Running without approval (FB82).** The tool's key `AllowWithoutApproval`, the switch per agent and tool from
+  off to shadow to live, its contract hash, the guards a proposal would meet, the audit, and the routine
+  candidates with their thresholds (`NewHeap:AI:Assistant:RoutineCandidates`).
+- **Execution by the application.** `ExecuteInApplication(toolId, reportWithin, ...)` and
+  `INhAssistantProposalExecutor`, with its report and the `ExecutionUnknown` state.
+- **Outbound network policy of MCP.** `AllowedHosts`, `BlockPrivateNetworks`, `RequireHttps`, `MaxResponseBytes`
+  and the timeouts under `NewHeap:AI:Assistant:Mcp`, the authentication modes of an MCP server and the
+  resolver for its secrets.
+- **The gateway.** Resources with their filters, sort fields and counts, readable in headless runs with delegated
+  rights (`AllowGatewayReads`).
+- **The administration.** The flow, runs and rollout of one agent, the kinds of action, the setup of an agent that
+  works on its own, and the agent builder.
+
+## What an application chooses at setup
+
+Each setting has one of three layers. Code sets the ceiling, configuration chooses within it per installation, and
+the administration chooses within both, as data with versions and an audit. A layer never widens the one above it.
+
+| Setting | Code | Configuration | Administration | Status |
+|---|---|---|---|---|
+| Assistant, agent work and schedules on this host | | `Enabled`, `AgentWork`, `RunSchedules` | | exists |
+| Scripts and compositions in a turn | per agent | `Scripts`, `Compositions` | | exists |
+| Rule scripts: agents, writes, writes per run, destructive, four eyes | `UseRuleScriptsAsData` | | the version | exists |
+| Script limits: length, time, statements, memory, calls, result | per agent | | | exists |
+| Other limits of agent work | `ConfigureLimits` | `Limits` | | AO-6 |
+| Running without approval for the whole application | `ConfigureWithoutApproval` | `WithoutApproval` | | AO-1 |
+| Running without approval in rules and in tools the application executes | per agent, per tool | | | AO-2, AO-3 |
+| Running one tool without approval for one agent | the tool's key | | the switch | exists |
+| Daily maximum and fallback | `ConfigureWithoutApproval` | the same | lower values per switch | AO-5 |
+| Thresholds of the routine candidates | `ConfigureRoutineCandidates` | `RoutineCandidates` | | exists |
+| Approval policies | `AddApprovalPolicy` | | | exists |
+| Budgets and tokens per run | per agent and skill | | for agents created there | exists |
+| Outbound hosts and network rules | | `Mcp` | | exists for MCP, AO-8 for HTTP |
+| Connections | allowed kinds | allowed hosts | the connection and its secret | AO-8 |
+| Subject sets | the sets, or the resources a set may use | | the set | AO-9 |
+| Webhook triggers | whether data may define them, and their limits | | the trigger and its secret | AO-10 |
+
+## Choices
+
+### A. Acting alone
+
+#### AO-1. One setting for the whole application
+
+Today the only gate is the key on each tool. An application that wants no unattended changes must keep the key off
+every tool it uses, including tools of packages it did not write. An installation cannot differ from another one
+without a deployment.
+
+- **(a) A ceiling in code and a key in configuration (advice).**
+  - `ConfigureWithoutApproval(options => options.Mode = ...)` with `Off`, `ShadowOnly` and `Allowed`, and
+    `NewHeap:AI:Assistant:WithoutApproval:Mode`, which can only lower what code allows.
+  - The switches stay stored. Under `ShadowOnly` a live switch reads as shadow; under `Off` it reads as off. The
+    administration shows the setting and refuses a step beyond it with a code of its own.
+  - Read per call, as the switches are, so lowering the setting applies to the next call on every host that
+    reloads its configuration.
+  - The default is `Allowed`: without the setting nothing changes.
+- **(b) Only in code.** One installation then needs a build of its own to differ.
+- **(c) `Off` as the default.** Safer for new applications, but it breaks every application that uses the switch
+  today; it would need a breaking row and a major version.
+
+#### AO-2. Rules
+
+`FitsWithoutApprovalAsync` returns false in every rule turn (AE2, AE3). A rule script may write within its ceiling,
+but a write of a tool that needs approval always becomes a proposal. A code rule can only call `ProposeAsync`, which
+refuses a tool that needs no approval. So the deterministic half of the framework is the one half that can never
+act alone, although its behaviour is the easiest to predict.
+
+- **(a) The switch applies to rules, opt-in per agent in code (advice).**
+  - Rule scripts: `UseRuleScriptsAsData(scripts => scripts.ForAgent(id, agent => agent.AllowWithoutApproval()))`.
+    The write must still be in `AllowWrites`, count toward `MaxWritesPerRun` and pass every guard.
+  - The switch remembers the hash of the rule script that was live when it went live. A new live version makes it
+    read as shadow with a `scriptChanged` mark, as `contractChanged` does for the tool's contract: new code earns
+    the trust again.
+  - Code rules: where the agent's registration allows it, `ProposeAsync` lets the switch run the call and returns a
+    new outcome, `Ran`, with the result. Without that registration nothing changes and the outcome never occurs.
+  - Shadow runs and dry runs stay without effects. A dry run reports the write as one that would run without
+    approval.
+- **(b) Rule scripts only.** Smaller, but the code rules of existing agents stay at proposing.
+- **(c) No change; the application removes the approval requirement from the tool.** That lifts it for every agent
+  and every caller at once, without a shadow period and without the audit of a run without approval.
+
+#### AO-3. Tools the application executes
+
+A tool declared with `ExecuteInApplication` is excluded, because the platform does not run it (AE3). An application
+that routes all its changes through its own execution step, for its own audit and verification, can therefore let
+nothing run alone.
+
+- **(a) The switch approves, the application executes (advice).**
+  - Opt-in per tool: `ExecuteInApplication(toolId, reportWithin, options => options.AllowWithoutApproval())`, next to
+    the tool's own key.
+  - A live switch records the proposal as approved by the switch and hands it to the executor as after a person's
+    approval. All guards run first (AE4).
+  - The hand-off names its evidence: the version of the switch, who set it and when, the tool's contract hash and,
+    for a rule, the hash of the script. The application records that in its own administration instead of an
+    approver.
+  - The report closes the proposal as today. An uncertain outcome stays with a person, and counts for AO-5.
+  - The decision counts in no approval number, as decisions of the platform already do not.
+- **(b) The application answers the deferred proposal itself** through `INhAssistantProposalDecisionService`, on
+  behalf of a person who gave a standing mandate. Possible today, but each application invents its own trust rules,
+  a person is recorded who decided nothing, and the administration does not show it.
+
+#### AO-4. Effects outside the application
+
+`AllowWithoutApproval` is refused for `ExternalSideEffect`: such an effect leaves the application and cannot be
+undone there (AE1). An application that wants a routine message to go out by itself cannot have it.
+
+- **(a) Decide now, build after train A (advice).** A second key in code on the tool, only together with a daily
+  maximum (AO-5), with the routine thresholds enforced instead of suggested, and never for a tool that declares
+  `RequireIndividualDecision`. Build it when the numbers of AO-2 and AO-3 show that the bounds hold.
+- **(b) Never.** The rule stays simple. Such messages keep waiting for a person, or the application sends them
+  outside the agents.
+- **(c) In train A.** Faster, but the widest trust would ship before the bounds have proven themselves.
+
+Destructive effects and tools that require an individual decision stay out under every option.
+
+#### AO-5. Bounds and a fallback
+
+A live switch has no maximum: a wrong event or a faulty rule can repeat a routine action many times before someone
+notices.
+
+- **(a) A daily maximum and an automatic fallback (advice).**
+  - A maximum of runs without approval per agent and tool per day, on the application's clock. A call beyond it
+    becomes a proposal that says why.
+  - After a number of failed, stale or uncertain outcomes within a period, the switch returns to shadow by itself,
+    audited with the platform as actor, and the administrators are notified through the channels of agent
+    notifications.
+  - Both are options in code and configuration; the administrator may set a lower maximum with the switch.
+  - Off by default for compatibility. The guidance recommends both, and the sample turns them on.
+- **(b) Only the maximum.**
+- **(c) On by default.** Better protection, but existing live switches would change behaviour on an upgrade.
+
+### B. Configurable at setup
+
+#### AO-6. Limits at one place
+
+Most limits are options already, such as the script limits, `MaxToolCallsPerTurn`, `MaxHistoryMessages` and the
+file limits. These are constants:
+
+| Limit | Constant | Today | Bound to | Proposed hard maximum |
+|---|---|---|---|---|
+| Steps of one composition or script call | `NhAssistantToolSteps.MaxSteps`, `NhAiScriptLimits.HardMaxToolCalls` | 64 | | 256 |
+| Length of a script | `NhAiScriptLimits.HardMaxScriptLength`, `NhAssistantRuleScriptLimits.MaxScriptLength` | 10,000 | a column, and the stored arguments | 40,000 |
+| Writes of one rule script run | `NhAssistantRuleScriptLimits.MaxWritesPerRun` | 16 | | 64 |
+| Subjects of a dry run | `MaxDryRunSubjects` | 20 | | 100 |
+| Shadow runs kept per version | `MaxShadowRunsKept` | 20 | | 200 |
+| Payload of a trigger for rules | `MaxInputPayloadCharacters` | 4,000 | a column | 32,000 |
+| Stored arguments and results of a tool call | `MaxStoredJsonCharacters` | 65,536 | a column | 262,144 |
+| Result of a run | `MaxRunResultCharacters` | 20,000 | a column | 100,000 |
+
+The proposed maxima are a starting point; the lane measures them on both providers before they are fixed.
+
+- **(a) Options with today's values as defaults and a hard maximum (advice).**
+  - One call at setup, `ConfigureLimits(...)`, and `NewHeap:AI:Assistant:Limits`. A configured value outside its range
+    counts as the nearest bound, as the MCP and routine candidate options do; a value set in code outside its
+    range stops the host at startup.
+  - The checks that depend on each other move along: a script must still fit the stored arguments when every
+    character is escaped.
+  - Where a limit is a column length, one migration per provider widens the column to the hard maximum, so a
+    later change of the option needs no migration.
+  - The administration shows the limits in effect where they matter: the rule script section, the trigger form and
+    the dry run.
+- **(b) Only the limits a consumer asked for.** Less work now, a new request each time.
+- **(c) Higher constants.** No configuration, but every application pays for the largest one.
+
+#### AO-7. Working memory in rule scripts
+
+A code rule reads `MemoryJson` and calls `UpdateMemoryAsync`, under the schema of `Memory<TMemory>`. A rule script has
+neither, so it cannot keep a cursor or remember what it handled. An agent created in the administration cannot have a
+memory at all.
+
+- **(a) Memory for rule scripts, and a schema as data (advice).**
+  - In the script: `memory`, frozen, and `await updateMemory(patch)`, with the rules of `UpdateMemoryAsync`.
+  - For an agent created in the administration: an optional JSON Schema with a version in its run settings,
+    bounded in size and checked when it is saved.
+  - In a dry run and a shadow run the patch is recorded and not kept.
+- **(b) Only for agents whose code declares `Memory`.**
+
+### C. Reaching further
+
+#### AO-8. A governed HTTP tool on named connections
+
+- **(a) Two opt-in tools on named connections (advice, chosen)**, registered in `NewHeap.Platform.AI.Chat.AspNet`
+  (amended 2026-12-16: no new package).
+  - A **connection** is a base address with its authentication: none, API key, bearer, basic, OAuth client
+    credentials or a person's own OAuth. It reuses the authentication modes, the protected storage, the secret
+    resolver and the connection rules of MCP servers, without the MCP protocol.
+  - `http.get` is a read. `http.send` is an external side effect with approval, and a rule script needs it in
+    `AllowWrites`. Both take a connection by name, a relative path, a query and a body, never a full address: a
+    model or script cannot choose the host.
+  - The outbound rules are those of MCP: allowed hosts, no private networks, HTTPS, no redirects to another host,
+    a maximum response and timeouts. Only text, JSON and CSV come back, as untrusted data for a model.
+  - In shadow and in a dry run `http.send` records the request without sending it. Secrets never appear in
+    arguments, records or the audit.
+  - Setup chooses whether the tools are registered at all, which kinds of connection administrators may make, the
+    allowed hosts and which agents may use it.
+- **(b) MCP only.** Nothing to build, but a system without an MCP server stays out of reach.
+- **(c) A tool in code per system.** Right for a system an application depends on, because it can be typed, described
+  and tested. Every application then rebuilds the connections, the network rules and the screens.
+
+Option (a) does not replace (c): a tool in code remains the recommended form for an important system.
+
+#### AO-9. Subject sets composed in the administration
+
+A data schedule can only choose a set registered with `AddSubjectSet`. "Every order without a delivery date" needs a
+developer, although the gateway can already answer it.
+
+- **(a) A set over a gateway resource (advice).**
+  - Code says which resource lists objects of which subject type and which field holds the id.
+  - An administrator chooses the resource, filters and sort that the gateway offers, and a maximum per tick.
+  - The set is read with the agent's own delegated gateway reads, so an agent never starts on an object it may not
+    read. Sets have versions, and a preview shows the objects they select now.
+- **(b) Sets in code with parameters,** such as a number of days. Smaller, but every new question still needs code.
+
+A list outside the application is not a subject set. A rule script on the whole application pages through it with
+AO-8, keeps its cursor with AO-7 and gets its room from AO-6.
+
+#### AO-10. Webhook triggers as data
+
+`AddWebhookTrigger` exists in code. A data trigger is an event or a schedule (`NhAssistantDataTriggerSources`).
+
+- **(a) A third source, `webhook`, for data triggers (advice).**
+  - Off unless code allows it, with limits on size, calls per minute and clock skew at setup.
+  - Signed as code webhooks are. The secret is generated, shown once, stored protected, and rotates with a
+    period in which both work.
+  - The administrator maps a field of the payload to the subject, or starts the agent on the whole application; the
+    payload reaches rules as an input within the limit of AO-6.
+  - It starts in shadow and has versions, like every data trigger.
+- **(b) In code only.**
+
+### D. Agents in the application's own flow
+
+#### AO-11. An agent as a step
+
+`INhAssistantAgentTriggers.StartAsync` takes an agent, a subject, an initiator and a message. The outcome is a text
+(`NhAssistantAgentRunFacts.Result`). An application that chains agents and people in a flow of its own has to
+register an event per step and read text back.
+
+- **(a) A typed start and a typed result (advice).**
+  - An overload of `StartAsync` with a skill, a payload for rules within the limit of AO-6, and an idempotency key.
+  - A skill may declare a result schema. A rule ends with a result object; a model gives it as its final answer. It is
+    validated and returned as `ResultJson` with the run's facts; a result that does not fit fails the run with a
+    code.
+  - A typed signal when a run ends, so an application does not need to poll; the lookup stays.
+- **(b) No change.** A trigger event with a payload per step works today, but costs a trigger per step and still
+  returns text.
+
+The platform adds no flow engine: the order of steps, people and waiting stays with the application.
+
+### E. Seeing it
+
+#### AO-12. Two views across agents
+
+Every view of work is per agent. With many agents nobody sees in one place what starts when, or what ran without a
+person.
+
+- **(a) Two views in the administration (advice).**
+  - **"Ran on its own"** (train A, with AO-1 to AO-5): runs without approval per kind and agent, their outcomes, the
+    daily maximum, the version of the switch that let them run, and switches that fell back. This is the follow-up AE8
+    named.
+  - **"Schedule"** (train C): every active trigger of every agent with its skill, live or shadow, the next tick of a
+    schedule, and the last run with its outcome.
+  - Behind the administration policy, in English and Dutch, with the mock API and specs.
+- **(b) Only "Ran on its own".**
+
+#### AO-13. Agent packages as files
+
+A package is one JSON document with a hash per part (PK3). It is safe to move, but hard to review: instructions and
+scripts are escaped strings.
+
+- **(a) A folder layout and a converter (advice).** `package.json` with ids, versions and hashes, instructions as
+  Markdown, rule scripts as `.js`, skills and triggers as JSON. The conversion is deterministic and lossless both
+  ways, and the import stays the existing one with its preview and locks. An application can keep its packages in
+  a repository; the platform itself does nothing with version control.
+- **(b) No change.**
+
+## Rules for all of it
+
+- **Compatibility:** everything is opt-in and keeps today's behaviour by default. A breaking change gets a
+  `Breaking change | Required action` row.
+- **No second mechanism:** running alone goes only through the switch and its audit; outbound traffic only through
+  one set of network rules; limits only through one place.
+- **Repository rules:** SQL Server and PostgreSQL, with migrations for both; tests with authorization negatives;
+  release notes, guidance and the consumer guide; the public API snapshot; English and Dutch texts, the mock API and
+  specs; executable sample cases with numbers assigned when they are built.
+- **Audit:** content-free, with kinds after the last one in use.
+- Nothing names a consuming application.
+
+## Trains and lanes
+
+Each train is verified as a whole; lanes that touch the same code merge one after the other.
+
+**Train A: acting alone, within bounds.**
+
+| Lane | Content | Merges |
+|---|---|---|
+| LM | AO-6: the options, the hard maxima, the migrations that widen the columns, the limits in the administration | first |
+| SA | AO-1, AO-2, AO-3 and AO-5: the setting, rules, tools the application executes, the maximum and the fallback | after LM |
+| RM | AO-7: memory in rule scripts and as data | after SA, as both change the rule script runtime |
+| RV | AO-12, "Ran on its own" | after SA |
+
+**Train B: reaching further.** Lanes HC (AO-8) and WT (AO-10) in parallel, then SS (AO-9).
+
+**Train C: flows and overview.** Lanes FS (AO-11), SV (AO-12, "Schedule") and PF (AO-13) in parallel.
+
+Train A comes first, because it touches how decisions are made. Trains B and C do not depend on it, apart from the
+payload limit of AO-6.
+
+## What the sample proves
+
+- **Train A.**
+  - A rule script ticks off a routine task without approval, after its switch went through shadow.
+  - A new script version falls back to shadow.
+  - A tool the sample executes itself runs alone and reports back with the switch as evidence.
+  - The daily maximum turns the next call into a proposal, and repeated failures return the switch to shadow.
+  - With the setting on `ShadowOnly` nothing runs alone, whatever the switches say.
+  - A host with raised limits accepts a longer script and a larger payload; a value beyond the hard maximum in
+    code stops the host.
+  - A rule script resumes from its cursor on the next run, and a dry run leaves the cursor alone.
+- **Train B.**
+  - A rule script reads a local stub API through a connection, and `http.send` becomes a proposal.
+  - A host outside the allowed list, a private address and a redirect to another host are refused.
+  - An administrator composes a set over a gateway resource; an object the agent may not read never starts it.
+  - A signed webhook defined as data starts an agent in shadow; a replay, a stale timestamp and a wrong
+    signature do not.
+- **Train C.**
+  - The sample's own flow starts a skill with typed input and continues on its typed result.
+  - The schedule view shows every trigger with its next tick.
+  - A package goes to files and back without a difference.
+
+## To settle in the lanes
+
+- Whether the daily maximum can count from existing rows or needs a table of its own (SA).
+- How long a fallback looks back, and which outcomes count (SA).
+- The hard maxima of AO-6, measured on both providers (LM).
+- The form of the signal when a run ends (FS).
+- Whether the connections of AO-8 share the tables of MCP servers or get their own (HC).
+
+## Read for this plan
+
+- FB82 and its lane choices AE1 to AE11 in `platform-feedback-30-plan.md`; RB-1 to RB-10 and RS1 to RS11 in
+  `rule-scripts-and-agent-builder-plan.md`; FB93 to FB96 in `platform-feedback-33-plan.md`; PK3 in
+  `ai-agent-packages-plan.md`
+- `NhAiWithoutApproval.cs`, `NhAssistantWithoutApprovalSwitches.cs`, `FitsWithoutApprovalAsync` in
+  `NhAssistantToolCallInterceptor.cs`, `NhAssistantRuleScriptTurnHost` in `NhAssistantRuleScriptRuntime.cs`
+- `NhAssistantAgentRules.cs`, `NhAssistantApplicationExecution.cs`, `NhAssistantAgentTriggers.cs`,
+  `NhAssistantAgentRunLookup.cs`, `AssistantRunConfigurationEntities.cs`
+- `NhAiScriptLimits.cs`, `NhAssistantLimits.cs`, `NhAssistantToolSteps.cs`, `NhAssistantRuleScriptsAsData.cs`, and the
+  column lengths in `NhAssistantDbContext.cs`
+- The components of `@newheap/platform-ai-chat/admin` and the configuration keys under `NewHeap:AI:Assistant`
+
+Not read in full: the MCP connection and OAuth code (AO-8) and the gateway's query surface (AO-9). Their lanes start by
+confirming what can be shared.
+
+## Lane choices
+
+| # | Choice | Status |
+|---|---|---|
