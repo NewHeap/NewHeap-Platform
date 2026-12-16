@@ -352,13 +352,13 @@ Each train is verified as a whole; lanes that touch the same code merge one afte
 | Lane | Content | Merges |
 |---|---|---|
 | LM | AO-6: the options, the hard maxima, the migrations that widen the columns, the limits in the administration | first |
-| SA | AO-1, AO-2, AO-3 and AO-5: the setting, rules, tools the application executes, the maximum and the fallback | after LM |
-| RM | AO-7: memory in rule scripts and as data | after SA, as both change the rule script runtime |
-| RV | AO-12, "Ran on its own" | after SA |
+| WA | AO-1, AO-2, AO-3 and AO-5: the setting, rules, tools the application executes, the maximum and the fallback | after LM |
+| RM | AO-7: memory in rule scripts and as data | after WA, as both change the rule script runtime |
+| RV | AO-12, "Ran on its own" | after WA |
 
 **Train B: reaching further.** Lanes HC (AO-8) and WT (AO-10) in parallel, then SS (AO-9).
 
-**Train C: flows and overview.** Lanes FS (AO-11), SV (AO-12, "Schedule") and PF (AO-13) in parallel.
+**Train C: flows and overview.** Lanes FS (AO-11), SV (AO-12, "Schedule") and PX (AO-13) in parallel.
 
 Train A comes first, because it touches how decisions are made. Trains B and C do not depend on it, apart from the
 payload limit of AO-6.
@@ -387,8 +387,8 @@ payload limit of AO-6.
 
 ## To settle in the lanes
 
-- Whether the daily maximum can count from existing rows or needs a table of its own (SA).
-- How long a fallback looks back, and which outcomes count (SA).
+- Whether the daily maximum can count from existing rows or needs a table of its own (WA).
+- How long a fallback looks back, and which outcomes count (WA).
 - The hard maxima of AO-6, measured on both providers (LM).
 - The form of the signal when a run ends (FS).
 - Whether the connections of AO-8 share the tables of MCP servers or get their own (HC).
