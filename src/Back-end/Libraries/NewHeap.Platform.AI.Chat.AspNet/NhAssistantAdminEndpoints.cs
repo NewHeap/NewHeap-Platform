@@ -187,6 +187,7 @@ internal static class NhAssistantAdminEndpoints
         AgentRuns.NhAssistantAgentConfigurationEndpoints.MapAdmin(admin);
         AgentRuns.NhAssistantWithoutApprovalEndpoints.MapAdmin(admin);
         AgentRuns.NhAssistantHandOffsAsDataEndpoints.MapAdmin(admin);
+        AgentRuns.NhAssistantSubjectSetEndpoints.MapAdmin(admin);
         AgentRuns.NhAssistantAgentPackageEndpoints.MapAdmin(admin);
         AgentRuns.NhAssistantRunHistoryEndpoints.MapAdmin(admin);
         AgentRuns.NhAssistantAgentRunEndpoints.MapAdmin(admin);

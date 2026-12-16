@@ -212,8 +212,11 @@ internal static class NhAssistantAgentConfigurationEndpoints
     private static async Task<IResult> GetCatalog(
         HttpContext httpContext,
         INhAssistantAgentConfiguration configuration,
-        NhAssistantAgentRightsGate rightsGate)
+        NhAssistantAgentRightsGate rightsGate,
+        NhAssistantRunConfigurations configurations)
     {
+        // The subject sets as data in effect (AO-9) come from the snapshot of code and data.
+        await configurations.EnsureCurrentAsync(httpContext.RequestAborted);
         return NhAssistantAdminEndpoints.Json(
             configuration.GetCatalog() with { MayChangeAgentRights = await rightsGate.MayChangeAsync(httpContext.User) },
             NhAssistantAgentRunJsonSerializerContext.Default.NhAssistantRunCatalogDto);

@@ -417,6 +417,17 @@ internal static class NhAssistantHttpErrors
             NhAssistantRuleScriptCodes.SubjectsInvalid);
         Add(statuses, StatusCodes.Status404NotFound,
             NhAssistantRuleScriptCodes.VersionNotFound);
+        // Subject sets as data (AO-9): an unknown set, a name of a set in code, a set a trigger names, a
+        // source or field the gateway does not offer, and an agent that cannot read a set.
+        Add(statuses, StatusCodes.Status404NotFound,
+            NhAssistantErrorCodes.SubjectSetNotFound);
+        Add(statuses, StatusCodes.Status409Conflict,
+            NhAssistantErrorCodes.SubjectSetInCode,
+            NhAssistantErrorCodes.SubjectSetInUse,
+            NhAssistantErrorCodes.SubjectSetUnreadable);
+        Add(statuses, StatusCodes.Status400BadRequest,
+            NhAssistantErrorCodes.SubjectSourceNotFound,
+            NhAssistantErrorCodes.SubjectSetFieldInvalid);
         return statuses.ToFrozenDictionary(StringComparer.Ordinal);
     }
 

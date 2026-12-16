@@ -162,7 +162,10 @@ internal sealed partial class NhAssistantAgentPackageService
                     {
                         NhAssistantRunConfigurationProblems.UnknownAgent => TaskResult.Failed(NhAssistantErrorCodes.AgentNotConfigured, "The agent has no run configuration."),
                         NhAssistantRunConfigurationProblems.ConflictsWithCode => TaskResult.Failed(NhAssistantErrorCodes.TriggerInCode, "The trigger is registered in code."),
-                        _ => NhAssistantAgentConfiguration.TriggerFieldError(problem.Code, schedule)
+                        _ => NhAssistantAgentConfiguration.TriggerFieldError(
+                            problem.Code,
+                            schedule,
+                            (part.Row as AssistantAgentTriggerDefinition)?.SubjectSetName is not null)
                     });
                 }
 

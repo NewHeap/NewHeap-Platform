@@ -29,6 +29,29 @@ internal sealed partial class NhAssistantRunConfigurationStore
     }
 
     /// <summary>
+    /// The data triggers in effect, live or candidate, that name a subject set, by set name; a trigger with a
+    /// candidate that names the same set counts once.
+    /// </summary>
+    public async Task<IReadOnlyList<(string Name, string AgentId, string TriggerId)>> ListSubjectSetUsesAsync(CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        var uses = await context.AgentTriggerDefinitions
+            .AsNoTracking()
+            .Where(item => item.SubjectSetName != null
+                           && (item.Status == NhAssistantSkillDefinitionStatuses.Live
+                               || item.Status == NhAssistantSkillDefinitionStatuses.Candidate))
+            .Select(item => new { item.SubjectSetName, item.AgentId, item.Id })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return uses
+            .OrderBy(use => use.SubjectSetName, StringComparer.Ordinal)
+            .ThenBy(use => use.AgentId, StringComparer.Ordinal)
+            .ThenBy(use => use.Id, StringComparer.Ordinal)
+            .Select(use => (use.SubjectSetName!, use.AgentId, use.Id))
+            .ToArray();
+    }
+
+    /// <summary>
     /// Adds the next version of a subject set as data, which becomes its live version at once; the live
     /// version before it becomes history. <paramref name="expectedVersion"/> is the live version the change
     /// was made on, <see langword="null"/> for a new set or one whose versions are all history. Fails with
