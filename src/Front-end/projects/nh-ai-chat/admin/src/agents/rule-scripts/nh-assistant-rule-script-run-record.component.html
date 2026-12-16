@@ -85,6 +85,28 @@
               </ul>
             }
 
+            @if (subject.memoryPatches?.length) {
+              <h6>{{ 'nh-assistant.admin.rule-scripts.record.memory' | translate }}</h6>
+              <ul class="record-list" data-rule-script-memory-patches>
+                @for (patch of subject.memoryPatches; track patch.update) {
+                  <li [attr.data-rule-script-memory-patch]="patch.update" [attr.data-rule-script-memory-outcome]="patch.outcome">
+                    <span class="badge" [class.warning]="patch.outcome !== 'would-update'">{{ 'nh-assistant.admin.rule-scripts.record.memory-outcome.' + patch.outcome | translate }}</span>
+                    <code class="mono input">{{ patch.patch }}</code>
+                    @if (patch.memory) {
+                      <span class="muted block">{{ 'nh-assistant.admin.rule-scripts.record.memory-would-be' | translate }}</span>
+                      <code class="mono input" data-rule-script-memory-would-be>{{ patch.memory }}</code>
+                    }
+                    @if (patch.code) {
+                      <span class="muted block" data-rule-script-memory-code>{{ codeKeys(patch.code) | nhAssistantTranslate: patch.code }}</span>
+                    }
+                    @if (patch.message) {
+                      <span class="block mono detail">{{ patch.message }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+
             @if (subject.proposals.length > 0) {
               <h6>{{ 'nh-assistant.admin.rule-scripts.record.proposals' | translate }}</h6>
               <ul class="record-list" data-rule-script-proposals>

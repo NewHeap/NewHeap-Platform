@@ -77,6 +77,15 @@ textarea.script {
   }
 }
 
+// The working memory: its schema and the helper that inserts reading and changing it.
+.catalog-memory {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
 .catalog-head {
   display: flex;
   flex-wrap: wrap;
