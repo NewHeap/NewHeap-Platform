@@ -157,14 +157,23 @@ export interface RuleScriptCatalog {
   /** The alert kinds the agent lists, which `alerts.raise` and `alerts.resolve` accept. */
   alertKinds: string[];
   /**
-   * The TypeScript-style declarations of `subject`, `inputs`, `run`, `alerts`, `propose`, `done`,
-   * `handOver` and `useSkill`.
+   * The TypeScript-style declarations of `subject`, `inputs`, `run`, `memory`, `alerts`, `propose`,
+   * `updateMemory`, `done`, `handOver` and `useSkill`.
    */
   platformFunctions: string;
   maxToolCalls: number;
   timeoutSeconds: number;
   maxScriptLength: number;
   maxWritesPerRun: number;
+  /**
+   * The JSON Schema of the agent's working memory, which `memory` follows and every `updateMemory` must
+   * keep (AO-7): from `Memory<TMemory>` in code, or the run settings of an agent created in the
+   * administration. `null` when the agent keeps no working memory, so `memory` is `null` and every patch
+   * is refused with `assistant-memory-not-configured`; missing on older servers.
+   */
+  memorySchema?: string | null;
+  /** The version of `memorySchema`; `null` without one. */
+  memorySchemaVersion?: number | null;
 }
 
 /** A dry run started by a person, or a shadow run next to a live run. */
@@ -205,6 +214,30 @@ export interface RuleScriptWrite {
   outcome: RuleScriptWouldOutcome;
   /** The input as JSON, bounded. */
   input: string;
+}
+
+/**
+ * What a patch of the working memory in shadow or in a dry run would have become
+ * (`NhAssistantRuleScriptMemoryOutcomes`): a live run would keep it, or refuses it.
+ */
+export type RuleScriptMemoryOutcome = 'would-update' | 'refused';
+
+/**
+ * A patch of the working memory a script would make with `updateMemory` in shadow or in a dry run (AO-7),
+ * checked against the memory schema and never kept.
+ */
+export interface RuleScriptMemoryPatch {
+  /** Its number among the script's `updateMemory` calls, from 1. */
+  update: number;
+  outcome: RuleScriptMemoryOutcome;
+  /** Why it would be refused: `assistant-memory-invalid` or `assistant-memory-not-configured`. */
+  code: string | null;
+  /** Why, in English, such as the place where the memory would not fit its schema. */
+  message: string | null;
+  /** The patch as JSON, bounded. */
+  patch: string;
+  /** What the working memory would become, as JSON, bounded; `null` when refused. */
+  memory: string | null;
 }
 
 /** A proposal a script would record in shadow or in a dry run. */
@@ -253,6 +286,8 @@ export interface RuleScriptSubjectRun {
   alerts: RuleScriptAlert[];
   resolves: RuleScriptAlertKey[];
   logs: string[];
+  /** The patches of the working memory it would make, in order (AO-7); missing on older servers. */
+  memoryPatches?: RuleScriptMemoryPatch[];
 }
 
 /** A dry run or a shadow run of a version: what it would do per subject. */

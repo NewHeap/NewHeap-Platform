@@ -771,6 +771,13 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                     b.Property<long?>("MaxTokensPerRun")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("MemorySchemaJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("MemorySchemaVersion")
+                        .HasColumnType("int");
+
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");

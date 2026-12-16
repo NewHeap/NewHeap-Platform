@@ -7,6 +7,7 @@ import {
   RuleScriptCheck,
   RuleScriptComparison,
   RuleScriptLine,
+  RuleScriptMemoryPatch,
   RuleScriptRunRecord,
   RuleScriptSubject,
   RuleScriptSubjectRun,
@@ -38,11 +39,13 @@ const platformDeclarations = [
   'declare const subject: { type: string; id: string; displayName: string | null; wholeApplication: boolean };',
   'declare const inputs: { triggerId: string | null; text: string; payload: unknown; createdAt: string }[];',
   'declare const run: { agentId: string; skillId: string | null; version: number; triggerId: string; runId: string | null; now: string; mode: "live" | "shadow" | "dry-run" };',
+  'declare const memory: { readonly [name: string]: unknown } | null;',
   'declare const alerts: {',
   '  raise(alert: { kind: string; key?: string; urgency?: "info" | "warning" | "urgent"; parameters?: Record<string, string | number | boolean>; recipients?: string[]; expiresAt?: string; subject?: { type: string; id: string } }): void;',
   '  resolve(alert: { kind: string; key?: string | null; subject?: { type: string; id: string } }): void;',
   '};',
   'declare function propose(proposal: { tool: string; input?: object; rationale?: string }): Promise<{ outcome: "created" | "already-open" | "recently-rejected" | "refused" | "not-needed" | "dry-run"; approvalId?: string; code?: string }>;',
+  'declare function updateMemory(patch: object): Promise<{ updated: boolean; memory: { [name: string]: unknown } | null; code?: "assistant-memory-not-configured" | "assistant-memory-invalid" | "assistant-memory-conflict" | "assistant-rule-script-dry-run"; message?: string }>;',
   'declare function done(summary: string): void;',
   'declare function handOver(reason: string): void;',
   'declare function useSkill(skillId: string, reason: string): void;'
@@ -52,6 +55,8 @@ const platformDeclarations = [
 export interface NhAssistantMockRuleScriptHost {
   find(agentId: string): AdminAgent | undefined;
   subjectTypes(): readonly NhAssistantMockSubjectType[];
+  /** The memory schema the run settings of an agent created in the administration hold (AO-7). */
+  memorySchemaOf?(agentId: string): { schema: string; version: number } | null;
 }
 
 /** One rule script of the mock: the versions of an agent's own rules or of one skill. */
@@ -210,9 +215,21 @@ export class NhAssistantMockRuleScripts {
       maxToolCalls: 20,
       timeoutSeconds: 5,
       maxScriptLength,
-      maxWritesPerRun: agent.maxWritesPerRun ?? 1
+      maxWritesPerRun: agent.maxWritesPerRun ?? 1,
+      memorySchema: this.memoryOf(agentId, agent)?.schema ?? null,
+      memorySchemaVersion: this.memoryOf(agentId, agent)?.version ?? null
     };
     return { status: 200, body };
+  }
+
+  /** The schema of the agent's working memory: its run settings', or the one the scenario gives in code. */
+  private memoryOf(agentId: string, agent: NhAssistantMockRuleScriptAgent): { schema: string; version: number } | null {
+    const data = this.host.memorySchemaOf?.(agentId) ?? null;
+    if (data) {
+      return data;
+    }
+
+    return agent.memorySchema ? { schema: agent.memorySchema, version: agent.memorySchemaVersion ?? 1 } : null;
   }
 
   private toolOf(agent: NhAssistantMockRuleScriptAgent, tool: NhAssistantMockRuleScriptTool, asked: ReadonlySet<string>): RuleScriptTool {
@@ -371,7 +388,7 @@ export class NhAssistantMockRuleScripts {
       return failure('assistant-rule-script-version-not-found');
     }
 
-    const runs = (subjects as RuleScriptSubject[]).map(subject => this.simulate(agent, found, subject));
+    const runs = (subjects as RuleScriptSubject[]).map(subject => this.simulate(agentId, agent, found, subject));
     const record: RuleScriptRunRecord = {
       id: crypto.randomUUID(),
       agentId,
@@ -486,7 +503,7 @@ export class NhAssistantMockRuleScripts {
       return;
     }
 
-    const run = this.simulate(agent, version, subject);
+    const run = this.simulate(agentId, agent, version, subject);
     const records = script.shadowRuns.get(version.version) ?? [];
     records.unshift({
       id: crypto.randomUUID(),
@@ -505,7 +522,7 @@ export class NhAssistantMockRuleScripts {
   }
 
   /** What a version would do on a subject, from the tools and alert kinds its script names. */
-  private simulate(agent: NhAssistantMockRuleScriptAgent, version: RuleScriptVersion, subject: RuleScriptSubject): RuleScriptSubjectRun {
+  private simulate(agentId: string, agent: NhAssistantMockRuleScriptAgent, version: RuleScriptVersion, subject: RuleScriptSubject): RuleScriptSubjectRun {
     const displayName = this.displayNameOf(subject);
     const run: RuleScriptSubjectRun = {
       subjectType: subject.type,
@@ -522,7 +539,8 @@ export class NhAssistantMockRuleScripts {
       proposals: [],
       alerts: [],
       resolves: [],
-      logs: []
+      logs: [],
+      memoryPatches: []
     };
     if (displayName === null) {
       return { ...run, status: 'failed', code: 'assistant-subject-not-found', message: 'The subject was not found.' };
@@ -575,7 +593,27 @@ export class NhAssistantMockRuleScripts {
         recipients: [],
         expiresAt: null
       }));
-    return { ...run, end: { kind: 'done', text: defaultSummary, skillId: null }, calls, writes, alerts };
+    const memoryPatches = this.memoryPatchesOf(agentId, agent, version);
+    return { ...run, end: { kind: 'done', text: defaultSummary, skillId: null }, calls, writes, alerts, memoryPatches };
+  }
+
+  /**
+   * The mock does not run scripts: it records each `updateMemory(...)` the script names with its argument as
+   * written, kept when the agent has a memory schema and refused with `assistant-memory-not-configured`
+   * without one; a patch that is JSON also shows as what the memory would become.
+   */
+  private memoryPatchesOf(agentId: string, agent: NhAssistantMockRuleScriptAgent, version: RuleScriptVersion): RuleScriptMemoryPatch[] {
+    const kept = this.memoryOf(agentId, agent) !== null;
+    const patches: RuleScriptMemoryPatch[] = [];
+    const call = /updateMemory\(\s*(\{[^)]*\})\s*\)/g;
+    for (let match = call.exec(version.script); match !== null; match = call.exec(version.script)) {
+      const patch = match[1].slice(0, 400);
+      patches.push(kept
+        ? { update: patches.length + 1, outcome: 'would-update', code: null, message: null, patch, memory: jsonOrNull(patch) }
+        : { update: patches.length + 1, outcome: 'refused', code: 'assistant-memory-not-configured', message: 'The agent keeps no working memory.', patch, memory: null });
+    }
+
+    return patches;
   }
 
   private displayNameOf(subject: RuleScriptSubject): string | null {
@@ -591,6 +629,15 @@ export class NhAssistantMockRuleScripts {
 
   private scriptOf(agentId: string, skillId: string | null): MockRuleScript | undefined {
     return this.scripts.get(keyOf(agentId, skillId));
+  }
+}
+
+/** The text as compact JSON when it is JSON, otherwise `null`. */
+function jsonOrNull(text: string): string | null {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch {
+    return null;
   }
 }
 

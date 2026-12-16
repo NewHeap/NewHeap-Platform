@@ -5,6 +5,7 @@ import {
   AgentElevatedReads,
   AgentRunSettings,
   AgentRunSettingsRequest,
+  NH_ASSISTANT_MAX_MEMORY_SCHEMA_LENGTH,
   NhAssistantAdminApiService,
   RunCatalog,
   ɵNhAssistantIconComponent as NhAssistantIconComponent,
@@ -18,6 +19,7 @@ import { NhAssistantAgentRightsHintComponent } from '../nh-assistant-agent-right
 import { NhAssistantAccountPickerComponent } from './nh-assistant-account-picker.component';
 import { NhAssistantAlertKindsFieldComponent, alertKindsToSave } from './nh-assistant-alert-kinds-field.component';
 import { NhAssistantFileLimitsFieldsComponent } from './nh-assistant-file-limits-fields.component';
+import { memorySchemaToSave } from './memory-schema';
 import { NhAssistantPackageLockComponent } from '../agent-packages/nh-assistant-package-lock.component';
 import { NhAssistantPackageLockedMarkComponent } from '../agent-packages/nh-assistant-package-locked-mark.component';
 import { PackageLockView } from '../agent-packages/package-parts';
@@ -93,8 +95,9 @@ export class NhAssistantRunSettingsFormComponent extends RunConfigForm implement
     'accountability', 'serviceAccountActorId', 'ruleHandler', 'approvalPolicy', 'triageProfile', 'retryCount',
     'maxConcurrentRuns', 'maxRunsPerSubjectPerDay', 'maxTokensPerRun', 'dailyToolCalls', 'dailyTokens',
     'elevatedReads', 'allowGatewayReads', 'delegateFromInitiator', 'reason', 'maxFileBytes', 'maxFilePages', 'maxFilesPerTurn', 'maxFileTokensPerTurn',
-    'alertKinds'
+    'alertKinds', 'memorySchema', 'memorySchemaVersion'
   ];
+  readonly maxMemorySchema = NH_ASSISTANT_MAX_MEMORY_SCHEMA_LENGTH;
   protected override readonly rightsLocks: Signal<readonly string[]> = computed(() =>
     mayChangeAgentRights(this.catalog()) ? [] : agentRightsRunSettingsFields);
 
@@ -120,6 +123,10 @@ export class NhAssistantRunSettingsFormComponent extends RunConfigForm implement
   readonly elevatedReads = signal<AgentElevatedReads>('restricted');
   /** The alert kinds the agent may raise, by id (FB93); none for a new agent. */
   readonly alertKinds = signal<string[]>([]);
+  /** The JSON Schema of the agent's working memory as written (AO-7); empty for none. */
+  readonly memorySchema = signal('');
+  /** The version of the memory schema, from 1. */
+  readonly memorySchemaVersion = signal('');
   readonly reason = signal('');
   readonly advancedOpen = signal(false);
 
@@ -172,6 +179,8 @@ export class NhAssistantRunSettingsFormComponent extends RunConfigForm implement
     this.keepsPlan.set(settings?.keepsPlan ?? false);
     this.elevatedReads.set(settings?.elevatedReads ?? 'restricted');
     this.alertKinds.set([...(settings?.alertKinds ?? [])]);
+    this.memorySchema.set(settings?.memorySchema ?? '');
+    this.memorySchemaVersion.set(numberText(settings?.memorySchemaVersion));
     this.advancedOpen.set(this.advancedInUse());
   }
 
@@ -200,6 +209,8 @@ export class NhAssistantRunSettingsFormComponent extends RunConfigForm implement
     if (alertKinds && registered && alertKinds.some(kindId => !registered.some(kind => kind.id === kindId))) {
       errors['alertKinds'] = { code: 'not-found' };
     }
+    // An unchanged schema and version are kept as they are; an emptied schema removes the memory.
+    const memory = memorySchemaToSave(errors, this.memorySchema(), this.memorySchemaVersion(), this.settings());
 
     const request: AgentRunSettingsRequest = {
       accountability: this.accountability(),
@@ -221,7 +232,8 @@ export class NhAssistantRunSettingsFormComponent extends RunConfigForm implement
       acceptsFiles: this.acceptsFiles(),
       ...this.fileLimits.toRequest(this.acceptsFiles()),
       keepsPlan: this.keepsPlan(),
-      ...(alertKinds ? { alertKinds } : {})
+      ...(alertKinds ? { alertKinds } : {}),
+      ...memory
     };
     this.submit(errors, () => this.admin.saveRunSettings(this.agentId(), request), settings => this.saved.emit(settings));
   }
@@ -231,7 +243,16 @@ export class NhAssistantRunSettingsFormComponent extends RunConfigForm implement
     this.touch('alertKinds');
   }
 
+  setMemorySchema(text: string): void {
+    this.memorySchema.set(text);
+    this.touch('memorySchema');
+  }
+
   protected override mapServerErrors(errors: RunConfigErrors): RunConfigErrors {
-    return withBudgetField(errors, this.dailyToolCalls());
+    const mapped = withBudgetField(errors, this.dailyToolCalls());
+    // The server checks the schema against the subset it enforces; the hint names that subset.
+    return mapped['memorySchema']?.code === 'invalid'
+      ? { ...mapped, memorySchema: { code: 'memory-schema-unsupported' } }
+      : mapped;
   }
 }

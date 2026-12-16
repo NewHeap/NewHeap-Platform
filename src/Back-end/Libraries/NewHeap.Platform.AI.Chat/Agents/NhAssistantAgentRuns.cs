@@ -405,6 +405,23 @@ public sealed class NhAssistantAgentRunOptions
     public int MemorySchemaVersion { get; internal set; }
 
     /// <summary>
+    /// The JSON Schema of the working memory of an agent created in the administration, as its run
+    /// settings hold it (AO-7); <see langword="null"/> for an agent in code, whose schema is
+    /// <see cref="MemoryType"/>, and for an agent without a working memory. The schema's version is
+    /// <see cref="MemorySchemaVersion"/>.
+    /// </summary>
+    public string? MemorySchema => MemorySchemaDefinition?.Json;
+
+    /// <summary>The checked memory schema of an agent created in the administration.</summary>
+    internal Runs.NhAssistantMemorySchema? MemorySchemaDefinition { get; set; }
+
+    /// <summary>
+    /// Whether the agent keeps a working memory per thread: with <c>Memory&lt;TMemory&gt;</c> in code, or
+    /// with a memory schema in the run settings of an agent created in the administration.
+    /// </summary>
+    internal bool HasMemory => MemoryType is not null || MemorySchemaDefinition is not null;
+
+    /// <summary>
     /// The subject types other assistants may consult the agent about, one entry per type: those in
     /// code and, in the configuration in effect, those an administrator defined as data
     /// (<see cref="NhAssistantConsultationOptions.Source"/>).

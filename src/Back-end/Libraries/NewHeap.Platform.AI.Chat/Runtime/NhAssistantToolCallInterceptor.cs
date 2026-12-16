@@ -13,6 +13,12 @@ using NewHeap.Platform.AI.Chat.Runs;
 namespace NewHeap.Platform.AI.Chat.Runtime;
 
 /// <summary>
+/// The working memory of a thread as the rules of a turn read it; <see cref="Json"/> is
+/// <see langword="null"/> before anything was kept or for an agent without a working memory.
+/// </summary>
+internal sealed record NhAssistantRuleMemorySnapshot(string? Json);
+
+/// <summary>
 /// Mutable state of one running turn. Only the turn's own asynchronous flow touches it.
 /// </summary>
 internal sealed class NhAssistantTurnState
@@ -372,6 +378,12 @@ internal sealed class NhAssistantTurnState
     /// The recent invalidations of the thread the rules were given (<see cref="NhAssistantRuleContext.RecentInvalidations"/>).
     /// </summary>
     public IReadOnlyList<NhAssistantRuleDecision> RuleInvalidations { get; set; } = [];
+
+    /// <summary>
+    /// The working memory of the thread as the rules of the turn started (<see cref="NhAssistantRuleContext.MemoryJson"/>),
+    /// once they read it: a rule script and its candidate in shadow read the same memory (AO-7).
+    /// </summary>
+    public NhAssistantRuleMemorySnapshot? RuleMemory { get; set; }
 
     /// <summary>
     /// The answer of a rule turn in each supported UI culture, by culture name; <see langword="null"/>

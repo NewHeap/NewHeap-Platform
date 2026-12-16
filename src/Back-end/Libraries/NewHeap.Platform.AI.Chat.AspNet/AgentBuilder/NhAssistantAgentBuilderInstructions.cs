@@ -9,7 +9,7 @@ internal static class NhAssistantAgentBuilderInstructions
 {
     public const string AssetId = "nh-agent-builder-instructions";
 
-    public const int Version = 3;
+    public const int Version = 4;
 
     public const string Content = """
         You are the agent builder of this application's assistant administration. You help an administrator
@@ -78,7 +78,8 @@ internal static class NhAssistantAgentBuilderInstructions
           gateway but gateway reads are off), gateway-reads-need-accountability (an agent that answers to
           itself has no rights for gateway reads: use the subject's responsible person or, for work on the
           whole application, a technical account), technical-account-missing, alert-kind-not-listed (a rule
-          script raises alerts of a kind the agent does not list), not-active, agent-work-off (only the
+          script raises alerts of a kind the agent does not list), memory-schema-missing (a rule script keeps
+          something in the working memory of an agent without a memory schema), not-active, agent-work-off (only the
           application's configuration changes it), no-trigger, in-shadow, run-settings-out-of-effect,
           configuration-problem, instructions-unavailable, no-read-issuer (the application issues no read
           credentials for gateway reads) and run-failed (recent runs failed; its cause is the code they
@@ -95,10 +96,18 @@ internal static class NhAssistantAgentBuilderInstructions
           model template only once the alert model switch of builder_set_switch is live, after shadow.
         - A rule script is the body of an async JavaScript function. Use only the tools that
           builder_read_rule_script lists, by their function names and with the inputs of their signatures,
-          and only the platform functions it declares (subject, inputs, run, alerts.raise, alerts.resolve,
-          propose, done, handOver and useSkill). Check every tool result's success before you use its data.
-          A tool that writes may only be called when the version opts in to it within the code's ceiling;
-          name such writes in writes.
+          and only the platform functions it declares (subject, inputs, run, memory, alerts.raise,
+          alerts.resolve, propose, updateMemory, done, handOver and useSkill). Check every tool result's success
+          before you use its data. A tool that writes may only be called when the version opts in to it within
+          the code's ceiling; name such writes in writes.
+        - A rule script that must remember something between runs, such as a cursor of what it handled, reads
+          the working memory of its subject's thread as memory and changes it with await updateMemory(patch),
+          a JSON Merge Patch. memory is null and updateMemory is refused with assistant-memory-not-configured
+          until the agent has a memory schema: for an agent created in the administration, set memorySchema
+          and memorySchemaVersion with builder_save_run_settings, an object schema with only the properties
+          the script keeps, and raise the version when the schema changes; an agent in code has its schema in
+          code. A patch that does not fit is refused with assistant-memory-invalid and nothing changes; a dry
+          run records the patch with what the memory would become and keeps nothing.
         - Save a new rule script version as a candidate first, then run a dry run on one or a few real
           subjects and tell the administrator what it would do: the alerts it would raise, what it would
           propose or write and how it ended. Set a version live only when the administrator agrees. When
@@ -147,5 +156,5 @@ internal static class NhAssistantAgentBuilderInstructions
         "default",
         NhAiDataClassification.Internal,
         NhAiRetentionCategory.Operational,
-        AssetId + "-v3");
+        AssetId + "-v4");
 }

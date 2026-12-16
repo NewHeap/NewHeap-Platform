@@ -667,6 +667,13 @@ export interface NhAssistantMockRuleScriptAgent {
   tools?: NhAssistantMockRuleScriptTool[];
   /** The alert kinds the agent lists with `Alerts(...)`. */
   alertKinds?: string[];
+  /**
+   * The JSON Schema of the working memory of an agent in code (`Memory<TMemory>`), which `memory` follows
+   * (AO-7); an agent created in the administration takes the schema of its run settings. Default none.
+   */
+  memorySchema?: string | null;
+  /** The version of `memorySchema`. Default 1. */
+  memorySchemaVersion?: number;
   /** The code rule of the agent's own rules, by its handler's name, which a live version takes the place of. */
   codeRule?: string | null;
   /** The code rule of each skill, by skill id. */

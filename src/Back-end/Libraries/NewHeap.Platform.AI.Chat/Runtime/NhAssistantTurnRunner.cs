@@ -1835,7 +1835,10 @@ internal sealed partial class NhAssistantTurnRunner(
             agentTurn.RunId ?? Guid.Empty,
             registration.Limits.MaxRunSummaries,
             cancellationToken);
+        // The rules read the memory as the agent's current schema reads it (AO-7), as the model does.
+        await memory.PrepareAsync(agentTurn.Thread, agentTurn.Options, cancellationToken);
         var snapshot = await memory.GetAsync(conversationId, cancellationToken);
+        state.RuleMemory = new NhAssistantRuleMemorySnapshot(snapshot.Json);
         var rationales = state.RuleRationales;
         var rationaleWriters = state.RuleRationaleWriters;
         var ruleProposals = state.RuleProposals;
