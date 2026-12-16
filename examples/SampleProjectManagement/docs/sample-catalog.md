@@ -428,6 +428,16 @@ per switch, and a fallback to shadow after three failed, stale or uncertain outc
 refusals for a project on hold return the follow-up's switch to shadow, audited and told to the administrator.
 With `NewHeap:AI:Assistant:WithoutApproval:Mode` on `ShadowOnly` nothing runs alone, whatever the switches say.
 `AssistantWithoutApprovalBoundsSamplesTests` runs it.
+A rule script reaches a system outside the application through a named HTTP connection (SPM-414, SPM-415). The
+supplier's system has an ordinary API and no MCP server: an administrator sets up the connection `supplier` in the
+administration, with a base address on a host the configuration allows and a secret that is never shown again, and
+tests it with a harmless request. The delivery check's rule script reads a project's order there with `http.get`,
+naming the connection and a path, never an address; when the supplier reports the order delayed it asks for a new
+date with `http.send`, which leaves the application and so becomes a proposal for the project's approvers. A dry
+run reads the supplier for real and records the send without sending it. A host outside the list, an address in a
+private network, a redirect to another host, a full address in a path, a too-large answer and an HTML page are
+refused with their codes, and nothing refused reaches a server. `AssistantHttpConnectionSamplesTests` runs it
+against a stub API on loopback.
 The agent's work also appears on the project itself (SPM-280): the project directory shows a
 badge per project from one summary request, the project dialog shows the open proposals of
 every agent on the project with the viewer's decision rights, and opening the conversation with
