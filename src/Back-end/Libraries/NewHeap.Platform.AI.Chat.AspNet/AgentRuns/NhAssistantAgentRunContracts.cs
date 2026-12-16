@@ -1285,6 +1285,7 @@ public sealed record NhAssistantResolveExecutionRequest(
 [JsonSerializable(typeof(NhAssistantWithoutApprovalListDto))]
 [JsonSerializable(typeof(NhAssistantWithoutApprovalVersionDto[]))]
 [JsonSerializable(typeof(NhAssistantWithoutApprovalReportDto))]
+[JsonSerializable(typeof(NhAssistantScheduleReportDto))]
 [JsonSerializable(typeof(NhAssistantRunCatalogDto))]
 [JsonSerializable(typeof(NhAssistantAccountDto[]))]
 [JsonSerializable(typeof(NhAssistantAgentConfigurationDto))]

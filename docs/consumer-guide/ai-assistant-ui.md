@@ -774,7 +774,16 @@ runs with the switch version that let each run; filters on agent, kind of action
 `nh-assistant-run-result` as in the runs view, its conversation in the panel, and `openSwitch`
 (`NhAssistantWithoutApprovalSwitchTarget`) asks the page to open the switch on its agent's Rollout, which it
 reports through `locationChange`. A host that switches over `NhAssistantAdminTab` exhaustively, for example to
-keep the section in its URL, handles `without-approval`. The same page pauses, stops, switches off
+keep the section in its URL, handles `without-approval`. The section Schedule (`NhAssistantAdminTab`
+`schedule`, after Ran on its own, `nh-assistant-admin-schedule` over `getSchedule` and `ScheduleReport`, AO-12,
+SPM-419) shows what starts the agents when: schedules by their next tick with cron, time zone and subjects,
+event triggers grouped by their event, webhooks with their address and any other source by the name the
+server sends, each live or in shadow with why, a candidate marked, what keeps it from firing and its last run;
+filters on agent, source and live or shadow within a bound with the count. A last run opens in
+`nh-assistant-run-result` as in the runs view, its conversation in the panel, and `openTrigger`
+(`NhAssistantScheduleTriggerTarget`) asks the page to open the trigger on its agent's Build, which it reports
+through `locationChange`; a host that switches over `NhAssistantAdminTab` exhaustively handles `schedule`. The
+same page pauses, stops, switches off
 and resumes an agent and each skill (an agent or skill that is off offers "Switch on", which
 replays nothing, and an agent that started off in code says so; a stopped agent says, from
 `offBeforeStop` on `AdminAgent` and `AgentState`, whether releasing the kill switch switches it back
@@ -1928,3 +1937,8 @@ shows its source with the reason (SPM-336).
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
   - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)
   - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)
+- SPM-419 — The administration shows what starts the agents when across agents: every trigger with its next tick, live or shadow, what keeps it from firing and its last run
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs)
+  - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)

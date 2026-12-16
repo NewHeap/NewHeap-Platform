@@ -22,6 +22,7 @@ export { NhAssistantWithoutApprovalActionComponent } from './agents/page/nh-assi
 export * from './proposal-kinds/nh-assistant-admin-proposal-kinds.component';
 export * from './proposal-kinds/nh-assistant-routine-candidate-row.component';
 export * from './without-approval/nh-assistant-admin-without-approval-report.component';
+export * from './schedule/nh-assistant-admin-schedule.component';
 export * from './alert-kinds/nh-assistant-admin-alert-kinds.component';
 export * from './mcp/nh-assistant-admin-mcp-servers.component';
 export * from './mcp/nh-assistant-admin-mcp-server-editor.component';
