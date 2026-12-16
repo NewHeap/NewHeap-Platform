@@ -181,3 +181,45 @@ rule scripts, and refuses a longer script or more dry run subjects as the server
 | Breaking change | Required action |
 |---|---|
 | The mock API's `GET admin/agents/{id}/without-approval` and switch answers carry the new fields (`setting`, `setMode`, `runsToday`, ...). | Use `jasmine.objectContaining` or add the fields in a spec that compares the whole answer. |
+
+## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: the governed HTTP tool on named connections (AO-8)
+
+- `AddNewHeapAssistant(assistant => assistant.AddHttpConnections(...))` opts in to `http.get` and `http.send`: governed
+  tools that reach an ordinary API through a connection an administrator set up, by name and relative path, never by
+  address. Without the call nothing changes. The code chooses the kinds of connection (`AllowAuthModes`: `none`,
+  `bearer`, `api-key`, `basic` and the application's organization modes of `AddMcpCredentialProvider`), the tools'
+  policy (`RequirePolicy`), the approvers' policy (`UseApprovalPolicy`), `ReadOnly()` and the classification;
+  agents use the tools by tool selector and grant.
+- `NewHeap:AI:Assistant:HttpConnections` (`NhAssistantOptions.HttpConnections`, `NhAssistantHttpConnectionOptions`)
+  lists the hosts connections may use (`AllowedHosts`, none while empty) and bounds a request (`RequestTimeout`,
+  `MaxResponseBytes`, `MaxRequestBytes`); the other network rules of `NewHeap:AI:Assistant:Mcp` apply, and a
+  connection in a private network is refused while `BlockPrivateNetworks` is on.
+- `http.get` is a read; `http.send` is an external side effect with approval, decided on its own and never run
+  without approval; a rule script needs it in `AllowWrites` and its write becomes a proposal. A dry run and a shadow
+  run record the request without sending it. Only JSON, text and CSV come back, marked untrusted
+  (`NhAssistantHttpResponse`); a full address, a redirect, a too-large answer and another type are refused with the
+  codes of `NhAssistantHttpCodes`.
+- `INhAssistantHttpConnections` and `admin/http-connections` (with `settings` and `{id}/test`, behind the
+  administration policy, mapped only with `AddHttpConnections`) create, change, test and remove connections; the
+  secret is protected, never returned and audited content-free as `AdminHttpConnectionCreated` to
+  `AdminHttpConnectionTested`. Connections are rows of `AssistantMcpServer` with `Kind = http`
+  (`NhAssistantMcpServerKinds`), sharing the namespace of MCP server ids; the MCP administration never lists or
+  changes them.
+
+| Breaking change | Required action |
+|---|---|
+| The `HttpConnections` migrations add the column `Kind` (default `mcp`) to `AssistantMcpServer` on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
+
+## @newheap/platform-ai-chat: HTTP connections in the administration (AO-8)
+
+- The Tools & connections tab of `nh-assistant-admin` shows "HTTP connections" below the MCP servers when the server
+  has them (`NhAssistantAdminHttpConnectionsComponent`, `NhAssistantAdminHttpConnectionEditorComponent`): list,
+  create and edit with a write-only secret, test and remove, with the allowed hosts and the server's refusals. A server
+  without them answers `404` and the section stays out.
+- `NhAssistantAdminApiService.getHttpConnectionSettings`, `getHttpConnections`, `createHttpConnection`,
+  `updateHttpConnection`, `deleteHttpConnection` and `testHttpConnection` with the models `HttpConnection`,
+  `HttpConnectionInput`, `HttpConnectionTestResult`, `HttpConnectionSettings` and the constants
+  `NH_ASSISTANT_HTTP_CONNECTION_MAX_ID` and `NH_ASSISTANT_HTTP_TOOL_IDS`; the codes `assistant-http-*` in
+  `NH_ASSISTANT_SERVER_ERROR_CODES` with English and Dutch texts.
+- The mock API of `@newheap/platform-ai-chat/testing` serves `admin/http-connections` from a scenario's
+  `admin.httpConnections` (`NhAssistantMockHttpConnectionSetup`) and keeps the shared namespace with MCP servers.
