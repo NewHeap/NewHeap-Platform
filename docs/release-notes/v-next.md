@@ -300,3 +300,39 @@ rotates it.
 | Breaking change | Required action |
 | --- | --- |
 | The mock API's run catalog answers with `webhookTriggers` when a scenario sets `webhookTriggersAsData`. | Use `jasmine.objectContaining` or add the field in a spec that compares the whole answer of such a scenario. |
+
+## NewHeap.Platform.AI.Chat.AspNet: what starts the agents when across agents over HTTP (AO-12)
+
+`GET admin/schedule` serves `INhAssistantScheduleReport` behind the administration policy, for the view "Schedule": every
+trigger in effect of every agent, in code and defined as data, read through the registration's snapshot that every fire
+reads, with its source (`event`, `schedule`, `webhook`, or a newer source by its name), origin, skill, whether its runs
+work live or in shadow and why (`NhAssistantScheduleShadowReasons`), a candidate version marked, what keeps it from firing
+now (`NhAssistantScheduleBlocks`: agent work off on the host, the agent off in code, stopped, paused or off, or its skill
+stopped, paused or off), for an event trigger its event, for a schedule its cron, time zone, subject set and the next tick
+after the application's clock as Hangfire computes it, for a webhook its address, and the last run it started with its
+status, time and outcome. The response says whether this host runs the schedules and whether agents work on it, and how
+many triggers defined as data are out of effect. Filters `agentId`, `source`, `mode` (`live` or `shadow`) and
+`maxTriggers` (1 to 1,000, 200 by default) with the `total` that matches. A refused filter answers
+`400 assistant-run-filter-invalid` with the refused fields, as the runs view does; a caller without the administration
+policy gets `403`. No migration: the last runs are read from the existing runs and threads. Nothing changes for an
+application that does not call it.
+
+## @newheap/platform-ai-chat: the view "Schedule" in the administration (AO-12)
+
+- `nh-assistant-admin` has the section "Schedule" after "Ran on its own" (`NhAssistantAdminScheduleComponent`,
+  `nh-assistant-admin-schedule`): the schedules by their next tick with cron, time zone and subjects, the event triggers
+  grouped by their event, the webhooks with their address and the triggers of any other source by its name, each live or
+  in shadow with why, a candidate marked, what keeps it from firing and its last run, which opens as in the runs view.
+  Filters on agent, source and live or shadow, within a bound with the count. `openTrigger`
+  (`NhAssistantScheduleTriggerTarget`) opens a trigger on its agent's Build, which the page reports through
+  `locationChange`. English and Dutch texts.
+- `NhAssistantAdminApiService.getSchedule` with the models `ScheduleReport`, `ScheduleReportFilter`, `ScheduleTrigger`,
+  `ScheduleTriggerRun`, `ScheduleTriggerSource`, `ScheduleTriggerBlock`, `ScheduleShadowReason` and the constant
+  `NH_ASSISTANT_SCHEDULE_MAX_TRIGGERS`.
+- The mock API of `@newheap/platform-ai-chat/testing` answers `GET admin/schedule` with a fixed example over the first two
+  agents, or the scenario's `admin.schedule` (`NhAssistantMockSchedule`), in the server's order within the filters, and
+  refuses a filter as the server does.
+
+| Breaking change | Required action |
+|---|---|
+| `NhAssistantAdminTab` has the new section `schedule`, which `nh-assistant-admin` shows after `without-approval`. | Add a case to an exhaustive `switch` over `NhAssistantAdminTab`, for example where a host keeps the section in its URL. |
