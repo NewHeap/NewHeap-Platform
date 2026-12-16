@@ -24,19 +24,32 @@
           <label [for]="id + '-file'">{{ 'nh-assistant.admin.packages.import-dialog.file' | translate }}</label>
           <input
             type="file"
-            accept=".json,application/json"
+            accept=".json,application/json,.zip,application/zip"
             data-package-file
             [id]="id + '-file'"
             [attr.aria-describedby]="id + '-file-hint'"
             (change)="onFile($event)" />
           <p class="hint" [id]="id + '-file-hint'">
-            @if (fileName(); as name) {
-              <span data-file-name>{{ 'nh-assistant.admin.packages.import-dialog.file-chosen' | translate: { name: name } }}</span>
+            @if (readingFiles()) {
+              <span role="status" data-reading-files>{{ 'nh-assistant.admin.packages.import-dialog.reading-files' | translate }}</span>
+            } @else if (fileName(); as name) {
+              <span data-file-name>{{ (editedParts() ? 'nh-assistant.admin.packages.import-dialog.files-read' : 'nh-assistant.admin.packages.import-dialog.file-chosen') | translate: { name: name } }}</span>
             } @else {
               <span>{{ 'nh-assistant.admin.packages.import-dialog.file-hint' | translate }}</span>
             }
           </p>
         </div>
+        @if (editedPartViews().length > 0) {
+          <section class="message warning" role="status" data-edited-parts [attr.aria-labelledby]="id + '-edited-title'">
+            <strong [id]="id + '-edited-title'"><nh-assistant-icon name="warning" /> {{ 'nh-assistant.admin.packages.import-dialog.edited-title' | translate }}</strong>
+            <span class="muted">{{ 'nh-assistant.admin.packages.import-dialog.edited-hint' | translate }}</span>
+            <ul>
+              @for (edited of editedPartViews(); track edited.key) {
+                <li [attr.data-edited-part]="edited.key">{{ edited.text }}</li>
+              }
+            </ul>
+          </section>
+        }
         <div class="field">
           <label [for]="id + '-text'">{{ 'nh-assistant.admin.packages.import-dialog.paste' | translate }}</label>
           <textarea

@@ -10,7 +10,7 @@ Use only the rules that apply to the current consumer task.
 
 ## Run assistant agents on their own from events, with subject threads, deferred proposals, consultations, proposal feedback, revalidation and rule runs
 
-Start agents from committed application events or from people, run them headless as background operations, keep one thread per agent and subject whose access follows the application's own roles, let people decide the agent's proposals later under a named approval policy, also through the application's own channels, let other assistants consult an agent with the asking person's rights, learn from why people reject its proposals, close proposals that people overtook by hand, run agents by fixed rules without a model, never pile up the same proposal, pause, stop, switch off and resume agents from code and the administration, deploy agents and skills that start off, brief agents about their subject within a token ceiling per run, let one agent act as a role with skills, let agents hand work to each other, evaluate shadow variants against the live agent, put an agent or a skill in shadow and change its technical account at runtime, add skills and triggers to an agent as data without a deploy, let agents created in the administration run with the rights of the account they answer to, say what every agent works on, run agents for the whole application, app-wide or per division, place a run's proposals at the objects they concern, keep every run's result with a history that follows the access of what it is about, group agents on boards that show their latest results and what is new, keep the application's own typed data about agents as metadata, let the application execute approved proposals of its own tools and report how they went, take the instructions of data skills and agents created in the administration from the application's own text assets, let administrators connect agents with hand-offs and try shadow variants as data within ceilings in code and promote a variant onto its live agent, change agent definitions from code and read agents as they are in effect, move agents between hosts as versioned agent packages whose locked parts every save keeps, and group the approval inbox by the parent of each proposal's subject with what is new since the last visit, counted and filtered per kind of action, and decide a whole filter of it at once after an overview.
+Start agents from committed application events or from people, run them headless as background operations, keep one thread per agent and subject whose access follows the application's own roles, let people decide the agent's proposals later under a named approval policy, also through the application's own channels, let other assistants consult an agent with the asking person's rights, learn from why people reject its proposals, close proposals that people overtook by hand, run agents by fixed rules without a model, never pile up the same proposal, pause, stop, switch off and resume agents from code and the administration, deploy agents and skills that start off, brief agents about their subject within a token ceiling per run, let one agent act as a role with skills, let agents hand work to each other, evaluate shadow variants against the live agent, put an agent or a skill in shadow and change its technical account at runtime, add skills and triggers to an agent as data without a deploy, let agents created in the administration run with the rights of the account they answer to, say what every agent works on, run agents for the whole application, app-wide or per division, place a run's proposals at the objects they concern, keep every run's result with a history that follows the access of what it is about, group agents on boards that show their latest results and what is new, keep the application's own typed data about agents as metadata, let the application execute approved proposals of its own tools and report how they went, take the instructions of data skills and agents created in the administration from the application's own text assets, let administrators connect agents with hand-offs and try shadow variants as data within ceilings in code and promote a variant onto its live agent, change agent definitions from code and read agents as they are in effect, move agents between hosts as versioned agent packages whose locked parts every save keeps, also as a folder of files an application keeps in its repository, and group the approval inbox by the parent of each proposal's subject with what is new since the last visit, counted and filtered per kind of action, and decide a whole filter of it at once after an overview.
 
 ## Chat and thread file downloads
 
@@ -1894,6 +1894,71 @@ Every object of a part is read as strictly as the package itself. A part's hash 
 canonical JSON: the part as the format writes it without null values, object properties ordered by
 name, no white space (`NhAssistantAgentPackageFormat.HashOf`).
 
+Keep packages in the application's repository as a folder of files, so a review reads instructions as
+Markdown and rule scripts as JavaScript instead of escaped strings (AO-13, SPM-420). The platform does
+nothing with version control; the folder is only another form of the same package.
+`NhAssistantAgentPackageFiles.ToFiles(package)` returns the folder as `NhAssistantAgentPackageFile` path
+and content pairs, ordered by path, and `FromFiles(files)` reads it back into the package
+(`NhAssistantAgentPackageFromFiles`). The layout (`Layout` `newheap.assistant.agent-package-files`,
+`LayoutVersion` 1):
+
+```text
+package.json                                   the layout, format, package, agents, groups, locks, hashes
+agents/{agentId}/agent.json                    the definition, its instructions in instructions.md
+agents/{agentId}/run-settings.json             the run settings, a memory schema in memory-schema.json
+agents/{agentId}/rules.json                    the agent's own rule script: its writes, the script in rules.js
+agents/{agentId}/skills/{skillId}/skill.json   a skill, instructions.md and a result schema in result-schema.json
+agents/{agentId}/skills/{skillId}/rules.json   the skill's rule script, the script in rules.js
+agents/{agentId}/triggers/{triggerId}.json     a trigger, a webhook trigger without its secret
+agents/{agentId}/consultations/{type}/consultation.json   a consultation, its instructions in instructions.md
+agents/{agentId}/hand-offs/{type}.json         a hand-off the agent accepts
+agents/{agentId}/metadata/{name}.json          a metadata value
+```
+
+`package.json` is the package with every part replaced by a reference to its file,
+`{ "$file": "agents/{agentId}/agent.json" }`, and a part names its texts the same way, relative to its own
+folder (`{ "$file": "instructions.md" }`). The conversion follows the format's records rather than a fixed
+list: a value of an object type is a part with a file of its own and a list or map of them a file per
+item, so a part the layout does not name yet travels as a JSON file named after its property and key,
+such as `agents/{agentId}/subject-sets/{id}.json`; a part's `instructions` and `script` and every text
+property whose name ends with `Schema` (a skill's result schema too) become files of their own. A text
+with a carriage return or a byte order mark stays in its part's JSON, because a checkout may change it.
+Files are UTF-8 without a byte order mark, with `\n` line endings, two spaces of indentation and a final
+newline; the same package always gives the same files, and `FromFiles` gives the export's JSON back byte
+for byte. Reading takes Windows line endings and a byte order mark as the same text.
+
+`package.json` records every part's hash. A part whose files a person changed, added or removed no longer
+has its recorded hash: `FromFiles` accepts it with its fresh hash and names it in `EditedParts`
+(`NhAssistantPackageEditedPart` with `changed`, `added` or `removed` of
+`NhAssistantPackageEditedPartChanges`), so the import shows it and never takes a stale hash on trust; the
+package's hashes are always those of its files. Reading is strict: every path relative and inside the
+folder, each file once (also where case is ignored), every file a part names present, and every file
+named by `package.json` or a part, hidden files such as `.gitkeep` and the `__MACOSX` folder excepted,
+or `assistant-package-files-invalid`; then the package is read as `NhAssistantAgentPackageFormat.Read`
+reads one (`assistant-package-format-unsupported`, also for a newer layout version). More than
+`MaxFiles` (5,000) files or `MaxTotalBytes` (2 MiB) of files are `assistant-package-too-large`.
+
+`ToZip` writes the folder as a ZIP, its entries ordered by path with a fixed time, and `ReadZip` reads one
+within bounds: at most `MaxZipBytes` (4 MiB), 5,000 entries and 2 MiB of files, counted while they are
+read, so a ZIP bomb is refused (`assistant-package-too-large`); an entry whose path leaves the folder (an
+absolute path, `..`, a drive) is refused before anything is read (`assistant-package-files-invalid`), and
+a folder zipped as one top folder reads as the folder. `FromZip` is `ReadZip` and `FromFiles`.
+
+Over HTTP, behind the administration policy, `POST admin/agent-packages/export-files`
+(`NhAssistantAgentPackageRoutes.ExportFiles`) exports as `POST admin/agent-packages/export` does, with
+the same options, warnings header and audit, and answers `agent-package-{packageId}.zip`;
+`POST admin/agent-packages/read-files` (`ReadFiles`) takes the ZIP as the request body
+(`application/zip`, `application/x-zip-compressed` or `application/octet-stream`; another content type is
+`assistant-package-files-invalid`) and answers `NhAssistantAgentPackageFilesReadDto`: the package as the
+format writes it and the edited parts. It changes and audits nothing; preview and import the package with
+the existing endpoints, whose checks and locks apply unchanged.
+
+Convert in the application's own command line, not with a tool the platform ships: a command of the
+host that runs before the host is built calls the library, as the sample's `agent-package to-files
+<package.json> <folder>` and `agent-package to-json <folder> <package.json>` do
+(`SampleAgentPackageCommand`). Writing a folder removes the files of parts the package no longer has, and
+reading it back reports the parts edited by hand.
+
 Give an agent continuity with `Memory<TMemory>(schemaVersion)`: the model reads and
 changes a working memory per thread through the internal `memory_get` and
 `memory_update` functions with JSON Merge Patch. Every version must deserialize into
@@ -3311,7 +3376,10 @@ changed on the host as changed locally and still returns the package after every
 and that `ReadAsync` equals the parts and hashes of an export of the same agents and writes no audit.
 SPM-321 and SPM-331 are the executable references. Over HTTP assert that `POST admin/agent-packages/read`
 and `GET admin/agent-packages/{packageId}` answer the same, refuse people who do not administer and audit
-nothing (SPM-353). For a promotion with `UncarriedParts = Relink`, assert that the uncarried parts keep
+nothing (SPM-353). For a package as a folder of files, assert that an exported package goes to files and
+back byte for byte, that the same package gives the same files, that a hand-edited file is reported with
+its fresh hash, that a ZIP above its bounds or with an entry outside the folder is refused, and that both
+endpoints refuse people who do not administer (SPM-420). For a promotion with `UncarriedParts = Relink`, assert that the uncarried parts keep
 their locks and the hash of their link, are reported `kept-linked` and are held by the new package version
 (SPM-352). For `ProposeCandidatesAsync`, assert a candidate per live skill on an older version, a skill a
 package locks reported `locked` while the others are proposed, `already-proposed` on a repeat and that a

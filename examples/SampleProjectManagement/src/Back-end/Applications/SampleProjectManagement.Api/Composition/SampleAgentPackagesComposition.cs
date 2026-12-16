@@ -24,6 +24,10 @@ namespace SampleProjectManagement.Api.Composition;
 /// SPM-353: an administrator compares a shipped package with the host over HTTP with
 /// <c>POST admin/agent-packages/read</c> and <c>GET admin/agent-packages/{packageId}</c>, which export
 /// and audit nothing.
+/// SPM-420: the application keeps the package in its repository as a folder of files: the export
+/// downloads it as a ZIP (<c>POST admin/agent-packages/export-files</c>), <see cref="SampleAgentPackageCommand"/>
+/// converts it between the JSON and the folder, and <c>POST admin/agent-packages/read-files</c> reads the
+/// folder's ZIP into the package the existing import takes, naming the parts edited by hand.
 /// </summary>
 public static class SampleAgentPackagesComposition
 {

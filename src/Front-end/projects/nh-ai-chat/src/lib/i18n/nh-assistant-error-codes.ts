@@ -251,6 +251,8 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   'assistant-package-locked',
   'assistant-package-not-linked',
   'assistant-package-not-found',
+  // Agent packages as a folder of files (AO-13)
+  'assistant-package-files-invalid',
   // A person's alerts
   'assistant-alert-not-found',
   'assistant-alert-filter-invalid',

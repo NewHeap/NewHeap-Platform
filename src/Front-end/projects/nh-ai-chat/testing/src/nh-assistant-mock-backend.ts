@@ -439,15 +439,21 @@ export class NhAssistantMockBackend {
     const method = (init.method ?? 'GET').toUpperCase();
     const url = new URL(input, 'http://mock.local');
     const path = this.pathOf(input);
+    const binary = init.body instanceof Blob ? init.body : null;
     const body = typeof init.body === 'string' && init.body.length > 0 ? JSON.parse(init.body) : undefined;
 
-    this.requests.push({ method, path: path ?? url.pathname, headers: { ...(init.headers as Record<string, string>) }, body });
+    this.requests.push({ method, path: path ?? url.pathname, headers: { ...(init.headers as Record<string, string>) }, body: body ?? binary ?? undefined });
 
     if (init.signal?.aborted) {
       throw new DOMException('The operation was aborted.', 'AbortError');
     }
     if (path === null) {
       return this.empty(404);
+    }
+    // The ZIP of an agent package folder arrives as bytes (AO-13).
+    if (binary && method === 'POST' && path === 'admin/agent-packages/read-files') {
+      const headers = new Headers(init.headers ?? {});
+      return this.result(await this.agentPackages.readFiles(new Uint8Array(await binary.arrayBuffer()), headers.get('Content-Type')));
     }
 
     return this.route(method, path, url.searchParams, body, languageOf(init.headers));
@@ -1587,6 +1593,9 @@ export class NhAssistantMockBackend {
   }
 
   private result(result: NhAssistantMockResult): Response {
+    if (result.bytes !== undefined) {
+      return new Response(result.bytes as BlobPart, { status: result.status, headers: { 'content-type': 'application/octet-stream', ...result.headers } });
+    }
     if (result.text !== undefined) {
       return new Response(result.text, { status: result.status, headers: { 'content-type': 'application/json', ...result.headers } });
     }

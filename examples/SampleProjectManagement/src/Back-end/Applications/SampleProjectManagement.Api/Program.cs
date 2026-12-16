@@ -41,6 +41,14 @@ using System.Security.Claims;
 using System.Globalization;
 using Microsoft.AspNetCore.Localization;
 
+// SPM-420: `agent-package to-files` and `to-json` convert an agent package between its JSON and the folder
+// of files the application keeps in its repository, without building the host.
+if (SampleAgentPackageCommand.Matches(args))
+{
+    Environment.ExitCode = await SampleAgentPackageCommand.RunAsync(args, Console.Out);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();

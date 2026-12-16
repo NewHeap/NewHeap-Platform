@@ -19,11 +19,13 @@ import { Subscription, map, startWith } from 'rxjs';
 import {
   AdminAgent,
   AgentPackage,
+  AgentPackageEditedPart,
   AgentPackageImport,
   AgentPackageImportOptions,
   AgentPackagePart,
   AgentPackagePreview,
   NH_ASSISTANT_AGENT_PACKAGE_MAX_BYTES,
+  NH_ASSISTANT_AGENT_PACKAGE_MAX_ZIP_BYTES,
   NH_ASSISTANT_PACKAGE_LOCK_ALL,
   NhAssistantAdminApiService,
   NhAssistantError,
@@ -87,6 +89,15 @@ interface ImportView {
   refused: number;
 }
 
+/** A part of a package folder that a person edited by hand, as the dialog names it. */
+interface EditedPartView {
+  key: string;
+  text: string;
+}
+
+/** The content types of a ZIP: browsers name one either way. */
+const zipTypes = new Set(['application/zip', 'application/x-zip-compressed']);
+
 /** The refusal of an agent the host has with the package's id. */
 const agentExists = 'assistant-agent-exists';
 
@@ -96,7 +107,8 @@ const accountRefusals = new Set(['assistant-service-account-not-found', 'assista
 let nextId = 0;
 
 /**
- * Imports an agent package (internal; the agents page opens it): a package file or pasted JSON, the
+ * Imports an agent package (internal; the agents page opens it): a package file or pasted JSON, or the
+ * ZIP of a package folder (AO-13), which the server reads into the package and its parts edited by hand, the
  * check of what the import would do per agent and part (`created`, `changed` with "changed locally",
  * `unchanged`, `kept-local`, `left-behind` or `refused` with its code and field errors), a technical
  * account per agent whose run settings answer to one, whether changed skills and triggers take effect
@@ -145,12 +157,18 @@ export class NhAssistantAgentPackageImportDialogComponent {
   readonly fileTooLarge = signal(false);
   /** The chosen file could not be read as text. */
   readonly fileUnreadable = signal(false);
+  /** The chosen ZIP is larger than the ZIP of a package folder may be, so it was not read. */
+  readonly zipTooLarge = signal(false);
+  /** The server reads the chosen ZIP of a package folder. */
+  readonly readingFiles = signal(false);
+  /** The parts of the folder the chosen ZIP held that a person edited by hand; `null` for no folder. */
+  readonly editedParts = signal<readonly AgentPackageEditedPart[] | null>(null);
   readonly apply = signal<SkillApplyMode>('live');
   readonly accounts = signal<Readonly<Record<string, string>>>({});
   readonly relink = signal<readonly PackagePartReference[]>([]);
   readonly previewing = signal(false);
   readonly importing = signal(false);
-  readonly busy = computed(() => this.previewing() || this.importing());
+  readonly busy = computed(() => this.previewing() || this.importing() || this.readingFiles());
   /** The source was submitted without a package. */
   readonly submitted = signal(false);
   readonly error = signal<NhAssistantError | null>(null);
@@ -167,6 +185,9 @@ export class NhAssistantAgentPackageImportDialogComponent {
   readonly source = computed<{ package: AgentPackage | null; error: string | null }>(() => {
     if (this.fileTooLarge()) {
       return { package: null, error: 'too-large' };
+    }
+    if (this.zipTooLarge()) {
+      return { package: null, error: 'zip-too-large' };
     }
     if (this.fileUnreadable()) {
       return { package: null, error: 'invalid-json' };
@@ -225,6 +246,19 @@ export class NhAssistantAgentPackageImportDialogComponent {
     return previewed ? this.viewOf(previewed.preview.packageId, previewed.preview.packageVersion, previewed.preview.parts, true) : null;
   });
 
+  /** The parts of the folder that a person edited by hand, by name, in the reader's language. */
+  readonly editedPartViews = computed<EditedPartView[]>(() => {
+    this.language();
+    return (this.editedParts() ?? []).map(edited => ({
+      key: `${edited.agentId}/${edited.part}`,
+      text: this.translate.instant('nh-assistant.admin.packages.import-dialog.edited-item', {
+        part: this.partLabel(edited.part),
+        agent: this.agentName(edited.agentId),
+        change: this.translate.instant(`nh-assistant.admin.packages.import-dialog.edited-change.${edited.change}`) as string
+      }) as string
+    }));
+  });
+
   /** The package text or the options changed since the check. */
   readonly stale = computed(() => {
     const previewed = this.previewed();
@@ -267,11 +301,16 @@ export class NhAssistantAgentPackageImportDialogComponent {
     this.text.set((event.target as HTMLTextAreaElement).value);
     this.fileName.set(null);
     this.fileTooLarge.set(false);
+    this.zipTooLarge.set(false);
     this.fileUnreadable.set(false);
+    this.editedParts.set(null);
     this.error.set(null);
   }
 
-  /** Reads the chosen file into the package text. */
+  /**
+   * Reads the chosen file into the package text: a JSON file as it is, the ZIP of a package folder
+   * through the server, which answers the package and the parts edited by hand.
+   */
   async onFile(event: Event): Promise<void> {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) {
@@ -281,6 +320,13 @@ export class NhAssistantAgentPackageImportDialogComponent {
     this.error.set(null);
     this.fileName.set(file.name);
     this.fileUnreadable.set(false);
+    this.editedParts.set(null);
+    this.zipTooLarge.set(false);
+    if (file.name.toLowerCase().endsWith('.zip') || zipTypes.has(file.type)) {
+      this.fileTooLarge.set(false);
+      this.readFolder(file);
+      return;
+    }
     this.fileTooLarge.set(file.size > NH_ASSISTANT_AGENT_PACKAGE_MAX_BYTES);
     if (this.fileTooLarge()) {
       this.text.set('');
@@ -292,6 +338,30 @@ export class NhAssistantAgentPackageImportDialogComponent {
       this.text.set('');
       this.fileUnreadable.set(true);
     }
+  }
+
+  /** Reads the ZIP of a package folder into the package text, with the parts edited by hand. */
+  private readFolder(zip: File): void {
+    this.text.set('');
+    this.previewed.set(null);
+    this.zipTooLarge.set(zip.size > NH_ASSISTANT_AGENT_PACKAGE_MAX_ZIP_BYTES);
+    if (this.zipTooLarge()) {
+      return;
+    }
+
+    this.readingFiles.set(true);
+    this.subscription?.unsubscribe();
+    this.subscription = this.admin.readAgentPackageFiles(zip).subscribe({
+      next: read => {
+        this.readingFiles.set(false);
+        this.text.set(JSON.stringify(read.package, null, 2));
+        this.editedParts.set(read.editedParts);
+      },
+      error: (failure: unknown) => {
+        this.readingFiles.set(false);
+        this.error.set(toNhAssistantError(failure));
+      }
+    });
   }
 
   accountOf(agentId: string): string {

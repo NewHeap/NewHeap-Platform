@@ -460,9 +460,10 @@ internal sealed partial class NhAssistantAgentPackageService(
     }
 
     /// <summary>
-    /// The SHA-256 of every part an agent carries, by part key.
+    /// The SHA-256 of every part an agent carries, by part key, ordered by part key; the folder of files
+    /// (<see cref="NhAssistantAgentPackageFiles"/>) uses the same hashes.
     /// </summary>
-    private static IReadOnlyDictionary<string, string> HashesOf(NhAssistantPackageAgent agent)
+    internal static IReadOnlyDictionary<string, string> HashesOf(NhAssistantPackageAgent agent)
     {
         var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
         if (agent.Definition is { } definition)

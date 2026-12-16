@@ -67,6 +67,12 @@ export interface NhAssistantFileResponse {
   headers: Headers;
 }
 
+/** A file the assistant API answered, as its bytes with the response's headers (internal). */
+export interface NhAssistantBinaryResponse {
+  blob: Blob;
+  headers: Headers;
+}
+
 const safeCode = /^[a-z0-9][a-z0-9.-]{0,79}$/;
 const safeField = /^[a-zA-Z][a-zA-Z0-9.]{0,63}$/;
 /** A field of one item of a list, such as `readers[0].toolName`. */
@@ -116,6 +122,21 @@ export class NhAssistantTransport {
       const abort = new AbortController();
 
       void this.executeFile(method, path, body, accept, statusCodes, abort.signal, subscriber);
+
+      return () => abort.abort();
+    });
+  }
+
+  /**
+   * A cold request with a JSON body that answers the response's bytes and headers, for an endpoint that
+   * answers a binary file with details in a header, such as the ZIP of an agent package folder. It aborts
+   * on unsubscribe and errors as `file` does.
+   */
+  binary(method: string, path: string, body: unknown, accept: string, statusCodes: NhAssistantStatusCodes = {}): Observable<NhAssistantBinaryResponse> {
+    return new Observable<NhAssistantBinaryResponse>(subscriber => {
+      const abort = new AbortController();
+
+      void this.executeBinary(method, path, body, accept, statusCodes, abort.signal, subscriber);
 
       return () => abort.abort();
     });
@@ -260,6 +281,42 @@ export class NhAssistantTransport {
     }
   }
 
+  private async executeBinary(
+    method: string,
+    path: string,
+    body: unknown,
+    accept: string,
+    statusCodes: NhAssistantStatusCodes,
+    signal: AbortSignal,
+    subscriber: Subscriber<NhAssistantBinaryResponse>
+  ): Promise<void> {
+    let response: Response;
+    try {
+      response = await this.fetch(method, path, accept, body, signal);
+    } catch {
+      if (!signal.aborted) {
+        subscriber.error(createApiError(0, nhAssistantCodeForStatus(0)));
+      }
+      return;
+    }
+
+    if (!response.ok) {
+      const failure = await this.failure(response, statusCodes);
+      subscriber.error(createApiError(response.status, failure.code, failure.fieldErrors));
+      return;
+    }
+
+    try {
+      const blob = await response.blob();
+      subscriber.next({ blob, headers: response.headers });
+      subscriber.complete();
+    } catch {
+      if (!signal.aborted) {
+        subscriber.error(createApiError(response.status, NhAssistantClientErrorCodes.streamInterrupted));
+      }
+    }
+  }
+
   private async executeJson<T>(
     method: string,
     path: string,
@@ -295,16 +352,23 @@ export class NhAssistantTransport {
     }
   }
 
+  /**
+   * The request: a body as JSON, or a `Blob` as it is with its own type, such as the ZIP of an agent
+   * package folder (`application/zip`, which a cross-site form cannot send either).
+   */
   private async createInit(method: string, accept: string, body: unknown, signal: AbortSignal): Promise<RequestInit> {
     const headers = await this.headers(accept);
-    if (body !== undefined) {
+    const binary = typeof Blob !== 'undefined' && body instanceof Blob;
+    if (binary) {
+      headers['Content-Type'] = body.type || 'application/octet-stream';
+    } else if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
 
     return {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
       signal,
       cache: 'no-store'
     };
