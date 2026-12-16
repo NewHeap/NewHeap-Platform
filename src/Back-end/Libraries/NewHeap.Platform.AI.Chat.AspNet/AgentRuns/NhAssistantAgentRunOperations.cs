@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NewHeap.Platform.AI.AspNet;
 using NewHeap.Platform.AI.Chat.Entities;
+using NewHeap.Platform.AI.Chat.Governance;
 using NewHeap.Platform.AI.Chat.Live;
 using NewHeap.Platform.AI.Chat.Persistence;
 using NewHeap.Platform.AI.Chat.Runs;
@@ -994,7 +995,8 @@ internal sealed class NhAssistantProposalExecution(
     NhAssistantRegistrationState registration,
     IOptionsMonitor<NhAssistantOptions> assistantOptions,
     IOptions<RequestLocalizationOptions> localization,
-    NhAssistantApplicationExecutions applicationExecutions)
+    NhAssistantApplicationExecutions applicationExecutions,
+    NhAssistantWithoutApprovalRuns withoutApprovalRuns)
 {
     private static readonly string[] ExecutableStatuses =
     [
@@ -1180,6 +1182,8 @@ internal sealed class NhAssistantProposalExecution(
             CancellationToken.None);
         if (closed is not null)
         {
+            // A proposal a live switch approved closes its run without approval as stale (AO-5).
+            await withoutApprovalRuns.CloseApprovalAsync(closed, CancellationToken.None);
             await notifier.ConsultationProposalEndedAsync(thread, closed, CancellationToken.None);
         }
         var policy = closed?.PolicyJson is null ? null : NhAssistantApprovalPolicySnapshot.Deserialize(closed.PolicyJson);
@@ -1213,6 +1217,7 @@ internal sealed class NhAssistantProposalExecution(
             approval.RunId,
             CancellationToken.None);
         var current = await store.FindApprovalAsync(approval.Id, CancellationToken.None) ?? approval;
+        await withoutApprovalRuns.CloseApprovalAsync(current, CancellationToken.None);
         await events.ProposalAsync(
             NhAssistantAuditEventKind.AgentProposalExecuted,
             thread,

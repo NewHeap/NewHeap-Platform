@@ -13,8 +13,10 @@ import { Subscription } from 'rxjs';
 import {
   NhAssistantAdminApiService,
   NhAssistantError,
+  NH_ASSISTANT_WITHOUT_APPROVAL_MAX_RUNS_PER_DAY,
   RoutineCandidate,
   WithoutApprovalMode,
+  WithoutApprovalSetting,
   WithoutApprovalSwitch,
   ɵnhAssistantErrorKeys as nhAssistantErrorKeys,
   ɵNhAssistantIconComponent as NhAssistantIconComponent,
@@ -31,7 +33,9 @@ let nextId = 0;
 
 /**
  * One switch that lets an agent run a tool without approval (FB82): its mode and the changes it allows
- * now. It goes to shadow first, and only from shadow live; it goes back to shadow or off at any time.
+ * now. It goes to shadow first, and only from shadow live; it goes back to shadow or off at any time. It
+ * offers no step beyond the application's setting (`setting`, AO-1), and going to shadow or live takes an
+ * optional daily maximum lower than the application's (AO-5).
  * Each change explains what it does and takes an optional note before it applies. With `candidate`, the
  * numbers of the view per kind of action, going live from a kind the numbers do not mark as a candidate
  * says which thresholds they miss before it applies; the administrator decides. The switched tool comes
@@ -86,11 +90,34 @@ let nextId = 0;
             </p>
           }
         }
+        @if (mode !== 'off') {
+          <div class="field">
+            <label [for]="id + '-max'">{{ 'nh-assistant.admin.agent-page.rollout.without-approval.max-label' | translate }}</label>
+            <input
+              type="number"
+              inputmode="numeric"
+              min="1"
+              [attr.max]="maxRunsPerDayLimit()"
+              [id]="id + '-max'"
+              [attr.aria-describedby]="id + '-max-hint'"
+              data-without-approval-max
+              [value]="maxRunsPerDay()"
+              (input)="maxRunsPerDay.set(value($event))" />
+            <p class="hint" [id]="id + '-max-hint'">
+              @if (setting()?.maxRunsPerDay; as limit) {
+                {{ 'nh-assistant.admin.agent-page.rollout.without-approval.max-hint' | translate: { max: limit } }}
+              } @else {
+                {{ 'nh-assistant.admin.agent-page.rollout.without-approval.max-hint-unbounded' | translate }}
+              }
+            </p>
+          </div>
+        }
         <div class="field">
           <label [for]="id + '-reason'">{{ 'nh-assistant.admin.agents.state.note-label' | translate }}</label>
           <input
             type="text"
             autocomplete="off"
+            data-without-approval-reason
             [id]="id + '-reason'"
             [attr.aria-describedby]="id + '-reason-hint'"
             [maxLength]="maxReason"
@@ -125,6 +152,11 @@ export class NhAssistantWithoutApprovalSwitchComponent {
   readonly applies = input(true);
   /** The numbers of the kind for the agent, when the view per kind of action shows the switch. */
   readonly candidate = input<RoutineCandidate | null>(null);
+  /**
+   * The application's setting in effect (AO-1): no change beyond it is offered. `null` on older servers,
+   * which allow everything.
+   */
+  readonly setting = input<WithoutApprovalSetting | null>(null);
   /** Another action of the page is busy. */
   readonly disabled = input(false);
   /** The tool with its new switch, after a change went through. */
@@ -134,20 +166,34 @@ export class NhAssistantWithoutApprovalSwitchComponent {
   readonly maxReason = maxStateReason;
   readonly change = signal<WithoutApprovalMode | null>(null);
   readonly reason = signal('');
+  /** The administrator's daily maximum as typed; empty for the application's maximum alone (AO-5). */
+  readonly maxRunsPerDay = signal('');
+  /** The highest daily maximum the form accepts: the application's, or the server's limit. */
+  readonly maxRunsPerDayLimit = computed(() => this.setting()?.maxRunsPerDay ?? NH_ASSISTANT_WITHOUT_APPROVAL_MAX_RUNS_PER_DAY);
   readonly busy = signal(false);
   readonly error = signal<NhAssistantError | null>(null);
   readonly errorKeys = computed(() => nhAssistantErrorKeys(this.error()));
 
-  /** The modes the switch may go to from where it is: shadow first, live only from shadow, off always. */
+  /**
+   * The modes the switch may go to from where it is: shadow first, live only from shadow, off always; never
+   * beyond the application's setting (AO-1). A switch the setting reads lower than it was set may still be
+   * switched off.
+   */
   readonly modes = computed<WithoutApprovalMode[]>(() => {
-    switch (this.tool().mode) {
-      case 'live':
-        return ['shadow', 'off'];
-      case 'shadow':
-        return ['live', 'off'];
-      default:
-        return ['shadow'];
-    }
+    const from: WithoutApprovalMode[] = (() => {
+      switch (this.tool().mode) {
+        case 'live':
+          return ['shadow', 'off'] as WithoutApprovalMode[];
+        case 'shadow':
+          return ['live', 'off'] as WithoutApprovalMode[];
+        default:
+          return (this.tool().setMode ?? 'off') === 'off' ? ['shadow'] as WithoutApprovalMode[] : ['shadow', 'off'] as WithoutApprovalMode[];
+      }
+    })();
+    const setting = this.setting()?.mode ?? 'allowed';
+    return from.filter(mode => mode === 'off'
+      || (mode === 'shadow' && setting !== 'off')
+      || (mode === 'live' && setting === 'allowed'));
   });
 
   readonly tone = computed(() => {
@@ -178,6 +224,7 @@ export class NhAssistantWithoutApprovalSwitchComponent {
 
     this.error.set(null);
     this.reason.set('');
+    this.maxRunsPerDay.set(this.tool().maxRunsPerDay ? String(this.tool().maxRunsPerDay) : '');
     this.change.set(mode);
   }
 
@@ -200,7 +247,8 @@ export class NhAssistantWithoutApprovalSwitchComponent {
       .setAgentWithoutApproval(this.agentId(), this.tool().toolId, {
         mode,
         expectedVersion: this.tool().version,
-        reason: reason.length > 0 ? reason : null
+        reason: reason.length > 0 ? reason : null,
+        maxRunsPerDay: this.maximumToSend(mode)
       })
       .subscribe({
         next: changed => {
@@ -217,5 +265,23 @@ export class NhAssistantWithoutApprovalSwitchComponent {
 
   value(event: Event): string {
     return (event.target as HTMLInputElement).value;
+  }
+
+  /**
+   * The daily maximum the change sends: the number typed, 0 to remove a maximum that was set, and nothing
+   * when switching off or when there was none, so the switch keeps what it has.
+   */
+  private maximumToSend(mode: WithoutApprovalMode): number | null {
+    if (mode === 'off') {
+      return null;
+    }
+
+    const typed = this.maxRunsPerDay().trim();
+    if (typed.length === 0) {
+      return this.tool().maxRunsPerDay ? 0 : null;
+    }
+
+    const parsed = Number(typed);
+    return Number.isInteger(parsed) ? parsed : null;
   }
 }

@@ -1,7 +1,7 @@
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
-import { NhAssistantMockBackend, NhAssistantMockScenario, provideNhAssistantMockApi } from '@newheap/platform-ai-chat/testing';
+import { NhAssistantMockBackend, NhAssistantMockScenario, NhAssistantMockWithoutApprovalSetup, provideNhAssistantMockApi } from '@newheap/platform-ai-chat/testing';
 import { firstValueFrom } from 'rxjs';
 import { NhAssistantAdminAgentsComponent, NhAssistantAdminComponent } from '../../../admin/src/public-api';
 import { AgentWithoutApproval, ToolCatalogEntry, WithoutApprovalSwitch, WithoutApprovalVersion } from '../models/assistant-admin.models';
@@ -14,7 +14,7 @@ import { openAdminAgent as openAgent, settleAdmin as settle } from './nh-assista
  * goes back to shadow or off at any time. The mock API keeps the versions and refuses what the server refuses.
  */
 
-function scenario(canAdminister = true, kinds = false): NhAssistantMockScenario {
+function scenario(canAdminister = true, kinds = false, withoutApproval?: NhAssistantMockWithoutApprovalSetup): NhAssistantMockScenario {
   return {
     agents: [{ id: 'chat-helper', version: 1, displayNameKey: 'Chat helper', descriptionKey: 'Helps in the chat.', canMutate: false }],
     turns: [],
@@ -39,17 +39,18 @@ function scenario(canAdminister = true, kinds = false): NhAssistantMockScenario 
           chatOnly: true
         }
       ],
-      runCatalog: { triggerEvents: [], subjectSets: [], ruleHandlers: [], approvalPolicies: [], profiles: [] }
+      runCatalog: { triggerEvents: [], subjectSets: [], ruleHandlers: [], approvalPolicies: [], profiles: [] },
+      withoutApproval
     }
   };
 }
 
-async function configure(canAdminister = true, language = 'en', kinds = false): Promise<void> {
+async function configure(canAdminister = true, language = 'en', kinds = false, withoutApproval?: NhAssistantMockWithoutApprovalSetup): Promise<void> {
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService({ fallbackLang: 'en' }),
       provideNhAssistant({ apiBaseUrl: '/api/assistant', getAccessToken: () => 'token' }),
-      provideNhAssistantMockApi(scenario(canAdminister, kinds))
+      provideNhAssistantMockApi(scenario(canAdminister, kinds, withoutApproval))
     ]
   });
   await firstValueFrom(TestBed.inject(TranslateService).use(language));
@@ -78,7 +79,7 @@ async function choose(fixture: ComponentFixture<unknown>, row: HTMLElement, mode
   (row.querySelector(`[data-without-approval-action="${mode}"]`) as HTMLButtonElement).click();
   await settle(fixture);
   if (note !== undefined) {
-    const input = row.querySelector('[data-without-approval-form] input') as HTMLInputElement;
+    const input = row.querySelector('[data-without-approval-reason]') as HTMLInputElement;
     input.value = note;
     input.dispatchEvent(new Event('input'));
   }
@@ -220,5 +221,107 @@ describe('Running a kind of action without approval in the administration', () =
 
     expect([read.status, read.body.code]).toEqual([403, 'assistant-forbidden']);
     expect([write.status, write.body.code]).toEqual([403, 'assistant-forbidden']);
+  });
+});
+
+/**
+ * AO-1, AO-2, AO-3 and AO-5: the application's setting caps every switch, the agent's rules use the switches,
+ * a new rule script and repeated failures put a switch back in shadow, a tool the application executes says so,
+ * and an administrator sets a daily maximum lower than the application's.
+ */
+describe('Running without approval within the application\'s setting and bounds', () => {
+  const route = 'admin/agents/planner/tools/projects.complete-task/without-approval';
+
+  it('shows a setting that allows shadow only, keeps a live switch in shadow and offers no step beyond it', async () => {
+    await configure(true, 'en', false, {
+      setting: { mode: 'shadow-only', maxRunsPerDay: 20, fallbackAfterFailures: 3, fallbackPeriodHours: 24 },
+      rules: { planner: { ruleScripts: true, rules: true } },
+      switches: [{ agentId: 'planner', toolId: 'projects.complete-task', mode: 'live', runsToday: 4 }]
+    });
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    const page = await openAgent(fixture, element, 'planner', 'rollout');
+    const section = page.querySelector('[data-without-approval]') as HTMLElement;
+    const row = section.querySelector('[data-without-approval-tool="projects.complete-task"]') as HTMLElement;
+
+    expect(section.querySelector('[data-without-approval-setting]')?.getAttribute('data-setting')).toBe('shadow-only');
+    expect(text(section.querySelector('[data-without-approval-bounds]'))).toContain('At most 20 runs');
+    expect(text(section.querySelector('[data-without-approval-bounds]'))).toContain('After 3 failed, stale or uncertain outcomes within 24 hours');
+    expect(section.querySelector('[data-without-approval-rule-scripts]')).not.toBeNull();
+    expect(section.querySelector('[data-without-approval-code-rules]')).not.toBeNull();
+    // Set live, it reads as shadow under the setting; live is not offered, off and back to shadow are.
+    expect(row.getAttribute('data-without-approval-mode')).toBe('shadow');
+    expect(text(row.querySelector('[data-without-approval-held]'))).toContain('keeps it at: In shadow');
+    expect(text(row.querySelector('[data-without-approval-runs-today]'))).toBe('4 of 20 runs without approval today');
+    expect(Array.from(row.querySelectorAll('[data-without-approval-action]')).map(item => item.getAttribute('data-without-approval-action'))).toEqual(['off']);
+
+    // The mock refuses a step beyond the setting as the server does.
+    const live = await call('PUT', route, { mode: 'live', expectedVersion: 1 });
+    expect([live.status, live.body.code]).toEqual([409, 'assistant-without-approval-setting']);
+  });
+
+  it('lets nothing on under a setting that is off', async () => {
+    await configure(true, 'en', false, { setting: { mode: 'off' } });
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    const page = await openAgent(fixture, element, 'planner', 'rollout');
+    const row = page.querySelector('[data-without-approval-tool="projects.complete-task"]') as HTMLElement;
+
+    expect(page.querySelector('[data-without-approval-setting]')?.getAttribute('data-setting')).toBe('off');
+    expect(row.querySelectorAll('[data-without-approval-action]').length).toBe(0);
+    const shadow = await call('PUT', route, { mode: 'shadow', expectedVersion: 0 });
+    expect([shadow.status, shadow.body.code]).toEqual([409, 'assistant-without-approval-setting']);
+  });
+
+  it('says why a switch reads as shadow after a new rule script or repeated failures, and names a tool the application carries out', async () => {
+    await configure(true, 'en', true, {
+      switches: [
+        { agentId: 'planner', toolId: 'projects.complete-task', mode: 'live', scriptChanged: true },
+        { agentId: 'planner', toolId: 'projects.change-status', mode: 'shadow', reasonCode: 'repeated-failures', executedByApplication: true },
+        { agentId: 'planner', toolId: 'projects.add-task', mode: 'off', executedByApplication: true, applies: false }
+      ]
+    });
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    const page = await openAgent(fixture, element, 'planner', 'rollout');
+    const row = (toolId: string) => page.querySelector(`[data-without-approval-tool="${toolId}"]`) as HTMLElement;
+
+    expect(row('projects.complete-task').getAttribute('data-without-approval-mode')).toBe('shadow');
+    expect(text(row('projects.complete-task').querySelector('[data-without-approval-script-changed]'))).toContain('Another rule script');
+    expect(Array.from(row('projects.complete-task').querySelectorAll('[data-without-approval-action]')).map(item => item.getAttribute('data-without-approval-action'))).toEqual(['live', 'off']);
+    expect(text(row('projects.change-status').querySelector('[data-without-approval-fell-back]'))).toContain('Returned to shadow by the platform');
+    expect(text(row('projects.change-status').querySelector('[data-without-approval-application]'))).toContain('approves its proposals in place of a person');
+    // A tool the application carries out without allowing a switch shows no way on.
+    expect(text(row('projects.add-task').querySelector('[data-without-approval-application]'))).toContain('always asks for approval');
+    expect(row('projects.add-task').querySelectorAll('[data-without-approval-action]').length).toBe(0);
+  });
+
+  it('sets a daily maximum with the switch, never above the application\'s, and keeps it when only the mode changes', async () => {
+    await configure(true, 'en', false, { setting: { maxRunsPerDay: 5 } });
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    const page = await openAgent(fixture, element, 'planner', 'rollout');
+    const row = () => page.querySelector('[data-without-approval-tool="projects.complete-task"]') as HTMLElement;
+
+    (row().querySelector('[data-without-approval-action="shadow"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(text(row().querySelector('[data-without-approval-form] .hint'))).toContain('At most 5');
+    const maximum = row().querySelector('[data-without-approval-max]') as HTMLInputElement;
+    maximum.value = '2';
+    maximum.dispatchEvent(new Event('input'));
+    (row().querySelector('[data-without-approval-confirm]') as HTMLButtonElement).click();
+    await settle(fixture);
+    await choose(fixture, row(), 'live');
+
+    expect(row().getAttribute('data-without-approval-mode')).toBe('live');
+    expect(text(row().querySelector('[data-without-approval-runs-today]'))).toBe('0 of 2 runs without approval today');
+    const versions = (await call('GET', `${route}/versions`)).body as WithoutApprovalVersion[];
+    expect(versions.map(version => [version.mode, version.maxRunsPerDay])).toEqual([['live', 2], ['shadow', 2]]);
+    const tooHigh = await call('PUT', route, { mode: 'live', expectedVersion: 2, maxRunsPerDay: 6 });
+    expect([tooHigh.status, tooHigh.body.errors?.maxRunsPerDay]).toEqual([400, ['not-allowed']]);
+  });
+
+  it('reads the setting in Dutch', async () => {
+    await configure(true, 'nl', false, { setting: { mode: 'shadow-only' } });
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    const page = await openAgent(fixture, element, 'planner', 'rollout');
+
+    expect(text(page.querySelector('[data-without-approval-setting]'))).toContain('Deze applicatie staat alleen schaduw toe');
   });
 });

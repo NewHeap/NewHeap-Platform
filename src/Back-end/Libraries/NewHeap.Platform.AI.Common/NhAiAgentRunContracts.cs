@@ -990,6 +990,16 @@ public sealed record NhAiAgentInvocationScope(
     public bool RequireApprovalForEffects { get; init; }
 
     /// <summary>
+    /// An administrator's switch for the agent and a tool (<see cref="INhAiWithoutApprovalSwitches"/>) may
+    /// lift the approval of an effect in this scope although it requires approval for every effect
+    /// (<see cref="RequireApprovalForEffects"/>). The assistant sets it only around a code rule's proposal
+    /// of an agent whose registration lets its rules run without approval (AO-2). Only an approval the
+    /// default effect policy asked for may be lifted; an effect the policy would allow on its own still
+    /// becomes a proposal here.
+    /// </summary>
+    public bool AllowWithoutApprovalSwitch { get; init; }
+
+    /// <summary>
     /// The API bridge gateway's reads may run in this headless turn with the rights of
     /// <see cref="GatewayReadActorId"/>, through a short-lived delegated read credential. Set only
     /// for agents that allow gateway reads and answer to a person or technical account.

@@ -780,6 +780,10 @@
       "sample-document-check": {
         "name": "Documentcontrole",
         "description": "Waarschuwt wanneer een project binnen drie dagen af moet en nog geen document heeft; de regels zijn een regelscript."
+      },
+      "sample-task-keeper": {
+        "name": "Takenbeheerder",
+        "description": "Vinkt elke avond de routinetaken van lopende projecten af en laat de planningsbalie de volgende inplannen; de regels zijn een regelscript dat zonder goedkeuring mag draaien zodra een beheerder het toestaat."
       }
     },
     "policies": {

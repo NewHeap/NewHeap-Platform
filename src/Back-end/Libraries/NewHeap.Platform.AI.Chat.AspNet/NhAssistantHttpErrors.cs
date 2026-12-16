@@ -243,6 +243,7 @@ internal static class NhAssistantHttpErrors
             NhAssistantErrorCodes.ShadowVariant,
             NhAssistantErrorCodes.WithoutApprovalNotAllowed,
             NhAssistantErrorCodes.WithoutApprovalShadowFirst,
+            NhAssistantErrorCodes.WithoutApprovalSetting,
             NhAssistantErrorCodes.NotShadowVariant,
             NhAssistantErrorCodes.ServiceAccountNotUsed,
             NhAssistantErrorCodes.ConsultRouteNotAllowed,

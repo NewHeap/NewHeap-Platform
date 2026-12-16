@@ -394,6 +394,14 @@ public sealed class NhAssistantAgentRunOptions
     /// </summary>
     public Type? RuleHandlerType { get; internal set; }
 
+    /// <summary>
+    /// Whether an administrator's switch for the agent and a tool also applies to the proposals of its
+    /// code rules (<see cref="NhAssistantAgentRunBuilder.AllowRulesWithoutApproval"/>, AO-2): a live switch
+    /// then lets <see cref="NhAssistantRuleContext.ProposeAsync{TInput}"/> run the call, which returns
+    /// <see cref="NhAssistantProposeOutcome.Ran"/>. False by default, so rules only propose.
+    /// </summary>
+    public bool RulesWithoutApproval { get; internal set; }
+
     public int MemorySchemaVersion { get; internal set; }
 
     /// <summary>
@@ -974,6 +982,24 @@ public sealed class NhAssistantAgentRunBuilder
     {
         _options.MarkRunSetting(nameof(UseRuleHandler));
         _options.RuleHandlerType = typeof(THandler);
+        return this;
+    }
+
+    /// <summary>
+    /// Lets an administrator's switch for this agent and a tool (<c>INhAssistantWithoutApprovalSwitches</c>)
+    /// also apply to the proposals of the agent's code rules, of its own and of its skills (AO-2). While the
+    /// switch is live, <see cref="NhAssistantRuleContext.ProposeAsync{TInput}"/> of a tool whose code allows
+    /// it (<see cref="NhAiToolAttribute.AllowWithoutApproval"/>) runs the call without a proposal, after every
+    /// check the proposal would meet, and returns <see cref="NhAssistantProposeOutcome.Ran"/> with the result;
+    /// in shadow, or when the call does not fit, it records the proposal as before. Only an agent that
+    /// executes (<see cref="NhAiAutonomyLevel.Execute"/>) in its live thread runs anything. Without this call
+    /// <see cref="NhAssistantProposeOutcome.Ran"/> never occurs. Rule scripts opt in on their ceiling instead
+    /// (<see cref="NhAssistantRuleScriptAgentCeilingBuilder.AllowWithoutApproval"/>).
+    /// </summary>
+    public NhAssistantAgentRunBuilder AllowRulesWithoutApproval(bool enabled = true)
+    {
+        _options.MarkRunSetting(nameof(AllowRulesWithoutApproval));
+        _options.RulesWithoutApproval = enabled;
         return this;
     }
 

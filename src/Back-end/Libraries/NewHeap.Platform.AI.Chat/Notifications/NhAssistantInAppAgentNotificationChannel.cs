@@ -130,6 +130,7 @@ internal sealed class NhAssistantInAppAgentNotificationChannel : INhAssistantAge
             NhAssistantAgentNotificationKind.ProposalEscalated => NhUserNotificationLevel.Warning,
             NhAssistantAgentNotificationKind.RunProposalsEscalated => NhUserNotificationLevel.Warning,
             NhAssistantAgentNotificationKind.McpConnectionMissing => NhUserNotificationLevel.Warning,
+            NhAssistantAgentNotificationKind.WithoutApprovalFellBack => NhUserNotificationLevel.Warning,
             NhAssistantAgentNotificationKind.RequestAnswered => NhUserNotificationLevel.Success,
             NhAssistantAgentNotificationKind.ConsultationProposalDecided => context.ProposalStatus == NhAssistantApprovalStatuses.Executed
                 ? NhUserNotificationLevel.Success

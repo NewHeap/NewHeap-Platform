@@ -144,6 +144,7 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-shadow-variant',
     'assistant-without-approval-not-allowed',
     'assistant-without-approval-shadow-first',
+    'assistant-without-approval-setting',
     'assistant-not-shadow-variant',
     'assistant-service-account-not-used',
     'assistant-consult-route-not-allowed',

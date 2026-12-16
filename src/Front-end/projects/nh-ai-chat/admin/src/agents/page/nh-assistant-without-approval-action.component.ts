@@ -43,7 +43,8 @@ import { NhAssistantWithoutApprovalSwitchComponent } from './nh-assistant-withou
       <nh-assistant-without-approval-switch
         [agentId]="candidate().agentId"
         [tool]="current"
-        [applies]="switches()?.applies === true"
+        [applies]="switches()?.applies === true && current.applies !== false"
+        [setting]="switches()?.setting ?? null"
         [candidate]="candidate()"
         (changed)="onChanged($event)" />
     } @else if (switches() || failed()) {

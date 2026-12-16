@@ -1196,8 +1196,11 @@ public sealed partial class NhAiToolInvoker : INhAiToolInvoker
         {
             return NhAiWithoutApprovalDecision.Off;
         }
+        // A scope that requires approval for every effect keeps it, unless it lets a switch lift it: the
+        // proposal of a code rule whose agent's registration allows it (AO-2).
         if (NhAiPersonInvocationScopes.Current is not null
-            || NhAiAgentInvocationScopes.Current is not { RequireApprovalForEffects: false, IsAgentWork: true } scope
+            || NhAiAgentInvocationScopes.Current is not { IsAgentWork: true } scope
+            || (scope.RequireApprovalForEffects && !scope.AllowWithoutApprovalSwitch)
             || !string.Equals(scope.AgentId, context.AgentId, StringComparison.Ordinal))
         {
             return NhAiWithoutApprovalDecision.Off;

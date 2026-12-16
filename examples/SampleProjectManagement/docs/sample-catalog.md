@@ -417,6 +417,17 @@ lower the dry run to 30 subjects. An import of documents (`ProjectDocumentsImpor
 with the names of the imported documents as payload, and its reviewed script, longer than today's limit, ends the
 run with their number. The rule script section, its editor and dry run and the trigger form show the limits in
 effect. A value beyond the hard maximum set in code stops the host. `AssistantWorkLimitsSamplesTests` runs it.
+Routine work runs without approval within bounds (SPM-409 to SPM-411). The task keeper's rules are a rule
+script that ticks off a project's routine task and asks the planning desk for its next occurrence; its ceiling
+lets the administrator's switches apply to the script's writes. In shadow its completion still waits for an
+approver; live, the evening round ticks the task off itself, and a new live version of the script puts the
+switch back in shadow until an administrator puts it live again. The sample executes the follow-up itself:
+a live switch approves it in place of a person and the planning desk records the switch as evidence and reports
+back. The sample sets the bounds in code: at most 20 runs per agent, tool and day, which an administrator lowers
+per switch, and a fallback to shadow after three failed, stale or uncertain outcomes within a day, so the desk's
+refusals for a project on hold return the follow-up's switch to shadow, audited and told to the administrator.
+With `NewHeap:AI:Assistant:WithoutApproval:Mode` on `ShadowOnly` nothing runs alone, whatever the switches say.
+`AssistantWithoutApprovalBoundsSamplesTests` runs it.
 The agent's work also appears on the project itself (SPM-280): the project directory shows a
 badge per project from one summary request, the project dialog shows the open proposals of
 every agent on the project with the viewer's decision rights, and opening the conversation with

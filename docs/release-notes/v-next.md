@@ -116,3 +116,68 @@ rule scripts, and refuses a longer script or more dry run subjects as the server
 | Breaking change | Required action |
 | --- | --- |
 | The mock API's run catalog and rule scripts answer with `limits`, as the server does. | Use `jasmine.objectContaining` or add the field in a spec that compares the whole answer. |
+
+## NewHeap.Platform.AI.Common, NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer, NewHeap.Platform.AI.Chat.PostgreSql and NewHeap.Platform.AI.Scripting: running without approval within the application's setting and bounds (AO-1, AO-2, AO-3, AO-5)
+
+- One setting for the whole application (AO-1): `NhAssistantBuilder.ConfigureWithoutApproval(options => ...)` with
+  `NhAssistantWithoutApprovalOptions.Mode` (`NhAssistantWithoutApprovalSetting`: `Off`, `ShadowOnly` or `Allowed`, the
+  default) sets the ceiling in code, and `NewHeap:AI:Assistant:WithoutApproval` (`NhAssistantOptions.WithoutApproval`)
+  can only lower it per installation. Both are read for every call: under `ShadowOnly` a live switch reads as shadow,
+  under `Off` every switch reads as off; the switches stay stored. `PUT admin/agents/{id}/tools/{toolId}/without-approval`
+  refuses a mode beyond it with `409 assistant-without-approval-setting`, also for the agent builder, and
+  `GET admin/agents/{id}/without-approval` returns it as `setting` (`NhAssistantWithoutApprovalSettingDto`,
+  `NhAssistantWithoutApprovalSettings`) with per tool `setMode`, `scriptChanged`, `maxRunsPerDay`,
+  `maxRunsPerDayInEffect`, `runsToday`, `reasonCode`, `executedByApplication` and `applies`, and per agent `ruleScripts`
+  and `rules`.
+- Rules run a routine write alone where the agent opts in (AO-2): `NhAssistantRuleScriptAgentCeilingBuilder.AllowWithoutApproval()`
+  for rule scripts (`NhAssistantRuleScriptAgentCeiling.AllowsWithoutApproval`) and
+  `NhAssistantAgentRunBuilder.AllowRulesWithoutApproval()` for code rules (`NhAssistantAgentRunOptions.RulesWithoutApproval`).
+  The switch then applies in a rule turn of an agent that executes in its live thread; a rule script's write must still
+  be opted in and counts toward its writes per run, and a code rule's `ProposeAsync` returns the new outcome
+  `NhAssistantProposeOutcome.Ran` with `NhAssistantRuleProposal.Result`. The switch remembers the agent's live rule
+  scripts (`AssistantAgentToolSwitch.RuleScriptsHash`); a new live version makes it read as shadow with `scriptChanged`.
+  A dry run of the live version reports such a write as `would-run-without-approval`
+  (`NhAssistantRuleScriptWouldOutcomes.RunWithoutApproval`). `NhAiAgentInvocationScope.AllowWithoutApprovalSwitch` lets a
+  switch lift the approval of a scope that requires approval for every effect.
+- Tools the application executes run alone where their declaration opts in (AO-3):
+  `ExecuteInApplication(toolId, reportWithin, options => options.AllowWithoutApproval())`. A live switch records the
+  proposal as approved by `assistant-system`, marked `approved` (`AssistantApproval.WithoutApprovalMark`,
+  `NhAssistantWithoutApprovalMarks`), audited as `AgentProposalApprovedWithoutApproval` with the tool result
+  `assistant-proposal-approved-without-approval`, and hands it to `INhAssistantProposalExecutor` as after a person's
+  approval with `NhAssistantProposalHandOff.WithoutApproval` (`NhAssistantWithoutApprovalEvidence`). Such proposals
+  count in no approval number of the feedback summary or the view per kind of action.
+- Bounds and a fallback (AO-5), off by default: `MaxRunsPerDay`, `FallbackAfterFailures` and `FallbackPeriod` in code
+  and configuration, the stricter of both applying; an administrator may set a lower `maxRunsPerDay` with a switch
+  (`NhAssistantWithoutApprovalRequest.MaxRunsPerDay`, 0 removes it). A call beyond the day's maximum becomes a proposal
+  marked `daily-maximum`, audited as `AgentToolWithoutApprovalHeld` (`assistant-without-approval-daily-maximum`); after
+  the failures a live switch returns to shadow as a version by `assistant-system` with the reason `repeated-failures`
+  (`NhAssistantWithoutApprovalReasons`), audited as `AgentToolWithoutApprovalFellBack` and notified as
+  `NhAssistantAgentNotificationKind.WithoutApprovalFellBack` (push kind `agent-without-approval-fell-back`). Every run is
+  an `AssistantWithoutApprovalRun` with its outcome (`NhAssistantWithoutApprovalOutcomes`), and
+  `INhAssistantWithoutApprovalReport` reads them across agents with the switches that fell back.
+
+| Breaking change | Required action |
+|---|---|
+| The `AgentToolWithoutApprovalRuns` migrations add the table `AssistantWithoutApprovalRun`, the columns `MaxRunsPerDay`, `RuleScriptsHash` and `ReasonCode` to `AssistantAgentToolSwitch` and `WithoutApprovalMark` to `AssistantApproval` on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
+| `NhAssistantProposeOutcome` has the new member `Ran`, which only occurs with `AllowRulesWithoutApproval`. | Add a case to an exhaustive `switch` over the outcome of `ProposeAsync`. |
+| `NhAssistantAgentNotificationKind` has the new member `WithoutApprovalFellBack`, sent only with a fallback configured. | Add a case to an exhaustive `switch` in a notification channel or policy. |
+| `NhAssistantAuditEventKind` has the new members `AgentProposalApprovedWithoutApproval` (190), `AgentToolWithoutApprovalHeld` (191) and `AgentToolWithoutApprovalFellBack` (192). | Add them to an exhaustive mapping of audit kinds in a business audit sink. |
+
+## @newheap/platform-ai-chat: running without approval within the setting and bounds in the administration
+
+- The agent's Rollout in `nh-assistant-admin` shows the application's setting in effect and its daily maximum and
+  fallback, whether the agent's rule scripts and code rules use the switches, a switch the setting keeps lower, one a
+  new rule script or repeated failures put back in shadow, a tool the application carries out and today's runs against
+  the daily maximum. A switch offers no step beyond the setting and takes the administrator's daily maximum when it goes
+  to shadow or live. Models `WithoutApprovalSetting`, `WithoutApprovalSettingMode`, `WithoutApprovalReasonCode`,
+  `AgentWithoutApproval.setting`, `ruleScripts` and `rules`, the new optional fields of `WithoutApprovalSwitch`,
+  `WithoutApprovalRequest.maxRunsPerDay` and `WithoutApprovalVersion`, the constant
+  `NH_ASSISTANT_WITHOUT_APPROVAL_MAX_RUNS_PER_DAY` and the server code `assistant-without-approval-setting`, with English
+  and Dutch texts.
+- The mock API of `@newheap/platform-ai-chat/testing` takes `admin.withoutApproval` (`NhAssistantMockWithoutApprovalSetup`
+  with the setting, the agents whose rules use the switches and preset switches, `NhAssistantMockWithoutApprovalSwitch`),
+  caps every switch by the setting and keeps the daily maximum as the server does.
+
+| Breaking change | Required action |
+|---|---|
+| The mock API's `GET admin/agents/{id}/without-approval` and switch answers carry the new fields (`setting`, `setMode`, `runsToday`, ...). | Use `jasmine.objectContaining` or add the fields in a spec that compares the whole answer. |

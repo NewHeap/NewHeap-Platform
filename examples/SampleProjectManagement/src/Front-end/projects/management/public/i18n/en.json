@@ -780,6 +780,10 @@
       "sample-document-check": {
         "name": "Document check",
         "description": "Warns when a project is due within three days and keeps no document; its rules are a rule script."
+      },
+      "sample-task-keeper": {
+        "name": "Task keeper",
+        "description": "Ticks off the routine tasks of running projects every evening and has the planning desk schedule the next one; its rules are a rule script that may run without approval once an administrator allows it."
       }
     },
     "policies": {

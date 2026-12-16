@@ -1,4 +1,5 @@
 using NewHeap.Platform.AI.Chat.Entities;
+using NewHeap.Platform.AI.Chat.Governance;
 using NewHeap.Platform.AI.Chat.Persistence;
 using NewHeap.Platform.AI.Chat.Runs;
 using NewHeap.Platform.Common.Models;
@@ -40,9 +41,12 @@ public interface INhAssistantWithoutApprovalSwitches
     /// <see cref="NhAssistantWithoutApprovalRequest.ExpectedVersion"/> is the current version (0 or
     /// <see langword="null"/> before the first switch). Fails with <c>assistant-agent-not-found</c>,
     /// <c>assistant-without-approval-not-allowed</c> (the tool does not allow it in code, is not among the
-    /// agent's tools, or the agent does no work of its own), <c>assistant-without-approval-shadow-first</c>
-    /// (live from anything but shadow), <c>assistant-version-conflict</c>, or field errors for
-    /// <c>mode</c> and <c>reason</c>. The same mode again changes nothing.
+    /// agent's tools, or the agent does no work of its own), <c>assistant-without-approval-setting</c> (the
+    /// application's setting does not allow the mode, AO-1), <c>assistant-without-approval-shadow-first</c>
+    /// (live from anything but the mode in effect shadow), <c>assistant-version-conflict</c>, or field errors
+    /// for <c>mode</c>, <c>reason</c> and <c>maxRunsPerDay</c>. The same mode, maximum and rule scripts again
+    /// change nothing. Every version remembers the agent's live rule scripts when they may run without
+    /// approval (AO-2) and the administrator's daily maximum (AO-5).
     /// </summary>
     /// <param name="actorId">Who switches: a person's actor id or the application's own actor, at most
     /// 256 characters.</param>
@@ -63,7 +67,16 @@ public interface INhAssistantWithoutApprovalSwitches
 public sealed record NhAssistantWithoutApprovalRequest(
     string? Mode,
     int? ExpectedVersion,
-    string? Reason = null);
+    string? Reason = null)
+{
+    /// <summary>
+    /// The most runs without approval of the agent and the tool per day the administrator allows (AO-5),
+    /// from 1 to the application's maximum (<c>MaxRunsPerDay</c>) or 10,000 without one; 0 removes it, so
+    /// the application's maximum alone applies; <see langword="null"/> keeps the switch's current maximum.
+    /// A higher value than the application's answers the field error <c>maxRunsPerDay</c> <c>not-allowed</c>.
+    /// </summary>
+    public int? MaxRunsPerDay { get; init; }
+}
 
 /// <summary>
 /// One tool of an agent that allows running without approval, with the switch in effect.
@@ -88,7 +101,50 @@ public sealed record NhAssistantWithoutApprovalSwitchDto(
     bool ContractChanged,
     string? ChangedBy,
     DateTimeOffset? ChangedAt,
-    string? Reason);
+    string? Reason)
+{
+    /// <summary>
+    /// The mode the switch was set to, which <see cref="Mode"/> may read lower: under the application's
+    /// setting (AO-1), after a changed contract or after a changed rule script (AO-2).
+    /// </summary>
+    public string SetMode { get; init; } = NhAssistantWithoutApprovalModes.Off;
+
+    /// <summary>
+    /// Whether another rule script of the agent went live since the switch was put live (AO-2), which makes
+    /// it read as shadow until it is put live again.
+    /// </summary>
+    public bool ScriptChanged { get; init; }
+
+    /// <summary>The administrator's daily maximum stored with the switch (AO-5); <see langword="null"/> without one.</summary>
+    public int? MaxRunsPerDay { get; init; }
+
+    /// <summary>
+    /// The daily maximum in effect: the lower of the administrator's and the application's;
+    /// <see langword="null"/> without either.
+    /// </summary>
+    public int? MaxRunsPerDayInEffect { get; init; }
+
+    /// <summary>The runs without approval of the agent and the tool today, on the application's clock.</summary>
+    public int RunsToday { get; init; }
+
+    /// <summary>
+    /// Why the platform set the current version itself, such as <c>repeated-failures</c> when a live switch
+    /// fell back to shadow (AO-5); <see langword="null"/> when a person or the application set it.
+    /// </summary>
+    public string? ReasonCode { get; init; }
+
+    /// <summary>
+    /// Whether the application executes the tool (<c>ExecuteInApplication</c>): a live switch then approves
+    /// its proposals for the application, which <see cref="Applies"/> says the declaration allows (AO-3).
+    /// </summary>
+    public bool ExecutedByApplication { get; init; }
+
+    /// <summary>
+    /// Whether a switch can apply to the tool: false for a tool the application executes without
+    /// <c>AllowWithoutApproval</c> on its declaration (AO-3), whose switch never applies.
+    /// </summary>
+    public bool Applies { get; init; } = true;
+}
 
 /// <summary>
 /// The agent's tools that allow running without approval.
@@ -100,7 +156,49 @@ public sealed record NhAssistantWithoutApprovalSwitchDto(
 public sealed record NhAssistantWithoutApprovalListDto(
     string AgentId,
     bool Applies,
-    IReadOnlyList<NhAssistantWithoutApprovalSwitchDto> Tools);
+    IReadOnlyList<NhAssistantWithoutApprovalSwitchDto> Tools)
+{
+    /// <summary>
+    /// The application's setting of running without approval in effect (AO-1, AO-5), which every switch
+    /// reads under.
+    /// </summary>
+    public NhAssistantWithoutApprovalSettingDto Setting { get; init; } = NhAssistantWithoutApprovalSettingDto.Allowed;
+
+    /// <summary>
+    /// Whether the agent's live rule scripts may run writes without approval (AO-2,
+    /// <c>UseRuleScriptsAsData(... AllowWithoutApproval())</c>).
+    /// </summary>
+    public bool RuleScripts { get; init; }
+
+    /// <summary>
+    /// Whether the agent's code rules may run their proposals without approval (AO-2,
+    /// <c>AllowRulesWithoutApproval</c>).
+    /// </summary>
+    public bool Rules { get; init; }
+}
+
+/// <summary>
+/// The application's setting of running without approval in effect: the stricter of code and the
+/// configuration (AO-1, AO-5).
+/// </summary>
+/// <param name="Mode"><c>off</c>, <c>shadow-only</c> or <c>allowed</c> (<see cref="NhAssistantWithoutApprovalSettings"/>).</param>
+/// <param name="MaxRunsPerDay">The application's most runs per agent, tool and day; <see langword="null"/> for none.</param>
+/// <param name="FallbackAfterFailures">After how many failed, stale or uncertain outcomes within
+/// <paramref name="FallbackPeriodHours"/> a live switch returns to shadow; <see langword="null"/> for no fallback.</param>
+/// <param name="FallbackPeriodHours">How far back the failures count, in hours.</param>
+public sealed record NhAssistantWithoutApprovalSettingDto(
+    string Mode,
+    int? MaxRunsPerDay,
+    int? FallbackAfterFailures,
+    int FallbackPeriodHours)
+{
+    /// <summary>Everything allowed, without a maximum or a fallback: the default.</summary>
+    public static NhAssistantWithoutApprovalSettingDto Allowed { get; } = new(
+        NhAssistantWithoutApprovalSettings.Allowed,
+        null,
+        null,
+        (int)NhAssistantWithoutApprovalOptions.DefaultFallbackPeriod.TotalHours);
+}
 
 /// <summary>
 /// One version of a switch: what it was switched to, by whom and when.
@@ -111,13 +209,27 @@ public sealed record NhAssistantWithoutApprovalVersionDto(
     string ChangedBy,
     DateTimeOffset ChangedAt,
     string? Reason,
-    string ContractHash);
+    string ContractHash)
+{
+    /// <summary>The administrator's daily maximum set with the version (AO-5).</summary>
+    public int? MaxRunsPerDay { get; init; }
+
+    /// <summary>
+    /// Why the platform set the version itself, such as <c>repeated-failures</c> (AO-5); then
+    /// <see cref="ChangedBy"/> is <c>assistant-system</c>.
+    /// </summary>
+    public string? ReasonCode { get; init; }
+
+    /// <summary>The hash of the agent's live rule scripts the version was set for (AO-2).</summary>
+    public string? RuleScriptsHash { get; init; }
+}
 
 internal sealed class NhAssistantWithoutApprovalService(
     NhAssistantAgentCatalog agents,
     NhAssistantRegistrationState registration,
     IEnumerable<INhAiToolCatalog> catalogs,
     NhAssistantWithoutApprovalStore store,
+    NhAssistantWithoutApprovalRuns runs,
     NhAssistantAgentEvents events,
     TimeProvider? timeProvider = null,
     INhAssistantAgentRightsGate? rightsGate = null) : INhAssistantWithoutApprovalSwitches
@@ -138,13 +250,21 @@ internal sealed class NhAssistantWithoutApprovalService(
             return null;
         }
 
+        var setting = runs.InEffect();
         var tools = await AllowedToolsAsync(agent, cancellationToken);
         var switches = (await store.GetCurrentAsync(agentId, cancellationToken))
             .ToDictionary(item => item.ToolId, StringComparer.Ordinal);
+        var today = await store.CountRunsOfAgentAsync(agentId, runs.Today, cancellationToken);
+        var scripts = await runs.RuleScriptsHashAsync(agentId, agent.Source, cancellationToken);
         return new NhAssistantWithoutApprovalListDto(
             agentId,
             DoesOwnWork(agentId),
-            tools.Select(tool => ToDto(tool, switches.GetValueOrDefault(tool.Id))).ToArray());
+            tools.Select(tool => ToDto(tool, switches.GetValueOrDefault(tool.Id), setting, scripts, today.GetValueOrDefault(tool.Id))).ToArray())
+        {
+            Setting = SettingOf(setting),
+            RuleScripts = scripts is not null,
+            Rules = registration.AgentRuns.TryGetValue(agentId, out var options) && options.RulesWithoutApproval
+        };
     }
 
     public async Task<IReadOnlyList<NhAssistantWithoutApprovalVersionDto>> GetVersionsAsync(
@@ -161,7 +281,12 @@ internal sealed class NhAssistantWithoutApprovalService(
                 version.ChangedBy,
                 version.ChangedAt,
                 version.Reason,
-                version.ContractHash))
+                version.ContractHash)
+            {
+                MaxRunsPerDay = version.MaxRunsPerDay,
+                ReasonCode = version.ReasonCode,
+                RuleScriptsHash = version.RuleScriptsHash
+            })
             .ToArray();
     }
 
@@ -194,6 +319,16 @@ internal sealed class NhAssistantWithoutApprovalService(
         {
             return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Failed(NhAssistantValidationErrors.Failed("reason", NhAssistantFieldErrors.TooLong));
         }
+        var setting = runs.InEffect();
+        if (request.MaxRunsPerDay is < 0 or > NhAssistantWithoutApprovalOptions.MaxRunsPerDayLimit)
+        {
+            return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Failed(NhAssistantValidationErrors.Failed("maxRunsPerDay", NhAssistantFieldErrors.Invalid));
+        }
+        if (request.MaxRunsPerDay > setting.MaxRunsPerDay)
+        {
+            // An administrator may only lower the application's maximum.
+            return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Failed(NhAssistantValidationErrors.Failed("maxRunsPerDay", NhAssistantFieldErrors.NotAllowed));
+        }
 
         var agent = await agents.FindAsync(agentId, includeDisabled: true, cancellationToken);
         if (agent is null)
@@ -211,6 +346,15 @@ internal sealed class NhAssistantWithoutApprovalService(
                 "The tool does not allow running without approval for this agent.");
         }
 
+        var requested = NhAssistantWithoutApprovalModes.ToMode(request.Mode);
+        if (!setting.Permits(requested))
+        {
+            // AO-1: the application's setting is the ceiling of every switch; switching off stays open.
+            return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Failed(
+                NhAssistantErrorCodes.WithoutApprovalSetting,
+                "The application's setting of running without approval does not allow this mode.");
+        }
+
         var current = await store.FindCurrentAsync(agentId, toolId, cancellationToken);
         if ((request.ExpectedVersion ?? 0) != (current?.Version ?? 0))
         {
@@ -219,14 +363,28 @@ internal sealed class NhAssistantWithoutApprovalService(
                 "The switch changed since it was read.");
         }
 
-        var sameContract = current is not null && string.Equals(current.ContractHash, tool.ContractHash, StringComparison.Ordinal);
-        if (current is not null && sameContract && current.Mode == request.Mode)
+        var scripts = await runs.RuleScriptsHashAsync(agentId, agent.Source, cancellationToken);
+        var today = await store.CountRunsAsync(agentId, toolId, runs.Today, cancellationToken);
+        // Left out, the switch keeps its maximum, so a change of the mode never widens it by omission.
+        var maximum = request.MaxRunsPerDay switch
         {
-            return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Succeeded(ToDto(tool, current));
+            null => current?.MaxRunsPerDay,
+            0 => null,
+            { } value => value
+        };
+        var sameContract = current is not null && string.Equals(current.ContractHash, tool.ContractHash, StringComparison.Ordinal);
+        if (current is not null
+            && sameContract
+            && current.Mode == request.Mode
+            && current.MaxRunsPerDay == maximum
+            && string.Equals(current.RuleScriptsHash, scripts, StringComparison.Ordinal))
+        {
+            return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Succeeded(ToDto(tool, current, setting, scripts, today));
         }
 
-        var inEffect = current is not null && sameContract ? current.Mode : NhAssistantWithoutApprovalModes.Off;
-        if (request.Mode == NhAssistantWithoutApprovalModes.Live && inEffect != NhAssistantWithoutApprovalModes.Shadow)
+        var inEffect = ModeInEffect(current, tool, scripts);
+        if (request.Mode == NhAssistantWithoutApprovalModes.Live
+            && inEffect is not (NhAssistantWithoutApprovalModes.Shadow or NhAssistantWithoutApprovalModes.Live))
         {
             return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Failed(
                 NhAssistantErrorCodes.WithoutApprovalShadowFirst,
@@ -250,7 +408,9 @@ internal sealed class NhAssistantWithoutApprovalService(
             ContractHash = tool.ContractHash,
             ChangedBy = actorId,
             ChangedAt = _applicationClock.GetUtcNow(),
-            Reason = reason
+            Reason = reason,
+            MaxRunsPerDay = maximum,
+            RuleScriptsHash = scripts
         };
         if (!await store.AddAsync(next, cancellationToken))
         {
@@ -260,7 +420,7 @@ internal sealed class NhAssistantWithoutApprovalService(
         }
 
         await events.AgentToolWithoutApprovalChangedAsync(agentId, toolId, tool.Version, actorId, next.Mode, next.Version, cancellationToken);
-        return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Succeeded(ToDto(tool, next));
+        return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Succeeded(ToDto(tool, next, setting, scripts, today));
     }
 
     /// <summary>
@@ -300,19 +460,78 @@ internal sealed class NhAssistantWithoutApprovalService(
             .ToArray();
     }
 
-    private static NhAssistantWithoutApprovalSwitchDto ToDto(NhAiToolDescriptor tool, AssistantAgentToolSwitch? current)
+    /// <summary>
+    /// The mode a stored switch is in for the tool's contract and the agent's live rule scripts, before the
+    /// application's setting: off for another contract, shadow after another live rule script (AO-2).
+    /// </summary>
+    private static string ModeInEffect(AssistantAgentToolSwitch? current, NhAiToolDescriptor tool, string? scripts)
+    {
+        if (current is null || !string.Equals(current.ContractHash, tool.ContractHash, StringComparison.Ordinal))
+        {
+            return NhAssistantWithoutApprovalModes.Off;
+        }
+
+        return current.Mode == NhAssistantWithoutApprovalModes.Live && ScriptChanged(current, scripts)
+            ? NhAssistantWithoutApprovalModes.Shadow
+            : current.Mode;
+    }
+
+    private static bool ScriptChanged(AssistantAgentToolSwitch current, string? scripts)
+    {
+        return current.Mode == NhAssistantWithoutApprovalModes.Live
+            && scripts is not null
+            && !string.Equals(current.RuleScriptsHash, scripts, StringComparison.Ordinal);
+    }
+
+    private static NhAssistantWithoutApprovalSettingDto SettingOf(NhAssistantWithoutApprovalInEffect setting)
+    {
+        return new NhAssistantWithoutApprovalSettingDto(
+            NhAssistantWithoutApprovalSettings.Of(setting.Mode),
+            setting.MaxRunsPerDay,
+            setting.FallbackAfterFailures,
+            (int)Math.Round(setting.FallbackPeriod.TotalHours));
+    }
+
+    private NhAssistantWithoutApprovalSwitchDto ToDto(
+        NhAiToolDescriptor tool,
+        AssistantAgentToolSwitch? current,
+        NhAssistantWithoutApprovalInEffect setting,
+        string? scripts,
+        int runsToday)
     {
         var contractChanged = current is not null
             && !string.Equals(current.ContractHash, tool.ContractHash, StringComparison.Ordinal);
+        var inEffect = ModeInEffect(current, tool, scripts);
+        var executed = registration.TryGetApplicationExecution(tool.Id, out var execution);
         return new NhAssistantWithoutApprovalSwitchDto(
             tool.Id,
             tool.Description,
             tool.Effect == NhAiToolEffect.Mutation ? "mutation" : "idempotent-mutation",
-            current is null || contractChanged ? NhAssistantWithoutApprovalModes.Off : current.Mode,
+            ModeName(setting.Reads(NhAssistantWithoutApprovalModes.ToMode(inEffect))),
             current?.Version ?? 0,
             contractChanged,
             current?.ChangedBy,
             current?.ChangedAt,
-            current?.Reason);
+            current?.Reason)
+        {
+            SetMode = current?.Mode ?? NhAssistantWithoutApprovalModes.Off,
+            ScriptChanged = current is not null && !contractChanged && ScriptChanged(current, scripts),
+            MaxRunsPerDay = current?.MaxRunsPerDay,
+            MaxRunsPerDayInEffect = setting.MaxRunsPerDayWith(current?.MaxRunsPerDay),
+            RunsToday = runsToday,
+            ReasonCode = current?.ReasonCode,
+            ExecutedByApplication = executed,
+            Applies = !executed || execution!.AllowWithoutApproval
+        };
+    }
+
+    private static string ModeName(NhAiWithoutApprovalMode mode)
+    {
+        return mode switch
+        {
+            NhAiWithoutApprovalMode.Live => NhAssistantWithoutApprovalModes.Live,
+            NhAiWithoutApprovalMode.Shadow => NhAssistantWithoutApprovalModes.Shadow,
+            _ => NhAssistantWithoutApprovalModes.Off
+        };
     }
 }

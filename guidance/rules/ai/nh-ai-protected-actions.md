@@ -4,8 +4,8 @@ title: "Protect AI mutations with exact approval and verification"
 area: backend
 reference: ai-protected-actions
 summary: "Route material AI actions through scoped capabilities, canonical proposals, bound approvals, budgets, concurrency, idempotency, and independent verification before reporting success."
-sample-cases: ["SPM-224", "SPM-240", "SPM-268", "SPM-356", "SPM-372", "SPM-378", "SPM-379", "SPM-391"]
-public-symbols: ["INhAiWithoutApprovalSwitches", "NhAiWithoutApproval", "NhAiWithoutApprovalMode", "NhAiWithoutApprovalDecision", "NhAiToolAttribute.AllowWithoutApproval", "NhAiToolDescriptor.AllowWithoutApproval", "NhAiInvocationContext.WithoutApproval", "NhAiAuditRecord.WithoutApprovalMode", "NhAiAuditRecord.WithoutApprovalSwitchVersion", "INhAiApprovalEvidenceProvider", "INhAiApprovalValidator", "INhAiAuthoritativeExecutionEvidenceValidator", "INhAiBudgetManager", "INhAiCapabilityResolver", "INhAiEffectPolicy", "INhAiIdempotencyManager", "INhAiProposalFactory", "INhAiToolConcurrencyLimiter", "INhAiToolVerifier", "NhAiActionBudget", "NhAiApproval", "NhAiApprovalEvidence", "NhAiApprovalRequirement", "NhAiApprovalRole", "NhAiAuditRecord", "NhAiAuthoritativeExecutionEvidence", "NhAiCapabilityGrant", "NhAiCapabilityResolution", "NhAiEffectDecisionKind", "NhAiIdempotencyRequest", "NhAiIdempotencySupport", "NhAiInProcessConcurrencyOptions", "NhAiProposal", "NhAiProposalCreateRequest", "NhAiToolConcurrencyPartition", "NhAiToolEffect", "NhAiToolFailureCodes", "NhAiVerificationResult", "AllowAgentGrant", "NhAiGrantSource", "NhAiToolCallOrigin", "NhAiToolCallOriginKind", "INhAssistantApprovalPolicySelector", "NhAssistantApprovalPolicySelection", "INhAssistantApproverCandidates", "RequireIndividualDecision"]
+sample-cases: ["SPM-224", "SPM-240", "SPM-268", "SPM-356", "SPM-372", "SPM-378", "SPM-379", "SPM-391", "SPM-409", "SPM-410", "SPM-411"]
+public-symbols: ["INhAiWithoutApprovalSwitches", "NhAiWithoutApproval", "NhAiWithoutApprovalMode", "NhAiWithoutApprovalDecision", "NhAiToolAttribute.AllowWithoutApproval", "NhAiToolDescriptor.AllowWithoutApproval", "NhAiInvocationContext.WithoutApproval", "NhAiAuditRecord.WithoutApprovalMode", "NhAiAuditRecord.WithoutApprovalSwitchVersion", "INhAiApprovalEvidenceProvider", "INhAiApprovalValidator", "INhAiAuthoritativeExecutionEvidenceValidator", "INhAiBudgetManager", "INhAiCapabilityResolver", "INhAiEffectPolicy", "INhAiIdempotencyManager", "INhAiProposalFactory", "INhAiToolConcurrencyLimiter", "INhAiToolVerifier", "NhAiActionBudget", "NhAiApproval", "NhAiApprovalEvidence", "NhAiApprovalRequirement", "NhAiApprovalRole", "NhAiAuditRecord", "NhAiAuthoritativeExecutionEvidence", "NhAiCapabilityGrant", "NhAiCapabilityResolution", "NhAiEffectDecisionKind", "NhAiIdempotencyRequest", "NhAiIdempotencySupport", "NhAiInProcessConcurrencyOptions", "NhAiProposal", "NhAiProposalCreateRequest", "NhAiToolConcurrencyPartition", "NhAiToolEffect", "NhAiToolFailureCodes", "NhAiVerificationResult", "AllowAgentGrant", "NhAiGrantSource", "NhAiToolCallOrigin", "NhAiToolCallOriginKind", "INhAssistantApprovalPolicySelector", "NhAssistantApprovalPolicySelection", "INhAssistantApproverCandidates", "RequireIndividualDecision", "NhAiAgentInvocationScope.AllowWithoutApprovalSwitch"]
 skills: ["newheap-backend-development"]
 providers: ["provider-neutral"]
 risk: high
@@ -141,8 +141,13 @@ effect policy asked for an approval a switch may lift (`approval-required`,
 application's own effect policy that asks with another code keeps its approval)
 and no approval evidence exists, and only for an agent's own work
 (`NhAiInvocationContext.IsAgentWork`) in an agent scope of that agent that does
-not require approval for every effect, outside a person's turn and without a
-proposal it executes. Live, the call runs with every other rule intact: the
+not require approval for every effect, or that lets a switch lift it
+(`NhAiAgentInvocationScope.AllowWithoutApprovalSwitch`, which the assistant sets around a code rule's
+proposal of an agent that opts in, AO-2; an effect the policy would allow on its own still becomes a
+proposal there), outside a person's turn and without a proposal it executes. The application's setting
+caps every switch (`ConfigureWithoutApproval`, `NewHeap:AI:Assistant:WithoutApproval`, AO-1), and a tool
+the application executes lets a live switch approve its proposal instead of running it only when its
+`ExecuteInApplication` declaration says `AllowWithoutApproval()` (AO-3); see `nh-ai-agent-runs`. Live, the call runs with every other rule intact: the
 invocation gate, capabilities, budgets, concurrency, idempotency and the verifier.
 The context carries `WithoutApproval` with the switch's version, and every audit
 record of the call has the approval code `without-approval`

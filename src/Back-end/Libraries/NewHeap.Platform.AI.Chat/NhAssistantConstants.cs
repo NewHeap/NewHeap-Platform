@@ -1216,6 +1216,25 @@ public static class NhAssistantErrorCodes
     public const string WithoutApprovalShadowFirst = "assistant-without-approval-shadow-first";
 
     /// <summary>
+    /// The application's setting of running without approval (AO-1, <c>NewHeap:AI:Assistant:WithoutApproval:Mode</c>)
+    /// does not allow the step: no switch goes live under <c>ShadowOnly</c>, and none goes to shadow or live
+    /// under <c>Off</c>. Switching off is always allowed.
+    /// </summary>
+    public const string WithoutApprovalSetting = "assistant-without-approval-setting";
+
+    /// <summary>
+    /// A live switch would have let the call run without approval, but the agent and the tool reached the
+    /// daily maximum of runs without approval (AO-5): the call became a proposal, marked with this code.
+    /// </summary>
+    public const string WithoutApprovalDailyMaximum = "assistant-without-approval-daily-maximum";
+
+    /// <summary>
+    /// The result of a call whose proposal a live switch approved in place of a person (AO-3): the
+    /// application executes the tool and reports later, so the action has not happened yet.
+    /// </summary>
+    public const string ProposalApprovedWithoutApproval = "assistant-proposal-approved-without-approval";
+
+    /// <summary>
     /// The agent is no shadow variant created as data (<c>UseShadowVariantsAsData</c>), so it has no
     /// live agent to be promoted onto.
     /// </summary>

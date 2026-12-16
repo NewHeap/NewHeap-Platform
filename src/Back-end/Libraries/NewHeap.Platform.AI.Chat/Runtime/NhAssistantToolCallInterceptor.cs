@@ -548,7 +548,8 @@ internal sealed class NhAssistantToolCallInterceptor(
     NhAssistantConsultationProposals? consultationProposals = null,
     NhAssistantRegistrationState? registration = null,
     NhAssistantElicitationRegistry? elicitations = null,
-    NhAssistantTiming? timing = null)
+    NhAssistantTiming? timing = null,
+    NhAssistantWithoutApprovalRuns? withoutApprovalRuns = null)
 {
     public const string ToolsDisabledCode = "assistant-tools-disabled";
     public const string ProposalRecordedCode = "assistant-proposal-recorded";
@@ -579,6 +580,59 @@ internal sealed class NhAssistantToolCallInterceptor(
     private bool ExecutedByApplication(string toolId)
     {
         return registration?.TryGetApplicationExecution(toolId, out _) == true;
+    }
+
+    /// <summary>
+    /// Whether the application executes <paramref name="toolId"/> and lets a live switch approve its
+    /// proposals in place of a person (<see cref="NhAssistantApplicationExecutionBuilder.AllowWithoutApproval"/>, AO-3).
+    /// </summary>
+    internal bool ExecutesInApplication(string toolId)
+    {
+        return registration?.TryGetApplicationExecution(toolId, out var execution) == true && execution.AllowWithoutApproval;
+    }
+
+    /// <summary>Where the turn's agent was defined: in code or in the administration.</summary>
+    internal string AgentSource => state.EffectiveAgent.Source;
+
+    /// <summary>The conversation the turn works in.</summary>
+    internal Guid ConversationId => state.Conversation.Id;
+
+    /// <summary>The agent run of the turn, if any.</summary>
+    internal Guid? RunId => state.AgentTurn?.RunId;
+
+    /// <summary>
+    /// Whether the code rule's proposal being recorded may run without approval under a live switch (AO-2),
+    /// as the agent's registration allows.
+    /// </summary>
+    private bool _ruleMayRunWithoutApproval;
+
+    /// <summary>
+    /// What the last call a live switch let run returned, for a code rule's proposal that ran (AO-2).
+    /// </summary>
+    private (JsonElement Result, string? Code)? _lastRan;
+
+    /// <summary>
+    /// Where a call of a rule turn came from, when the agent lets its rules run without approval (AO-2): a
+    /// step of the live rule script whose ceiling allows it, or a code rule's proposal whose registration
+    /// allows it. Any other call of a rule turn never runs without approval.
+    /// </summary>
+    private NhAssistantRuleCall? RuleCallOf(NhAssistantStepCall? step)
+    {
+        if (!state.RuleTurn || state.AgentTurn is not { } agentTurn || withoutApprovalRuns is null)
+        {
+            return null;
+        }
+        if (step is { Origin: { Kind: NhAiToolCallOriginKind.Script } origin }
+            && string.Equals(origin.ToolId, NhAssistantRuleScriptTool.ToolId, StringComparison.Ordinal))
+        {
+            return withoutApprovalRuns.RuleScriptsMay(agentTurn.Thread.AgentId, AgentSource)
+                ? new NhAssistantRuleCall(NhAssistantWithoutApprovalSources.RuleScript, origin.Hash, origin.RuleScriptVersion)
+                : null;
+        }
+
+        return step is null && _ruleMayRunWithoutApproval && agentTurn.Options.RulesWithoutApproval
+            ? new NhAssistantRuleCall(NhAssistantWithoutApprovalSources.Rule, null, null)
+            : null;
     }
 
     /// <summary>
@@ -792,8 +846,10 @@ internal sealed class NhAssistantToolCallInterceptor(
             targetScope = currentScope with
             {
                 Subject = placedAt,
-                // A call for another object never changes it directly: every effect is a proposal.
-                RequireApprovalForEffects = true
+                // A call for another object never changes it directly: every effect is a proposal, also
+                // one a switch would otherwise lift.
+                RequireApprovalForEffects = true,
+                AllowWithoutApprovalSwitch = false
             };
         }
         NhAssistantToolExecution execution;
@@ -808,114 +864,163 @@ internal sealed class NhAssistantToolCallInterceptor(
                 token => InvokeInScopeAsync(targetScope, () => request.Invoke(token)),
                 cancellationToken,
                 logger,
-                this);
+                this,
+                RuleCallOf(step));
         }
         if (execution.Outcome.Kind == NhAssistantToolOutcomeKind.ApprovalMissing)
         {
-            NhAssistantPlacedThread? placed = null;
-            if (placement.Target is { } target)
+            var outcome = await ProposeMissingApprovalAsync(descriptor, row, execution, placement, presentationCulture, cancellationToken);
+            if (execution.Call.WithoutApproval is { ApprovesProposal: true } reserved
+                && outcome?.Code != NhAssistantErrorCodes.ProposalApprovedWithoutApproval)
             {
-                if (!NhAssistantProposalPlacement.Confirms(placement, descriptor, execution.Call.CapturedArguments))
-                {
-                    return NhAssistantCallOutcome.Failed(
-                        await NotPlacedAsync(descriptor, row, NhAssistantPlacementReasons.NotFound, target.Subject, cancellationToken),
-                        NhAssistantErrorCodes.ProposalNotPlaced,
-                        row.Id);
-                }
-
-                // The thread at the object is created only once every check passed, right before
-                // the proposal is recorded there.
-                var thread = await placements!.PrepareThreadAtAsync(state.EffectiveAgent, target, state.AgentTurn!.Thread.Shadow, cancellationToken);
-                if (!thread.Success)
-                {
-                    // Nobody answers for the agent at the object, so it cannot wait there.
-                    return NhAssistantCallOutcome.Failed(
-                        await NotPlacedAsync(descriptor, row, NhAssistantProposalPlacement.ReasonOf(thread), target.Subject, cancellationToken),
-                        NhAssistantErrorCodes.ProposalNotPlaced,
-                        row.Id);
-                }
-
-                placed = new NhAssistantPlacedThread(thread.Data!, target);
+                // The proposal the switch was to approve was not recorded: the run did not happen.
+                await withoutApprovalRuns!.ReleaseAsync(reserved);
             }
-
-            var requested = await RequestApprovalAsync(
-                descriptor,
-                row,
-                execution.Call,
-                presentationCulture,
-                cancellationToken,
-                placed);
-            if (requested is { NotPlacedReason: { } notPlaced } && placed is not null)
+            if (outcome is not null)
             {
-                // Rules read the reason from the call's result, as for a refusal before the call ran.
-                return NhAssistantCallOutcome.Failed(
-                    await NotPlacedAsync(descriptor, row, notPlaced, placed.Subject.Subject, cancellationToken),
-                    NhAssistantErrorCodes.ProposalNotPlaced,
-                    row.Id);
-            }
-            if (requested is { CardRefusal: { } cardRefusal })
-            {
-                // The tool's own approval card could not be built: nothing waits, and the model reads why.
-                return NhAssistantCallOutcome.Failed(CardRefusalResult(cardRefusal), NhAiToolFailureCodes.InputInvalid, row.Id);
-            }
-            if (requested is { PolicyRefusal: { } policyRefusal })
-            {
-                // The application's selector refused (FB19): nothing waits, and the model, the rules or the
-                // step read the code from the result, as for a refusal before the call ran.
-                return NhAssistantCallOutcome.Failed(PolicyRefusalResult(policyRefusal), policyRefusal, row.Id);
-            }
-            _lastProposal = requested;
-            if (requested is { ConsultationRefusal: { } refusal })
-            {
-                // No route of the consultation applies; the consulted model describes the change.
-                return NhAssistantCallOutcome.Failed(
-                    NhAssistantConsultationProposals.RefusalResult(refusal),
-                    NhAssistantErrorCodes.ConsultProposalRefused,
-                    row.Id);
-            }
-            if (requested is { Outcome: NhAssistantProposeOutcome.NotNeeded } notNeeded)
-            {
-                // A guard found the work done or no longer applicable; nothing waits for people.
-                return new NhAssistantCallOutcome(NotNeeded(notNeeded), NhAssistantToolStepStatus.NotNeeded)
-                {
-                    Code = NhAssistantErrorCodes.ProposalNotNeeded,
-                    InvocationId = row.Id
-                };
-            }
-            if (requested is { Outcome: not NhAssistantProposeOutcome.Created } skipped)
-            {
-                // The same proposal is open or was rejected recently; nothing new waits for people.
-                return NhAssistantCallOutcome.Proposed(Duplicate(skipped), skipped, row.Id);
-            }
-            if (requested is { PlacedAt: { } placedSubject } placedProposal)
-            {
-                // The proposal waits at the object for its approvers while the run continues.
-                return NhAssistantCallOutcome.Proposed(ProposalPlaced(placedProposal.ProposalId, placedSubject), placedProposal, row.Id);
-            }
-            if (requested is { ConsultationRoute: { } route } consulted)
-            {
-                // The consulted model goes on and tells the asker who decides.
-                return NhAssistantCallOutcome.Proposed(ConsultationProposalRecorded(consulted.ProposalId, route), consulted, row.Id);
-            }
-            if (requested is { Mode: NhAiApprovalMode.Inline } inline && !inline.Shadow)
-            {
-                // The turn waits for the decision; a composition or script stops at this step.
-                return new NhAssistantCallOutcome(execution.Result, NhAssistantToolStepStatus.AwaitingApproval)
-                {
-                    Terminate = true,
-                    Code = NhAiToolFailureCodes.ApprovalRequired,
-                    ProposalId = inline.ProposalId,
-                    InvocationId = row.Id
-                };
-            }
-
-            if (requested is { } recorded)
-            {
-                // A deferred or shadow proposal waits for people while the model continues.
-                return NhAssistantCallOutcome.Proposed(ProposalRecorded(recorded.ProposalId), recorded, row.Id);
+                return outcome;
             }
         }
 
+        return await CompleteCallAsync(descriptor, row, execution, step, cancellationToken);
+    }
+
+    /// <summary>
+    /// Turns a call whose approval is missing into its proposal, and the call's outcome as the model, the
+    /// rules or a step read it; <see langword="null"/> when no proposal could be bound to the call, which then
+    /// ends as the invoker reported it.
+    /// </summary>
+    private async Task<NhAssistantCallOutcome?> ProposeMissingApprovalAsync(
+        NhAiToolDescriptor descriptor,
+        AssistantToolInvocation row,
+        NhAssistantToolExecution execution,
+        NhAssistantPlacementDecision placement,
+        CultureInfo presentationCulture,
+        CancellationToken cancellationToken)
+    {
+        NhAssistantPlacedThread? placed = null;
+        if (placement.Target is { } target)
+        {
+            if (!NhAssistantProposalPlacement.Confirms(placement, descriptor, execution.Call.CapturedArguments))
+            {
+                return NhAssistantCallOutcome.Failed(
+                    await NotPlacedAsync(descriptor, row, NhAssistantPlacementReasons.NotFound, target.Subject, cancellationToken),
+                    NhAssistantErrorCodes.ProposalNotPlaced,
+                    row.Id);
+            }
+
+            // The thread at the object is created only once every check passed, right before
+            // the proposal is recorded there.
+            var thread = await placements!.PrepareThreadAtAsync(state.EffectiveAgent, target, state.AgentTurn!.Thread.Shadow, cancellationToken);
+            if (!thread.Success)
+            {
+                // Nobody answers for the agent at the object, so it cannot wait there.
+                return NhAssistantCallOutcome.Failed(
+                    await NotPlacedAsync(descriptor, row, NhAssistantProposalPlacement.ReasonOf(thread), target.Subject, cancellationToken),
+                    NhAssistantErrorCodes.ProposalNotPlaced,
+                    row.Id);
+            }
+
+            placed = new NhAssistantPlacedThread(thread.Data!, target);
+        }
+
+        var requested = await RequestApprovalAsync(
+            descriptor,
+            row,
+            execution.Call,
+            presentationCulture,
+            cancellationToken,
+            placed);
+        if (requested is { NotPlacedReason: { } notPlaced } && placed is not null)
+        {
+            // Rules read the reason from the call's result, as for a refusal before the call ran.
+            return NhAssistantCallOutcome.Failed(
+                await NotPlacedAsync(descriptor, row, notPlaced, placed.Subject.Subject, cancellationToken),
+                NhAssistantErrorCodes.ProposalNotPlaced,
+                row.Id);
+        }
+        if (requested is { CardRefusal: { } cardRefusal })
+        {
+            // The tool's own approval card could not be built: nothing waits, and the model reads why.
+            return NhAssistantCallOutcome.Failed(CardRefusalResult(cardRefusal), NhAiToolFailureCodes.InputInvalid, row.Id);
+        }
+        if (requested is { PolicyRefusal: { } policyRefusal })
+        {
+            // The application's selector refused (FB19): nothing waits, and the model, the rules or the
+            // step read the code from the result, as for a refusal before the call ran.
+            return NhAssistantCallOutcome.Failed(PolicyRefusalResult(policyRefusal), policyRefusal, row.Id);
+        }
+        _lastProposal = requested;
+        if (requested is { ConsultationRefusal: { } refusal })
+        {
+            // No route of the consultation applies; the consulted model describes the change.
+            return NhAssistantCallOutcome.Failed(
+                NhAssistantConsultationProposals.RefusalResult(refusal),
+                NhAssistantErrorCodes.ConsultProposalRefused,
+                row.Id);
+        }
+        if (requested is { Outcome: NhAssistantProposeOutcome.NotNeeded } notNeeded)
+        {
+            // A guard found the work done or no longer applicable; nothing waits for people.
+            return new NhAssistantCallOutcome(NotNeeded(notNeeded), NhAssistantToolStepStatus.NotNeeded)
+            {
+                Code = NhAssistantErrorCodes.ProposalNotNeeded,
+                InvocationId = row.Id
+            };
+        }
+        if (requested is { Outcome: not NhAssistantProposeOutcome.Created } skipped)
+        {
+            // The same proposal is open or was rejected recently; nothing new waits for people.
+            return NhAssistantCallOutcome.Proposed(Duplicate(skipped), skipped, row.Id);
+        }
+        if (requested is { PlacedAt: { } placedSubject } placedProposal)
+        {
+            // The proposal waits at the object for its approvers while the run continues.
+            return NhAssistantCallOutcome.Proposed(ProposalPlaced(placedProposal.ProposalId, placedSubject), placedProposal, row.Id);
+        }
+        if (requested is { ConsultationRoute: { } route } consulted)
+        {
+            // The consulted model goes on and tells the asker who decides.
+            return NhAssistantCallOutcome.Proposed(ConsultationProposalRecorded(consulted.ProposalId, route), consulted, row.Id);
+        }
+        if (requested is { Mode: NhAiApprovalMode.Inline } inline && !inline.Shadow)
+        {
+            // The turn waits for the decision; a composition or script stops at this step.
+            return new NhAssistantCallOutcome(execution.Result, NhAssistantToolStepStatus.AwaitingApproval)
+            {
+                Terminate = true,
+                Code = NhAiToolFailureCodes.ApprovalRequired,
+                ProposalId = inline.ProposalId,
+                InvocationId = row.Id
+            };
+        }
+
+        if (requested is { ApprovedWithoutApproval: true } approved)
+        {
+            // A live switch approved it in place of a person; the application executes it later (AO-3).
+            return NhAssistantCallOutcome.Proposed(ApprovedWithoutApproval(approved.ProposalId), approved, row.Id);
+        }
+        if (requested is { } recorded)
+        {
+            // A deferred or shadow proposal waits for people while the model continues.
+            return NhAssistantCallOutcome.Proposed(ProposalRecorded(recorded.ProposalId), recorded, row.Id);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Ends a call that ran or failed without becoming a proposal: a consultation's decision for the turn's
+    /// person, a question, the files of its result and the stored call. A call a live switch let run closes
+    /// its run without approval (AO-5).
+    /// </summary>
+    private async Task<NhAssistantCallOutcome> CompleteCallAsync(
+        NhAiToolDescriptor descriptor,
+        AssistantToolInvocation row,
+        NhAssistantToolExecution execution,
+        NhAssistantStepCall? step,
+        CancellationToken cancellationToken)
+    {
         if (step is null
             && execution.Outcome.Kind == NhAssistantToolOutcomeKind.Succeeded
             && execution.Call.AskerDecision is { } askerDecision
@@ -957,6 +1062,12 @@ internal sealed class NhAssistantToolCallInterceptor(
         }
 
         await CompleteToolCallAsync(row, completed, cancellationToken, emit: step is null);
+        if (execution.Call.WithoutApproval is { ApprovesProposal: false } reservation && withoutApprovalRuns is not null)
+        {
+            // The call ran under a live switch: its outcome closes the run, and may return the switch to shadow.
+            await withoutApprovalRuns.CloseCallAsync(reservation, completed, cancellationToken);
+            _lastRan = (NhAssistantCallOutcome.ToJson(completed.Result), completed.Outcome.Kind == NhAssistantToolOutcomeKind.Succeeded ? null : completed.Outcome.Code);
+        }
         if (state.RequestedSkill is not null)
         {
             // use_skill: the loop ends here and the turn continues in the chosen skill.
@@ -1144,6 +1255,10 @@ internal sealed class NhAssistantToolCallInterceptor(
     /// The interceptor of the turn's model loop, when the model made the call, so a composition or script
     /// the call runs can run its steps through it (<see cref="INhAssistantToolSteps"/>).
     /// </param>
+    /// <param name="ruleCall">
+    /// Where a call of a rule turn came from when its agent lets rules run without approval (AO-2);
+    /// <see langword="null"/> otherwise.
+    /// </param>
     public static async Task<NhAssistantToolExecution> ExecuteAsync(
         NhAiToolDescriptor descriptor,
         AssistantToolInvocation row,
@@ -1152,7 +1267,8 @@ internal sealed class NhAssistantToolCallInterceptor(
         Func<CancellationToken, ValueTask<object?>> invoke,
         CancellationToken cancellationToken,
         ILogger? logger = null,
-        NhAssistantToolCallInterceptor? interceptor = null)
+        NhAssistantToolCallInterceptor? interceptor = null,
+        NhAssistantRuleCall? ruleCall = null)
     {
         var call = new NhAssistantToolCallScope
         {
@@ -1162,7 +1278,8 @@ internal sealed class NhAssistantToolCallInterceptor(
             ProposalId = proposalId,
             ApprovalId = approvalId,
             Interceptor = interceptor,
-            Row = row
+            Row = row,
+            RuleCall = ruleCall
         };
         object? result;
         using (NhAssistantExecutionScope.EnterCall(call))
@@ -1438,16 +1555,21 @@ internal sealed class NhAssistantToolCallInterceptor(
     /// <summary>
     /// Records a proposal for the agent's rules through the same governed call as a model's tool
     /// call. The agent scope requires approval for every effect in a rule turn, so the tool never
-    /// executes here.
+    /// executes here, unless <paramref name="mayRunWithoutApproval"/>: a code rule whose agent lets its
+    /// rules run without approval (AO-2), whose call a live switch then runs, or whose proposal a live switch
+    /// approves for the application; the result is <see cref="NhAssistantProposeOutcome.Ran"/>.
     /// </summary>
     public async Task<NhAssistantRuleProposal> ProposeAsync(
         AIFunction function,
         AIFunctionArguments arguments,
         Func<CultureInfo, string?>? rationale,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool mayRunWithoutApproval = false)
     {
         _rationale = rationale;
         _lastProposal = null;
+        _lastRan = null;
+        _ruleMayRunWithoutApproval = mayRunWithoutApproval;
         try
         {
             var callContent = new FunctionCallContent("rule-" + Guid.NewGuid().ToString("N"), function.Name, arguments);
@@ -1462,6 +1584,22 @@ internal sealed class NhAssistantToolCallInterceptor(
                 context,
                 (invocation, token) => invocation.Function.InvokeAsync(invocation.Arguments, token),
                 cancellationToken);
+            if (_lastRan is { } ran)
+            {
+                // A live switch let the call run without a proposal (AO-2).
+                return new NhAssistantRuleProposal(NhAssistantProposeOutcome.Ran, null, [], null, ran.Code)
+                {
+                    Result = ran.Result
+                };
+            }
+            if (_lastProposal is { ApprovedWithoutApproval: true } approved)
+            {
+                // A live switch approved the proposal for the application in place of a person (AO-3).
+                return new NhAssistantRuleProposal(NhAssistantProposeOutcome.Ran, approved.ApprovalId, approved.Superseded, null, null)
+                {
+                    Result = ApprovedWithoutApproval(approved.ProposalId)
+                };
+            }
             if (_lastProposal is not { } recorded)
             {
                 // The call failed before it became a proposal, for example on its arguments or rights,
@@ -1496,6 +1634,8 @@ internal sealed class NhAssistantToolCallInterceptor(
         {
             _rationale = null;
             _lastProposal = null;
+            _lastRan = null;
+            _ruleMayRunWithoutApproval = false;
         }
     }
 
@@ -1580,24 +1720,30 @@ internal sealed class NhAssistantToolCallInterceptor(
     /// <summary>
     /// Whether an agent's call that a switch for the agent and the tool lets run without approval (FB82)
     /// fits every rule a proposal of it would meet before it executes: it is a run's own headless turn in
-    /// the agent's live thread, not a request turn, a rule turn, a consultation or a tool the application
-    /// executes; the application's approval policy selector does not refuse it; no open or recently
-    /// rejected proposal for the same objects stands in its way; and every guard of the tool, at the
-    /// proposal, decision and execution stages, finds it needed and fitting. When it does not fit, nothing
-    /// changes: the call becomes a proposal as without a switch, which reports why where it applies.
+    /// the agent's live thread, not a request turn or a consultation; in a rule turn only a write of the live
+    /// rule script or a code rule's proposal whose agent lets its rules run without approval (AO-2); for a
+    /// tool the application executes only when its declaration lets a switch approve it (AO-3); the
+    /// application's approval policy selector does not refuse it; no open or recently rejected proposal for
+    /// the same objects stands in its way; and every guard of the tool, at the proposal, decision and
+    /// execution stages, finds it needed and fitting. When it does not fit, nothing changes: the call becomes
+    /// a proposal as without a switch, which reports why where it applies.
     /// </summary>
     internal async Task<bool> FitsWithoutApprovalAsync(
         NhAiToolDescriptor descriptor,
         NhAiInvocationContext context,
         object arguments,
+        NhAssistantToolCallScope call,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(call);
+        // A rule turn only for a call its agent lets run without approval (AO-2), and a tool the application
+        // executes only when its declaration lets a switch approve it (AO-3).
         if (state.AgentTurn is not { RunId: not null, IsRequestTurn: false } agentTurn
             || state.Scope.Consultation is not null
-            || state.RuleTurn
+            || (state.RuleTurn && call.RuleCall is null)
             || NhAssistantTurnRunner.IsShadowRunTurn(agentTurn)
             || !string.Equals(agentTurn.Thread.AgentId, context.AgentId, StringComparison.Ordinal)
-            || ExecutedByApplication(descriptor.Id))
+            || (ExecutedByApplication(descriptor.Id) && !ExecutesInApplication(descriptor.Id)))
         {
             return false;
         }
@@ -1747,6 +1893,25 @@ internal sealed class NhAssistantToolCallInterceptor(
         // places waits in the agent's shadow thread at the object. Its agent scope requires approval
         // for every effect, so each effect it calls arrives here as a proposal.
         var shadow = agentTurn is not null && NhAssistantTurnRunner.IsShadowRunTurn(agentTurn);
+        // A live switch approves the deferred proposal of a tool the application executes in place of a
+        // person (AO-3); the platform hands it to the application as after a person's approval.
+        var switchApproval = call.WithoutApproval is { ApprovesProposal: true } reserved
+            && !shadow
+            && placed is null
+            && consultation is null
+            && mode == NhAiApprovalMode.Deferred
+                ? reserved
+                : null;
+        // How a switch marks the proposal: approved by it, held by the daily maximum, or in shadow (FB82).
+        var (markVersion, mark) = shadow || placed is not null || consultation is not null
+            ? ((int?)null, (string?)null)
+            : switchApproval is not null
+                ? (switchApproval.SwitchVersion, NhAssistantWithoutApprovalMarks.Approved)
+                : call.WithoutApprovalHeld is { } held
+                    ? (held, NhAssistantWithoutApprovalMarks.DailyMaximum)
+                    : WouldRunWithoutApprovalIn(call) is { } would
+                        ? (would, NhAssistantWithoutApprovalMarks.Shadow)
+                        : ((int?)null, (string?)null);
         var bindPrompt = policy is null || policy.BindTo == NhAiApprovalBinding.ToolContractAndPrompt;
         var lifetime = policy?.Lifetime ?? state.Scope.Limits.ApprovalLifetime;
         // The thread the proposal waits in: the run's own, or the agent's thread at the object.
@@ -1890,7 +2055,13 @@ internal sealed class NhAssistantToolCallInterceptor(
             PresentationsJson = presentations.LocalizedJson,
             ArgumentsPreview = NhAssistantContent.Preview(row.ArgumentsJson, row.DataClassification) ?? "{}",
             TargetsJson = JsonSerializer.Serialize(targetLabels, NhAssistantContent.JsonOptions),
-            Status = shadow ? NhAssistantApprovalStatuses.Shadow : NhAssistantApprovalStatuses.Pending,
+            Status = shadow
+                ? NhAssistantApprovalStatuses.Shadow
+                : switchApproval is not null ? NhAssistantApprovalStatuses.Approved : NhAssistantApprovalStatuses.Pending,
+            // Approved by the switch, by the platform, at once: nobody decided it, so it counts in no
+            // approval number.
+            DecidedByActorId = switchApproval is null ? null : NhAssistantProposalInvalidation.SystemActorId,
+            DecidedAt = switchApproval is null ? null : proposedAt,
             CreatedAt = now,
             ProposedAt = proposedAt,
             ExpiresAt = expiresAt,
@@ -1909,14 +2080,16 @@ internal sealed class NhAssistantToolCallInterceptor(
                 : null,
             GrantSource = route?.GrantSource ?? context.GrantSource,
             ConsultationId = consultation?.ConsultationId,
-            NextReminderAt = policy is not null && mode == NhAiApprovalMode.Deferred && !shadow
+            NextReminderAt = policy is not null && mode == NhAiApprovalMode.Deferred && !shadow && switchApproval is null
                 ? NhAssistantApprovalReminders.Next(policy, proposedAt, 0, expiresAt)
                 : null,
             ArgumentsHash = argumentsHash,
             RationalesJson = _rationale is null ? null : texts?.Render(_rationale),
             // A switch in shadow found that the call would have run without approval (FB82); people still
-            // decide the proposal, and the numbers compare their decisions.
-            WithoutApprovalVersion = shadow || placed is not null || consultation is not null ? null : WouldRunWithoutApprovalIn(call),
+            // decide the proposal, and the numbers compare their decisions. A live switch approved it, or
+            // would have run it but the daily maximum held it (AO-3, AO-5).
+            WithoutApprovalVersion = markVersion,
+            WithoutApprovalMark = mark,
             ConcurrencyStamp = Guid.NewGuid()
         };
         if (consultation is not null || placed is not null)
@@ -1959,7 +2132,11 @@ internal sealed class NhAssistantToolCallInterceptor(
             }
         }
 
-        state.ProposalCount++;
+        if (switchApproval is null)
+        {
+            // A proposal the switch approved waits for nobody.
+            state.ProposalCount++;
+        }
         if (route is not null)
         {
             consultation!.Outcome.Record(approval.Id, route.Route!);
@@ -1996,7 +2173,7 @@ internal sealed class NhAssistantToolCallInterceptor(
             }
             state.AddPart(new NhAssistantStoredPart(NhAssistantStoredPart.ApprovalType, ApprovalId: approval.Id));
             await FlushAsync(cancellationToken);
-            if (!shadow)
+            if (!shadow && switchApproval is null)
             {
                 await state.EmitAsync(new NhAssistantApprovalRequiredEvent(view) { InvocationId = row.Id });
             }
@@ -2025,9 +2202,15 @@ internal sealed class NhAssistantToolCallInterceptor(
             cancellationToken);
         if (approval.WithoutApprovalVersion is { } switchVersion)
         {
+            var (markKind, markCode) = approval.WithoutApprovalMark switch
+            {
+                NhAssistantWithoutApprovalMarks.Approved => (NhAssistantAuditEventKind.AgentProposalApprovedWithoutApproval, NhAssistantWithoutApprovalMarks.Approved),
+                NhAssistantWithoutApprovalMarks.DailyMaximum => (NhAssistantAuditEventKind.AgentToolWithoutApprovalHeld, NhAssistantErrorCodes.WithoutApprovalDailyMaximum),
+                _ => (NhAssistantAuditEventKind.AgentProposalWouldRunWithoutApproval, NhAssistantWithoutApprovalModes.Shadow)
+            };
             await RecordBusinessEventAsync(
                 new NhAssistantAuditEvent(
-                    NhAssistantAuditEventKind.AgentProposalWouldRunWithoutApproval,
+                    markKind,
                     state.Conversation.Id,
                     state.Scope.TurnId,
                     state.Scope.OwnerActorId,
@@ -2038,7 +2221,7 @@ internal sealed class NhAssistantToolCallInterceptor(
                     ToolId = descriptor.Id,
                     ToolVersion = descriptor.Version,
                     InvocationId = row.Id,
-                    ResultCode = NhAssistantWithoutApprovalModes.Shadow,
+                    ResultCode = markCode,
                     ApprovalId = approval.Id,
                     ProposalId = proposal.ProposalId,
                     StartedAt = row.StartedAt,
@@ -2046,10 +2229,17 @@ internal sealed class NhAssistantToolCallInterceptor(
                 },
                 cancellationToken);
         }
+        if (switchApproval is not null && withoutApprovalRuns is not null)
+        {
+            // The run names the proposal, and the application gets it as after a person's approval.
+            await withoutApprovalRuns.LinkApprovalAsync(switchApproval, approval.Id);
+            await withoutApprovalRuns.EnqueueAsync(approval, home!, CancellationToken.None);
+        }
         return new NhAssistantRecordedProposal(approval.Id, proposal.ProposalId, mode, shadow)
         {
             Superseded = superseded,
-            ConsultationRoute = route?.Route
+            ConsultationRoute = route?.Route,
+            ApprovedWithoutApproval = switchApproval is not null
         };
     }
 
@@ -2387,6 +2577,22 @@ internal sealed class NhAssistantToolCallInterceptor(
     /// The result the model receives for a proposal that waits for people: the action has not
     /// happened yet, and the model must not retry it.
     /// </summary>
+    /// <summary>
+    /// The result of a call whose proposal a live switch approved in place of a person (AO-3).
+    /// </summary>
+    private static JsonElement ApprovedWithoutApproval(Guid proposalId)
+    {
+        return JsonSerializer.SerializeToElement(
+            new Dictionary<string, object?>
+            {
+                ["success"] = false,
+                ["code"] = NhAssistantErrorCodes.ProposalApprovedWithoutApproval,
+                ["proposalId"] = proposalId,
+                ["message"] = "An administrator's switch approved the proposal without a person. The application executes it and reports later; the action has not happened yet. Do not retry it."
+            },
+            NhAssistantContent.JsonOptions);
+    }
+
     private static JsonElement ProposalRecorded(Guid proposalId)
     {
         return JsonSerializer.SerializeToElement(
@@ -3034,6 +3240,11 @@ internal sealed record NhAssistantRecordedProposal(
     /// <see cref="Runs.NhAssistantPlacementReasons"/>.
     /// </summary>
     public string? NotPlacedReason { get; init; }
+
+    /// <summary>
+    /// A live switch approved the proposal in place of a person (AO-3); the application executes it.
+    /// </summary>
+    public bool ApprovedWithoutApproval { get; init; }
 
     /// <summary>
     /// For <see cref="NhAssistantProposeOutcome.NotNeeded"/>: the guard's reason code, the kind of its
