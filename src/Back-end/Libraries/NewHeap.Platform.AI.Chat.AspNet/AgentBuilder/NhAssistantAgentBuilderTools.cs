@@ -161,7 +161,7 @@ internal static class NhAssistantAgentBuilderTools
         new(
             DryRunRuleScript,
             "builder_dry_run_rule_script",
-            "Runs a saved version of a rule script on one to twenty real subjects without effects and returns what it would do on each: its calls, writes, proposals, alerts raised and resolved, its end and its log. Nothing is written, proposed, raised or delivered. The result is kept as the version's latest dry run.",
+            "Runs a saved version of a rule script on one to twenty real subjects, or as many as the limits in effect allow, without effects and returns what it would do on each: its calls, writes, proposals, alerts raised and resolved, its end and its log. Nothing is written, proposed, raised or delivered. The result is kept as the version's latest dry run.",
             NhAiToolEffect.IdempotentMutation,
             NhAiApprovalRequirement.NotRequired,
             Schema.Object([

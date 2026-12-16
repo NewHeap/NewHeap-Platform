@@ -767,7 +767,11 @@ providers: [
 Steps are `text`, `tool`, `approval`, `error` and `fail`. The optional `preferences`
 and `admin` parts of the scenario seed the preference and administration endpoints:
 context, tool catalog, agents, MCP servers with simulated remote tools, known
-policies and hosts that may receive the user's token. Agents of the mock never run
+policies and hosts that may receive the user's token. `admin.limits` sets the limits
+of agent work in effect (AO-6), today's values (`NH_ASSISTANT_DEFAULT_LIMITS`) for what it
+leaves out: the run catalog and every rule script return them as `limits`, the rule
+script section, its editor and dry run and the trigger form show them, and the mock
+refuses a longer script or more dry run subjects as the server does. Agents of the mock never run
 on their own, so their feedback report is empty. The mock answers every
 endpoint in memory and sends each turn as contract events over a chunked
 `text/event-stream` response, so the real client, parser and store run unchanged.
