@@ -403,6 +403,14 @@ for the whole application, lets it answer to a technical account with gateway re
 `weekly-task-changes`, saves a rule script that counts through the gateway and dry-runs it, each step after an
 approval on a card that says when it changes whose rights the agent uses; another administrator sets it live.
 `AssistantWeeklyCountSamplesTests` runs it.
+The sample raises the limits of agent work at setup (SPM-408): `SampleWorkLimitsComposition` calls
+`ConfigureLimits`, so a rule script may hold up to 20,000 characters instead of 10,000, a trigger may carry up to
+16,000 characters of JSON to the rules instead of 4,000 and a dry run may run on up to 50 subjects. What code sets
+is the ceiling: `NewHeap:AI:Assistant:Limits` chooses within it per installation, and the development settings
+lower the dry run to 30 subjects. An import of documents (`ProjectDocumentsImported`) starts the document check
+with the names of the imported documents as payload, and its reviewed script, longer than today's limit, ends the
+run with their number. The rule script section, its editor and dry run and the trigger form show the limits in
+effect. A value beyond the hard maximum set in code stops the host. `AssistantWorkLimitsSamplesTests` runs it.
 The agent's work also appears on the project itself (SPM-280): the project directory shows a
 badge per project from one summary request, the project dialog shows the open proposals of
 every agent on the project with the viewer's decision rights, and opening the conversation with

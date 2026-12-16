@@ -510,6 +510,10 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
         }
       ]
     },
+    // SPM-408: the limits of agent work as the API raises them with ConfigureLimits and its development
+    // settings choose within them: the rule script section, the editor, the dry run and the trigger form
+    // show them.
+    limits: { maxScriptLength: 20_000, maxInputPayloadCharacters: 16_000, maxDryRunSubjects: 30 },
     // SPM-393: the code's ceiling of rule scripts (UseRuleScriptsAsData), as the API sets it for the document
     // check: its one write is the review request, one per run, and another administrator than a version's
     // author sets it live. The project lead wrote the live version and a candidate that runs in shadow, so the
