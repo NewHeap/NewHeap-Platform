@@ -305,6 +305,50 @@ export interface AgentPackageExport {
   warnings: AgentPackageWarning[];
 }
 
+/** The `layout` of a package folder's `package.json` (AO-13). */
+export const NH_ASSISTANT_AGENT_PACKAGE_FILES_LAYOUT = 'newheap.assistant.agent-package-files';
+
+/** The largest ZIP of a package folder in bytes: 4 MiB (`assistant-package-too-large` above). */
+export const NH_ASSISTANT_AGENT_PACKAGE_MAX_ZIP_BYTES = 4_194_304;
+
+/**
+ * An exported package as the ZIP of its folder of files, as `exportAgentPackageFiles` answers it
+ * (AO-13): `package.json` with the package, its agents and every part's hash, the instructions as
+ * Markdown, the rule scripts as JavaScript and the other parts as JSON files under `agents/{agentId}/`.
+ */
+export interface AgentPackageFilesExport {
+  /** The ZIP of the download. */
+  zip: Blob;
+  /**
+   * The name of the download, `agent-package-{packageId}.zip`; `null` when the response does not name it,
+   * such as a host on another origin that does not expose `Content-Disposition`.
+   */
+  fileName: string | null;
+  /** Every reference to an agent outside the selection (header `X-NewHeap-Package-Warnings`). */
+  warnings: AgentPackageWarning[];
+}
+
+/** What differs of a part of a package folder from the hash its `package.json` records. */
+export type AgentPackageEditedPartChange = 'changed' | 'added' | 'removed';
+
+/** A part of a package folder that a person edited by hand: its files no longer have the recorded hash. */
+export interface AgentPackageEditedPart {
+  agentId: string;
+  /** The part key, such as `agent` or `skill:triage`. */
+  part: string;
+  change: AgentPackageEditedPartChange;
+}
+
+/**
+ * The package of a folder's ZIP as `readAgentPackageFiles` answers it (`POST
+ * admin/agent-packages/read-files`): ready for `previewAgentPackageImport` and `importAgentPackage`,
+ * with every part's hash computed from the files, and the parts edited by hand.
+ */
+export interface AgentPackageFilesRead {
+  package: AgentPackage;
+  editedParts: AgentPackageEditedPart[];
+}
+
 /** A part of an agent; without `part` every part of the agent. */
 export interface PackagePartReference {
   agentId: string;

@@ -712,6 +712,7 @@
       "assistant-package-refused": "The check refused parts of the package, so nothing was imported. Check the package again to see which.",
       "assistant-package-not-linked": "This agent, or this part of it, is not linked to an agent package.",
       "assistant-package-not-found": "This host never imported an agent package with this id.",
+      "assistant-package-files-invalid": "This ZIP holds no package folder this version can read: a file is missing, named by no part, not JSON or outside the folder.",
       "assistant-question-invalid": "The assistant could not ask this question; it continues without it.",
       "assistant-plan-invalid": "The agent could not update its plan; it continues without the change.",
       "assistant-plan-update-limit-reached": "The agent updated its plan as often as it may in this answer.",

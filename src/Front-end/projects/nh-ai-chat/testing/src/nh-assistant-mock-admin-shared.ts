@@ -7,6 +7,8 @@ export interface NhAssistantMockResult {
   body?: unknown;
   /** A body written as text instead of `body`, such as a download. */
   text?: string;
+  /** A body written as bytes instead of `body`, such as the ZIP of an agent package folder. */
+  bytes?: Uint8Array;
   /** Response headers next to the content type. */
   headers?: Record<string, string>;
 }
