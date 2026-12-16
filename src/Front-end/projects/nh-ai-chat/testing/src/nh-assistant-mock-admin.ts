@@ -266,11 +266,12 @@ export class NhAssistantMockAdmin {
   }
 
   /**
-   * A copy of the agents and their run configuration, consultations and hand-offs; the returned
+   * A copy of the agents and their run configuration, consultations and hand-offs, and of the subject sets
+   * as data (AO-9); the returned
    * function puts it back, for an import of an agent package that fails as a whole and for its preview.
    */
   snapshot(): () => void {
-    const restores = [this.agents.snapshot(), this.runConfiguration.snapshot(), this.handOffs.snapshot()];
+    const restores = [this.agents.snapshot(), this.runConfiguration.snapshot(), this.handOffs.snapshot(), this.subjectSets.snapshot()];
     return () => {
       for (const restore of restores) {
         restore();

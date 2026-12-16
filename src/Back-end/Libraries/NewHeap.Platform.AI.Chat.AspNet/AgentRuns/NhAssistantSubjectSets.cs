@@ -241,43 +241,16 @@ internal sealed class NhAssistantSubjectSets(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var reason = request.Reason;
-        if (ValidateChange(actorId, ref reason) is { } invalid)
+        if (Prepare(name, request, actorId, out var row) is { } refused)
         {
-            return TaskResult<NhAssistantSubjectSetDto>.Failed(invalid);
+            return TaskResult<NhAssistantSubjectSetDto>.Failed(refused);
         }
-        if (registration.SubjectSets.ContainsKey(name))
+        if (await CheckLocksAsync(name, row!, cancellationToken) is { } locked)
         {
-            return TaskResult<NhAssistantSubjectSetDto>.Failed(NhAssistantErrorCodes.SubjectSetInCode, "A subject set in code has the name.");
-        }
-
-        var errors = new NhAssistantValidationErrors()
-            .Require(NhAssistantBlockNames.IsValid(name), "name", NhAssistantFieldErrors.Invalid)
-            .Require(!string.IsNullOrWhiteSpace(request.Description), "description", NhAssistantFieldErrors.Required)
-            .Require(request.Description is null || request.Description.Trim().Length <= NhAssistantSubjectSetLimits.MaxDescriptionLength, "description", NhAssistantFieldErrors.TooLong);
-        var definition = Check(request, errors);
-        if (!definition.Success)
-        {
-            return TaskResult<NhAssistantSubjectSetDto>.Failed(definition);
+            return TaskResult<NhAssistantSubjectSetDto>.Failed(locked);
         }
 
-        var (source, filters, orderBy, maxSubjects) = definition.Data!;
-        var now = DateTimeOffset.UtcNow;
-        var saved = await store.SaveSubjectSetAsync(
-            new AssistantSubjectSetDefinition
-            {
-                Name = name,
-                Description = request.Description!.Trim(),
-                SourceName = source.Name,
-                FiltersJson = NhAssistantSubjectSetQuery.WriteFilters(filters),
-                OrderByJson = NhAssistantSubjectSetQuery.WriteOrder(orderBy),
-                MaxSubjectsPerTick = maxSubjects,
-                CreatedAt = now,
-                CreatedBy = actorId,
-                Reason = reason
-            },
-            request.ExpectedVersion,
-            cancellationToken);
+        var saved = await store.SaveSubjectSetAsync(row!, request.ExpectedVersion, cancellationToken);
         if (!saved.Succeeded)
         {
             return TaskResult<NhAssistantSubjectSetDto>.Failed(NhAssistantAdminErrorCodes.VersionConflict, "The subject set changed in the meantime.");
@@ -293,6 +266,77 @@ internal sealed class NhAssistantSubjectSets(
         return TaskResult<NhAssistantSubjectSetDto>.Succeeded(ToDto(saved.Value, configurations.Problems));
     }
 
+    /// <summary>
+    /// The row a save of the set stores, checked as a save checks it: the name, the description, the source and
+    /// the fields its gateway resource offers, and the maximum within the source's; the failure otherwise. An
+    /// import of an agent package checks its sets with it (AO-9).
+    /// </summary>
+    internal TaskResult? Prepare(
+        string name,
+        NhAssistantSubjectSetRequest request,
+        string actorId,
+        out AssistantSubjectSetDefinition? row)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        row = null;
+        var reason = request.Reason;
+        if (ValidateChange(actorId, ref reason) is { } invalid)
+        {
+            return invalid;
+        }
+        if (registration.SubjectSets.ContainsKey(name))
+        {
+            return TaskResult.Failed(NhAssistantErrorCodes.SubjectSetInCode, "A subject set in code has the name.");
+        }
+
+        var errors = new NhAssistantValidationErrors()
+            .Require(NhAssistantBlockNames.IsValid(name), "name", NhAssistantFieldErrors.Invalid)
+            .Require(!string.IsNullOrWhiteSpace(request.Description), "description", NhAssistantFieldErrors.Required)
+            .Require(request.Description is null || request.Description.Trim().Length <= NhAssistantSubjectSetLimits.MaxDescriptionLength, "description", NhAssistantFieldErrors.TooLong);
+        var definition = Check(request, errors);
+        if (!definition.Success)
+        {
+            return definition;
+        }
+
+        var (source, filters, orderBy, maxSubjects) = definition.Data!;
+        row = new AssistantSubjectSetDefinition
+        {
+            Name = name,
+            Description = request.Description!.Trim(),
+            SourceName = source.Name,
+            FiltersJson = NhAssistantSubjectSetQuery.WriteFilters(filters),
+            OrderByJson = NhAssistantSubjectSetQuery.WriteOrder(orderBy),
+            MaxSubjectsPerTick = maxSubjects,
+            CreatedAt = DateTimeOffset.UtcNow,
+            CreatedBy = actorId,
+            Reason = reason
+        };
+        return null;
+    }
+
+    /// <summary>
+    /// The field errors of a change of a set an agent package locks (AO-9): a locked field may keep its value or
+    /// take the package's, never another (<c>{field}: locked</c>), whichever agent of a package carries the set.
+    /// </summary>
+    private async Task<TaskResult?> CheckLocksAsync(string name, AssistantSubjectSetDefinition next, CancellationToken cancellationToken)
+    {
+        var links = await services.GetRequiredService<NhAssistantAgentPackageStore>()
+            .ListLinksOfPartAsync(NhAssistantPackagePartKinds.SubjectSet, name, cancellationToken);
+        if (links.Count == 0)
+        {
+            return null;
+        }
+
+        var live = (await store.ListSubjectSetVersionsAsync(name, cancellationToken))
+            .FirstOrDefault(item => item.Status == NhAssistantSkillDefinitionStatuses.Live);
+        var before = live is null ? null : NhAssistantPackageFields.Of(live);
+        var after = NhAssistantPackageFields.Of(next);
+        return links
+            .Select(link => NhAssistantPackageLockCheck.Check(link, before, after))
+            .FirstOrDefault(refused => refused is not null);
+    }
+
     public async Task<TaskResult> RemoveAsync(
         string name,
         int? expectedVersion,
@@ -304,6 +348,14 @@ internal sealed class NhAssistantSubjectSets(
         if (ValidateChange(actorId, ref reason) is { } invalid)
         {
             return invalid;
+        }
+
+        // A set an agent package locks stays until an administrator unlinks it (AO-9).
+        var links = await services.GetRequiredService<NhAssistantAgentPackageStore>()
+            .ListLinksOfPartAsync(NhAssistantPackagePartKinds.SubjectSet, name, cancellationToken);
+        if (links.Any(link => NhAssistantAgentPackageStore.LockedFieldsOf(link).Count > 0))
+        {
+            return NhAssistantPackageLockCheck.Locked();
         }
 
         var removed = await store.RemoveSubjectSetAsync(name, expectedVersion, actorId, cancellationToken);

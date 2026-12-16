@@ -2061,7 +2061,8 @@
           "trigger": "Trigger {{name}}",
           "consultation": "Consultation about {{name}}",
           "hand-off": "Hand-off about {{name}}",
-          "metadata": "Field {{name}}"
+          "metadata": "Field {{name}}",
+          "subject-set": "Subject set {{name}}"
         },
         "outcomes": {
           "created": "New",
@@ -2231,7 +2232,10 @@
           "value": "Value",
           "service-account-actor-id": "Technical account",
           "run-policy": "Who may run it",
-          "view-policy": "Who may see its results"
+          "view-policy": "Who may see its results",
+          "subject-source": "Source of its objects",
+          "order-by": "Order",
+          "max-subjects-per-tick": "Objects per tick"
         },
         "reset-locked": "Package {{package}} locks fields of the definition. Unlink them first to reset the agent."
       },

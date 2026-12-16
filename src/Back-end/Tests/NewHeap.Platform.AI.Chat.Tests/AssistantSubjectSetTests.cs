@@ -159,6 +159,107 @@ public sealed class AssistantSubjectSetTests(AssistantDatabaseFixture database) 
         Assert.Equal([(SetName, 1, "created", Admin), (SetName, 2, "changed", Admin), (SetName, 2, "removed", Admin)], audit);
     }
 
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task An_agent_package_carries_the_sets_its_triggers_name_locks_them_and_never_overwrites_a_set_it_did_not_bring(
+        AssistantTestProvider provider)
+    {
+        await using var app = await StartAsync(provider);
+        using var admin = app.CreateClient(Admin, admin: true);
+        using (var saved = await admin.PutAsJsonAsync($"{Url}/{SetName}", ActiveProjects(maxSubjectsPerTick: 2)))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        }
+        using (var other = await admin.PutAsJsonAsync($"{Url}/done-projects", new { description = "Done projects.", source = "project", filters = new[] { new { key = "status", @operator = "eq", value = "Done" } }, maxSubjectsPerTick = 5 }))
+        {
+            Assert.Equal(HttpStatusCode.OK, other.StatusCode);
+        }
+        Assert.True((await SaveScheduleAsync(app, AgentId)).Success);
+        var locks = new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>>
+        {
+            [AgentId] = new Dictionary<string, IReadOnlyList<string>> { ["subjectSet:" + SetName] = ["maxSubjectsPerTick"] }
+        };
+
+        // The agent carries the set its schedule names, with its source, filters, order and maximum; never the
+        // objects it lists, nor a set no trigger of it names.
+        var exported = await PackagesAsync(app, packages => packages.ExportAsync([AgentId], new NhAssistantAgentPackageExportOptions("project-checks", Locks: locks), Admin));
+        Assert.True(exported.Success, string.Join(", ", exported.AllErrorMessages));
+        var agent = Assert.Single(exported.Data!.Package.Agents);
+        var carried = Assert.Single(agent.SubjectSets!);
+        Assert.Equal((SetName, "project", 2), (carried.Name, carried.Source, carried.MaxSubjectsPerTick));
+        Assert.Equal(("status", "eq", "Active"), (carried.Filters![0].Key, carried.Filters[0].Operator, carried.Filters[0].Value));
+        Assert.Equal(("deadline", "asc"), (carried.OrderBy![0].Key, carried.OrderBy[0].Direction));
+        Assert.Contains("subjectSet:" + SetName, agent.Hashes!.Keys);
+        Assert.Equal(["maxSubjectsPerTick"], agent.Locks!["subjectSet:" + SetName]);
+        var json = NhAssistantAgentPackageFormat.Write(exported.Data.Package);
+        Assert.DoesNotContain(ProjectA, json, StringComparison.Ordinal);
+        Assert.DoesNotContain("done-projects", json, StringComparison.Ordinal);
+        // As a folder of files, the set is a JSON file of its own next to the triggers (AO-13).
+        var files = NhAssistantAgentPackageFiles.ToFiles(exported.Data.Package);
+        Assert.Contains(files, file => file.Path == $"agents/{AgentId}/subject-sets/{SetName}.json");
+        Assert.Equal(json, NhAssistantAgentPackageFormat.Write(NhAssistantAgentPackageFiles.FromFiles(files).Data!.Package));
+
+        // On this host the set is as the package has it: the import links it and its lock holds.
+        var preview = await PackagesAsync(app, packages => packages.PreviewImportAsync(exported.Data.Package, new NhAssistantAgentPackageImportOptions()));
+        Assert.True(preview.Data!.Importable, Describe(preview.Data));
+        var setPart = preview.Data.Parts.Single(part => part.Part == "subjectSet:" + SetName);
+        Assert.Equal(NhAssistantPackagePartOutcomes.Unchanged, setPart.Outcome);
+        Assert.Equal(["maxSubjectsPerTick"], setPart.LockedFields);
+        Assert.True((await PackagesAsync(app, packages => packages.ImportAsync(exported.Data.Package, new NhAssistantAgentPackageImportOptions(), Admin))).Success);
+        using (var locked = await admin.PutAsJsonAsync($"{Url}/{SetName}", ActiveProjects(maxSubjectsPerTick: 3, expectedVersion: 1)))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, locked.StatusCode);
+            Assert.Equal([NhAssistantFieldErrors.Locked], (await ReadAsync(locked)).GetProperty("errors").GetProperty("maxSubjectsPerTick").EnumerateArray().Select(item => item.GetString()));
+        }
+        using (var described = await admin.PutAsJsonAsync($"{Url}/{SetName}", new { description = "Active projects first.", source = "project", filters = new[] { new { key = "status", @operator = "eq", value = "Active" } }, orderBy = new[] { new { key = "deadline", direction = "asc" } }, maxSubjectsPerTick = 2, expectedVersion = 1 }))
+        {
+            Assert.Equal(HttpStatusCode.OK, described.StatusCode);
+        }
+        using (var removal = await admin.DeleteAsync($"{Url}/{SetName}"))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, removal.StatusCode);
+            Assert.Equal(NhAssistantErrorCodes.PackageLocked, (await ReadAsync(removal)).GetProperty("code").GetString());
+        }
+
+        // A next version of the package changes the set it brought, changed locally or not.
+        var upgrade = Repackaged(exported.Data.Package, 2, carried with { MaxSubjectsPerTick = 1 });
+        var changed = await PackagesAsync(app, packages => packages.PreviewImportAsync(upgrade, new NhAssistantAgentPackageImportOptions()));
+        var changedPart = changed.Data!.Parts.Single(part => part.Part == "subjectSet:" + SetName);
+        Assert.Equal((NhAssistantPackagePartOutcomes.Changed, true), (changedPart.Outcome, changedPart.ChangedLocally));
+        Assert.True((await PackagesAsync(app, packages => packages.ImportAsync(upgrade, new NhAssistantAgentPackageImportOptions(), Admin))).Success);
+        using (var versions = await admin.GetAsync($"{Url}/{SetName}/versions"))
+        {
+            var live = (await ReadAsync(versions)).EnumerateArray().First();
+            Assert.Equal((3, 1), (live.GetProperty("version").GetInt32(), live.GetProperty("maxSubjectsPerTick").GetInt32()));
+        }
+        Assert.Contains(app.Services.GetRequiredService<CapturedBusinessAuditSink>().Events, evt =>
+            evt.Kind == NhAssistantAuditEventKind.AdminSubjectSetDefinitionChanged && evt.ObjectId == SetName && evt.AgentVersion == 3 && evt.ResultCode == "changed");
+
+        // A set the host has with another definition that the package did not bring is a conflict, and a set
+        // whose source this host does not declare is refused with its code: nothing of the package is imported.
+        var refused = Repackaged(
+            exported.Data.Package,
+            3,
+            carried with { MaxSubjectsPerTick = 1 },
+            new NhAssistantPackageSubjectSet("done-projects", "Projects that are done.", "project", 5, [new NhAssistantPackageSubjectSetFilter("status", "eq", "Done")]),
+            new NhAssistantPackageSubjectSet("open-invoices", "Open invoices.", "invoice", 5));
+        var refusal = await PackagesAsync(app, packages => packages.PreviewImportAsync(refused, new NhAssistantAgentPackageImportOptions()));
+        Assert.False(refusal.Data!.Importable);
+        var conflict = refusal.Data.Parts.Single(part => part.Part == "subjectSet:done-projects");
+        Assert.Equal((NhAssistantPackagePartOutcomes.Refused, NhAssistantErrorCodes.SubjectSetConflict), (conflict.Outcome, conflict.Code));
+        var unknownSource = refusal.Data.Parts.Single(part => part.Part == "subjectSet:open-invoices");
+        Assert.Equal((NhAssistantPackagePartOutcomes.Refused, NhAssistantErrorCodes.SubjectSourceNotFound), (unknownSource.Outcome, unknownSource.Code));
+        Assert.Equal([NhAssistantFieldErrors.NotFound], unknownSource.Errors!["source"]);
+        Assert.False((await PackagesAsync(app, packages => packages.ImportAsync(refused, new NhAssistantAgentPackageImportOptions(), Admin))).Success);
+        using (var sets = await admin.GetAsync(Url))
+        {
+            var listed = (await ReadAsync(sets)).GetProperty("sets").EnumerateArray().ToArray();
+            Assert.Equal([SetName, "done-projects"], listed.Select(item => item.GetProperty("name").GetString()).Order(StringComparer.Ordinal).ToArray());
+            Assert.Equal("Done projects.", listed.Single(item => item.GetProperty("name").GetString() == "done-projects").GetProperty("description").GetString());
+        }
+    }
+
     [Fact]
     public async Task A_source_code_did_not_declare_an_unknown_filter_or_order_field_and_a_name_in_code_are_refused_with_codes()
     {
@@ -339,6 +440,29 @@ public sealed class AssistantSubjectSetTests(AssistantDatabaseFixture database) 
             expectedVersion,
             reason = "Daily check of active projects."
         };
+    }
+
+    /// <summary>
+    /// The package as a next version brings it: the agent with <paramref name="subjectSets"/> and without locks
+    /// or hashes, as a tool may write it.
+    /// </summary>
+    private static NhAssistantAgentPackage Repackaged(NhAssistantAgentPackage package, int version, params NhAssistantPackageSubjectSet[] subjectSets)
+    {
+        var agent = package.Agents.Single() with { SubjectSets = subjectSets, Locks = null, Hashes = null };
+        return package with { Package = package.Package with { Version = version }, Agents = [agent] };
+    }
+
+    private static async Task<T> PackagesAsync<T>(AssistantWebApplication app, Func<INhAssistantAgentPackages, Task<T>> action)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<INhAssistantAgentPackages>());
+    }
+
+    private static string Describe(NhAssistantAgentPackagePreviewDto preview)
+    {
+        return string.Join(
+            "; ",
+            preview.Parts.Select(part => $"{part.AgentId}/{part.Part}: {part.Outcome} {part.Code} {string.Join(",", (part.Errors ?? new Dictionary<string, string[]>()).Select(error => error.Key + "=" + string.Join("|", error.Value)))}"));
     }
 
     private static object Projects(object[] filters, object[] orderBy)

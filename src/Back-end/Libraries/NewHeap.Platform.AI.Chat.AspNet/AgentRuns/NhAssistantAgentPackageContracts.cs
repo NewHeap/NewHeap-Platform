@@ -72,6 +72,18 @@ public sealed record NhAssistantPackageAgent(
     /// requires four eyes. Left out when the agent has none, so older hosts still read the package.
     /// </summary>
     public IReadOnlyList<NhAssistantPackageRuleScript>? RuleScripts { get; init; }
+
+    /// <summary>
+    /// The subject sets as data that its data triggers name (AO-9), part <c>subjectSet:{name}</c>: each with
+    /// its source's name, filters, order and maximum per tick, never the objects it lists. A set belongs to the
+    /// application, so every agent whose triggers name it carries it. The import creates a set the host does not
+    /// have, keeps one it has with the same definition, changes one an earlier version of the package brought,
+    /// and refuses a set whose source this host does not declare (<c>assistant-subject-source-not-found</c>) or
+    /// that the host has with another definition it did not get from the package
+    /// (<c>assistant-subject-set-conflict</c>). Left out when its triggers name none, so older hosts still read
+    /// the package.
+    /// </summary>
+    public IReadOnlyList<NhAssistantPackageSubjectSet>? SubjectSets { get; init; }
 }
 
 /// <summary>
@@ -280,6 +292,37 @@ public sealed record NhAssistantPackageHandOff(
     int? MaxPerSubjectPerDay = null);
 
 /// <summary>
+/// A subject set as data in an agent package (AO-9), mapped to <see cref="NhAssistantSubjectSetRequest"/> on
+/// import: the definition an administrator composed over a source code declares with
+/// <c>AddGatewaySubjectSource</c>, which the importing host must declare under the same name.
+/// </summary>
+/// <param name="Name">The set's name, as data triggers name it: dash-case segments joined by dots.</param>
+/// <param name="Description">What the set selects.</param>
+/// <param name="Source">The name of the gateway source the set reads.</param>
+/// <param name="MaxSubjectsPerTick">The most subjects a tick starts, within the source's maximum on the
+/// importing host.</param>
+/// <param name="Filters">Its filters on fields the source's resource offers; left out for none.</param>
+/// <param name="OrderBy">Its order on fields the resource offers; left out for none.</param>
+public sealed record NhAssistantPackageSubjectSet(
+    string Name,
+    string Description,
+    string Source,
+    int MaxSubjectsPerTick,
+    IReadOnlyList<NhAssistantPackageSubjectSetFilter>? Filters = null,
+    IReadOnlyList<NhAssistantPackageSubjectSetOrder>? OrderBy = null);
+
+/// <summary>
+/// A filter of a subject set in an agent package: a field, an operator the gateway offers for it and the
+/// value; <see langword="null"/> for an operator without one.
+/// </summary>
+public sealed record NhAssistantPackageSubjectSetFilter(string Key, string Operator, string? Value = null);
+
+/// <summary>
+/// An order of a subject set in an agent package: a field and <c>asc</c> or <c>desc</c>.
+/// </summary>
+public sealed record NhAssistantPackageSubjectSetOrder(string Key, string Direction);
+
+/// <summary>
 /// The live version of a rule script in an agent package: the script and the writing tools it may call.
 /// </summary>
 /// <param name="Script">The body of an async JavaScript function.</param>
@@ -459,8 +502,8 @@ public static class NhAssistantPackagePartOutcomes
 /// <param name="InstalledVersion">The version of the package the host has; <see langword="null"/> for a
 /// package it does not have.</param>
 /// <param name="Importable">Whether no part is refused.</param>
-/// <param name="Parts">Per agent, its parts in dependency order: agent, run settings, skills,
-/// triggers, consultations, hand-offs and metadata; agents and parts left behind last.</param>
+/// <param name="Parts">Per agent, its parts in dependency order: agent, metadata, run settings, skills,
+/// subject sets, triggers, consultations, hand-offs and rule scripts; agents and parts left behind last.</param>
 public sealed record NhAssistantAgentPackagePreviewDto(
     string PackageId,
     int PackageVersion,

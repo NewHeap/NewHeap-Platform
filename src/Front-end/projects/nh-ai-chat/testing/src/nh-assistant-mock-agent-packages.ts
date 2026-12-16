@@ -20,7 +20,10 @@ import {
   NH_ASSISTANT_PACKAGE_LOCK_ALL,
   NH_ASSISTANT_PACKAGE_LOCK_FIELDS,
   PackageAgent,
-  PackagePartLink
+  PackagePartLink,
+  PackageSubjectSet,
+  SubjectSet,
+  SubjectSets
 } from '@newheap/platform-ai-chat';
 import { NhAssistantMockAgentPackage } from './nh-assistant-mock.models';
 import { mockFolderOf, mockPackageOfFolder, mockUnzip, mockZip } from './nh-assistant-mock-package-files';
@@ -85,6 +88,8 @@ interface HostRead {
   configuration: AgentRunConfiguration | null;
   handOffs: AgentHandOffs | null;
   metadata: AgentMetadata[];
+  /** The live subject sets as data of the application (AO-9), which an agent's data triggers may name. */
+  subjectSets: SubjectSet[];
 }
 
 /** The outcome of one part during an import, with what it needs for the link afterwards. */
@@ -106,7 +111,7 @@ const warningsHeader = 'X-NewHeap-Package-Warnings';
 const zipContentTypes = new Set(['application/zip', 'application/x-zip-compressed', 'application/octet-stream']);
 
 /** The order in which an import writes the parts of its agents. */
-const phaseOrder: readonly AgentPackagePartKind[] = ['agent', 'runSettings', 'skill', 'trigger', 'consultation', 'handOff', 'metadata'];
+const phaseOrder: readonly AgentPackagePartKind[] = ['agent', 'runSettings', 'skill', 'subjectSet', 'trigger', 'consultation', 'handOff', 'metadata'];
 
 /** The properties of the package format each lockable field stands for. */
 const lockProperties: Readonly<Record<AgentPackagePartKind, Readonly<Record<string, readonly string[]>>>> = {
@@ -129,7 +134,8 @@ const lockProperties: Readonly<Record<AgentPackagePartKind, Readonly<Record<stri
     limits: ['maxToolCalls', 'timeoutSeconds', 'maxAnswerChars', 'maxHistoryMessages']
   },
   handOff: {},
-  metadata: {}
+  metadata: {},
+  subjectSet: {}
 };
 
 /** The fields of the definition an administrator overrides on an agent in code, and its overlay carries. */
@@ -141,7 +147,7 @@ const formatShapes: Readonly<Record<string, { required: readonly string[]; optio
   package: { required: ['id', 'version'], optional: ['description'] },
   agent: {
     required: ['id', 'source'],
-    optional: ['definition', 'runSettings', 'skills', 'triggers', 'consultations', 'handOffs', 'metadata', 'groups', 'locks', 'hashes']
+    optional: ['definition', 'runSettings', 'skills', 'triggers', 'consultations', 'handOffs', 'metadata', 'groups', 'locks', 'hashes', 'subjectSets']
   },
   definition: {
     required: [],
@@ -180,6 +186,7 @@ const formatShapes: Readonly<Record<string, { required: readonly string[]; optio
     ]
   },
   handOff: { required: ['subjectType', 'sources'], optional: ['description', 'notifySource', 'maxPerSubjectPerDay'] },
+  subjectSet: { required: ['name', 'description', 'source', 'maxSubjectsPerTick'], optional: ['filters', 'orderBy'] },
   instructionsAsset: { required: ['assetId', 'version', 'hash'], optional: [] }
 };
 
@@ -457,6 +464,10 @@ export class NhAssistantMockAgentPackages {
    * part without locks drops its link. Other requests run as they are.
    */
   guard(method: string, segments: readonly string[], run: () => NhAssistantMockResult): NhAssistantMockResult {
+    if (segments[0] === 'admin' && segments[1] === 'subject-sets' && segments.length === 3 && segments[2] !== 'preview'
+        && (method === 'PUT' || method === 'DELETE')) {
+      return this.guardSubjectSet(method, segments[2], run);
+    }
     const target = guardedPart(method, segments);
     if (!target) {
       return run();
@@ -498,6 +509,46 @@ export class NhAssistantMockAgentPackages {
       return reset ? failure('assistant-package-locked') : failure('assistant-validation', Object.fromEntries(changed.map(field => [field, ['locked']])));
     }
     return result;
+  }
+
+  /**
+   * The locks of a subject set as data (AO-9), which every agent of a package whose triggers name it links:
+   * a save may keep a locked field or take the package's value, never another; a set with locks cannot be
+   * removed until an administrator unlinks it.
+   */
+  private guardSubjectSet(method: string, name: string, run: () => NhAssistantMockResult): NhAssistantMockResult {
+    const part = `subjectSet:${name}`;
+    const links = [...this.links.values()].map(link => link.parts.get(part)).filter(link => !!link && link.lockedFields.length > 0);
+    if (links.length === 0) {
+      return run();
+    }
+    if (method === 'DELETE') {
+      return failure('assistant-package-locked');
+    }
+    const before = this.subjectSetView(name);
+    const restore = this.context.snapshot();
+    const result = run();
+    if (result.status >= 300) {
+      return result;
+    }
+    const after = this.subjectSetView(name);
+    const changed = [...new Set(links.flatMap(link => lockedChanges('subjectSet', link!.lockedFields, before, after, link!.view)))];
+    if (changed.length > 0) {
+      restore();
+      return failure('assistant-validation', Object.fromEntries(changed.map(field => [field, ['locked']])));
+    }
+    return result;
+  }
+
+  /** The live subject set of the name as a package holds it; `null` without one. */
+  private subjectSetView(name: string): Record<string, unknown> | null {
+    const set = this.subjectSets().find(item => item.name === name);
+    return set ? subjectSetOf(set) as unknown as Record<string, unknown> : null;
+  }
+
+  private subjectSets(): SubjectSet[] {
+    const result = this.context.call('GET', 'admin/subject-sets');
+    return result.status === 200 ? (result.body as SubjectSets).sets : [];
   }
 
   /**
@@ -1010,19 +1061,36 @@ export class NhAssistantMockAgentPackages {
         return { ...base(agent.id, part, lockedFields), outcome: 'refused', code: refusal };
       }
     }
-    if (linkedHere && !relinked && (link!.local.has(part) || link!.local.has(NH_ASSISTANT_PACKAGE_LOCK_ALL))) {
+    // A subject set the administrator unlinked is no local part of the agent: it belongs to the application,
+    // and a package that differs from it is a conflict (AO-9).
+    if (linkedHere && !relinked && kindOf(part) !== 'subjectSet' && (link!.local.has(part) || link!.local.has(NH_ASSISTANT_PACKAGE_LOCK_ALL))) {
       return { ...base(agent.id, part, lockedFields), outcome: 'kept-local' };
     }
 
-    const before = host ? this.hostHash(host, part) : null;
+    // A subject set belongs to the application, whether the host has the agent or not (AO-9).
+    const hostSet = kindOf(part) === 'subjectSet' ? this.subjectSetView(keyOf(part)) : null;
+    const before = kindOf(part) === 'subjectSet'
+      ? hostSet === null ? null : mockSha256(canonicalJson(hostSet))
+      : host ? this.hostHash(host, part) : null;
     const partLink = linkedHere ? link!.parts.get(part) : undefined;
+    if (kindOf(part) === 'subjectSet' && before !== null && before === mockSha256(canonicalJson(value))) {
+      // A set the host has as the package has it stays as it is: no new version (AO-9).
+      return { ...base(agent.id, part, lockedFields), outcome: 'unchanged', hashAfter: before, viewAfter: this.lockView(agent.id, part) };
+    }
+    if (kindOf(part) === 'subjectSet' && before !== null && !partLink && !relinked) {
+      // A set belongs to the application: the import never overwrites one the package did not bring.
+      return { ...base(agent.id, part, lockedFields), outcome: 'refused', code: 'assistant-subject-set-conflict' };
+    }
     const result = this.write(agent, part, value, host, options, mode);
     if (result.status >= 300) {
       return refusalOf(agent.id, part, result, lockedFields);
     }
 
     const after = this.read(agent.id);
-    const hashAfter = after ? this.hostHash(after, part) : null;
+    const setAfter = kindOf(part) === 'subjectSet' ? this.subjectSetView(keyOf(part)) : null;
+    const hashAfter = kindOf(part) === 'subjectSet'
+      ? setAfter === null ? null : mockSha256(canonicalJson(setAfter))
+      : after ? this.hostHash(after, part) : null;
     // In shadow a changed skill or trigger is saved as the candidate next to its live version.
     const kind = kindOf(part);
     const candidateVersion = mode === 'shadow' && before !== null && (kind === 'skill' || kind === 'trigger')
@@ -1114,6 +1182,16 @@ export class NhAssistantMockAgentPackages {
         const current = host?.handOffs?.dataHandOffs.find(existing => existing.subjectType === key);
         return this.context.call('PUT', `${agentPath}/hand-offs/${encodeURIComponent(key)}`, {
           ...handOff,
+          expectedVersion: current?.version ?? null
+        });
+      }
+      case 'subjectSet': {
+        const { name: _, ...subjectSet } = item;
+        const current = this.subjectSets().find(existing => existing.name === key);
+        return this.context.call('PUT', `admin/subject-sets/${encodeURIComponent(key)}`, {
+          ...subjectSet,
+          filters: subjectSet['filters'] ?? [],
+          orderBy: subjectSet['orderBy'] ?? [],
           expectedVersion: current?.version ?? null
         });
       }
@@ -1314,7 +1392,8 @@ export class NhAssistantMockAgentPackages {
       agent,
       configuration: configuration.status === 200 ? configuration.body as AgentRunConfiguration : null,
       handOffs: handOffs.status === 200 ? handOffs.body as AgentHandOffs : null,
-      metadata: metadata.status === 200 ? metadata.body as AgentMetadata[] : []
+      metadata: metadata.status === 200 ? metadata.body as AgentMetadata[] : [],
+      subjectSets: this.subjectSets()
     };
   }
 
@@ -1347,8 +1426,10 @@ export class NhAssistantMockAgentPackages {
 
   /** The agent as a package holds it, without locks and hashes. */
   private packageAgentOf(read: HostRead): PackageAgent {
-    const { agent, configuration, handOffs, metadata } = read;
+    const { agent, configuration, handOffs, metadata, subjectSets } = read;
     const inCode = agent.source === 'code';
+    // The subject sets as data its live triggers name travel with it (AO-9).
+    const setNames = new Set((configuration?.dataTriggers ?? []).map(trigger => trigger.subjectSet).filter((name): name is string => !!name));
     const definition = inCode ? this.overlayOf(agent) : agentDefinitionOf(agent);
     const values = metadata.filter(entry => entry.source === (inCode ? 'override' : 'data'));
     // The projections are the format's JSON; the format's types name the same properties.
@@ -1366,7 +1447,11 @@ export class NhAssistantMockAgentPackages {
         description: handOff.description,
         notifySource: handOff.notifySource,
         maxPerSubjectPerDay: handOff.maxPerSubjectPerDay
-      })))
+      }))),
+      ...nonEmpty('subjectSets', subjectSets
+        .filter(set => setNames.has(set.name))
+        .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+        .map(subjectSetOf))
     };
     if (values.length > 0) {
       packageAgent['metadata'] = Object.fromEntries(values.map(entry => [entry.name, entry.value]));
@@ -1511,7 +1596,24 @@ function partsOf(agent: PackageAgent): Map<string, unknown> {
   for (const [name, value] of Object.entries(agent.metadata ?? {})) {
     parts.set(`metadata:${name}`, value);
   }
+  for (const subjectSet of agent.subjectSets ?? []) {
+    parts.set(`subjectSet:${subjectSet.name}`, subjectSet);
+  }
   return parts;
+}
+
+/** A subject set as data as a package holds it: without filters or an order when it has none (AO-9). */
+function subjectSetOf(set: SubjectSet): PackageSubjectSet {
+  return {
+    name: set.name,
+    description: set.description,
+    source: set.source,
+    maxSubjectsPerTick: set.maxSubjectsPerTick,
+    ...nonEmpty('filters', set.filters.map(filter => filter.value === null || filter.value === undefined
+      ? { key: filter.key, operator: filter.operator }
+      : { key: filter.key, operator: filter.operator, value: filter.value })),
+    ...nonEmpty('orderBy', set.orderBy.map(order => ({ key: order.key, direction: order.direction })))
+  };
 }
 
 /** The SHA-256 of the canonical JSON of every part an agent carries, by part key, as an export writes them. */
@@ -1539,6 +1641,10 @@ function validPartKey(part: string): boolean {
     return true;
   }
   const kind = kindOf(part);
+  if (kind === 'subjectSet') {
+    // A subject set's name: dash-case segments joined by dots.
+    return keyOf(part).split('.').every(segment => mockDashCase.test(segment));
+  }
   return ['skill', 'trigger', 'consultation', 'handOff', 'metadata'].includes(kind) && mockDashCase.test(keyOf(part));
 }
 
@@ -1753,7 +1859,7 @@ function fitsAgent(value: unknown): boolean {
   if (agent['runSettings'] !== undefined && agent['runSettings'] !== null && !fits(agent['runSettings'], 'runSettings')) {
     return false;
   }
-  const lists: [string, string][] = [['skills', 'skill'], ['triggers', 'trigger'], ['consultations', 'consultation'], ['handOffs', 'handOff']];
+  const lists: [string, string][] = [['skills', 'skill'], ['triggers', 'trigger'], ['consultations', 'consultation'], ['handOffs', 'handOff'], ['subjectSets', 'subjectSet']];
   for (const [list, shape] of lists) {
     const items = agent[list];
     if (items !== undefined && items !== null && (!Array.isArray(items) || !items.every(item => fits(item, shape)))) {
@@ -1830,10 +1936,12 @@ function leftBehind(agentId: string, part: string): PlannedPart {
 function refusalOf(agentId: string, part: string, result: NhAssistantMockResult, lockedFields: readonly string[]): PlannedPart {
   const body = (result.body ?? {}) as { code?: string; errors?: Record<string, string[]> };
   const errors = body.errors && Object.keys(body.errors).length > 0 ? body.errors : null;
+  // As the server: a code of its own stays next to the field errors, a plain validation failure does not.
+  const code = body.code ?? 'assistant-validation';
   return {
     ...base(agentId, part, lockedFields),
     outcome: 'refused',
-    code: errors ? null : body.code ?? 'assistant-validation',
+    code: errors && code === 'assistant-validation' ? null : code,
     errors
   };
 }

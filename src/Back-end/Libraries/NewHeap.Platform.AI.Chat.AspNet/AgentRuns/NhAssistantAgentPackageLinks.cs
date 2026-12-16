@@ -180,6 +180,19 @@ internal sealed class NhAssistantAgentPackageLinks(
                     [NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.HandOffOf(item))];
             }
         }
+        if (kinds.Contains(NhAssistantPackagePartKinds.SubjectSet))
+        {
+            // A subject set belongs to the application; its live version is the one that counts (AO-9).
+            var names = links
+                .Where(link => link.PartKind == NhAssistantPackagePartKinds.SubjectSet)
+                .Select(link => link.PartKey)
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var item in (await runConfiguration.ListLiveSubjectSetsAsync(cancellationToken)).Where(item => names.Contains(item.Name)))
+            {
+                hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.SubjectSet, item.Name)] =
+                    [NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.SubjectSetOf(item))];
+            }
+        }
         if (kinds.Contains(NhAssistantPackagePartKinds.Metadata))
         {
             foreach (var item in await metadata.ListAsync(agentId, cancellationToken))

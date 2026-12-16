@@ -5,9 +5,10 @@ namespace NewHeap.Platform.AI.Chat;
 /// agent's definition (<c>agent</c>), its run settings (<c>runSettings</c>), and one key per data
 /// skill (<c>skill:{id}</c>), data trigger (<c>trigger:{id}</c>), consultation defined as data
 /// (<c>consultation:{subjectType}</c>), hand-off defined as data (<c>handOff:{subjectType}</c>),
-/// entry of agent metadata (<c>metadata:{name}</c>) and the live rule script of the agent's own rules
-/// (<c>ruleScript</c>) or of a skill (<c>ruleScript:{skillId}</c>). A package locks parts by these keys, the
-/// preview reports an outcome per key and an administrator unlinks one key at a time.
+/// entry of agent metadata (<c>metadata:{name}</c>), the live rule script of the agent's own rules
+/// (<c>ruleScript</c>) or of a skill (<c>ruleScript:{skillId}</c>), and a subject set as data that its data
+/// triggers name (<c>subjectSet:{name}</c>, AO-9). A package locks parts by these keys, the preview reports an
+/// outcome per key and an administrator unlinks one key at a time.
 /// </summary>
 public static class NhAssistantPackagePartKinds
 {
@@ -38,13 +39,20 @@ public static class NhAssistantPackagePartKinds
     public const string RuleScript = "ruleScript";
 
     /// <summary>
+    /// A subject set as data that the agent's data triggers name, by set name (AO-9). Sets belong to the
+    /// application, not to one agent: every agent of a package whose triggers name a set carries it, and the
+    /// import writes it once.
+    /// </summary>
+    public const string SubjectSet = "subjectSet";
+
+    /// <summary>
     /// The part key of every agent part a package names: the whole agent when an administrator
     /// unlinks it, never a key of a package's locks.
     /// </summary>
     public const string WholeAgent = "*";
 
     /// <summary>The kinds whose part key names an id, type or name after a colon.</summary>
-    public static IReadOnlyList<string> KeyedKinds { get; } = [Skill, Trigger, Consultation, HandOff, Metadata, RuleScript];
+    public static IReadOnlyList<string> KeyedKinds { get; } = [Skill, Trigger, Consultation, HandOff, Metadata, RuleScript, SubjectSet];
 
     /// <summary>
     /// The part key of a kind and its id, type or name: <c>agent</c> and <c>runSettings</c> without
@@ -61,7 +69,8 @@ public static class NhAssistantPackagePartKinds
 
     /// <summary>
     /// Reads a part key into its kind and its id, type or name; <see langword="false"/> for a key of
-    /// no known kind or a keyed kind without a valid dash-case key.
+    /// no known kind or a keyed kind without a valid dash-case key, or for a subject set without a valid
+    /// set name (dash-case segments joined by dots).
     /// </summary>
     public static bool TryParse(string? part, out string kind, out string key)
     {
@@ -85,7 +94,8 @@ public static class NhAssistantPackagePartKinds
 
         var partKind = part[..colon];
         var partKey = part[(colon + 1)..];
-        if (!KeyedKinds.Contains(partKind, StringComparer.Ordinal) || !NhAssistantNames.IsSegment(partKey))
+        var validKey = partKind == SubjectSet ? NhAssistantBlockNames.IsValid(partKey) : NhAssistantNames.IsSegment(partKey);
+        if (!KeyedKinds.Contains(partKind, StringComparer.Ordinal) || !validKey)
         {
             return false;
         }
@@ -228,6 +238,19 @@ public static class NhAssistantPackageLockFields
     public static IReadOnlyList<string> Metadata { get; } = ["value"];
 
     /// <summary>
+    /// The fields of a subject set as data (AO-9): every field of its definition, which every change of the
+    /// set in the administration, by the agent builder or by another import keeps while it is locked.
+    /// </summary>
+    public static IReadOnlyList<string> SubjectSet { get; } =
+    [
+        "description",
+        "source",
+        "filters",
+        "orderBy",
+        "maxSubjectsPerTick"
+    ];
+
+    /// <summary>
     /// The lockable fields of a part kind of <see cref="NhAssistantPackagePartKinds"/>; empty for an
     /// unknown kind.
     /// </summary>
@@ -243,6 +266,7 @@ public static class NhAssistantPackageLockFields
             NhAssistantPackagePartKinds.HandOff => HandOff,
             NhAssistantPackagePartKinds.Metadata => Metadata,
             NhAssistantPackagePartKinds.RuleScript => RuleScript,
+            NhAssistantPackagePartKinds.SubjectSet => SubjectSet,
             _ => []
         };
     }

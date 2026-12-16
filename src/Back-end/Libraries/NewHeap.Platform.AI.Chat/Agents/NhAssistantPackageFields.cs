@@ -177,6 +177,22 @@ internal static class NhAssistantPackageFields
     }
 
     /// <summary>
+    /// The fields of a version of a subject set as data (AO-9).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> Of(AssistantSubjectSetDefinition row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["description"] = Text(row.Description),
+            ["source"] = Text(row.SourceName),
+            ["filters"] = Array(row.FiltersJson),
+            ["orderBy"] = Array(row.OrderByJson),
+            ["maxSubjectsPerTick"] = Number(row.MaxSubjectsPerTick)
+        };
+    }
+
+    /// <summary>
     /// The fields of a rule script's version: the SHA-256 of its script, so a lock compares the script
     /// without keeping it, and the writes it may call.
     /// </summary>

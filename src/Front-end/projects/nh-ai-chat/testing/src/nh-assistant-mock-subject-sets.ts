@@ -10,7 +10,7 @@ import {
   SubjectSource,
   SubjectSourceField
 } from '@newheap/platform-ai-chat';
-import { NhAssistantMockResult, mockFailure as failure } from './nh-assistant-mock-admin-shared';
+import { NhAssistantMockResult, mockFailure as failure, mockSnapshot } from './nh-assistant-mock-admin-shared';
 import { NhAssistantMockSubjectSetSetup } from './nh-assistant-mock.models';
 
 /** The name of a subject set: dash-case segments joined by dots. */
@@ -105,6 +105,14 @@ export class NhAssistantMockSubjectSets {
       return { status: 405 };
     }
     return failure('assistant-not-found');
+  }
+
+  /**
+   * A copy of the sets' versions; the returned function puts it back, for an import of an agent package that
+   * fails as a whole and for its preview (AO-9).
+   */
+  snapshot(): () => void {
+    return mockSnapshot(this.versions);
   }
 
   private liveSets(): SubjectSet[] {

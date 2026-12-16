@@ -65,6 +65,28 @@ internal sealed partial class NhAssistantRunConfigurationStore
         ArgumentNullException.ThrowIfNull(set);
         await using var context = contextFactory.CreateDbContext();
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var saved = await SaveSubjectSetAsync(context, set, expectedVersion, cancellationToken);
+        if (!saved.Succeeded || !await ChangeStampAsync(context, cancellationToken))
+        {
+            return NhAssistantStoreResult<AssistantSubjectSetDefinition>.Failed(NhAssistantStoreOutcome.Conflict);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return saved;
+    }
+
+    /// <summary>
+    /// The transactional path of <see cref="SaveSubjectSetAsync(AssistantSubjectSetDefinition, int?, CancellationToken)"/>:
+    /// saves in <paramref name="context"/>, inside the caller's transaction, without changing the stamp, as an
+    /// import of an agent package writes a set with the rest of the package.
+    /// </summary>
+    internal static async Task<NhAssistantStoreResult<AssistantSubjectSetDefinition>> SaveSubjectSetAsync(
+        NhAssistantDbContext context,
+        AssistantSubjectSetDefinition set,
+        int? expectedVersion,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(set);
         var versions = await context.SubjectSetDefinitions
             .Where(item => item.Name == set.Name)
             .ToListAsync(cancellationToken);
@@ -86,13 +108,9 @@ internal sealed partial class NhAssistantRunConfigurationStore
         set.UpdatedAt = set.CreatedAt;
         set.UpdatedBy = set.CreatedBy;
         context.SubjectSetDefinitions.Add(set);
-        if (!await TrySaveAsync(context, cancellationToken) || !await ChangeStampAsync(context, cancellationToken))
-        {
-            return NhAssistantStoreResult<AssistantSubjectSetDefinition>.Failed(NhAssistantStoreOutcome.Conflict);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-        return NhAssistantStoreResult<AssistantSubjectSetDefinition>.Ok(set);
+        return await TrySaveAsync(context, cancellationToken)
+            ? NhAssistantStoreResult<AssistantSubjectSetDefinition>.Ok(set)
+            : NhAssistantStoreResult<AssistantSubjectSetDefinition>.Failed(NhAssistantStoreOutcome.Conflict);
     }
 
     /// <summary>

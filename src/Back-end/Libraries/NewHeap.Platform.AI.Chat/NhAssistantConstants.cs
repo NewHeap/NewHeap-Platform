@@ -1331,6 +1331,13 @@ public static class NhAssistantErrorCodes
     public const string SubjectSetUnreadable = "assistant-subject-set-unreadable";
 
     /// <summary>
+    /// An agent package carries a subject set as data that this host has under the same name with another
+    /// definition, which no package linked to the agent brought (AO-9). The import never overwrites a set it
+    /// did not bring: an administrator renames one of them, or makes the host's set the package's.
+    /// </summary>
+    public const string SubjectSetConflict = "assistant-subject-set-conflict";
+
+    /// <summary>
     /// A trigger defined as data names the skill; change or remove the trigger first.
     /// </summary>
     public const string SkillInUse = "assistant-skill-in-use";

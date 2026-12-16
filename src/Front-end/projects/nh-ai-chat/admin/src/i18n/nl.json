@@ -2061,7 +2061,8 @@
           "trigger": "Trigger {{name}}",
           "consultation": "Raadpleging over {{name}}",
           "hand-off": "Overdracht over {{name}}",
-          "metadata": "Veld {{name}}"
+          "metadata": "Veld {{name}}",
+          "subject-set": "Set onderwerpen {{name}}"
         },
         "outcomes": {
           "created": "Nieuw",
@@ -2231,7 +2232,10 @@
           "value": "Waarde",
           "service-account-actor-id": "Technisch account",
           "run-policy": "Wie hem mag uitvoeren",
-          "view-policy": "Wie zijn resultaten mag zien"
+          "view-policy": "Wie zijn resultaten mag zien",
+          "subject-source": "Bron van de objecten",
+          "order-by": "Volgorde",
+          "max-subjects-per-tick": "Objecten per tick"
         },
         "reset-locked": "Pakket {{package}} vergrendelt velden van de definitie. Ontkoppel ze eerst om de agent terug te zetten."
       },

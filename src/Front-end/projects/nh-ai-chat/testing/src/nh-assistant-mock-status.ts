@@ -222,7 +222,8 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-webhook-secret-fetched',
     'assistant-subject-set-in-code',
     'assistant-subject-set-in-use',
-    'assistant-subject-set-unreadable'
+    'assistant-subject-set-unreadable',
+    'assistant-subject-set-conflict'
   ],
   413: [
     'assistant-webhook-payload-too-large',

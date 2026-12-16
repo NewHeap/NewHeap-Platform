@@ -20,6 +20,7 @@ import {
   AdminAgent,
   AgentHandOffs,
   AgentMetadata,
+  SubjectSets,
   AgentPackageExportOptions,
   AgentPackagePartKind,
   AgentPackageWarning,
@@ -191,7 +192,7 @@ export class NhAssistantAgentPackageExportDialogComponent {
             part,
             label: this.partLabel(part),
             choice: locks[agent.id]?.[part.key] ?? { mode: 'none', fields: [] },
-            fields: lockableFields(part.kind, agent.source).map(field => ({ field, label: this.fieldLabel(field) }))
+            fields: lockableFields(part.kind, agent.source).map(field => ({ field, label: this.fieldLabel(field, part.kind) }))
           }))
         };
       });
@@ -408,15 +409,17 @@ export class NhAssistantAgentPackageExportDialogComponent {
 
   /**
    * The parts of an agent that travel as data: an agent created here whole, an agent in code with its
-   * overrides, its data skills, triggers, consultations and hand-offs and its own metadata values.
+   * overrides, its data skills, the subject sets as data its triggers name, its triggers, consultations and
+   * hand-offs and its own metadata values.
    */
   private readAgent(agent: AdminAgent): Observable<AgentParts> {
     const optional = <T>(request: Observable<T>): Observable<T | null> => request.pipe(catchError(() => of(null)));
     return forkJoin([
       optional(this.admin.getAgentConfiguration(agent.id)),
       optional(this.admin.getAgentHandOffs(agent.id)),
-      this.admin.getAgentMetadata(agent.id)
-    ]).pipe(map(([configuration, handOffs, metadata]) => partsOf(agent, configuration, handOffs, metadata)));
+      this.admin.getAgentMetadata(agent.id),
+      optional(this.admin.getSubjectSets())
+    ]).pipe(map(([configuration, handOffs, metadata, subjectSets]) => partsOf(agent, configuration, handOffs, metadata, subjectSets)));
   }
 
   /** Saves the download and says so. */
@@ -445,8 +448,8 @@ export class NhAssistantAgentPackageExportDialogComponent {
     return this.translate.instant(packagePartLabelKey(part), { name: part.name }) as string;
   }
 
-  private fieldLabel(field: string): string {
-    const key = packageFieldLabelKey(field);
+  private fieldLabel(field: string, kind: AgentPackagePartKind): string {
+    const key = packageFieldLabelKey(field, kind);
     const text = this.translate.instant(key) as string;
     return text && text !== key ? text : field;
   }
@@ -457,7 +460,8 @@ function partsOf(
   agent: AdminAgent,
   configuration: AgentRunConfiguration | null,
   handOffs: AgentHandOffs | null,
-  metadata: readonly AgentMetadata[]
+  metadata: readonly AgentMetadata[],
+  subjectSets: SubjectSets | null = null
 ): AgentParts {
   const part = (kind: AgentPackagePartKind, name: string | null = null): PackagePart => ({ key: name === null ? kind : `${kind}:${name}`, kind, name });
   const parts: PackagePart[] = [];
@@ -468,6 +472,10 @@ function partsOf(
     parts.push(part('runSettings'));
   }
   parts.push(...(configuration?.dataSkills ?? []).map(skill => part('skill', skill.skillId)));
+  // The subject sets as data its triggers name travel with it (AO-9); a set in code does not.
+  const dataSets = new Set((subjectSets?.sets ?? []).map(set => set.name));
+  const named = [...new Set((configuration?.dataTriggers ?? []).map(trigger => trigger.subjectSet).filter((name): name is string => !!name && dataSets.has(name)))];
+  parts.push(...named.sort().map(name => part('subjectSet', name)));
   parts.push(...(configuration?.dataTriggers ?? []).map(trigger => part('trigger', trigger.triggerId)));
   parts.push(...(configuration?.dataConsultations ?? []).map(consultation => part('consultation', consultation.subjectType)));
   parts.push(...(handOffs?.dataHandOffs ?? []).map(handOff => part('handOff', handOff.subjectType)));
