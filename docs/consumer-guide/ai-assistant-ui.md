@@ -765,7 +765,16 @@ the note and whether the tool's contract changed since (`contractChanged`, which
 `getAgentWithoutApproval`, `setAgentWithoutApproval` (`WithoutApprovalRequest` with `expectedVersion`)
 and `getAgentWithoutApprovalVersions`; refusals read `assistant-without-approval-shadow-first`,
 `assistant-without-approval-not-allowed` and `assistant-version-conflict` in English and Dutch. The mock
-API keeps the versions and refuses as the server does. The same page pauses, stops, switches off
+API keeps the versions and refuses as the server does. The section Ran on its own (`NhAssistantAdminTab`
+`without-approval`, after Kinds of action, `nh-assistant-admin-without-approval-report` over
+`getWithoutApprovalReport` and `WithoutApprovalReport`, AO-12, SPM-413) shows what ran without approval over
+all agents: the setting in effect, per kind of action and agent the runs with their outcomes and the busiest
+day against the daily maximum, the switches that are not off, those that fell back to shadow and the newest
+runs with the switch version that let each run; filters on agent, kind of action and period. A run opens in
+`nh-assistant-run-result` as in the runs view, its conversation in the panel, and `openSwitch`
+(`NhAssistantWithoutApprovalSwitchTarget`) asks the page to open the switch on its agent's Rollout, which it
+reports through `locationChange`. A host that switches over `NhAssistantAdminTab` exhaustively, for example to
+keep the section in its URL, handles `without-approval`. The same page pauses, stops, switches off
 and resumes an agent and each skill (an agent or skill that is off offers "Switch on", which
 replays nothing, and an agent that started off in code says so; a stopped agent says, from
 `offBeforeStop` on `AdminAgent` and `AgentState`, whether releasing the kill switch switches it back
@@ -1914,3 +1923,8 @@ shows its source with the reason (SPM-336).
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs)
+- SPM-413 — The administration shows what ran on its own across agents: the task keeper's runs per kind of action against the daily maximum, the switch version that let each run, and the switch that fell back to shadow
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
+  - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)
+  - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)

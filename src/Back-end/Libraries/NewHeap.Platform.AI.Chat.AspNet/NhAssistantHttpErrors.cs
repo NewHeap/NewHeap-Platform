@@ -244,6 +244,8 @@ internal static class NhAssistantHttpErrors
             NhAssistantErrorCodes.WithoutApprovalNotAllowed,
             NhAssistantErrorCodes.WithoutApprovalShadowFirst,
             NhAssistantErrorCodes.WithoutApprovalSetting,
+            NhAssistantErrorCodes.WithoutApprovalDailyMaximum,
+            NhAssistantErrorCodes.ProposalApprovedWithoutApproval,
             NhAssistantErrorCodes.NotShadowVariant,
             NhAssistantErrorCodes.ServiceAccountNotUsed,
             NhAssistantErrorCodes.ConsultRouteNotAllowed,

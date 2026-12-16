@@ -2138,6 +2138,21 @@ before the tool ran, which never counts, or `pending`). `INhAssistantWithoutAppr
 per agent, tool and day the runs and outcomes, the newest runs with the switch version that let each run, the switches
 that are not off with their daily maximum in effect, and the switches that fell back and why.
 
+Watch what ran on its own across agents before you widen anything (AO-12, SPM-413). `GET admin/without-approval/report`
+serves `INhAssistantWithoutApprovalReport` behind the administration policy: `from` and `to` (days as `yyyy-MM-dd` on
+the application's clock, the last 30 days up to today by default, at most 366 days), `agentId`, `toolId` and `maxRuns`
+(1 to 1,000, 200 by default, with `runsTruncated` when the period had more). A refused filter answers
+`400 assistant-run-filter-invalid` with the refused fields (`from`, `agentId`, `toolId`, `maxRuns`), as the runs view
+does; an unknown agent or tool lists nothing. The administration shows it as the section "Ran on its own" of
+`nh-assistant-admin` (`without-approval` of `NhAssistantAdminTab`, `NhAssistantAdminWithoutApprovalReportComponent`,
+`NhAssistantAdminApiService.getWithoutApprovalReport`): the setting in effect, per kind of action and agent the runs
+with their outcomes and the busiest day against the daily maximum, the switches that are not off, the switches that
+fell back to shadow with their reason and time, and the newest runs with the switch version that let each run, its
+source and outcome. A run opens as in the runs view and its conversation in the assistant panel; `openSwitch` opens a
+switch on its agent's Rollout, which the page reports through `locationChange`. A host that switches over
+`NhAssistantAdminTab` exhaustively handles `without-approval`. The mock API answers a fixed example, or the scenario's
+`admin.withoutApproval.report`.
+
 Let a rule run a routine write alone only where the agent opts in (AO-2, SPM-409). A rule script's writes use the
 switches when its ceiling says so (`UseRuleScriptsAsData(scripts => scripts.ForAgent(id, agent =>
 agent.AllowWithoutApproval()))`, or `ForAgentsCreatedInAdministration`), a code rule's proposals when the agent's
@@ -2734,7 +2749,11 @@ refused, that a person without the admin policy gets `403`, that in shadow the r
 records the switch's version on the proposal and in the audit, that live the run executes without a
 proposal and audits `AgentToolRanWithoutApproval`, that switching off proposes again at the next call,
 that a person's chat and a shadow run still ask, that a switch of another contract reads as off and
-that the kill switch still stops the agent (`AssistantWithoutApprovalTests`, SPM-391).
+that the kill switch still stops the agent (`AssistantWithoutApprovalTests`, SPM-391). For the view "Ran on
+its own", assert that `GET admin/without-approval/report` answers `403` without the admin policy, answers what
+`INhAssistantWithoutApprovalReport` answers for the same query, narrows to an agent, a tool, a period and
+`maxRuns`, and refuses every invalid filter at once with `400 assistant-run-filter-invalid`
+(`AssistantWithoutApprovalReportEndpointTests`, SPM-413).
 
 For subject access, remove a member after they opened the thread and assert on both providers
 that the refresh removes their subject-joined participant row while an invitation stays, and that

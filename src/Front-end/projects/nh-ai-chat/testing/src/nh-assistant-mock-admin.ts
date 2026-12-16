@@ -406,6 +406,11 @@ export class NhAssistantMockAdmin {
           : failure('assistant-not-found');
       case 'alert-kinds':
         return this.alertKinds.handle(method, segments.slice(1), body, query);
+      case 'without-approval':
+        // AO-12: what ran without approval across agents, the view "Ran on its own".
+        return segments.length === 3 && id === 'report'
+          ? this.withoutApproval.report(method, this.agents.all().filter(agent => !agent.shadowOf), query)
+          : failure('assistant-not-found');
       case 'agents':
         if (id !== undefined && (action === 'without-approval' || (action === 'tools' && segments[5] === 'without-approval'))) {
           const switched = this.withoutApproval.handle(method, id, segments.slice(3), body);

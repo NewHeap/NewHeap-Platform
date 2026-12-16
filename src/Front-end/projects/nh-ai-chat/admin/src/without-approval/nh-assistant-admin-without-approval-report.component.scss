@@ -1,0 +1,144 @@
+// The view "Ran on its own" on top of the shared administration styles; its table is laid out as the view
+// per kind of action's, and stacks into labelled lines when its container is narrow.
+@use '../../../src/lib/styles/tokens';
+@use '../proposal-kinds/proposal-kinds-table' as table;
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 24px;
+
+  .field {
+    min-width: min(100%, 200px);
+  }
+}
+
+.bounds {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+
+  li + li {
+    margin-top: 2px;
+  }
+}
+
+.items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  border: 1px solid var(--nha-border);
+  border-radius: var(--nha-radius-control);
+  padding: 10px 12px;
+
+  .grow {
+    display: grid;
+    gap: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  strong {
+    font-size: 13px;
+  }
+}
+
+.item.fell-back {
+  border-color: var(--nha-warning);
+}
+
+.item-icon {
+  flex: none;
+  color: var(--nha-warning);
+}
+
+.mono {
+  font-family: var(--nha-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.run-kind {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.table-container {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.kinds-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  @include table.cells;
+
+  thead th {
+    color: var(--nha-text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+
+  td.danger {
+    color: var(--nha-danger);
+    font-weight: 700;
+  }
+
+  .badge {
+    margin-left: 6px;
+  }
+}
+
+@container (max-width: #{table.$stack-width}) {
+  .kinds-table thead {
+    @include tokens.visually-hidden;
+  }
+
+  .kinds-table,
+  .kinds-table tbody,
+  .kinds-table tr {
+    display: block;
+  }
+
+  .kinds-table tr {
+    margin-bottom: 8px;
+    border: 1px solid var(--nha-border);
+    border-radius: var(--nha-radius-control);
+    padding: 6px 12px;
+    background: var(--nha-surface);
+
+    @include table.stacked-cells;
+  }
+
+  .kinds-table .badge {
+    margin-left: 0;
+  }
+}

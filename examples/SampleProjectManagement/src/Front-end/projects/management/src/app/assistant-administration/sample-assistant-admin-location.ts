@@ -1,7 +1,13 @@
 import { Signal, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { NhAssistantAdminLocation, nhAssistantAgentTab } from '@newheap/platform-ai-chat/admin';
+import { NhAssistantAdminLocation, NhAssistantAdminTab, nhAssistantAgentTab } from '@newheap/platform-ai-chat/admin';
+
+/**
+ * The sections a link may name besides the agents. A host that switches over `NhAssistantAdminTab`
+ * exhaustively adds a section the library adds, as `without-approval` was (SPM-413).
+ */
+const sections: readonly NhAssistantAdminTab[] = ['proposal-kinds', 'without-approval', 'alert-kinds', 'mcp-servers', 'context'];
 
 /** Where the administration is, as the page's URL keeps it, and how a navigation in it updates the URL. */
 export interface SampleAssistantAdminLocation {
@@ -25,9 +31,10 @@ export function sampleAssistantAdminLocation(): SampleAssistantAdminLocation {
     const section = params.get('section');
     const agentId = params.get('agent');
     return {
-      // SPM-279: `?section=proposal-kinds` opens the view per kind of action over all agents, and
-      // SPM-392 `?section=alert-kinds` the administration of the kinds of alert.
-      tab: section === 'mcp-servers' || section === 'context' || section === 'proposal-kinds' || section === 'alert-kinds' ? section : 'agents',
+      // SPM-279: `?section=proposal-kinds` opens the view per kind of action over all agents,
+      // SPM-392 `?section=alert-kinds` the administration of the kinds of alert, and SPM-413
+      // `?section=without-approval` what ran without approval over all agents ("Ran on its own").
+      tab: sections.find(item => item === section) ?? 'agents',
       agentId,
       agentTab: agentId ? nhAssistantAgentTab(params.get('view')) : null
     };

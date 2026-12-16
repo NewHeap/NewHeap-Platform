@@ -427,7 +427,11 @@ back. The sample sets the bounds in code: at most 20 runs per agent, tool and da
 per switch, and a fallback to shadow after three failed, stale or uncertain outcomes within a day, so the desk's
 refusals for a project on hold return the follow-up's switch to shadow, audited and told to the administrator.
 With `NewHeap:AI:Assistant:WithoutApproval:Mode` on `ShadowOnly` nothing runs alone, whatever the switches say.
-`AssistantWithoutApprovalBoundsSamplesTests` runs it.
+The administration shows what ran on its own across agents (SPM-413): the section "Ran on its own" next to
+"Kinds of action", which `?section=without-approval` opens, shows the setting in effect, the keeper's runs per
+kind of action against the daily maximum, the switches that are not off, the follow-up's switch that fell back to
+shadow and the newest runs with the switch version that let each run; a run opens as in the runs view and a
+switch on the keeper's Rollout. `AssistantWithoutApprovalBoundsSamplesTests` runs it.
 A rule script reaches a system outside the application through a named HTTP connection (SPM-414, SPM-415). The
 supplier's system has an ordinary API and no MCP server: an administrator sets up the connection `supplier` in the
 administration, with a base address on a host the configuration allows and a secret that is never shown again, and

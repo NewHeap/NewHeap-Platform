@@ -6,15 +6,29 @@ namespace NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 
 /// <summary>
 /// The administration of running a tool without approval (FB82): per agent the tools that allow it in
-/// code, with their switches, and the change of one switch with its history.
+/// code, with their switches, and the change of one switch with its history; across agents what ran
+/// without approval (AO-12, the view "Ran on its own").
 /// </summary>
 internal static class NhAssistantWithoutApprovalEndpoints
 {
+    /// <summary>The longest agent id a filter takes, as the runs view.</summary>
+    private const int MaxAgentIdLength = 128;
+
+    /// <summary>The longest tool id a filter takes, as the view per kind of action.</summary>
+    private const int MaxToolIdLength = 256;
+
     /// <summary>
     /// Maps the endpoints into the administration group, which already requires the admin policy.
     /// </summary>
     public static void MapAdmin(RouteGroupBuilder admin)
     {
+        admin.MapGet("without-approval/report", GetReportAsync)
+            .WithName("NhAssistantAdminGetWithoutApprovalReport")
+            .WithSummary("Report what ran without approval across agents")
+            .WithDescription("Returns what ran without a person's approval over all agents in a period (AO-12, the view \"Ran on its own\"): setting, the application's setting in effect (mode off, shadow-only or allowed, maxRunsPerDay, fallbackAfterFailures and fallbackPeriodHours); days, per agent, tool and day on the application's clock the runs a live switch let through with their outcomes (succeeded, failed, stale, uncertain, refused and pending), newest day first; runs, the newest runs first, each with its number on its day, the switchVersion that let it run, its source (model, rule-script or rule), executedByApplication with the approvalId of the proposal the switch approved, ranAt, outcome, outcomeCode and closedAt, and the conversationId, invocationId and runId to open it with, and for a rule script's write the ruleScriptHash and ruleScriptVersion; runsTruncated when the period had more runs than listed; switches, the switches that are not off now as they were set (setMode), with who changed them when, maxRunsPerDayInEffect and reasonCode; and fallbacks, the switches the platform returned to shadow within the period, newest first, with the version it wrote, the live version it replaced, the reasonCode (repeated-failures) and when. Filters: from and to, the first and the last day as yyyy-MM-dd (the last 30 days up to today by default, at most 366 days), agentId and toolId; maxRuns, how many runs to list, from 1 to 1,000 (200 by default). A refused filter answers 400 assistant-run-filter-invalid with the refused parameters in errors: from (after to, after today without to, or a period longer than 366 days), agentId (empty or longer than 128 characters), toolId (empty or longer than 256 characters) and maxRuns. An unknown agent or tool lists nothing. A caller without the administration policy gets 403.")
+            .Produces<NhAssistantWithoutApprovalReportDto>()
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status400BadRequest)
+            .Produces<NhAssistantErrorDto>(StatusCodes.Status403Forbidden);
         admin.MapGet("agents/{id}/without-approval", GetAsync)
             .WithName("NhAssistantAdminGetAgentWithoutApproval")
             .WithSummary("List the tools an agent may run without approval")
@@ -35,6 +49,63 @@ internal static class NhAssistantWithoutApprovalEndpoints
             .WithSummary("List the versions of a switch for running a tool without approval")
             .WithDescription("Returns every version of the agent's switch for the tool, newest first, with its mode, who switched it when, the reason, the contract hash it was made for, the administrator's maxRunsPerDay, the ruleScriptsHash of the agent's live rule scripts and the reasonCode of a version the platform set itself (repeated-failures, by assistant-system); empty when nobody switched it.")
             .Produces<NhAssistantWithoutApprovalVersionDto[]>();
+    }
+
+    private static async Task<IResult> GetReportAsync(
+        HttpContext httpContext,
+        INhAssistantWithoutApprovalReport report,
+        DateOnly? from,
+        DateOnly? to,
+        string? agentId,
+        string? toolId,
+        int? maxRuns)
+    {
+        // What the endpoint can check without the application's clock is checked before anything is read,
+        // so every refused part answers at once; the report checks a period that ends today itself.
+        var errors = new NhAssistantValidationErrors()
+            .Require(agentId is null || (!string.IsNullOrWhiteSpace(agentId) && agentId.Length <= MaxAgentIdLength), "agentId", NhAssistantFieldErrors.Invalid)
+            .Require(toolId is null || (!string.IsNullOrWhiteSpace(toolId) && toolId.Length <= MaxToolIdLength), "toolId", NhAssistantFieldErrors.Invalid)
+            .Require(maxRuns is null or (>= 1 and <= NhAssistantWithoutApprovalReportQuery.MaxRunsLimit), "maxRuns", NhAssistantFieldErrors.Invalid)
+            .Require(
+                from is not { } start
+                    || to is not { } end
+                    || (start <= end && end.DayNumber - start.DayNumber < NhAssistantWithoutApprovalReportQuery.MaxDays),
+                "from",
+                NhAssistantFieldErrors.Invalid);
+        if (!errors.IsEmpty)
+        {
+            return FilterRefused(errors.ToResult());
+        }
+
+        var query = new NhAssistantWithoutApprovalReportQuery(from, to)
+        {
+            AgentId = agentId,
+            ToolId = toolId
+        };
+        if (maxRuns is { } listed)
+        {
+            query = query with { MaxRuns = listed };
+        }
+
+        var read = await report.GetAsync(query, httpContext.RequestAborted);
+        if (!read.Success)
+        {
+            return FilterRefused(read);
+        }
+
+        return NhAssistantAdminEndpoints.Json(read.Data!, NhAssistantAgentRunJsonSerializerContext.Default.NhAssistantWithoutApprovalReportDto);
+    }
+
+    /// <summary>
+    /// A refused filter answers as a refused filter of the runs view: 400
+    /// <see cref="NhAssistantErrorCodes.RunFilterInvalid"/> with the refused parameters.
+    /// </summary>
+    private static IResult FilterRefused(Common.Models.TaskResult result)
+    {
+        var fieldErrors = NhAssistantResults.FieldErrorsOf(result);
+        return fieldErrors.Count > 0
+            ? NhAssistantHttpErrors.Error(NhAssistantErrorCodes.RunFilterInvalid, fieldErrors)
+            : NhAssistantHttpErrors.Failure(result);
     }
 
     private static async Task<IResult> GetAsync(string id, HttpContext httpContext, INhAssistantWithoutApprovalSwitches switches)
