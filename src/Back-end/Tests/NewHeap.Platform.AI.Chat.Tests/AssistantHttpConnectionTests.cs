@@ -209,9 +209,9 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
         var model = new NhAiScriptedChatClient();
         foreach (var (callId, input) in calls)
         {
-            model.RespondWithFunctionCall(GetFunction, new { input }, callId);
+            // One call per turn, so the turn's limit of tool calls never cuts the list short.
+            model.RespondWithFunctionCall(GetFunction, new { input }, callId).RespondWithText("That could not be read.");
         }
-        model.RespondWithText("Nothing could be read.");
         await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, model, maxResponseBytes: 1_024);
         Assert.True((await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin))).Success);
         Assert.True((await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Id = "switched-off", Secret = Secret, IsEnabled = false }, Admin))).Success);
@@ -219,7 +219,10 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
         await AddRowAsync(host, "loopback-ip", api.BaseUrl.Replace("localhost", "127.0.0.1", StringComparison.Ordinal));
         var conversation = await host.CreateConversationAsync(agentId: AgentId);
 
-        await host.SendAsync(conversation.Id, "Read the orders.");
+        foreach (var (callId, _) in calls)
+        {
+            await host.SendAsync(conversation.Id, "Read the orders: " + callId);
+        }
 
         var codes = calls.ToDictionary(call => call.CallId, call => ResultOf(model, call.CallId).GetProperty("code").GetString());
         Assert.Equal(NhAssistantHttpCodes.PathInvalid, codes["full-address"]);
@@ -314,7 +317,21 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
         var input = JsonSerializer.SerializeToElement(new { connection = ConnectionId, method = "PUT", path = "/orders/o-1", body = new { status = "shipped" } });
 
         await using var scope = host.Services.CreateAsyncScope();
-        using (NhAssistantExecutionScope.EnterTurn(AssistantTestData.Turn(AssistantTestHost.UserId) with { ShadowRun = true }))
+        var shadowTurn = new NhAssistantTurnScope
+        {
+            ConversationId = Guid.NewGuid(),
+            TurnId = Guid.NewGuid(),
+            Agent = AssistantTestData.Agent(AgentId),
+            OwnerActorId = AssistantTestHost.UserId,
+            AccountableOwnerId = AssistantTestHost.UserId,
+            ModelProfileName = "project-chat",
+            PromptVersion = "1",
+            PromptHash = AssistantTestData.Instructions.Manifest.ContentHash,
+            Deadline = DateTimeOffset.UtcNow.AddMinutes(2),
+            Limits = new NhAssistantLimits(),
+            ShadowRun = true
+        };
+        using (NhAssistantExecutionScope.EnterTurn(shadowTurn))
         {
             var recorded = await scope.ServiceProvider.GetRequiredService<NhAssistantHttpToolHandler>()
                 .SendAsync(input, new NhAiInvocationContext(AssistantTestHost.UserId, "test", new Dictionary<string, string>()), CancellationToken.None);
