@@ -970,6 +970,18 @@ with `PackageAgentLinks` per agent, each part's link with `hash` and `changedLoc
 and a package the host never imported fails with `assistant-package-not-found` (SPM-353). The mock API
 plays the same rules and starts with the packages of `admin.agentPackages` imported.
 
+For an application that keeps its packages in a repository, the export dialog offers "A folder of files
+(ZIP)" next to "One JSON file": `exportAgentPackageFiles` (`AgentPackageFilesExport` with the `zip`, the
+`fileName` the server named and the `warnings`) downloads the package as `agent-package-{id}.zip`, with
+`package.json` and the instructions as Markdown, the rule scripts as JavaScript and the other parts as JSON
+files (`NH_ASSISTANT_AGENT_PACKAGE_FILES_LAYOUT`). The import dialog takes such a ZIP of at most
+`NH_ASSISTANT_AGENT_PACKAGE_MAX_ZIP_BYTES` next to a JSON file: `readAgentPackageFiles(zip)`
+(`AgentPackageFilesRead`) has the server read it into the package, which the dialog checks and imports
+as one written as JSON, and names the parts a person edited by hand (`AgentPackageEditedPart`, a change of
+`AgentPackageEditedPartChange`); a ZIP that holds no package folder fails with
+`assistant-package-files-invalid` (SPM-420). The transport sends a `Blob` body as it is, with its own type.
+The mock API writes and reads the same folder layout and ZIP.
+
 The agent-run components refresh themselves: `NhAssistantLiveService.agentWork$` emits the
 hub's `AgentWorkChanged` for every run, proposal or feedback change on a subject the user
 belongs to, and the inbox, the thread view and the open panel session reload after a short
@@ -1928,3 +1940,8 @@ shows its source with the reason (SPM-336).
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
   - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)
   - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)
+- SPM-420 — An operator keeps the two desks of SPM-321 as a folder of files in a repository and imports the folder from its ZIP
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackageCommand.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackageCommand.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackagesComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackagesComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantAgentRunSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantAgentRunSamplesTests.cs)

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.5",
   "backEnd": {
-    "hash": "f5f4ea4ad41d39fef1a006d9054495fdec2fd7e57712f4370d41e0a725562cc5",
-    "declarationCount": 14967,
+    "hash": "8fea60117bf1c1738ece099feb735b95e29744b1558ab356c4756d54826dfa37",
+    "declarationCount": 14993,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -5223,6 +5223,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "public sealed record NhAssistantAgentPackageFilesReadDto( JsonElement Package, IReadOnlyList<NhAssistantPackageEditedPart> EditedParts);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
         "declaration": "public sealed record NhAssistantAgentPackageUnlinkRequest(string? Part = null, string? Reason = null);"
       },
       {
@@ -5255,15 +5259,111 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "public const string ExportFiles = \"admin/agent-packages/export-files\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "public const string ReadFiles = \"admin/agent-packages/read-files\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
         "declaration": "public const string WarningsHeader = \"X-NewHeap-Package-Warnings\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
-        "declaration": "[JsonSerializable(typeof(NhAssistantAgentPackageExportRequest))] [JsonSerializable(typeof(NhAssistantAgentPackageImportRequest))] [JsonSerializable(typeof(NhAssistantAgentPackageUnlinkRequest))] [JsonSerializable(typeof(NhAssistantAgentPackagePreviewDto))] [JsonSerializable(typeof(NhAssistantAgentPackageImportDto))] [JsonSerializable(typeof(NhAssistantAgentPackageUnlinkDto))] [JsonSerializable(typeof(NhAssistantAgentPackageWarningDto[]))] [JsonSerializable(typeof(NhAssistantAgentPackageLinkDto))] [JsonSerializable(typeof(NhAssistantAgentPackageReadRequest))] [JsonSerializable(typeof(NhAssistantAgentPackageReadDto))] [JsonSerializable(typeof(NhAssistantInstalledAgentPackageDto))] public sealed partial class NhAssistantAgentPackageJsonSerializerContext : JsonSerializerContext;"
+        "declaration": "[JsonSerializable(typeof(NhAssistantAgentPackageExportRequest))] [JsonSerializable(typeof(NhAssistantAgentPackageImportRequest))] [JsonSerializable(typeof(NhAssistantAgentPackageUnlinkRequest))] [JsonSerializable(typeof(NhAssistantAgentPackagePreviewDto))] [JsonSerializable(typeof(NhAssistantAgentPackageImportDto))] [JsonSerializable(typeof(NhAssistantAgentPackageUnlinkDto))] [JsonSerializable(typeof(NhAssistantAgentPackageWarningDto[]))] [JsonSerializable(typeof(NhAssistantAgentPackageLinkDto))] [JsonSerializable(typeof(NhAssistantAgentPackageReadRequest))] [JsonSerializable(typeof(NhAssistantAgentPackageReadDto))] [JsonSerializable(typeof(NhAssistantInstalledAgentPackageDto))] [JsonSerializable(typeof(NhAssistantAgentPackageFilesReadDto))] public sealed partial class NhAssistantAgentPackageJsonSerializerContext : JsonSerializerContext;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageEndpoints.cs",
         "declaration": "public static void MapAdmin(RouteGroupBuilder admin) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public static class NhAssistantAgentPackageFiles {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const string Layout = \"newheap.assistant.agent-package-files\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const int LayoutVersion = 1;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const string ManifestPath = \"package.json\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const string FileReference = \"$file\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const int MaxZipBytes = 4_194_304;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const int MaxFiles = 5_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const int MaxTotalBytes = 2_097_152;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const int MaxPathLength = 260;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public static IReadOnlyList<NhAssistantAgentPackageFile> ToFiles(NhAssistantAgentPackage package) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public static TaskResult<NhAssistantAgentPackageFromFiles> FromFiles(IEnumerable<NhAssistantAgentPackageFile> files) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public static byte[] ToZip(NhAssistantAgentPackage package) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public static byte[] ToZip(IEnumerable<NhAssistantAgentPackageFile> files) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public static TaskResult<IReadOnlyList<NhAssistantAgentPackageFile>> ReadZip(byte[] zip) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public static TaskResult<NhAssistantAgentPackageFromFiles> FromZip(byte[] zip) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public sealed record NhAssistantAgentPackageFile(string Path, string Content);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public sealed record NhAssistantAgentPackageFromFiles( NhAssistantAgentPackage Package, IReadOnlyList<NhAssistantPackageEditedPart> EditedParts);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public sealed record NhAssistantPackageEditedPart(string AgentId, string Part, string Change);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public static class NhAssistantPackageEditedPartChanges {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const string Changed = \"changed\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const string Added = \"added\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFiles.cs",
+        "declaration": "public const string Removed = \"removed\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFormat.cs",
@@ -26652,6 +26752,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string PackageNotFound = \"assistant-package-not-found\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string PackageFilesInvalid = \"assistant-package-files-invalid\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
@@ -64600,7 +64704,13 @@
       "INhAssistantWebhookTriggerSecrets",
       "NhAssistantWebhookSecretDto",
       "NhAssistantDataTriggerWebhookDto",
-      "NhAssistantWebhookTriggerCeilingDto"
+      "NhAssistantWebhookTriggerCeilingDto",
+      "NhAssistantAgentPackageFiles",
+      "NhAssistantAgentPackageFile",
+      "NhAssistantAgentPackageFromFiles",
+      "NhAssistantPackageEditedPart",
+      "NhAssistantPackageEditedPartChanges",
+      "NhAssistantAgentPackageFilesReadDto"
     ],
     "nh-ai-alerts": [
       "AddAlertKind",
@@ -66097,6 +66207,14 @@
       "ShadowVariantPromotion",
       "ShadowVariantPromotionRequest",
       "exportAgentPackage",
+      "exportAgentPackageFiles",
+      "readAgentPackageFiles",
+      "AgentPackageFilesExport",
+      "AgentPackageFilesRead",
+      "AgentPackageEditedPart",
+      "AgentPackageEditedPartChange",
+      "NH_ASSISTANT_AGENT_PACKAGE_FILES_LAYOUT",
+      "NH_ASSISTANT_AGENT_PACKAGE_MAX_ZIP_BYTES",
       "previewAgentPackageImport",
       "importAgentPackage",
       "unlinkAgentPackage",
