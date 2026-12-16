@@ -416,7 +416,9 @@ internal sealed class NhAssistantApplicationExecutions(
             DecisionCulture = current.DecisionCulture,
             // FB51: the policy the proposal waited under, also one a selector chose, as it was recorded.
             PolicyId = current.PolicyId,
-            Mode = NhAssistantApprovalModes.ToMode(current.Mode)
+            Mode = NhAssistantApprovalModes.ToMode(current.Mode),
+            // AO-3: the live switch that approved it in place of a person, as evidence.
+            WithoutApproval = await services.GetRequiredService<NhAssistantWithoutApprovalRuns>().EvidenceAsync(current, home.AgentId, CancellationToken.None)
         };
         TaskResult result;
         try
@@ -516,6 +518,8 @@ internal sealed class NhAssistantApplicationExecutions(
 
         var current = (await store.FindApprovalAsync(approval.Id, CancellationToken.None))!;
         await PublishAsync(home, current);
+        // A proposal a live switch approved closes its run without approval (AO-5).
+        await services.GetRequiredService<NhAssistantWithoutApprovalRuns>().CloseApprovalAsync(current, CancellationToken.None);
         await events.ProposalAsync(
             NhAssistantAuditEventKind.AgentProposalExecuted,
             home.AgentId,
@@ -583,6 +587,7 @@ internal sealed class NhAssistantApplicationExecutions(
 
         var current = (await store.FindApprovalAsync(approval.Id, CancellationToken.None))!;
         await PublishAsync(home, current);
+        await services.GetRequiredService<NhAssistantWithoutApprovalRuns>().CloseApprovalAsync(current, CancellationToken.None);
         await events.ProposalAsync(
             NhAssistantAuditEventKind.AgentProposalExecuted,
             home.AgentId,

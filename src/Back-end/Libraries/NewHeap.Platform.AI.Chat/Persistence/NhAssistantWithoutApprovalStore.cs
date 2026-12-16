@@ -45,6 +45,36 @@ internal sealed class NhAssistantWithoutApprovalStore(NhAssistantDbContextFactor
     }
 
     /// <summary>
+    /// The switches in effect that are not off, of every agent or of one agent and one tool, by agent and tool.
+    /// </summary>
+    public async Task<IReadOnlyList<AssistantAgentToolSwitch>> GetCurrentNotOffAsync(
+        string? agentId,
+        string? toolId,
+        CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        var current = context.AgentToolSwitches
+            .AsNoTracking()
+            .Where(item => !context.AgentToolSwitches.Any(newer => newer.AgentId == item.AgentId
+                && newer.ToolId == item.ToolId
+                && newer.Version > item.Version));
+        if (agentId is not null)
+        {
+            current = current.Where(item => item.AgentId == agentId);
+        }
+        if (toolId is not null)
+        {
+            current = current.Where(item => item.ToolId == toolId);
+        }
+
+        return await current
+            .Where(item => item.Mode != NhAssistantWithoutApprovalModes.Off)
+            .OrderBy(item => item.AgentId)
+            .ThenBy(item => item.ToolId)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Every version of the agent's switch for the tool, newest first.
     /// </summary>
     public async Task<IReadOnlyList<AssistantAgentToolSwitch>> GetVersionsAsync(
