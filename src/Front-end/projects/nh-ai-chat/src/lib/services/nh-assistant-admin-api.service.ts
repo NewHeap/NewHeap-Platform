@@ -111,6 +111,7 @@ import {
   RuleScriptShadowRequest,
   RuleScriptVersion
 } from '../models/assistant-rule-script.models';
+import { HttpConnection, HttpConnectionInput, HttpConnectionSettings, HttpConnectionTestResult } from '../models/assistant-http-connection.models';
 import {
   AgentHandOffs,
   AgentShadowVariants,
@@ -471,6 +472,37 @@ export class NhAssistantAdminApiService {
     return this.request<void>('DELETE', `admin/agents/${encodeURIComponent(agentId)}`);
   }
 
+  /**
+   * What the code and the configuration allow for HTTP connections (AO-8): the authentication modes, the
+   * allowed hosts, whether `http.send` is registered and the bounds of one request. Answers `404` when the
+   * application did not register HTTP connections, so the administration leaves the section out.
+   */
+  getHttpConnectionSettings(): Observable<HttpConnectionSettings> {
+    return this.request<HttpConnectionSettings>('GET', 'admin/http-connections/settings');
+  }
+
+  /** The HTTP connections by id, never with a secret. */
+  getHttpConnections(): Observable<HttpConnection[]> {
+    return this.request<HttpConnection[]>('GET', 'admin/http-connections');
+  }
+
+  createHttpConnection(input: HttpConnectionInput): Observable<HttpConnection> {
+    return this.request<HttpConnection>('POST', 'admin/http-connections', input);
+  }
+
+  /** Omit `secret` to keep the stored secret; send `""` to clear it. */
+  updateHttpConnection(connectionId: string, input: HttpConnectionInput): Observable<HttpConnection> {
+    return this.request<HttpConnection>('PUT', `admin/http-connections/${encodeURIComponent(connectionId)}`, input);
+  }
+
+  deleteHttpConnection(connectionId: string): Observable<void> {
+    return this.request<void>('DELETE', `admin/http-connections/${encodeURIComponent(connectionId)}`);
+  }
+
+  /** Sends the harmless request `GET` of the base address and records the outcome as the last test. */
+  testHttpConnection(connectionId: string): Observable<HttpConnectionTestResult> {
+    return this.request<HttpConnectionTestResult>('POST', `admin/http-connections/${encodeURIComponent(connectionId)}/test`);
+  }
   getMcpServers(): Observable<McpServer[]> {
     return this.request<McpServer[]>('GET', 'admin/mcp-servers');
   }
