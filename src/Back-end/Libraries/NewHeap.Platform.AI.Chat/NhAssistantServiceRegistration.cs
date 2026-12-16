@@ -57,6 +57,9 @@ internal static class NhAssistantServiceRegistration
         // a replacement.
         services.TryAddScoped<NhAssistantWithoutApprovalStore>();
         services.Replace(ServiceDescriptor.Scoped<INhAiWithoutApprovalSwitches, NhAssistantWithoutApprovalSwitches>());
+        // AO-1 and AO-5: the application's setting, the runs a live switch lets through with the daily
+        // maximum, and the fallback to shadow after repeated failures.
+        services.TryAddScoped<NhAssistantWithoutApprovalRuns>();
 
         services.TryAddScoped<INhAssistantStore, NhAssistantStore>();
         services.TryAddSingleton<NhAssistantAgentRegistry>();

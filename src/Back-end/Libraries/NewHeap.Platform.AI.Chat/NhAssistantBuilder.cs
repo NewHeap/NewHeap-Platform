@@ -336,6 +336,28 @@ public sealed class NhAssistantBuilder
     }
 
     /// <summary>
+    /// Sets the ceiling of running without approval for the whole application (AO-1) and its bounds
+    /// (AO-5): whether anything may run without approval (<see cref="NhAssistantWithoutApprovalOptions.Mode"/>:
+    /// <c>Off</c>, <c>ShadowOnly</c> or <c>Allowed</c>, the default), the most runs per agent, tool and day
+    /// (<see cref="NhAssistantWithoutApprovalOptions.MaxRunsPerDay"/>) and after how many failed, stale or
+    /// uncertain outcomes within a period a live switch returns to shadow by itself
+    /// (<see cref="NhAssistantWithoutApprovalOptions.FallbackAfterFailures"/>,
+    /// <see cref="NhAssistantWithoutApprovalOptions.FallbackPeriod"/>). The configuration
+    /// <c>NewHeap:AI:Assistant:WithoutApproval</c> may only make each value stricter on an installation. Without
+    /// the call everything stays allowed, with no maximum and no fallback. A value outside its range stops the
+    /// host.
+    /// </summary>
+    public NhAssistantBuilder ConfigureWithoutApproval(Action<NhAssistantWithoutApprovalOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var options = _state.WithoutApproval?.Copy() ?? new NhAssistantWithoutApprovalOptions();
+        configure(options);
+        options.Validate();
+        _state.WithoutApproval = options;
+        return this;
+    }
+
+    /// <summary>
     /// Lets owners invite colleagues directly, next to sharing an invitation link. The directory
     /// decides who the caller may invite.
     /// </summary>
@@ -1051,7 +1073,8 @@ public sealed class NhAssistantBuilder
         _state.AddApplicationExecution(new NhAssistantApplicationExecution(toolId, reportWithin)
         {
             AlsoInline = options.HandsOffInline,
-            ContinueChatAfterReport = options.ContinuesChat
+            ContinueChatAfterReport = options.ContinuesChat,
+            AllowWithoutApproval = options.AllowsWithoutApproval
         });
         return this;
     }
@@ -1685,6 +1708,13 @@ internal sealed class NhAssistantRegistrationState
     /// <see langword="null"/> while no agent has them.
     /// </summary>
     public NhAssistantRuleScriptCeiling? RuleScriptsAsData { get; set; }
+
+    /// <summary>
+    /// The application's ceiling of running without approval in code
+    /// (<see cref="NhAssistantBuilder.ConfigureWithoutApproval"/>, AO-1 and AO-5); <see langword="null"/>
+    /// without the call, which allows everything without a maximum or a fallback.
+    /// </summary>
+    public NhAssistantWithoutApprovalOptions? WithoutApproval { get; set; }
 
     public IReadOnlyDictionary<string, NhAssistantSubjectSetDefinition> SubjectSets => _subjectSets;
 

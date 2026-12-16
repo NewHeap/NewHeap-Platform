@@ -440,6 +440,89 @@ public sealed class AssistantAgentToolSwitch
 
     /// <summary>Why, kept with the switch and left out of the business audit.</summary>
     public string? Reason { get; set; }
+
+    /// <summary>
+    /// The most runs without approval of the agent and the tool per day that the administrator set with
+    /// the switch (AO-5), lower than the application's maximum; <see langword="null"/> for the
+    /// application's maximum alone.
+    /// </summary>
+    public int? MaxRunsPerDay { get; set; }
+
+    /// <summary>
+    /// The hash of the agent's live rule scripts when the version was set, for an agent whose rule scripts
+    /// may run without approval (AO-2); a live switch reads as shadow once another script is live
+    /// (<c>scriptChanged</c>). <see langword="null"/> for every other agent.
+    /// </summary>
+    public string? RuleScriptsHash { get; set; }
+
+    /// <summary>
+    /// Why the platform set the version itself, such as
+    /// <see cref="NhAssistantWithoutApprovalReasons.RepeatedFailures"/> when a live switch returned to
+    /// shadow (AO-5); <see langword="null"/> for a version a person or the application set.
+    /// </summary>
+    public string? ReasonCode { get; set; }
+}
+
+/// <summary>
+/// One run without approval of an agent and a tool (AO-5): a call that a live switch let run, or a
+/// proposal of a tool the application executes that a live switch approved. The rows bound the runs per
+/// day (<see cref="Number"/> is unique per agent, tool and day), count the failures for the fallback and
+/// say what ran without a person. They cascade with the agent's row.
+/// </summary>
+public sealed class AssistantWithoutApprovalRun
+{
+    public const int MaxCodeLength = 128;
+
+    public Guid Id { get; set; }
+
+    public string AgentId { get; set; } = string.Empty;
+
+    public string ToolId { get; set; } = string.Empty;
+
+    /// <summary>The day on the application's clock (UTC date) the run counts for.</summary>
+    public DateOnly Day { get; set; }
+
+    /// <summary>The run's number on its day for the agent and the tool, from 1.</summary>
+    public int Number { get; set; }
+
+    /// <summary>The version of the switch that let it run.</summary>
+    public int SwitchVersion { get; set; }
+
+    /// <summary>One of <see cref="NhAssistantWithoutApprovalSources"/>.</summary>
+    public string Source { get; set; } = NhAssistantWithoutApprovalSources.Model;
+
+    /// <summary>The hash of the live rule script version whose write it was, for <c>rule-script</c>.</summary>
+    public string? RuleScriptHash { get; set; }
+
+    /// <summary>The number of that rule script version.</summary>
+    public int? RuleScriptVersion { get; set; }
+
+    /// <summary>Whether the application executes the tool, so the switch approved a proposal (AO-3).</summary>
+    public bool ExecutedByApplication { get; set; }
+
+    /// <summary>The agent's thread the call belongs to.</summary>
+    public Guid ConversationId { get; set; }
+
+    /// <summary>The call's tool invocation.</summary>
+    public Guid InvocationId { get; set; }
+
+    /// <summary>The proposal the switch approved, for a tool the application executes.</summary>
+    public Guid? ApprovalId { get; set; }
+
+    /// <summary>The agent run of the call, if any.</summary>
+    public Guid? RunId { get; set; }
+
+    /// <summary>When the switch let it run, on the application's clock.</summary>
+    public DateTimeOffset RanAt { get; set; }
+
+    /// <summary>One of <see cref="NhAssistantWithoutApprovalOutcomes"/>.</summary>
+    public string Outcome { get; set; } = NhAssistantWithoutApprovalOutcomes.Pending;
+
+    /// <summary>The failure code of the call, or the application's code of its report.</summary>
+    public string? OutcomeCode { get; set; }
+
+    /// <summary>When the outcome was known, on the application's clock.</summary>
+    public DateTimeOffset? ClosedAt { get; set; }
 }
 
 /// <summary>

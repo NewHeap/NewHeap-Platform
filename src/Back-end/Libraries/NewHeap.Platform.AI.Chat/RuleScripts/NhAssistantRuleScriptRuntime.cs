@@ -350,6 +350,8 @@ internal sealed class NhAssistantRuleScriptRecording
 /// through its governed function in the current scope with the run's rights, a write never reaches its
 /// tool and is recorded with what it would become.
 /// </summary>
+/// <param name="withoutApproval">The writes a live switch would let run without approval (AO-2): only for the
+/// live version of an agent whose rule scripts may run without approval; empty otherwise.</param>
 internal sealed class NhAssistantRuleScriptDryHost(
     IReadOnlyDictionary<string, AIFunction> functions,
     NhAssistantRuleScriptRecording recording,
@@ -357,7 +359,8 @@ internal sealed class NhAssistantRuleScriptDryHost(
     NhAiAgentAccountability accountability,
     bool shadowThread,
     IServiceProvider services,
-    ILogger? logger) : INhAssistantStepHost
+    ILogger? logger,
+    IReadOnlySet<string>? withoutApproval = null) : INhAssistantStepHost
 {
     public async Task<NhAssistantCallOutcome> RunAsync(
         NhAiToolDescriptor descriptor,
@@ -367,7 +370,13 @@ internal sealed class NhAssistantRuleScriptDryHost(
     {
         if (descriptor.Effect != NhAiToolEffect.ReadOnly)
         {
-            recording.AddWrite(step.Index + 1, descriptor, NhAssistantRuleScriptRuntime.Would(descriptor, agent, accountability, shadowThread), arguments);
+            var would = NhAssistantRuleScriptRuntime.Would(descriptor, agent, accountability, shadowThread);
+            if (would != NhAssistantRuleScriptWouldOutcomes.Run && withoutApproval?.Contains(descriptor.Id) == true)
+            {
+                would = NhAssistantRuleScriptWouldOutcomes.RunWithoutApproval;
+            }
+
+            recording.AddWrite(step.Index + 1, descriptor, would, arguments);
             return new NhAssistantCallOutcome(NhAssistantRuleScriptRuntime.DryRunWriteResult(), NhAssistantToolStepStatus.Failed)
             {
                 Code = NhAssistantRuleScriptCodes.DryRunWrite

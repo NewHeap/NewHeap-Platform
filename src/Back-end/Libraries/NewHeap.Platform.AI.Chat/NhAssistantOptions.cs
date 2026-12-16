@@ -112,6 +112,15 @@ public sealed class NhAssistantOptions
     /// </summary>
     public NhAssistantRoutineCandidateOptions RoutineCandidates { get; set; } = new();
 
+    /// <summary>
+    /// The installation's setting of running without approval (<c>NewHeap:AI:Assistant:WithoutApproval</c>,
+    /// AO-1 and AO-5): <c>Mode</c> (<c>Off</c>, <c>ShadowOnly</c> or <c>Allowed</c>), <c>MaxRunsPerDay</c>,
+    /// <c>FallbackAfterFailures</c> and <c>FallbackPeriod</c>. It can only make what code allows
+    /// (<see cref="NhAssistantBuilder.ConfigureWithoutApproval"/>) stricter, value by value, and is read for
+    /// every call, so a reloaded configuration applies from the next one.
+    /// </summary>
+    public NhAssistantWithoutApprovalOptions WithoutApproval { get; set; } = new();
+
     public const string DefaultHubPath = "/hub/assistant";
 
     /// <summary>

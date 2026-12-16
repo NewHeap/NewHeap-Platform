@@ -545,6 +545,7 @@ internal sealed class NhAiRuleScriptEngine(NhAiScriptingOptions options, NhAiScr
                 NhAssistantProposeOutcome.AlreadyOpen => "already-open",
                 NhAssistantProposeOutcome.RecentlyRejected => "recently-rejected",
                 NhAssistantProposeOutcome.NotNeeded => "not-needed",
+                NhAssistantProposeOutcome.Ran => "ran",
                 _ => "refused"
             };
         }

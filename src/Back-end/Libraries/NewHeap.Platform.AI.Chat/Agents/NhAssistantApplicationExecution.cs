@@ -105,6 +105,15 @@ public sealed record NhAssistantProposalHandOff(
     public NhAiApprovalMode? Mode { get; init; }
 
     /// <summary>
+    /// The administrator's live switch that approved the proposal in place of a person (AO-3,
+    /// <see cref="NhAssistantApplicationExecutionBuilder.AllowWithoutApproval"/>): its version, who set it
+    /// and when, the tool's contract hash and, for a call of a rule script, the script's hash. Then
+    /// <see cref="DecidedByActorId"/> is the platform (<c>assistant-system</c>) and nobody approved it.
+    /// <see langword="null"/> for a proposal a person approved.
+    /// </summary>
+    public NhAssistantWithoutApprovalEvidence? WithoutApproval { get; init; }
+
+    /// <summary>
     /// The proposal's id, as <see cref="NhAiProposal.ProposalId"/>.
     /// </summary>
     public Guid ProposalId => Proposal.ProposalId;
@@ -417,6 +426,61 @@ public sealed class NhAssistantApplicationExecutionBuilder
         ContinuesChat = enabled;
         return this;
     }
+
+    internal bool AllowsWithoutApproval { get; private set; }
+
+    /// <summary>
+    /// Lets an administrator's live switch for an agent and this tool approve the agent's proposals of the
+    /// tool in place of a person (AO-3), next to the tool's own key
+    /// (<see cref="NhAiToolAttribute.AllowWithoutApproval"/>), which it needs as well. Without it the switch
+    /// never applies to a tool the application executes. With it, a call of the agent's own work that a
+    /// live switch lets run is recorded as a proposal approved by the switch, after every check its proposal
+    /// would meet, and handed to the application's <see cref="INhAssistantProposalExecutor"/> as after a
+    /// person's approval: the hand-off carries the switch as evidence
+    /// (<see cref="NhAssistantProposalHandOff.WithoutApproval"/>) instead of an approver. The report closes
+    /// the proposal as always; an uncertain outcome still waits for an approver. In shadow the proposal waits
+    /// for people and records that the switch would have approved it.
+    /// </summary>
+    public NhAssistantApplicationExecutionBuilder AllowWithoutApproval(bool enabled = true)
+    {
+        AllowsWithoutApproval = enabled;
+        return this;
+    }
+}
+
+/// <summary>
+/// The evidence of an administrator's live switch that approved a proposal of a tool the application
+/// executes in place of a person (AO-3), which the hand-off carries instead of an approver
+/// (<see cref="NhAssistantProposalHandOff.WithoutApproval"/>). Record it in the application's own
+/// administration as the reason the work ran without a person.
+/// </summary>
+/// <param name="SwitchVersion">The version of the agent's switch for the tool that approved it.</param>
+/// <param name="SwitchedBy">Who put that version live: an administrator's actor id.</param>
+/// <param name="SwitchedAt">When that version was set, on the application's clock.</param>
+/// <param name="ContractHash">The tool's contract hash the switch was made for, which the call had.</param>
+public sealed record NhAssistantWithoutApprovalEvidence(
+    int SwitchVersion,
+    string SwitchedBy,
+    DateTimeOffset SwitchedAt,
+    string ContractHash)
+{
+    /// <summary>
+    /// Where the call came from: <c>model</c>, <c>rule-script</c> or <c>rule</c>
+    /// (<see cref="NhAssistantWithoutApprovalSources"/>).
+    /// </summary>
+    public string Source { get; init; } = NhAssistantWithoutApprovalSources.Model;
+
+    /// <summary>
+    /// The hash of the live rule script version whose call it was, for <c>rule-script</c>;
+    /// <see langword="null"/> otherwise.
+    /// </summary>
+    public string? RuleScriptHash { get; init; }
+
+    /// <summary>The number of that rule script version, for <c>rule-script</c>.</summary>
+    public int? RuleScriptVersion { get; init; }
+
+    /// <summary>When the switch approved the proposal, on the application's clock.</summary>
+    public DateTimeOffset ApprovedAt { get; init; }
 }
 
 /// <summary>
@@ -443,4 +507,10 @@ internal sealed record NhAssistantApplicationExecution(string ToolId, TimeSpan R
     /// (<see cref="NhAssistantApplicationExecutionBuilder.ContinueChatAfterReport"/>).
     /// </summary>
     public bool ContinueChatAfterReport { get; init; }
+
+    /// <summary>
+    /// An administrator's live switch may approve the agent's proposals of the tool in place of a person
+    /// (<see cref="NhAssistantApplicationExecutionBuilder.AllowWithoutApproval"/>, AO-3).
+    /// </summary>
+    public bool AllowWithoutApproval { get; init; }
 }

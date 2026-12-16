@@ -548,6 +548,11 @@ internal static class NhAssistantPushKinds
     public const string AgentExecutionReported = "agent-execution-reported";
 
     /// <summary>
+    /// A live switch for running a tool without approval returned to shadow after repeated failures (AO-5).
+    /// </summary>
+    public const string AgentWithoutApprovalFellBack = "agent-without-approval-fell-back";
+
+    /// <summary>
     /// Proposals of one run wait for the recipient; the payload carries the run.
     /// </summary>
     public const string AgentRunProposals = "agent-run-proposals";
@@ -594,6 +599,7 @@ internal static class NhAssistantPushKinds
             NhAssistantAgentNotificationKind.McpConnectionMissing => AgentMcpConnectionMissing,
             NhAssistantAgentNotificationKind.ConsultationProposalDecided => AgentConsultationProposalDecided,
             NhAssistantAgentNotificationKind.ExecutionReported => AgentExecutionReported,
+            NhAssistantAgentNotificationKind.WithoutApprovalFellBack => AgentWithoutApprovalFellBack,
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
     }

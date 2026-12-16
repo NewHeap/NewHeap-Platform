@@ -691,7 +691,37 @@ public enum NhAssistantAuditEventKind
     /// An administrator changed the application's default preferences. <c>ObjectId</c> is
     /// <see cref="NhAssistantApplicationPreferences.DefaultId"/>. Never the values.
     /// </summary>
-    AdminDefaultPreferencesUpdated = 180
+    AdminDefaultPreferencesUpdated = 180,
+
+    /// <summary>
+    /// A live switch approved an agent's proposal of a tool the application executes in place of a person
+    /// (AO-3), next to the proposal's <see cref="ApprovalRequested"/>; the proposal is handed to the
+    /// application as after a person's approval. <see cref="NhAssistantAuditEvent.ApprovalId"/> is the
+    /// proposal, <see cref="NhAssistantAuditEvent.ToolId"/> the tool,
+    /// <see cref="NhAssistantAuditEvent.WithoutApprovalVersion"/> the switch's version and
+    /// <see cref="NhAssistantAuditEvent.ResultCode"/> <c>approved</c>.
+    /// </summary>
+    AgentProposalApprovedWithoutApproval = 190,
+
+    /// <summary>
+    /// A live switch would have let an agent's call run without approval, but the agent and the tool
+    /// reached the daily maximum of runs without approval (AO-5), so the call became the proposal of the
+    /// <see cref="ApprovalRequested"/> next to it. <see cref="NhAssistantAuditEvent.ApprovalId"/> is that
+    /// proposal, <see cref="NhAssistantAuditEvent.ToolId"/> the tool,
+    /// <see cref="NhAssistantAuditEvent.WithoutApprovalVersion"/> the switch's version and
+    /// <see cref="NhAssistantAuditEvent.ResultCode"/> <c>assistant-without-approval-daily-maximum</c>.
+    /// </summary>
+    AgentToolWithoutApprovalHeld = 191,
+
+    /// <summary>
+    /// The platform returned a live switch for running a tool without approval to shadow by itself after
+    /// repeated failed, stale or uncertain outcomes (AO-5). <see cref="NhAssistantAuditEvent.ActorId"/> is
+    /// the platform (<c>assistant-system</c>), <see cref="NhAssistantAuditEvent.ObjectId"/> the agent,
+    /// <see cref="NhAssistantAuditEvent.ToolId"/> the tool, <see cref="NhAssistantAuditEvent.WithoutApprovalVersion"/>
+    /// the switch's new version and <see cref="NhAssistantAuditEvent.ResultCode"/> the reason
+    /// (<c>repeated-failures</c>).
+    /// </summary>
+    AgentToolWithoutApprovalFellBack = 192
 }
 
 /// <summary>

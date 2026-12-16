@@ -64,6 +64,52 @@ internal sealed class NhAssistantAgentNotifier(
     }
 
     /// <summary>
+    /// Tells the recipients the policy picks that the platform returned a live switch for running
+    /// <paramref name="toolId"/> without approval to shadow (AO-5), by default the administrator who put it
+    /// live (<paramref name="switchedBy"/>). A failed notification never fails the call that tipped it.
+    /// </summary>
+    public async Task WithoutApprovalFellBackAsync(
+        AssistantThread thread,
+        Guid? runId,
+        string toolId,
+        int switchVersion,
+        string switchedBy,
+        string reasonCode,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(thread);
+        if (thread.Shadow)
+        {
+            return;
+        }
+
+        try
+        {
+            var context = (await ContextAsync(NhAssistantAgentNotificationKind.WithoutApprovalFellBack, thread, runId, null, switchedBy, cancellationToken)) with
+            {
+                ToolId = toolId,
+                FailureCode = reasonCode,
+                WithoutApprovalVersion = switchVersion
+            };
+            var recipients = await RecipientsAsync(context, thread, cancellationToken);
+            if (recipients.Length == 0)
+            {
+                return;
+            }
+
+            await DeliverAsync(context, recipients, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+        {
+            logger.LogWarning(
+                "Agent notification {Kind} for thread {ConversationId} was not sent ({ExceptionType}).",
+                NhAssistantAgentNotificationKind.WithoutApprovalFellBack,
+                thread.ConversationId,
+                exception.GetType().Name);
+        }
+    }
+
+    /// <summary>
     /// Tells the recipients the policy picks about one agent event in <paramref name="thread"/>. The
     /// kinds of waiting, expiring and escalated proposals go through
     /// <see cref="NotifyProposalsAsync"/> with this one object, so the channels receive them bundled
@@ -1051,6 +1097,35 @@ internal sealed class NhAssistantAgentEvents(
                 ToolId = toolId,
                 ToolVersion = toolVersion,
                 ResultCode = mode,
+                WithoutApprovalVersion = version
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// The platform returned a live switch for running a tool without approval to shadow (AO-5), audited
+    /// with the platform as actor and the reason code as result.
+    /// </summary>
+    public Task AgentToolWithoutApprovalFellBackAsync(
+        string agentId,
+        string toolId,
+        int version,
+        string reasonCode,
+        CancellationToken cancellationToken)
+    {
+        return RecordAsync(
+            new NhAssistantAuditEvent(
+                NhAssistantAuditEventKind.AgentToolWithoutApprovalFellBack,
+                Guid.Empty,
+                Guid.Empty,
+                NhAssistantProposalInvalidation.SystemActorId,
+                agentId,
+                0,
+                DateTimeOffset.UtcNow)
+            {
+                ObjectId = agentId,
+                ToolId = toolId,
+                ResultCode = reasonCode,
                 WithoutApprovalVersion = version
             },
             cancellationToken);
