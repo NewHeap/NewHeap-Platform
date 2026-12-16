@@ -300,3 +300,44 @@ rotates it.
 | Breaking change | Required action |
 | --- | --- |
 | The mock API's run catalog answers with `webhookTriggers` when a scenario sets `webhookTriggersAsData`. | Use `jasmine.objectContaining` or add the field in a spec that compares the whole answer of such a scenario. |
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: agent packages as a folder of files (AO-13)
+
+`NhAssistantAgentPackageFiles` converts an agent package to a folder of files and back, so an application can keep
+its packages in a repository and review them: `package.json` holds the layout (`newheap.assistant.agent-package-files`
+version 1), the package with its agents, groups and locks, every part's hash and a reference to each part's file
+(`{ "$file": "..." }`); per agent under `agents/{agentId}/` the definition is `agent.json` with `instructions.md`,
+the run settings `run-settings.json` with `memory-schema.json`, a rule script `rules.json` with `rules.js` (the
+agent's own, or a skill's under `skills/{skillId}/`), a skill `skills/{skillId}/skill.json` with `instructions.md`,
+and triggers, consultations, hand-offs and metadata values JSON files of their own. The conversion follows the
+format's records, so a part the layout does not name yet travels as a JSON file named after it. `ToFiles` and
+`FromFiles` are deterministic and lossless: the same package gives the same files (UTF-8, `\n`, a final newline),
+and an exported package comes back byte for byte. A part whose files a person edited no longer has its recorded
+hash: `FromFiles` takes it with its fresh hash and names it in `EditedParts` (`NhAssistantPackageEditedPart`,
+`NhAssistantPackageEditedPartChanges`). Reading is strict and bounded: a path outside the folder, a missing or
+unnamed file and a file that is no JSON are refused with the new code `assistant-package-files-invalid` (400), more
+than 5,000 files, 2 MiB of files or a ZIP above 4 MiB with `assistant-package-too-large`. `ToZip`, `ReadZip` and
+`FromZip` write and read the folder as a ZIP. Behind the administration policy, `POST admin/agent-packages/export-files`
+exports as the ZIP `agent-package-{packageId}.zip` with the export's options, warnings and audit, and
+`POST admin/agent-packages/read-files` reads such a ZIP (`application/zip`) into the package for the existing
+preview and import (`NhAssistantAgentPackageFilesReadDto`), changing and auditing nothing. The platform does nothing
+with version control. Nothing changes for an application that does not call them.
+
+| Breaking change | Required action |
+| --- | --- |
+| `NhAssistantErrorCodes` has the new code `assistant-package-files-invalid` (HTTP 400). | Let code that maps assistant codes handle values it does not know. |
+
+## @newheap/platform-ai-chat: agent packages as a folder of files in the administration (AO-13)
+
+The export dialog of `nh-assistant-admin` downloads a package as one JSON file or as the ZIP of its folder of
+files; the import dialog takes such a ZIP next to a JSON file, has the server read it, names the parts edited by
+hand and checks and imports the package as one written as JSON. `NhAssistantAdminApiService.exportAgentPackageFiles`
+and `readAgentPackageFiles` with the models `AgentPackageFilesExport`, `AgentPackageFilesRead`,
+`AgentPackageEditedPart` and `AgentPackageEditedPartChange` and the constants `NH_ASSISTANT_AGENT_PACKAGE_FILES_LAYOUT`
+and `NH_ASSISTANT_AGENT_PACKAGE_MAX_ZIP_BYTES`; the transport sends a `Blob` body with its own type. English and
+Dutch texts, and the message of `assistant-package-files-invalid`. The mock API of `@newheap/platform-ai-chat/testing`
+writes and reads the same folder layout and ZIP, with the server's refusals.
+
+| Breaking change | Required action |
+| --- | --- |
+| `NH_ASSISTANT_SERVER_ERROR_CODES` has `assistant-package-files-invalid`. | Add its text when your application overrides the library's texts (`translations: 'host'`). |

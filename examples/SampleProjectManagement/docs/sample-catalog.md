@@ -761,6 +761,20 @@ its link, and the promotion reports it as `kept-linked`; the desk's hand-offs sh
 package, and `sample-project-desks` no longer holds the kickoff desk. `AssistantAgentRunSamplesTests`
 runs the case.
 
+The application keeps the desks' package in its repository as a folder of files (SPM-420). The same
+export downloads with `POST admin/agent-packages/export-files` as `agent-package-sample-project-desks.zip`:
+`package.json` with the package, its agents and every part's hash, and per desk under `agents/{agentId}/`
+its definition in `agent.json` with the instructions in `instructions.md`, its run settings, the review
+skill in `skills/kickoff-review/` with its instructions as Markdown and the hand-off in
+`hand-offs/project.json`. `SampleAgentPackageCommand`, which the API answers before it builds the host
+(`agent-package to-files` and `to-json`), writes that folder from the JSON export, the very files of the
+ZIP, and reads it back to the export's JSON byte for byte. A colleague edits the review skill's
+`instructions.md`; `POST admin/agent-packages/read-files` reads the folder's ZIP, names
+`skill:kickoff-review` as edited by hand and gives the package with its fresh hash, which the existing
+preview and import take: the review skill changes and every other part stays unchanged. A ZIP whose
+entries leave the folder is `400 assistant-package-files-invalid`. `AssistantAgentRunSamplesTests` runs
+the case.
+
 A skill defined as data may take its instructions from the application's own text assets instead of
 text an administrator writes (SPM-320). `SampleInstructionAssetComposition` registers
 `SampleInstructionAssets` with `UseTextAssetSource`: the planner's risk review in three published
