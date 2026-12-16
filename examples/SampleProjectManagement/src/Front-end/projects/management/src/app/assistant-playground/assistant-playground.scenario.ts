@@ -548,6 +548,9 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
     withoutApproval: {
       setting: { mode: 'allowed', maxRunsPerDay: 20, fallbackAfterFailures: 3, fallbackPeriodHours: 24 }
     },
+    // SPM-419: the administration's "Schedule" shows the mock API's example of what starts the agents when
+    // (no `schedule` here): schedules by their next tick, a data schedule with a candidate in shadow, event
+    // triggers, a webhook and a paused agent. The API lists the sample's own triggers.
     // SPM-414: the named HTTP connections of http.get and http.send next to the MCP servers, as the API has
     // them with AddHttpConnections and its development settings allow the supplier's host: the supplier's
     // connection with its stored secret, tested once.
