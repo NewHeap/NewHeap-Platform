@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.5",
   "backEnd": {
-    "hash": "8412aec8aa728dc5abcc22337e2b570e1ed7625e5d0b87066ca30f0e93bbf5a5",
-    "declarationCount": 15038,
+    "hash": "87d868b759864d9f1f16b9781490cad8f52bb2088a379109e6d0f1af0f742f95",
+    "declarationCount": 15016,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -4223,10 +4223,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
-        "declaration": "public string? ResultSchema { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
         "declaration": "public sealed record NhAssistantCodeTriggerDto(string TriggerId, string Source, string? SkillId) {"
       },
       {
@@ -4276,10 +4272,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
         "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public NhAssistantPackagePartLinkDto? Package { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
-        "declaration": "public string? ResultSchema { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
@@ -4376,10 +4368,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
         "declaration": "public NhAssistantInstructionAssetReference? InstructionsAsset { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
-        "declaration": "public string? ResultSchema { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
@@ -5071,11 +5059,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
-        "declaration": "public sealed record NhAssistantPackageSkill( string Id, string Description, string? Instructions = null, NhAssistantInstructionAssetReference? InstructionsAsset = null, IReadOnlyList<string>? Tools = null, string? Profile = null, string? RuleHandler = null, long? MaxTokensPerRun = null, int? DailyToolCalls = null, long? DailyTokens = null, string? ApprovalPolicy = null, string? DataClassification = null, bool AcceptsFiles = false, int? MaxFileBytes = null, int? MaxFilePages = null, int? MaxFilesPerTurn = null, int? MaxFileTokensPerTurn = null, bool? StartsOff = null)"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
-        "declaration": "public string? ResultSchema { get; init; }"
+        "declaration": "public sealed record NhAssistantPackageSkill( string Id, string Description, string? Instructions = null, NhAssistantInstructionAssetReference? InstructionsAsset = null, IReadOnlyList<string>? Tools = null, string? Profile = null, string? RuleHandler = null, long? MaxTokensPerRun = null, int? DailyToolCalls = null, long? DailyTokens = null, string? ApprovalPolicy = null, string? DataClassification = null, bool AcceptsFiles = false, int? MaxFileBytes = null, int? MaxFilePages = null, int? MaxFilesPerTurn = null, int? MaxFileTokensPerTurn = null, bool? StartsOff = null);"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
@@ -6075,10 +6059,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunContracts.cs",
-        "declaration": "public string? ResultJson { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunContracts.cs",
         "declaration": "public sealed record NhAssistantSubjectSearchDto( string SubjectType, IReadOnlyList<NhAssistantSubjectSearchResultDto> Items);"
       },
       {
@@ -6267,7 +6247,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunContracts.cs",
-        "declaration": "[JsonSerializable(typeof(NhAssistantThreadLookupDto))] [JsonSerializable(typeof(NhAssistantKillSwitchRequest))] [JsonSerializable(typeof(NhAssistantThreadMemoryDto))] [JsonSerializable(typeof(NhAssistantArtifactDto[]))] [JsonSerializable(typeof(NhAssistantKillSwitchDto))] [JsonSerializable(typeof(NhAssistantAgentState))] [JsonSerializable(typeof(NhAssistantAgentStateRequest))] [JsonSerializable(typeof(NhAssistantSkillState))] [JsonSerializable(typeof(NhAssistantShadowRequest))] [JsonSerializable(typeof(NhAssistantWithoutApprovalRequest))] [JsonSerializable(typeof(NhAssistantWithoutApprovalSwitchDto))] [JsonSerializable(typeof(NhAssistantWithoutApprovalListDto))] [JsonSerializable(typeof(NhAssistantWithoutApprovalVersionDto[]))] [JsonSerializable(typeof(NhAssistantWithoutApprovalReportDto))] [JsonSerializable(typeof(NhAssistantRunCatalogDto))] [JsonSerializable(typeof(NhAssistantAccountDto[]))] [JsonSerializable(typeof(NhAssistantAgentConfigurationDto))] [JsonSerializable(typeof(NhAssistantDataSkillDto))] [JsonSerializable(typeof(NhAssistantDataSkillVersionDto[]))] [JsonSerializable(typeof(NhAssistantDataTriggerDto))] [JsonSerializable(typeof(NhAssistantDataSkillRequest))] [JsonSerializable(typeof(NhAssistantInstructionAssetListDto))] [JsonSerializable(typeof(NhAssistantInstructionAssetTextDto))] [JsonSerializable(typeof(NhAssistantDataTriggerRequest))] [JsonSerializable(typeof(NhAssistantWebhookSecretDto))] [JsonSerializable(typeof(NhAssistantDataConsultationDto))] [JsonSerializable(typeof(NhAssistantDataConsultationRequest))] [JsonSerializable(typeof(NhAssistantAgentMetadataDto))] [JsonSerializable(typeof(NhAssistantAgentMetadataDto[]))] [JsonSerializable(typeof(NhAssistantAgentMetadataRequest))] [JsonSerializable(typeof(NhAssistantAgentRunSettingsDto))] [JsonSerializable(typeof(NhAssistantAgentRunSettingsRequest))] [JsonSerializable(typeof(NhAssistantSkillCandidateRequest))] [JsonSerializable(typeof(NhAssistantSkillComparisonDto))] [JsonSerializable(typeof(NhAssistantDataTriggerVersionDto[]))] [JsonSerializable(typeof(NhAssistantTriggerComparisonDto))] [JsonSerializable(typeof(NhAssistantConsultationStateRequest))] [JsonSerializable(typeof(NhAssistantServiceAccountRequest))] [JsonSerializable(typeof(NhAssistantConsultationRoutesRequest))] [JsonSerializable(typeof(NhAssistantStartAgentRequest))] [JsonSerializable(typeof(NhAssistantTriggerReceiptDto))] [JsonSerializable(typeof(NhAssistantRunDto))] [JsonSerializable(typeof(NhAssistantRunListDto))] [JsonSerializable(typeof(NhAssistantRetryRunRequest))] [JsonSerializable(typeof(NhAssistantProposalDto))] [JsonSerializable(typeof(NhAssistantProposalDto[]))] [JsonSerializable(typeof(NhAssistantInboxDto))] [JsonSerializable(typeof(NhAssistantInboxVisitDto))] [JsonSerializable(typeof(NhAssistantInboxSummaryDto))] [JsonSerializable(typeof(NhAssistantProposalDecisionRequest))] [JsonSerializable(typeof(NhAssistantProposalWithdrawalRequest))] [JsonSerializable(typeof(NhAssistantBulkDecisionRequest))] [JsonSerializable(typeof(NhAssistantBulkDecisionDto))] [JsonSerializable(typeof(NhAssistantBulkDecisionOverviewRequest))] [JsonSerializable(typeof(NhAssistantBulkDecisionOverviewDto))] [JsonSerializable(typeof(NhAssistantBulkDecisionSetRequest))] [JsonSerializable(typeof(NhAssistantBulkDecisionResultDto))] [JsonSerializable(typeof(NhAssistantBulkDecisionItemDto[]))] [JsonSerializable(typeof(NhAssistantResolveExecutionRequest))] [JsonSerializable(typeof(NhAssistantConsultationListDto))] [JsonSerializable(typeof(NhAssistantProposalFeedbackRequest))] [JsonSerializable(typeof(NhAssistantBulkProposalFeedbackRequest))] [JsonSerializable(typeof(NhAssistantProposalFeedbackDto))] [JsonSerializable(typeof(NhAssistantBulkProposalFeedbackDto))] [JsonSerializable(typeof(NhAssistantFeedbackSummaryDto))] [JsonSerializable(typeof(NhAssistantProposalKindsDto))] [JsonSerializable(typeof(NhAssistantFeedbackListDto))] [JsonSerializable(typeof(NhAssistantFeedbackExportRecord))] [JsonSerializable(typeof(NhAssistantEvaluationDto))] [JsonSerializable(typeof(NhAssistantEvaluationExportRecord))] [JsonSerializable(typeof(NhAssistantReplayRequest))] [JsonSerializable(typeof(NhAssistantReplayDto))] [JsonSerializable(typeof(NhAssistantReplayListDto))] [JsonSerializable(typeof(NhAssistantSubjectWorkDto))] [JsonSerializable(typeof(NhAssistantObjectAgentsDto))] [JsonSerializable(typeof(NhAssistantRunHistoryListDto))] [JsonSerializable(typeof(NhAssistantRunResultDto))] [JsonSerializable(typeof(NhAssistantSubjectProposalDto))] [JsonSerializable(typeof(NhAssistantProposalLookupRequest))] [JsonSerializable(typeof(NhAssistantProposalLookupDto))] [JsonSerializable(typeof(NhAssistantSubjectSummaryRequest))] [JsonSerializable(typeof(NhAssistantSubjectSummaryListDto))] [JsonSerializable(typeof(NhAssistantOpenThreadRequest))] [JsonSerializable(typeof(NhAssistantSubjectSearchDto))] [JsonSerializable(typeof(string[]))] public sealed partial class NhAssistantAgentRunJsonSerializerContext : JsonSerializerContext;"
+        "declaration": "[JsonSerializable(typeof(NhAssistantThreadLookupDto))] [JsonSerializable(typeof(NhAssistantKillSwitchRequest))] [JsonSerializable(typeof(NhAssistantThreadMemoryDto))] [JsonSerializable(typeof(NhAssistantArtifactDto[]))] [JsonSerializable(typeof(NhAssistantKillSwitchDto))] [JsonSerializable(typeof(NhAssistantAgentState))] [JsonSerializable(typeof(NhAssistantAgentStateRequest))] [JsonSerializable(typeof(NhAssistantSkillState))] [JsonSerializable(typeof(NhAssistantShadowRequest))] [JsonSerializable(typeof(NhAssistantWithoutApprovalRequest))] [JsonSerializable(typeof(NhAssistantWithoutApprovalSwitchDto))] [JsonSerializable(typeof(NhAssistantWithoutApprovalListDto))] [JsonSerializable(typeof(NhAssistantWithoutApprovalVersionDto[]))] [JsonSerializable(typeof(NhAssistantWithoutApprovalReportDto))] [JsonSerializable(typeof(NhAssistantScheduleReportDto))] [JsonSerializable(typeof(NhAssistantRunCatalogDto))] [JsonSerializable(typeof(NhAssistantAccountDto[]))] [JsonSerializable(typeof(NhAssistantAgentConfigurationDto))] [JsonSerializable(typeof(NhAssistantDataSkillDto))] [JsonSerializable(typeof(NhAssistantDataSkillVersionDto[]))] [JsonSerializable(typeof(NhAssistantDataTriggerDto))] [JsonSerializable(typeof(NhAssistantDataSkillRequest))] [JsonSerializable(typeof(NhAssistantInstructionAssetListDto))] [JsonSerializable(typeof(NhAssistantInstructionAssetTextDto))] [JsonSerializable(typeof(NhAssistantDataTriggerRequest))] [JsonSerializable(typeof(NhAssistantWebhookSecretDto))] [JsonSerializable(typeof(NhAssistantDataConsultationDto))] [JsonSerializable(typeof(NhAssistantDataConsultationRequest))] [JsonSerializable(typeof(NhAssistantAgentMetadataDto))] [JsonSerializable(typeof(NhAssistantAgentMetadataDto[]))] [JsonSerializable(typeof(NhAssistantAgentMetadataRequest))] [JsonSerializable(typeof(NhAssistantAgentRunSettingsDto))] [JsonSerializable(typeof(NhAssistantAgentRunSettingsRequest))] [JsonSerializable(typeof(NhAssistantSkillCandidateRequest))] [JsonSerializable(typeof(NhAssistantSkillComparisonDto))] [JsonSerializable(typeof(NhAssistantDataTriggerVersionDto[]))] [JsonSerializable(typeof(NhAssistantTriggerComparisonDto))] [JsonSerializable(typeof(NhAssistantConsultationStateRequest))] [JsonSerializable(typeof(NhAssistantServiceAccountRequest))] [JsonSerializable(typeof(NhAssistantConsultationRoutesRequest))] [JsonSerializable(typeof(NhAssistantStartAgentRequest))] [JsonSerializable(typeof(NhAssistantTriggerReceiptDto))] [JsonSerializable(typeof(NhAssistantRunDto))] [JsonSerializable(typeof(NhAssistantRunListDto))] [JsonSerializable(typeof(NhAssistantRetryRunRequest))] [JsonSerializable(typeof(NhAssistantProposalDto))] [JsonSerializable(typeof(NhAssistantProposalDto[]))] [JsonSerializable(typeof(NhAssistantInboxDto))] [JsonSerializable(typeof(NhAssistantInboxVisitDto))] [JsonSerializable(typeof(NhAssistantInboxSummaryDto))] [JsonSerializable(typeof(NhAssistantProposalDecisionRequest))] [JsonSerializable(typeof(NhAssistantProposalWithdrawalRequest))] [JsonSerializable(typeof(NhAssistantBulkDecisionRequest))] [JsonSerializable(typeof(NhAssistantBulkDecisionDto))] [JsonSerializable(typeof(NhAssistantBulkDecisionOverviewRequest))] [JsonSerializable(typeof(NhAssistantBulkDecisionOverviewDto))] [JsonSerializable(typeof(NhAssistantBulkDecisionSetRequest))] [JsonSerializable(typeof(NhAssistantBulkDecisionResultDto))] [JsonSerializable(typeof(NhAssistantBulkDecisionItemDto[]))] [JsonSerializable(typeof(NhAssistantResolveExecutionRequest))] [JsonSerializable(typeof(NhAssistantConsultationListDto))] [JsonSerializable(typeof(NhAssistantProposalFeedbackRequest))] [JsonSerializable(typeof(NhAssistantBulkProposalFeedbackRequest))] [JsonSerializable(typeof(NhAssistantProposalFeedbackDto))] [JsonSerializable(typeof(NhAssistantBulkProposalFeedbackDto))] [JsonSerializable(typeof(NhAssistantFeedbackSummaryDto))] [JsonSerializable(typeof(NhAssistantProposalKindsDto))] [JsonSerializable(typeof(NhAssistantFeedbackListDto))] [JsonSerializable(typeof(NhAssistantFeedbackExportRecord))] [JsonSerializable(typeof(NhAssistantEvaluationDto))] [JsonSerializable(typeof(NhAssistantEvaluationExportRecord))] [JsonSerializable(typeof(NhAssistantReplayRequest))] [JsonSerializable(typeof(NhAssistantReplayDto))] [JsonSerializable(typeof(NhAssistantReplayListDto))] [JsonSerializable(typeof(NhAssistantSubjectWorkDto))] [JsonSerializable(typeof(NhAssistantObjectAgentsDto))] [JsonSerializable(typeof(NhAssistantRunHistoryListDto))] [JsonSerializable(typeof(NhAssistantRunResultDto))] [JsonSerializable(typeof(NhAssistantSubjectProposalDto))] [JsonSerializable(typeof(NhAssistantProposalLookupRequest))] [JsonSerializable(typeof(NhAssistantProposalLookupDto))] [JsonSerializable(typeof(NhAssistantSubjectSummaryRequest))] [JsonSerializable(typeof(NhAssistantSubjectSummaryListDto))] [JsonSerializable(typeof(NhAssistantOpenThreadRequest))] [JsonSerializable(typeof(NhAssistantSubjectSearchDto))] [JsonSerializable(typeof(string[]))] public sealed partial class NhAssistantAgentRunJsonSerializerContext : JsonSerializerContext;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunContracts.cs",
@@ -6323,31 +6303,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunLookup.cs",
-        "declaration": "public sealed record NhAssistantAgentRunFacts( Guid RunId, string AgentId, NhAiSubjectRef Subject, Guid ConversationId, bool Shadow, string TriggerId, string? TriggerKind, int? TriggerVersion, bool TriggerCandidate, string Kind, string Status, string? FailureClass, string? FailureCode, int Attempt, int ProposalCount, string? Summary, string? Result, bool ResultTruncated, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? EndedAt) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunLookup.cs",
-        "declaration": "public string? ResultJson { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunLookup.cs",
-        "declaration": "public string? SkillId { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunLookup.cs",
-        "declaration": "public int? SkillVersion { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunLookup.cs",
-        "declaration": "public string? TriggerEventKey { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunLookup.cs",
-        "declaration": "public string? TenantId { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunLookup.cs",
-        "declaration": "public TResult? GetResult<TResult>() where TResult : class {"
+        "declaration": "public sealed record NhAssistantAgentRunFacts( Guid RunId, string AgentId, NhAiSubjectRef Subject, Guid ConversationId, bool Shadow, string TriggerId, string? TriggerKind, int? TriggerVersion, bool TriggerCandidate, string Kind, string Status, string? FailureClass, string? FailureCode, int Attempt, int ProposalCount, string? Summary, string? Result, bool ResultTruncated, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset? EndedAt);"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunLookup.cs",
@@ -6391,10 +6347,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunOperations.cs",
-        "declaration": "public string? SkillId { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunOperations.cs",
         "declaration": "public static class NhAssistantAgentRunOperationTypes {"
       },
       {
@@ -6420,10 +6372,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunOperations.cs",
         "declaration": "public const string Replay = \"nh-ai-agent-replay\";"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunOperations.cs",
-        "declaration": "public const string RunEnded = \"nh-ai-agent-run-ended\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunOperations.cs",
@@ -6508,34 +6456,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
         "declaration": "public interface INhAssistantAgentTriggers {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
-        "declaration": "public sealed record NhAssistantAgentStart(string AgentId, NhAiSubjectRef Subject) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
-        "declaration": "public const int MaxIdempotencyKeyLength = 200;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
-        "declaration": "public string? SkillId { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
-        "declaration": "public object? Payload { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
-        "declaration": "public string? IdempotencyKey { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
-        "declaration": "public string? InitiatorActorId { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
-        "declaration": "public string? Message { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
@@ -6700,10 +6620,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
         "declaration": "public async Task<NhAssistantTriggerReceipt> StartAsync( string agentId, NhAiSubjectRef subject, string initiatorActorId, string? message, CancellationToken cancellationToken = default)"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
-        "declaration": "public async Task<NhAssistantTriggerReceipt> StartAsync( NhAssistantAgentStart start, CancellationToken cancellationToken = default)"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentWorkWatchers.cs",
@@ -7598,34 +7514,6 @@
         "declaration": "protected override async Task ExecuteAsync(CancellationToken stoppingToken) {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunEndedSignals.cs",
-        "declaration": "public interface INhAssistantAgentRunEndedHandler {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunEndedSignals.cs",
-        "declaration": "public static class NhAssistantRunEndedHandlerExtensions {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunEndedSignals.cs",
-        "declaration": "public static NhAssistantBuilder AddRunEndedHandler<THandler>(this NhAssistantBuilder builder) where THandler : class, INhAssistantAgentRunEndedHandler {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunEndedSignals.cs",
-        "declaration": "public sealed record NhAssistantRunEndedRequest(Guid RunId, DateTimeOffset EndedAt);"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunEndedSignals.cs",
-        "declaration": "public async Task QueueAsync(Guid runId, CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunEndedSignals.cs",
-        "declaration": "public async Task<int> QueuePendingAsync(int take, CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunEndedSignals.cs",
-        "declaration": "public async Task<TaskResult> ExecuteAsync( NhAssistantRunEndedRequest request, INhBackgroundOperationContext context, CancellationToken cancellationToken) {"
-      },
-      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunEnding.cs",
         "declaration": "public async Task<bool> EndAsync( AssistantRun run, AssistantThread? thread, string status, string? failureClass, string? failureCode, Guid? turnId = null)"
       },
@@ -7704,6 +7592,198 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunMaintenance.cs",
         "declaration": "public async Task RunOnceAsync(CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleEndpoints.cs",
+        "declaration": "public static void MapAdmin(RouteGroupBuilder admin) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public interface INhAssistantScheduleReport {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public sealed record NhAssistantScheduleReportQuery {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const int MaxTriggersLimit = 1_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const int MaxAgentIdLength = 128;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const int MaxSourceLength = 32;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string LiveMode = \"live\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string ShadowMode = \"shadow\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? AgentId { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? Source { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? Mode { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public int MaxTriggers { get; init; } = 200;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public sealed record NhAssistantScheduleReportDto( DateTimeOffset Now, bool RunsSchedules, bool AgentWork, int Total, IReadOnlyList<NhAssistantScheduleTriggerDto> Triggers) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public int OutOfEffect { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public sealed record NhAssistantScheduleTriggerDto( string AgentId, string TriggerId, string Source, string Origin, string? SkillId, bool Shadow, bool Candidate, int? Version) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? ShadowReason { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? BlockedBy { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? SubjectType { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? Event { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? Cron { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? TimeZone { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? SubjectSet { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public DateTimeOffset? NextTick { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? WebhookPath { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public NhAssistantScheduleRunDto? LastRun { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public sealed record NhAssistantScheduleRunDto( Guid RunId, Guid ConversationId, string Status, string? FailureCode, bool Shadow, DateTimeOffset CreatedAt, DateTimeOffset? EndedAt, string SubjectType, string SubjectId) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? SubjectDisplayName { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public int ProposalCount { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public int? TriggerVersion { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public static class NhAssistantScheduleBlocks {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string AssistantDisabled = \"assistant-disabled\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string AgentWorkOff = \"agent-work-off\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string AgentNotFound = \"agent-not-found\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string AgentConfiguredOff = \"agent-configured-off\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string AgentStopped = \"agent-stopped\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string AgentPaused = \"agent-paused\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string AgentOff = \"agent-off\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string SkillStopped = \"skill-stopped\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string SkillPaused = \"skill-paused\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string SkillOff = \"skill-off\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public static class NhAssistantScheduleShadowReasons {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string Candidate = \"candidate\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string Trigger = \"trigger\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string Agent = \"agent\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public const string Skill = \"skill\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public async Task<TaskResult<NhAssistantScheduleReportDto>> GetAsync( NhAssistantScheduleReportQuery query, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleTicks.cs",
+        "declaration": "public static bool Available => Bound.Value is not null;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleTicks.cs",
+        "declaration": "public static DateTimeOffset? Next(string cron, TimeZoneInfo timeZone, DateTimeOffset after) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantSchedules.cs",
@@ -13442,22 +13522,6 @@
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216150220_AgentStepResults.Designer.cs",
-        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216150220_AgentStepResults.cs",
-        "declaration": "public partial class AgentStepResults : Migration {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216150220_AgentStepResults.cs",
-        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261216150220_AgentStepResults.cs",
-        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
-      },
-      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/NhAssistantDbContextModelSnapshot.cs",
         "declaration": "protected override void BuildModel(ModelBuilder modelBuilder) {"
       },
@@ -14707,22 +14771,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216144158_WebhookTriggersAsData.cs",
-        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216150155_AgentStepResults.Designer.cs",
-        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216150155_AgentStepResults.cs",
-        "declaration": "public partial class AgentStepResults : Migration {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216150155_AgentStepResults.cs",
-        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261216150155_AgentStepResults.cs",
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
@@ -16767,10 +16815,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentRuns.cs",
-        "declaration": "public const string ApplicationStep = \"application-step\";"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentRuns.cs",
         "declaration": "public static class NhAssistantTriggerKinds {"
       },
       {
@@ -16808,10 +16852,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentRuns.cs",
         "declaration": "public const string Replay = \"replay\";"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentRuns.cs",
-        "declaration": "public const string Step = \"step\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentSkills.cs",
@@ -16887,18 +16927,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentSkills.cs",
-        "declaration": "public Type? ResultType { get; internal set; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentSkills.cs",
-        "declaration": "public string? ResultSchema => ResultType is { } type"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentSkills.cs",
-        "declaration": "public bool HasResultSchema => ResultType is not null || ResultSchemaDefinition is not null;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentSkills.cs",
         "declaration": "public sealed class NhAssistantSkillBuilder {"
       },
       {
@@ -16956,10 +16984,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentSkills.cs",
         "declaration": "public NhAssistantSkillBuilder StartsOff() {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentSkills.cs",
-        "declaration": "public NhAssistantSkillBuilder ResultSchema<TResult>() where TResult : class {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentSkills.cs",
@@ -17912,10 +17936,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
         "declaration": "public const int MaxMemorySchemaLength = 8_000;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
-        "declaration": "public const int MaxResultSchemaLength = 8_000;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantRunConfiguration.cs",
@@ -21675,14 +21695,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAgentRunEntities.cs",
-        "declaration": "public string? ResultJson { get; set; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAgentRunEntities.cs",
-        "declaration": "public bool EndSignalPending { get; set; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAgentRunEntities.cs",
         "declaration": "public string? McpConnectionSkips { get; set; }"
       },
       {
@@ -23823,10 +23835,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
-        "declaration": "public string? ResultSchemaJson { get; set; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantRunConfigurationEntities.cs",
         "declaration": "public DateTimeOffset CreatedAt { get; set; }"
       },
       {
@@ -24684,14 +24692,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantAgentRules.cs",
         "declaration": "public NhAssistantRuleResult ResolveAlerts(params NhAssistantAlertKey[] keys) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantAgentRules.cs",
-        "declaration": "public string? ResultJson { get; private init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantAgentRules.cs",
-        "declaration": "public NhAssistantRuleResult WithResult(object result) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantAgentRules.cs",
@@ -27016,18 +27016,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string MemoryConflict = \"assistant-memory-conflict\";"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
-        "declaration": "public const string RunResultMissing = \"assistant-run-result-missing\";"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
-        "declaration": "public const string RunResultInvalid = \"assistant-run-result-invalid\";"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
-        "declaration": "public const string AgentStartPayloadTooLarge = \"assistant-agent-start-payload-too-large\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
@@ -31939,18 +31927,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunStore.cs",
-        "declaration": "public async Task SetRunResultJsonAsync(Guid runId, string? resultJson, CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunStore.cs",
-        "declaration": "public async Task<IReadOnlyList<(Guid RunId, DateTimeOffset EndedAt)>> GetPendingEndSignalsAsync( DateTimeOffset endedBefore, int take, CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunStore.cs",
-        "declaration": "public async Task ClearEndSignalAsync(Guid runId, DateTimeOffset endedAt, CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunStore.cs",
         "declaration": "public async Task RecordRunUsageAsync( Guid runId, int toolCalls, long inputTokens, long outputTokens, int proposals, CancellationToken cancellationToken, string? kind = null, bool usedRestrictedResults = false)"
       },
       {
@@ -32000,6 +31976,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunStore.cs",
         "declaration": "public async Task<(IReadOnlyList<NhAssistantRunRow> Items, int Total)> ListAgentRunsAsync( string agentId, NhAssistantRunFilter filter, int page, int itemsPerPage, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunStore.cs",
+        "declaration": "public async Task<IReadOnlyList<NhAssistantRunRow>> FindLastTriggerRunsAsync( IReadOnlyCollection<string> triggerIds, IReadOnlyCollection<string> agentIds, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunStore.cs",
@@ -33055,19 +33035,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
-        "declaration": "public sealed record NhAssistantRuleScriptEndDto(string Kind, string Text, string? SkillId) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
-        "declaration": "public string? Result { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
-        "declaration": "public string? ResultCode { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
-        "declaration": "public string? ResultMessage { get; init; }"
+        "declaration": "public sealed record NhAssistantRuleScriptEndDto(string Kind, string Text, string? SkillId);"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
@@ -33251,10 +33219,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptEngine.cs",
-        "declaration": "public string? ResultJson { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptEngine.cs",
         "declaration": "public sealed record NhAssistantRuleScriptCall(int Sequence, string Tool, string ToolId, string Outcome) {"
       },
       {
@@ -33403,7 +33367,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptRuntime.cs",
-        "declaration": "public static NhAssistantRuleScriptSubjectRunDto RecordOf( NhAiSubjectInfo subject, NhAssistantRuleScriptOutcome outcome, NhAssistantRuleScriptRecording recording, NhAssistantSkillOptions? resultSkill = null, int maxResultCharacters = NhAssistantLimitOptions.DefaultMaxRunResultCharacters)"
+        "declaration": "public static NhAssistantRuleScriptSubjectRunDto RecordOf( NhAiSubjectInfo subject, NhAssistantRuleScriptOutcome outcome, NhAssistantRuleScriptRecording recording) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptRuntime.cs",
@@ -34243,19 +34207,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs",
-        "declaration": "public string Name { get; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs",
         "declaration": "public static NhAssistantMemorySchema? Read(string? json) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs",
-        "declaration": "public static NhAssistantMemorySchema? ReadResult(string? json) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs",
-        "declaration": "public static NhAssistantMemorySchemaCheck ParseResult(string text) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantMemorySchema.cs",
@@ -34467,39 +34419,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunResults.cs",
-        "declaration": "public async Task<string?> AppendTurnAsync( Guid runId, Guid conversationId, Guid turnId, IReadOnlyDictionary<string, string>? localizedAnswer, CancellationToken cancellationToken) {"
+        "declaration": "public async Task AppendTurnAsync( Guid runId, Guid conversationId, Guid turnId, IReadOnlyDictionary<string, string>? localizedAnswer, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunSummaries.cs",
         "declaration": "public async Task<string> ComposeAsync(AssistantRun run, string status, Guid? turnId, CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunTypedResults.cs",
-        "declaration": "public static string? InstructionOf(NhAssistantSkillOptions? skill) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunTypedResults.cs",
-        "declaration": "public static string? FromAnswer(string? answer) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunTypedResults.cs",
-        "declaration": "public static NhAssistantTypedResultCheck Check(NhAssistantSkillOptions? skill, string? candidateJson, int maxCharacters) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunTypedResults.cs",
-        "declaration": "public static NhAssistantTypedResultCheck None { get; } = new(null, null, null);"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunTypedResults.cs",
-        "declaration": "public static NhAssistantTypedResultCheck Kept(string json) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunTypedResults.cs",
-        "declaration": "public static NhAssistantTypedResultCheck Refused(string code, string message) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantRunTypedResults.cs",
-        "declaration": "public bool Enabled { get; init; } = true;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantSubjectMemory.cs",
@@ -34932,14 +34856,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
         "declaration": "public IReadOnlyDictionary<string, string>? LocalizedAnswer { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
-        "declaration": "public string? RuleResultJson { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
-        "declaration": "public string? Answer { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
@@ -36232,10 +36148,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantToolCallInterceptor.cs",
         "declaration": "public IReadOnlyDictionary<string, string>? LocalizedAnswer { get; set; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantToolCallInterceptor.cs",
-        "declaration": "public string? RuleResultJson { get; set; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantToolCallInterceptor.cs",
@@ -64885,14 +64797,13 @@
       "NhAssistantWebhookSecretDto",
       "NhAssistantDataTriggerWebhookDto",
       "NhAssistantWebhookTriggerCeilingDto",
-      "NhAssistantAgentStart",
-      "ApplicationStep",
-      "INhAssistantAgentRunEndedHandler",
-      "NhAssistantRunEndedHandlerExtensions",
-      "AddRunEndedHandler",
-      "NhAssistantRunEndedRequest",
-      "MaxResultSchemaLength",
-      "NH_ASSISTANT_MAX_RESULT_SCHEMA_LENGTH"
+      "INhAssistantScheduleReport",
+      "NhAssistantScheduleReportQuery",
+      "NhAssistantScheduleReportDto",
+      "NhAssistantScheduleTriggerDto",
+      "NhAssistantScheduleRunDto",
+      "NhAssistantScheduleBlocks",
+      "NhAssistantScheduleShadowReasons"
     ],
     "nh-ai-alerts": [
       "AddAlertKind",
@@ -66539,7 +66450,10 @@
       "NH_ASSISTANT_DEFAULT_LIMITS",
       "NhAssistantAdminWithoutApprovalReportComponent",
       "NhAssistantWithoutApprovalSwitchTarget",
-      "WithoutApprovalReport"
+      "WithoutApprovalReport",
+      "NhAssistantAdminScheduleComponent",
+      "NhAssistantScheduleTriggerTarget",
+      "ScheduleReport"
     ],
     "nh-background-operation-suspension": [
       "INhBackgroundOperationSuspensionContext",

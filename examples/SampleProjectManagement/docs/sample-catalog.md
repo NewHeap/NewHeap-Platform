@@ -459,6 +459,12 @@ flow's `INhAssistantAgentRunEndedHandler` learns of the run's end once it is com
 result: an item in time is ordered, a late one goes to the project's owner. A retried start answers with the first
 run and a repeated signal changes nothing. `AssistantProcurementFlowSamplesTests` runs it, and the assistant lab
 shows such a run's typed result next to its answer.
+The administration shows what starts the agents when across agents (SPM-419): the section "Schedule" next to
+"Ran on its own", which `?section=schedule` opens, lists the planner's daily deadline check and the intake
+reviewer's weekly review by their next tick in Amsterdam on the application's clock, the planner's event trigger by
+the event it is registered under, the review board's webhook with its address and the last run each trigger
+started; a paused planner is marked on every trigger of its own, a run opens as in the runs view and a trigger in
+its agent's run configuration. `AssistantScheduleSamplesTests` runs it.
 The agent's work also appears on the project itself (SPM-280): the project directory shows a
 badge per project from one summary request, the project dialog shows the open proposals of
 every agent on the project with the viewer's decision rights, and opening the conversation with

@@ -7992,6 +7992,32 @@
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-steps.spec.ts",
         "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-run-configuration.ts"
       ]
+    },
+    {
+      "id": "SPM-419",
+      "categoryId": "18",
+      "title": "The administration shows what starts the agents when across agents: every trigger with its next tick, live or shadow, what keeps it from firing and its last run",
+      "surface": "The view \"Schedule\" (AO-12): `GET admin/schedule` behind the administration policy in NewHeap.Platform.AI.Chat.AspNet, which serves `INhAssistantScheduleReport` with `NhAssistantScheduleReportQuery` (`agentId`, `source`, `mode`, `maxTriggers`) and answers `NhAssistantScheduleReportDto` with `NhAssistantScheduleTriggerDto` and `NhAssistantScheduleRunDto`, the codes of `NhAssistantScheduleBlocks` and `NhAssistantScheduleShadowReasons`, the next tick of a schedule as Hangfire computes it on the application's clock, and a refused filter as `400 assistant-run-filter-invalid` with the fields `agentId`, `source`, `mode` and `maxTriggers`; in @newheap/platform-ai-chat `NhAssistantAdminApiService.getSchedule` with the models `ScheduleReport`, `ScheduleReportFilter`, `ScheduleTrigger`, `ScheduleTriggerRun`, `ScheduleTriggerSource`, `ScheduleTriggerBlock`, `ScheduleShadowReason` and the constant NH_ASSISTANT_SCHEDULE_MAX_TRIGGERS; in @newheap/platform-ai-chat/admin `NhAssistantAdminScheduleComponent` (`nh-assistant-admin-schedule`) with its `openTrigger` output (`NhAssistantScheduleTriggerTarget`), `NhAssistantScheduleGroup` and `NhAssistantScheduleModeFilter`, the section `schedule` of `NhAssistantAdminTab` in `nh-assistant-admin`, which opens a trigger on its agent's Build, the texts nh-assistant.admin.tabs.schedule and nh-assistant.admin.schedule.* in English and Dutch; and the mock API's fixed example with `admin.schedule` (`NhAssistantMockSchedule`)",
+      "outcome": "An administrator opens \"Schedule\" in the administration, next to \"Ran on its own\"; `?section=schedule` opens it from a link. The view lists every trigger in effect of every agent, in code and defined as data: the schedules first by their next tick on the application's clock with their cron, time zone and subjects, the event triggers grouped by their event, the webhooks with their address and any other source by its name. Each says whether its runs work live or in shadow and why, marks a candidate version, says what keeps it from firing now (the agent paused, stopped or off, agent work off on the host) and shows the last run it started, which opens as in the runs view; a trigger opens in its agent's run configuration. Filters narrow it to an agent, a source and live or shadow, within a bound with the count. The sample test reads the planner's daily deadline check and the intake reviewer's weekly review with their next tick in Amsterdam, the planner's event trigger by its registered event, the review board's webhook address, the intake trigger's last run and the paused planner over HTTP, a person without the administration policy gets 403 and a refused filter 400. The library tests prove on SQL Server and PostgreSQL code and data triggers with their next tick on a test clock in their time zone, shadow and a candidate with the last run of its own version, a stopped and a paused agent, agent work off, the filters, the bound and the refusals. The assistant lab shows the view on the mock API's example.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantScheduleSamplesTests.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleProjectPlannerComposition.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleIntakeReviewerComposition.cs",
+        "src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts",
+        "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleEndpoints.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleTicks.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunStore.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantScheduleReportEndpointTests.cs",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/schedule/nh-assistant-admin-schedule.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/schedule/nh-assistant-admin-schedule.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/nh-assistant-admin.component.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-admin-api.service.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-schedule.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-schedule.ts"
+      ]
     }
   ]
 }
