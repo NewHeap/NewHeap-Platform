@@ -162,6 +162,21 @@
         }
       </section>
 
+      <fieldset class="field" data-export-format>
+        <legend [id]="id + '-format-label'">{{ 'nh-assistant.admin.packages.export-dialog.format' | translate }}</legend>
+        <div class="choices" role="radiogroup" [attr.aria-labelledby]="id + '-format-label'">
+          @for (choice of formats; track choice) {
+            <label class="choice" [attr.data-format]="choice">
+              <input type="radio" [name]="id + '-format'" [value]="choice" [checked]="format() === choice" (change)="setFormat(choice)" />
+              <span>
+                {{ 'nh-assistant.admin.packages.export-dialog.format-' + choice | translate }}
+                <small>{{ 'nh-assistant.admin.packages.export-dialog.format-' + choice + '-hint' | translate }}</small>
+              </span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
       @if (downloaded(); as done) {
         <p class="message success" role="status" tabindex="-1" data-export-done>{{ 'nh-assistant.admin.packages.export-dialog.downloaded' | translate: { file: done.file } }}</p>
       }

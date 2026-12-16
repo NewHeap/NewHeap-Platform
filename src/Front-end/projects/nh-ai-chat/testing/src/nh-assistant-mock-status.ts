@@ -30,6 +30,7 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-instructions-too-long',
     'assistant-push-subscription-invalid',
     'assistant-webhook-payload-invalid',
+    'assistant-package-files-invalid',
     'assistant-mcp-host-blocked',
     'assistant-mcp-secret-reference-invalid',
     'assistant-mcp-certificate-reference-invalid',

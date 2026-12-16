@@ -23,6 +23,7 @@ import {
   PackagePartLink
 } from '@newheap/platform-ai-chat';
 import { NhAssistantMockAgentPackage } from './nh-assistant-mock.models';
+import { mockFolderOf, mockPackageOfFolder, mockUnzip, mockZip } from './nh-assistant-mock-package-files';
 import { NhAssistantMockResult, mockDashCase, mockFailure as failure, mockMaxStateReason as maxReason, mockSnapshot } from './nh-assistant-mock-admin-shared';
 import {
   NhAssistantMockAgentRights,
@@ -100,6 +101,9 @@ const maxPackageId = 128;
 const maxPackageDescription = 500;
 /** The header of the export that lists the references to agents outside the selection. */
 const warningsHeader = 'X-NewHeap-Package-Warnings';
+
+/** The content types the ZIP of a package folder may come with, as the server takes them. */
+const zipContentTypes = new Set(['application/zip', 'application/x-zip-compressed', 'application/octet-stream']);
 
 /** The order in which an import writes the parts of its agents. */
 const phaseOrder: readonly AgentPackagePartKind[] = ['agent', 'runSettings', 'skill', 'trigger', 'consultation', 'handOff', 'metadata'];
@@ -193,7 +197,9 @@ const formatShapes: Readonly<Record<string, { required: readonly string[]; optio
  * `relink` names that whole agent; otherwise the agent refuses the package (`assistant-agent-exists`).
  * Hashes are the SHA-256 of each part's canonical JSON; a hash a package gives is not checked. A read
  * (`POST admin/agent-packages/read`) answers agents as an export builds them and the installed package
- * (`GET admin/agent-packages/{packageId}`) its current links, both without an export (FB34).
+ * (`GET admin/agent-packages/{packageId}`) its current links, both without an export (FB34). The export
+ * also downloads the ZIP of the package's folder of files (`POST admin/agent-packages/export-files`, AO-13),
+ * and `readFiles` reads such a ZIP into the package with the parts edited by hand.
  */
 export class NhAssistantMockAgentPackages {
   private readonly links = new Map<string, AgentLink>();
@@ -237,6 +243,11 @@ export class NhAssistantMockAgentPackages {
       switch (segments[2]) {
         case 'export':
           return this.exportPackage(body);
+        case 'export-files':
+          return this.exportFiles(body);
+        case 'read-files':
+          // A ZIP arrives as bytes (`readFiles`); anything else is no folder.
+          return failure('assistant-package-files-invalid');
         case 'preview':
           return this.importPackage(body, false);
         case 'import':
@@ -641,6 +652,71 @@ export class NhAssistantMockAgentPackages {
         [warningsHeader]: JSON.stringify(this.warningsOf(reads))
       }
     };
+  }
+
+  /**
+   * `POST admin/agent-packages/export-files` (AO-13): the export of `POST admin/agent-packages/export`, with
+   * its references and refusals, as the ZIP of the package's folder of files.
+   */
+  private exportFiles(body: unknown): NhAssistantMockResult {
+    const exported = this.exportPackage(body);
+    if (exported.status !== 200 || exported.text === undefined) {
+      return exported;
+    }
+
+    const agentPackage = JSON.parse(exported.text) as AgentPackage;
+    const zip = mockZip(mockFolderOf(agentPackage as never, agent => hashesOf(agent as unknown as PackageAgent)));
+    return {
+      status: 200,
+      bytes: zip,
+      headers: {
+        'content-type': 'application/zip',
+        'content-disposition': `attachment; filename=agent-package-${agentPackage.package.id}.zip`,
+        [warningsHeader]: exported.headers?.[warningsHeader] ?? '[]'
+      }
+    };
+  }
+
+  /**
+   * `POST admin/agent-packages/read-files` (AO-13): the ZIP of a package folder read into the package, as
+   * the server reads it, with every part's hash computed from the files and the parts whose files no longer
+   * have the hash `package.json` records. Changes nothing.
+   */
+  async readFiles(zip: Uint8Array, contentType: string | null): Promise<NhAssistantMockResult> {
+    if (!zipContentTypes.has((contentType ?? '').split(';')[0].trim().toLowerCase())) {
+      return failure('assistant-package-files-invalid');
+    }
+    const files = await mockUnzip(zip);
+    if (!Array.isArray(files)) {
+      return failure(files.code);
+    }
+    const folder = mockPackageOfFolder(files);
+    if (!('package' in folder)) {
+      return failure(folder.code);
+    }
+    const read = readPackage(folder.package);
+    if (!('package' in read)) {
+      return read;
+    }
+
+    const editedParts: { agentId: string; part: string; change: 'changed' | 'added' | 'removed' }[] = [];
+    const agents = read.package.agents.map(agent => {
+      const computed = hashesOf(agent);
+      const recorded = agent.hashes;
+      if (recorded) {
+        for (const part of [...new Set([...Object.keys(recorded), ...Object.keys(computed)])].sort()) {
+          if (!(part in computed)) {
+            editedParts.push({ agentId: agent.id, part, change: 'removed' });
+          } else if (!(part in recorded)) {
+            editedParts.push({ agentId: agent.id, part, change: 'added' });
+          } else if (recorded[part] !== computed[part]) {
+            editedParts.push({ agentId: agent.id, part, change: 'changed' });
+          }
+        }
+      }
+      return { ...agent, hashes: computed };
+    });
+    return { status: 200, body: { package: { ...read.package, agents }, editedParts } };
   }
 
   /**
@@ -1439,6 +1515,10 @@ function partsOf(agent: PackageAgent): Map<string, unknown> {
 }
 
 /** The SHA-256 of the canonical JSON of every part an agent carries, by part key, as an export writes them. */
+export function mockPackageAgentHashes(agent: PackageAgent): Record<string, string> {
+  return hashesOf(agent);
+}
+
 function hashesOf(agent: PackageAgent): Record<string, string> {
   return Object.fromEntries([...partsOf(agent)].map(([part, value]) => [part, mockSha256(canonicalJson(value))]));
 }

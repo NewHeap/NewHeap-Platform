@@ -92,6 +92,8 @@ import {
   AgentPackage,
   AgentPackageExport,
   AgentPackageExportOptions,
+  AgentPackageFilesExport,
+  AgentPackageFilesRead,
   AgentPackageImport,
   AgentPackageImportOptions,
   AgentPackageParts,
@@ -1048,6 +1050,36 @@ export class NhAssistantAdminApiService {
   }
 
   /**
+   * Exports exactly `agentIds` as `exportAgentPackage` does, with the same options, references and
+   * audit, and answers the ZIP of the package's folder of files (`POST admin/agent-packages/export-files`,
+   * AO-13): `package.json` with the package, its agents and every part's hash, the instructions as
+   * Markdown, the rule scripts as JavaScript and the other parts as JSON files, for an application that
+   * keeps its packages in a repository. Fails as `exportAgentPackage` does.
+   */
+  exportAgentPackageFiles(agentIds: readonly string[], options: AgentPackageExportOptions = {}): Observable<AgentPackageFilesExport> {
+    return this.transport.binary('POST', 'admin/agent-packages/export-files', { agentIds: [...agentIds], options }, 'application/zip', adminStatusCodes).pipe(
+      map(file => ({
+        zip: file.blob,
+        fileName: downloadName(file.headers.get('Content-Disposition')),
+        warnings: packageWarnings(file.headers.get(packageWarningsHeader))
+      })));
+  }
+
+  /**
+   * Reads the ZIP of a package folder into its package (`POST admin/agent-packages/read-files`, AO-13),
+   * ready for `previewAgentPackageImport` and `importAgentPackage`, with the parts whose files a person
+   * edited by hand (`changed`, `added` or `removed` against the hashes of its `package.json`). Changes
+   * nothing. Fails with `assistant-package-files-invalid` for a ZIP that holds no package folder this
+   * server reads (a missing file, a file no part names, no JSON, a path outside the folder),
+   * `assistant-package-too-large` above 4 MiB, 5,000 files or 2 MiB of files, and
+   * `assistant-package-format-unsupported` for a newer layout or a package the server does not read.
+   */
+  readAgentPackageFiles(zip: Blob): Observable<AgentPackageFilesRead> {
+    const body = zip.type === 'application/zip' ? zip : new Blob([zip], { type: 'application/zip' });
+    return this.request<AgentPackageFilesRead>('POST', 'admin/agent-packages/read-files', body);
+  }
+
+  /**
    * What importing the package would do, per agent and part (`POST admin/agent-packages/preview`):
    * `created`, `changed`, `unchanged`, `kept-local`, `left-behind` or `refused` with the field
    * errors of the save validators, after one check of the whole package against this host as it would
@@ -1184,6 +1216,22 @@ function packageWarnings(header: string | null): AgentPackageWarning[] {
     }
   }
   return warnings;
+}
+
+/** The file name of a download's `Content-Disposition`, when it names a safe one. */
+function downloadName(header: string | null): string | null {
+  const match = header ? /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header) : null;
+  if (!match) {
+    return null;
+  }
+
+  let name: string;
+  try {
+    name = decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+  return /^[A-Za-z0-9._-]{1,200}$/.test(name) ? name : null;
 }
 
 /** Appends the filter values that are set as query parameters. */

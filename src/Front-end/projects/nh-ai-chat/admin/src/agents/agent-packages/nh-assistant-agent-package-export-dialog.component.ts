@@ -41,6 +41,9 @@ import { PackagePart, lockableFields, packageFieldLabelKey, packagePartLabelKey,
 /** How a part is locked in the package. */
 export type PackageLockMode = 'none' | 'whole' | 'fields';
 
+/** What the export downloads: the package as one JSON file, or as the ZIP of its folder of files (AO-13). */
+export type PackageDownloadFormat = 'json' | 'files';
+
 /** The lock chosen for one part. */
 interface LockChoice {
   mode: PackageLockMode;
@@ -77,7 +80,8 @@ let nextId = 0;
  * of each agent whether the package locks it, as a whole or by its lockable fields; and every reference
  * to an agent outside the selection, with "Add" to take that agent along. The parts and references come
  * from the administration's reads, so choosing changes nothing and is not audited; "Download" exports,
- * which the server audits, and saves `agent-package-{id}.json`. A modal dialog that opens itself and
+ * which the server audits, and saves `agent-package-{id}.json`, or the ZIP of the package's folder of
+ * files (`agent-package-{id}.zip`) for an application that keeps its packages in a repository. A modal dialog that opens itself and
  * emits `closed`; Escape closes it.
  */
 @Component({
@@ -113,6 +117,9 @@ export class NhAssistantAgentPackageExportDialogComponent {
   readonly maxAgents = NH_ASSISTANT_AGENT_PACKAGE_MAX_AGENTS;
   readonly maxDescription = maxDescription;
   readonly lockModes: readonly PackageLockMode[] = ['none', 'whole', 'fields'];
+  readonly formats: readonly PackageDownloadFormat[] = ['json', 'files'];
+  /** One JSON file, or a folder of files in a ZIP for a repository. */
+  readonly format = signal<PackageDownloadFormat>('json');
   readonly chosen = signal<readonly string[] | null>(null);
   readonly packageId = signal('');
   readonly version = signal('');
@@ -293,7 +300,7 @@ export class NhAssistantAgentPackageExportDialogComponent {
     return agent ? agentDisplayName(this.translate, agent) : agentId;
   }
 
-  /** Exports the chosen agents with the chosen locks and saves the package as a JSON file. */
+  /** Exports the chosen agents with the chosen locks and saves the package as a JSON file or the ZIP of its folder. */
   download(): void {
     this.submitted.set(true);
     if (!this.canDownload()) {
@@ -312,19 +319,27 @@ export class NhAssistantAgentPackageExportDialogComponent {
     this.error.set(null);
     this.downloaded.set(null);
     this.subscription?.unsubscribe();
+    const failed = (failure: unknown): void => {
+      this.downloading.set(false);
+      this.error.set(toNhAssistantError(failure));
+    };
+    if (this.format() === 'files') {
+      const fallback = `agent-package-${options.packageId ?? this.defaultPackageId()}.zip`;
+      this.subscription = this.admin.exportAgentPackageFiles(this.selected(), options).subscribe({
+        next: exported => this.done(exported.zip, exported.fileName ?? fallback, exported.warnings),
+        error: failed
+      });
+      return;
+    }
     this.subscription = this.admin.exportAgentPackage(this.selected(), options).subscribe({
-      next: exported => {
-        this.downloading.set(false);
-        const file = `agent-package-${exported.package.package.id}.json`;
-        this.save(exported.json, file);
-        this.downloaded.set({ file, warnings: exported.warnings });
-        afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('[data-export-done]')?.focus(), { injector: this.injector });
-      },
-      error: (failure: unknown) => {
-        this.downloading.set(false);
-        this.error.set(toNhAssistantError(failure));
-      }
+      next: exported => this.done(new Blob([exported.json], { type: 'application/json' }), `agent-package-${exported.package.package.id}.json`, exported.warnings),
+      error: failed
     });
+  }
+
+  setFormat(format: PackageDownloadFormat): void {
+    this.format.set(format);
+    this.downloaded.set(null);
   }
 
   close(): void {
@@ -404,8 +419,16 @@ export class NhAssistantAgentPackageExportDialogComponent {
     ]).pipe(map(([configuration, handOffs, metadata]) => partsOf(agent, configuration, handOffs, metadata)));
   }
 
-  private save(json: string, file: string): void {
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  /** Saves the download and says so. */
+  private done(content: Blob, file: string, warnings: readonly AgentPackageWarning[]): void {
+    this.downloading.set(false);
+    this.save(content, file);
+    this.downloaded.set({ file, warnings });
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('[data-export-done]')?.focus(), { injector: this.injector });
+  }
+
+  private save(content: Blob, file: string): void {
+    const url = URL.createObjectURL(content);
     const link = this.document.createElement('a');
     link.href = url;
     link.download = file;
