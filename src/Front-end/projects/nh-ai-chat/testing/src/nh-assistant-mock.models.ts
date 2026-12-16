@@ -2,6 +2,7 @@ import {
   AgentCompositionChannel,
   AgentCompositionFeature,
   CompositionCeiling,
+  WebhookTriggerCeiling,
   AdminAgentInput,
   AgentPlan,
   PlanStep,
@@ -552,6 +553,13 @@ export interface NhAssistantMockAdminScenario {
    * `compositionCeiling`. Without it such agents never get them (`compositions: not-allowed`).
    */
   compositionsAsData?: CompositionCeiling;
+  /**
+   * Lets administrators define webhook triggers as data within this ceiling, as `UseWebhookTriggersAsData`
+   * in code (AO-10); the run catalog reports it as `webhookTriggers`. A new webhook gets a secret that
+   * `POST .../webhook-secret` gives out once and `.../webhook-secret/rotate` replaces. Without it data
+   * triggers are events and schedules only (`assistant-webhook-triggers-not-allowed`).
+   */
+  webhookTriggersAsData?: WebhookTriggerCeiling;
   /**
    * What the assistant does with compositions and the script tool, for
    * `GET admin/agents/{id}/compositions`. Agents in code allow them with `compositions` and `scripts`

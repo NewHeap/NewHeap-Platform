@@ -271,7 +271,13 @@ internal sealed class NhAssistantPlannedPart(string agentId, string kind, string
             LockedFields)
         {
             CandidateVersion = AsCandidate && SavedVersion is { } version ? version : null,
-            RightsChanges = RightsChanges.Count == 0 ? null : RightsChanges
+            RightsChanges = RightsChanges.Count == 0 ? null : RightsChanges,
+            // A new webhook trigger gets a secret of its own on this host, which an administrator fetches
+            // (AO-10): the package never carries one.
+            WebhookSecretToFetch = Outcome == NhAssistantPackagePartOutcomes.Created
+                                   && (Row as AssistantAgentTriggerDefinition)?.Source == NhAssistantDataTriggerSources.Webhook
+                ? true
+                : null
         };
     }
 

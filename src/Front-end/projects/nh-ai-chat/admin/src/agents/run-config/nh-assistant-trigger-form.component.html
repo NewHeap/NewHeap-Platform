@@ -28,22 +28,118 @@
     <legend>{{ 'nh-assistant.admin.run-config.triggers.when.title' | translate }}<nh-assistant-package-locked-mark [lock]="lockOf('source')" /></legend>
     <div class="choices" role="radiogroup" [attr.aria-label]="'nh-assistant.admin.run-config.triggers.when.title' | translate">
       <label class="choice" [class.selected]="source() === 'event'">
-        <input type="radio" [name]="id + '-source'" value="event" [disabled]="locked('source')" [checked]="source() === 'event'" (change)="setSource('event')" />
+        <input type="radio" [name]="id + '-source'" value="event" [disabled]="locked('source') || sourceFixed()" [checked]="source() === 'event'" (change)="setSource('event')" />
         <span>
           <strong>{{ 'nh-assistant.admin.run-config.triggers.source-event' | translate }}</strong>
           <span class="muted">{{ 'nh-assistant.admin.run-config.triggers.source-event-hint' | translate }}</span>
         </span>
       </label>
       <label class="choice" [class.selected]="source() === 'schedule'">
-        <input type="radio" [name]="id + '-source'" value="schedule" [disabled]="locked('source')" [checked]="source() === 'schedule'" (change)="setSource('schedule')" />
+        <input type="radio" [name]="id + '-source'" value="schedule" [disabled]="locked('source') || sourceFixed()" [checked]="source() === 'schedule'" (change)="setSource('schedule')" />
         <span>
           <strong>{{ 'nh-assistant.admin.run-config.triggers.source-schedule' | translate }}</strong>
           <span class="muted">{{ (offersApplication() ? 'nh-assistant.admin.run-config.triggers.source-schedule-application-hint' : 'nh-assistant.admin.run-config.triggers.source-schedule-hint') | translate }}</span>
         </span>
       </label>
+      @if (offersWebhook()) {
+        <!-- Only where the application allows it for the agent (UseWebhookTriggersAsData); a webhook stays one. -->
+        <label class="choice" [class.selected]="source() === 'webhook'" data-source-webhook>
+          <input type="radio" [name]="id + '-source'" value="webhook" [disabled]="locked('source') || (editing() && !sourceFixed())" [checked]="source() === 'webhook'" (change)="setSource('webhook')" />
+          <span>
+            <strong>{{ 'nh-assistant.admin.run-config.triggers.source-webhook' | translate }}</strong>
+            <span class="muted">{{ 'nh-assistant.admin.run-config.triggers.source-webhook-hint' | translate }}</span>
+          </span>
+        </label>
+      }
     </div>
+    @if (sourceFixed()) {
+      <p class="hint" data-webhook-stays>{{ 'nh-assistant.admin.run-config.triggers.webhook.stays' | translate }}</p>
+    }
 
-    @if (source() === 'event') {
+    @if (source() === 'webhook') {
+      <!-- A signed call of an external system: what it starts the agent on, and the message every run receives. -->
+      @if (webhookCeiling(); as limits) {
+        <p class="hint" data-webhook-limits>
+          {{ 'nh-assistant.admin.run-config.triggers.webhook.limits' | translate: { bytes: limits.maxBodyBytes, calls: limits.maxCallsPerMinute, seconds: limits.allowedClockSkewSeconds, payload: maxPayload() } }}
+        </p>
+      }
+      @if (offersWebhookApplication()) {
+        <div class="field" data-webhook-target>
+          <span class="label" [id]="id + '-trigger-webhook-target-label'">{{ 'nh-assistant.admin.run-config.triggers.webhook.target' | translate }}</span>
+          <div class="choices" role="radiogroup" [attr.aria-labelledby]="id + '-trigger-webhook-target-label'">
+            <label class="choice" [class.selected]="webhookTarget() === 'object'">
+              <input type="radio" [name]="id + '-webhook-target'" value="object" [disabled]="locked('subjectType')" [checked]="webhookTarget() === 'object'" (change)="setWebhookTarget('object')" />
+              <span>
+                <strong>{{ 'nh-assistant.admin.run-config.triggers.webhook.target-object' | translate }}</strong>
+                <span class="muted">{{ 'nh-assistant.admin.run-config.triggers.webhook.target-object-hint' | translate }}</span>
+              </span>
+            </label>
+            <label class="choice" [class.selected]="webhookTarget() === 'application'">
+              <input type="radio" [name]="id + '-webhook-target'" value="application" [disabled]="locked('subjectType')" [checked]="webhookTarget() === 'application'" (change)="setWebhookTarget('application')" />
+              <span>
+                <strong>{{ 'nh-assistant.admin.run-config.triggers.target.application' | translate }}</strong>
+                <span class="muted">{{ 'nh-assistant.admin.run-config.triggers.webhook.target-application-hint' | translate }}</span>
+              </span>
+            </label>
+          </div>
+          @if (webhookTarget() === 'application' && errorKey('subjectType'); as key) {
+            <p class="field-error"><nh-assistant-icon name="warning" />{{ key | translate }}</p>
+          }
+        </div>
+      }
+      @if (webhookTarget() === 'object') {
+        <div class="grid">
+          <div class="field">
+            <label [for]="id + '-trigger-subject-type'">{{ 'nh-assistant.admin.run-config.triggers.webhook.subject-type' | translate }}<nh-assistant-package-locked-mark [lock]="lockOf('subjectType')" /></label>
+            <nh-combobox
+              [inputId]="id + '-trigger-subject-type'"
+              [disabled]="locked('subjectType')"
+              [options]="webhookTypes()"
+              [value]="subjectType()"
+              [placeholder]="'nh-assistant.admin.run-config.choose' | translate"
+              [invalid]="fieldError('subjectType') !== null"
+              [describedBy]="describedBy(null, 'subjectType', id + '-trigger-subject-type-error')"
+              (valueChange)="subjectType.set($event ?? ''); touch('subjectType')" />
+            @if (errorKey('subjectType'); as key) {
+              <p class="field-error" [id]="id + '-trigger-subject-type-error'"><nh-assistant-icon name="warning" />{{ key | translate: fieldError('subjectType')?.params }}</p>
+            }
+          </div>
+          <div class="field">
+            <label [for]="id + '-trigger-subject-field'">{{ 'nh-assistant.admin.run-config.triggers.webhook.subject-field' | translate }}<nh-assistant-package-locked-mark [lock]="lockOf('subjectField')" /></label>
+            <input type="text" class="mono" autocomplete="off" maxlength="200" [id]="id + '-trigger-subject-field'" [disabled]="locked('subjectField')" [value]="subjectField()"
+              [attr.aria-invalid]="fieldError('subjectField') ? true : null"
+              [attr.aria-describedby]="describedBy(id + '-trigger-subject-field-hint', 'subjectField', id + '-trigger-subject-field-error')"
+              (input)="subjectField.set(value($event)); touch('subjectField')" />
+            <p class="hint" [id]="id + '-trigger-subject-field-hint'">{{ 'nh-assistant.admin.run-config.triggers.webhook.subject-field-hint' | translate }}</p>
+            @if (errorKey('subjectField'); as key) {
+              <p class="field-error" [id]="id + '-trigger-subject-field-error'"><nh-assistant-icon name="warning" />{{ key | translate: fieldError('subjectField')?.params }}</p>
+            }
+          </div>
+        </div>
+      }
+      <div class="field">
+        <label [for]="id + '-trigger-message'">{{ 'nh-assistant.admin.run-config.triggers.message' | translate }}<nh-assistant-package-locked-mark [lock]="lockOf('message')" /></label>
+        <textarea rows="2" [id]="id + '-trigger-message'" [disabled]="locked('message')" [value]="message()"
+          [attr.aria-invalid]="fieldError('message') ? true : null"
+          [attr.aria-describedby]="describedBy(id + '-trigger-message-hint', 'message', id + '-trigger-message-error')"
+          (input)="message.set(value($event)); touch('message')"></textarea>
+        <p class="hint" [id]="id + '-trigger-message-hint'">{{ 'nh-assistant.admin.run-config.triggers.webhook.message-hint' | translate }}</p>
+        @if (errorKey('message'); as key) {
+          <p class="field-error" [id]="id + '-trigger-message-error'"><nh-assistant-icon name="warning" />{{ key | translate: fieldError('message')?.params }}</p>
+        }
+      </div>
+      <div class="field">
+        <label [for]="id + '-trigger-debounce'">{{ 'nh-assistant.admin.run-config.triggers.debounce' | translate }}<nh-assistant-package-locked-mark [lock]="lockOf('debounceSeconds')" /></label>
+        <input type="number" min="0" max="3600" inputmode="numeric" [id]="id + '-trigger-debounce'" [disabled]="locked('debounceSeconds')" [value]="debounce()"
+          [attr.aria-invalid]="fieldError('debounceSeconds') ? true : null"
+          [attr.aria-describedby]="describedBy(id + '-trigger-debounce-hint', 'debounceSeconds', id + '-trigger-debounce-error')"
+          (input)="debounce.set(value($event)); touch('debounceSeconds')" />
+        <p class="hint" [id]="id + '-trigger-debounce-hint'">{{ 'nh-assistant.admin.run-config.triggers.webhook.debounce-hint' | translate }}</p>
+        @if (errorKey('debounceSeconds'); as key) {
+          <p class="field-error" [id]="id + '-trigger-debounce-error'"><nh-assistant-icon name="warning" />{{ key | translate: fieldError('debounceSeconds')?.params }}</p>
+        }
+      </div>
+    } @else if (source() === 'event') {
       <div class="field">
         <label [for]="id + '-trigger-event'">{{ 'nh-assistant.admin.run-config.triggers.event' | translate }}<nh-assistant-package-locked-mark [lock]="lockOf('event')" /></label>
         <nh-combobox

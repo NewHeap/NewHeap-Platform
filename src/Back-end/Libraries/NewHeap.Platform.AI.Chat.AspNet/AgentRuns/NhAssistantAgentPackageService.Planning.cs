@@ -731,6 +731,12 @@ internal sealed partial class NhAssistantAgentPackageService
                 part.Refuse(refused);
                 continue;
             }
+            // A trigger keeps its source where a webhook is concerned, as a save requires (AO-10).
+            if (NhAssistantAgentConfiguration.SourceChangeError(current, row!) is { } sourceChanged)
+            {
+                part.Refuse(sourceChanged);
+                continue;
+            }
 
             part.Row = row;
             part.ExpectedVersion = current?.Version;

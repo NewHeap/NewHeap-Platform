@@ -201,7 +201,7 @@ public sealed record NhAssistantPackageSkill(
 /// The live version of a data trigger, mapped to <see cref="NhAssistantDataTriggerRequest"/> on
 /// import. Its id stays (PK5): an id a trigger of an agent outside the package has is refused.
 /// </summary>
-/// <param name="Source"><c>event</c> or <c>schedule</c>.</param>
+/// <param name="Source"><c>event</c>, <c>schedule</c> or <c>webhook</c>.</param>
 public sealed record NhAssistantPackageTrigger(
     string Id,
     string Source,
@@ -213,7 +213,19 @@ public sealed record NhAssistantPackageTrigger(
     string? SubjectSet = null,
     string? Message = null,
     string? Conflict = null,
-    int? DebounceSeconds = null);
+    int? DebounceSeconds = null)
+{
+    /// <summary>
+    /// For a webhook (AO-10): the object type of its subject, written only for a webhook with one, so the
+    /// hash of every other trigger stays as it was. A package never carries the webhook's secret: an import
+    /// creates a new one that an administrator fetches (<see cref="NhAssistantAgentPackagePartDto.WebhookSecretToFetch"/>).
+    /// A host before this field refuses such a package as an unknown property.
+    /// </summary>
+    public string? SubjectType { get; init; }
+
+    /// <summary>For a webhook with a subject type: the payload's field with the subject's id.</summary>
+    public string? SubjectField { get; init; }
+}
 
 /// <summary>
 /// A consultation defined as data, mapped to <see cref="NhAssistantDataConsultationRequest"/> on import.
@@ -384,6 +396,16 @@ public sealed record NhAssistantAgentPackagePartDto(
     /// part takes the application's agent rights policy (<c>UseAgentRightsPolicy</c>).
     /// </summary>
     public IReadOnlyList<string>? RightsChanges { get; init; }
+
+    /// <summary>
+    /// For a webhook trigger the import creates (AO-10): <see langword="true"/>, because a package never
+    /// carries a secret and the trigger gets a new one on this host that an administrator must fetch
+    /// (<c>POST admin/agents/{id}/triggers/{triggerId}/webhook-secret</c>) and give to the calling system;
+    /// until then no call is verified. <see langword="null"/> otherwise; a changed webhook trigger keeps the
+    /// host's secret.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? WebhookSecretToFetch { get; init; }
 }
 
 /// <summary>

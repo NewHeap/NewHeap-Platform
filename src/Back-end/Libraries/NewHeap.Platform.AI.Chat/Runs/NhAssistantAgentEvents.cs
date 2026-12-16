@@ -1231,6 +1231,33 @@ internal sealed class NhAssistantAgentEvents(
             cancellationToken);
     }
 
+    /// <summary>
+    /// The secret of a webhook trigger defined as data was fetched or rotated (AO-10): content-free, never
+    /// the secret.
+    /// </summary>
+    public Task WebhookSecretChangedAsync(
+        string agentId,
+        string triggerId,
+        bool rotated,
+        string actorId,
+        CancellationToken cancellationToken)
+    {
+        return RecordAsync(
+            new NhAssistantAuditEvent(
+                rotated ? NhAssistantAuditEventKind.AdminAgentWebhookSecretRotated : NhAssistantAuditEventKind.AdminAgentWebhookSecretFetched,
+                Guid.Empty,
+                Guid.Empty,
+                actorId,
+                agentId,
+                0,
+                DateTimeOffset.UtcNow)
+            {
+                ObjectId = triggerId,
+                TriggerId = triggerId
+            },
+            cancellationToken);
+    }
+
     public Task ConsultationDefinitionChangedAsync(
         string agentId,
         string subjectType,

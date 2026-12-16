@@ -55,7 +55,7 @@ export const NH_ASSISTANT_PACKAGE_LOCK_FIELDS: Readonly<Record<AgentPackagePartK
     'memorySchema'
   ],
   skill: ['description', 'instructions', 'tools', 'profile', 'ruleHandler', 'maxTokensPerRun', 'dailyBudget', 'approvalPolicy', 'dataClassification', 'files'],
-  trigger: ['skill', 'source', 'event', 'filters', 'cron', 'timeZone', 'subjectSet', 'message', 'conflict', 'debounceSeconds'],
+  trigger: ['skill', 'source', 'event', 'filters', 'cron', 'timeZone', 'subjectSet', 'message', 'conflict', 'debounceSeconds', 'subjectType', 'subjectField'],
   consultation: [
     'description', 'instructions', 'minimumRole', 'askerPolicy', 'routes', 'proposalRole', 'proposalPolicy', 'toolSelectors', 'limits',
     'allowRequests', 'requestsOnly', 'exposeToMcp', 'dataClassification'
@@ -207,7 +207,8 @@ export interface PackageSkill {
 /** The live version of a data trigger; its id stays on import. */
 export interface PackageTrigger {
   id: string;
-  source: 'event' | 'schedule';
+  /** A `webhook` never carries its secret: an import creates a new one that an administrator fetches. */
+  source: 'event' | 'schedule' | 'webhook';
   skill?: string | null;
   event?: string | null;
   filters?: string[] | null;
@@ -217,6 +218,10 @@ export interface PackageTrigger {
   message?: string | null;
   conflict?: TriggerConflict | null;
   debounceSeconds?: number | null;
+  /** For a webhook: the object type of its subject; missing for the whole application. */
+  subjectType?: string | null;
+  /** For a webhook with a subject type: the payload's field with the subject's id. */
+  subjectField?: string | null;
 }
 
 /** A consultation defined as data. */
@@ -357,6 +362,12 @@ export interface AgentPackagePart {
    * (`RunCatalog.mayChangeAgentRights`); missing or `null` for a part that changes none.
    */
   rightsChanges?: string[] | null;
+  /**
+   * For a webhook trigger the import creates (AO-10): `true`, because a package never carries a secret and
+   * the trigger gets a new one that an administrator must fetch before the calling system can sign calls;
+   * missing otherwise.
+   */
+  webhookSecretToFetch?: boolean | null;
 }
 
 /** What an import would do: the parts per agent in dependency order, left-behind agents and parts last. */

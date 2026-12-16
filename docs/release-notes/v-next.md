@@ -252,3 +252,51 @@ caller without the administration policy gets `403`. Nothing changes for an appl
   `NH_ASSISTANT_SERVER_ERROR_CODES` with English and Dutch texts.
 - The mock API of `@newheap/platform-ai-chat/testing` serves `admin/http-connections` from a scenario's
   `admin.httpConnections` (`NhAssistantMockHttpConnectionSetup`) and keeps the shared namespace with MCP servers.
+
+## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: webhook triggers as data (AO-10)
+
+`NhAssistantBuilder.UseWebhookTriggersAsData(webhooks => ...)` lets administrators, and the agent builder for
+them, define a data trigger with the source `webhook` for the agents code names (`ForAgent`,
+`ForAgentsCreatedInAdministration`), within limits code sets (`NhAssistantWebhookTriggerCeiling`): the largest
+body (`MaxBodyBytes`, 65,536 by default), the verified calls per minute per trigger (`MaxCallsPerMinute`, 60),
+the allowed clock skew (`AllowedClockSkew`, five minutes) and how long the previous secret verifies calls after
+a rotation (`PreviousSecretValidFor`, 24 hours). An external system calls it at `POST {prefix}/triggers/{triggerId}`,
+signed exactly as a webhook trigger in code. The trigger maps the payload's field `SubjectField` to a subject
+of `SubjectType`, or starts the agent on the whole application, gives every run its stored message and passes
+the body to the rules as the event's payload within `MaxInputPayloadCharacters`. It starts in shadow and has
+versions and candidates like every data trigger. The platform generates its secret, stores it protected with
+Data Protection and gives it out once through `INhAssistantWebhookTriggerSecrets` (`POST
+admin/agents/{id}/triggers/{triggerId}/webhook-secret`, and `.../webhook-secret/rotate` for a new one), audited
+as `AdminAgentWebhookSecretFetched` and `AdminAgentWebhookSecretRotated`; it never appears in a trigger's DTO,
+the audit, a log or an agent package. A call is refused with `assistant-webhook-timestamp-invalid`,
+`assistant-webhook-signature-invalid`, `assistant-webhook-replayed`, `assistant-webhook-rate-limited`,
+`assistant-webhook-payload-too-large`, `assistant-webhook-trigger-not-allowed` or `assistant-trigger-not-found`;
+a save for an agent code does not allow with `assistant-webhook-triggers-not-allowed`. The run catalog names the
+ceiling (`NhAssistantRunCatalogDto.WebhookTriggers`), a webhook trigger its address and the state of its secret
+(`NhAssistantDataTriggerDto.Webhook`), and an import that creates one says that its new secret must be fetched
+(`NhAssistantAgentPackagePartDto.WebhookSecretToFetch`). Without the call nothing changes.
+
+| Breaking change | Required action |
+| --- | --- |
+| The `WebhookTriggersAsData` migrations add the tables `AssistantAgentWebhookSecret` and `AssistantWebhookDelivery` and the columns `SubjectType` and `SubjectField` to `AssistantAgentTriggerDefinition` on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
+| `NhAssistantAuditEventKind` has the new members `AdminAgentWebhookSecretFetched` (220) and `AdminAgentWebhookSecretRotated` (221). | Add them to an exhaustive mapping of audit kinds in a business audit sink. |
+| The schema of the agent builder's `builder_save_trigger` names the source `webhook`, `subjectType` and `subjectField`, so its contract hash changes. | Ask the agent builder again for a trigger change whose proposal waited across the upgrade; it closes as changed. |
+| A package trigger and a stored trigger have the lockable fields `subjectType` and `subjectField`, empty for every source but `webhook`. | Nothing for existing triggers; lock them in a package with a webhook trigger where the subject must not change. |
+
+## @newheap/platform-ai-chat: webhook triggers as data in the administration (AO-10)
+
+The trigger form of `nh-assistant-admin` offers the source `webhook` where the run catalog's `webhookTriggers`
+allow it for the agent, with the message, the subject mapping (an object type with the payload's field, or the
+whole application) and the limits of a call. After a new webhook trigger is saved it shows the secret once, with
+the address and how to sign a call; the run configuration shows a webhook's address, whether its secret waits to
+be fetched, its rotation and until when the previous secret is valid, and fetches or rotates it with an in-page
+confirmation. The package import names a webhook trigger whose new secret must be fetched. Models
+`WebhookTriggerSecret`, `WebhookTriggerCeiling`, `DataTriggerWebhook`, `DataTrigger.webhook`, `subjectType` and `subjectField`,
+`RunCatalog.webhookTriggers` and `AgentPackagePart.webhookSecretToFetch`; `NhAssistantAdminApiService.fetchWebhookSecret`,
+`rotateWebhookSecret` and `webhookAddress`, and `NhAssistantTransport.address`; English and Dutch texts and the
+messages of the six new server codes. The mock API takes `webhookTriggersAsData`, gives a secret out once and
+rotates it.
+
+| Breaking change | Required action |
+| --- | --- |
+| The mock API's run catalog answers with `webhookTriggers` when a scenario sets `webhookTriggersAsData`. | Use `jasmine.objectContaining` or add the field in a spec that compares the whole answer of such a scenario. |

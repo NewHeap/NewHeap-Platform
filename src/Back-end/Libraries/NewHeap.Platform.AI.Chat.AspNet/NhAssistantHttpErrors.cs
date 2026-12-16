@@ -439,6 +439,18 @@ internal static class NhAssistantHttpErrors
             Http.NhAssistantHttpCodes.Unreachable,
             Http.NhAssistantHttpCodes.Timeout,
             Http.NhAssistantHttpCodes.ErrorStatus);
+        // Webhook triggers defined as data (AO-10): a stale call, a replay, too many calls, a trigger the
+        // code no longer allows, a save the code does not allow and a secret that was given out already.
+        Add(statuses, StatusCodes.Status401Unauthorized,
+            NhAssistantErrorCodes.WebhookTimestampInvalid);
+        Add(statuses, StatusCodes.Status409Conflict,
+            NhAssistantErrorCodes.WebhookReplayed,
+            NhAssistantErrorCodes.WebhookTriggersNotAllowed,
+            NhAssistantErrorCodes.WebhookSecretFetched);
+        Add(statuses, StatusCodes.Status429TooManyRequests,
+            NhAssistantErrorCodes.WebhookRateLimited);
+        Add(statuses, StatusCodes.Status403Forbidden,
+            NhAssistantErrorCodes.WebhookTriggerNotAllowed);
         return statuses.ToFrozenDictionary(StringComparer.Ordinal);
     }
 

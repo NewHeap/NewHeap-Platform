@@ -916,7 +916,9 @@
           "region-not-permitted": "Dit modelprofiel mag niet draaien in de regio waarin de applicatie werkt, en zijn terugvalprofielen ook niet. Kies een profiel dat de regio toestaat.",
           "memory-schema-json": "Dit is geen geldige JSON.",
           "memory-schema-object": "Een geheugenschema beschrijft een object: de basis heeft \"type\": \"object\".",
-          "memory-schema-unsupported": "Het platform handhaaft dit schema niet. Gebruik alleen de sleutelwoorden uit de hint, met geldige waarden."
+          "memory-schema-unsupported": "Het platform handhaaft dit schema niet. Gebruik alleen de sleutelwoorden uit de hint, met geldige waarden.",
+          "field-path": "Gebruik namen van eigenschappen van letters, cijfers, _ en -, met punten ertussen, zoals project.id.",
+          "webhook-application-not-worked-on": "De agent werkt niet applicatiebreed aan de hele applicatie. Kies een soort object, of laat de agent eerst aan de hele applicatie werken."
         },
         "settings": {
           "title": "Runinstellingen",
@@ -1093,6 +1095,8 @@
           "source": "Start bij",
           "source-event": "Een gebeurtenis van de applicatie",
           "source-schedule": "Een schema",
+          "source-webhook": "Webhook",
+          "source-webhook-hint": "Een ondertekende aanroep van een ander systeem start hem, op een eigen adres.",
           "event": "Gebeurtenis",
           "debounce": "Wachten op meer gebeurtenissen (seconden)",
           "cron": "Schema (cron)",
@@ -1178,6 +1182,36 @@
             "paired": "Sinds {{date}} startten beide een run op {{count}} dezelfde gebeurtenissen, alleen de live versie op {{liveOnly}} en alleen de kandidaat op {{candidateOnly}}.",
             "promoted": "De kandidaat is nu de live versie van de trigger.",
             "none": "geen"
+          },
+          "webhook": {
+            "title": "Webhookadres en geheim",
+            "stays": "Een webhook blijft een webhook: het adres en het geheim horen erbij. Verwijder hem en voeg een nieuwe trigger toe om hem anders te starten.",
+            "limits": "Elke aanroep is ondertekend, hooguit {{bytes}} bytes, hooguit {{calls}} aanroepen per minuut en hooguit {{seconds}} seconden naast de klok van de server; de inhoud bereikt de regels van de agent als payload, hooguit {{payload}} tekens JSON.",
+            "target": "Waarop start een aanroep de agent?",
+            "target-object": "Het object dat een veld van de aanroep noemt",
+            "target-object-hint": "Eén run per object, zoals het project waar de aanroep over gaat.",
+            "target-application-hint": "Eén run per aanroep, over de applicatie als geheel.",
+            "subject-type": "Soort object",
+            "subject-field": "Veld met het id van het object",
+            "subject-field-hint": "Het pad van het veld in de JSON-inhoud van de aanroep, namen van eigenschappen met punten ertussen, zoals project.id.",
+            "subject-value": "{{type}} uit het veld {{field}}",
+            "message-hint": "Wat elke run krijgt. De inhoud van de aanroep wordt nooit het bericht; die bereikt de regels als payload.",
+            "debounce-hint": "Aanroepen over hetzelfde object binnen zoveel seconden komen in één run. 0 start een run voor elke aanroep.",
+            "address": "Adres",
+            "copy-address": "Adres kopiëren",
+            "copy-secret": "Geheim kopiëren",
+            "copied": "Gekopieerd.",
+            "signing": "Het aanroepende systeem post JSON naar dit adres met X-NH-Timestamp (Unix-seconden), X-NH-Delivery (een uniek id per aanroep) en X-NH-Signature: sha256= gevolgd door de HMAC-SHA256 van {timestamp}.{deliveryId}.{body} met het geheim, in kleine hexadecimale tekens.",
+            "to-fetch": "Geheim wacht op ophalen",
+            "created": "Geheim gemaakt {{date}}",
+            "rotated": "Vernieuwd {{date}}",
+            "previous-valid": "Het vorige geheim werkt nog tot {{date}}.",
+            "secret-once": "Dit geheim wordt alleen nu getoond. Bewaar het in de geheimenopslag van het aanroepende systeem; niemand kan het hier nog eens lezen.",
+            "stored": "Ik heb het bewaard",
+            "fetch": "Geheim ophalen",
+            "rotate": "Geheim vernieuwen",
+            "rotate-explain": "Een nieuw geheim vervangt dit; het vorige blijft nog even werken, zodat het aanroepende systeem kan overstappen.",
+            "confirm-rotate": "Nu vernieuwen"
           }
         },
         "way-of-working": "Werkwijze",
@@ -2030,6 +2064,7 @@
         },
         "changed-locally": "Lokaal gewijzigd",
         "changed-locally-hint": "Iemand heeft het hier gewijzigd sinds het is geïmporteerd; de import overschrijft die wijziging.",
+        "webhook-secret-to-fetch": "Deze webhook krijgt hier een nieuw geheim: een pakket draagt er nooit een. Haal het op bij de trigger en geef het aan het aanroepende systeem.",
         "export-dialog": {
           "title": "Agents als pakket exporteren",
           "close": "Sluiten",
@@ -2380,7 +2415,6 @@
             "changed": "Versie {{version}}, omgezet door {{user}} op {{date}}",
             "contract-changed": "Het sjabloon van het soort veranderde nadat het werd omgezet, dus het staat uit. Probeer het eerst opnieuw in schaduw."
           }
-
         },
         "activity": {
           "label": "Tonen",

@@ -40,6 +40,7 @@ import {
   DataTrigger,
   DataTriggerRequest,
   DataTriggerShadowRequest,
+  WebhookTriggerSecret,
   DataTriggerVersion,
   ApplicationContextVersion,
   McpAuthorizationStart,
@@ -872,6 +873,31 @@ export class NhAssistantAdminApiService {
   /** Puts a trigger defined as data in shadow or live. */
   setDataTriggerShadow(agentId: string, triggerId: string, request: DataTriggerShadowRequest): Observable<DataTrigger> {
     return this.request<DataTrigger>('POST', `${triggerPath(agentId, triggerId)}/shadow`, request);
+  }
+
+  /**
+   * Gives out the secret of a webhook trigger defined as data once (AO-10): after it was created or
+   * imported, until an administrator fetched it. Show it once and never keep or log it. A secret that was
+   * fetched before fails with `assistant-webhook-secret-fetched`: rotate it for a new one.
+   */
+  fetchWebhookSecret(agentId: string, triggerId: string): Observable<WebhookTriggerSecret> {
+    return this.request<WebhookTriggerSecret>('POST', `${triggerPath(agentId, triggerId)}/webhook-secret`);
+  }
+
+  /**
+   * Replaces the secret of a webhook trigger defined as data with a new one, given out once; the previous
+   * secret still verifies calls until `previousSecretValidUntil`.
+   */
+  rotateWebhookSecret(agentId: string, triggerId: string): Observable<WebhookTriggerSecret> {
+    return this.request<WebhookTriggerSecret>('POST', `${triggerPath(agentId, triggerId)}/webhook-secret/rotate`);
+  }
+
+  /**
+   * The full address of a webhook trigger's `path`: the assistant's API base the administration uses,
+   * made absolute against the page's address when it is relative.
+   */
+  webhookAddress(path: string): string {
+    return this.transport.address(path);
   }
 
   /**

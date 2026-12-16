@@ -437,7 +437,12 @@ internal sealed class NhAssistantAgentTriggers(
         {
             TriggerCandidate = true,
             TriggerVersion = candidate.DataVersion,
-            TriggerKind = candidate.Source == NhAssistantTriggerSource.Schedule ? NhAssistantTriggerKinds.Schedule : NhAssistantTriggerKinds.Event,
+            TriggerKind = candidate.Source switch
+            {
+                NhAssistantTriggerSource.Schedule => NhAssistantTriggerKinds.Schedule,
+                NhAssistantTriggerSource.Webhook => NhAssistantTriggerKinds.Webhook,
+                _ => NhAssistantTriggerKinds.Event
+            },
             EventKey = TriggerCandidateKey(fire.EventKey, candidate.DataVersion)
         };
     }
@@ -1127,6 +1132,84 @@ internal sealed class NhAssistantAgentTriggers(
                 Create(trigger, delivery, initiatorActorId: null) with { AgentId = variant, SkillId = SkillFor(trigger, variant) },
                 cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Fires a verified delivery of a webhook trigger defined as data (AO-10) for the subject its mapping
+    /// read, with the body as the event's payload for rules, within the payload limit the endpoint
+    /// checked. A <paramref name="trigger"/> that is a candidate version fires as a candidate: for its own
+    /// agent, into the shadow thread.
+    /// </summary>
+    internal Task<NhAssistantTriggerReceipt> FireDataWebhookAsync(
+        NhAssistantTriggerDefinition trigger,
+        NhAssistantWebhookDelivery delivery,
+        NhAiSubjectRef subject,
+        string payloadJson,
+        CancellationToken cancellationToken)
+    {
+        var fire = DataWebhookFire(trigger, delivery, subject, payloadJson);
+        return FireAsync(trigger.Candidate ? CandidateFire(trigger, fire) : fire, cancellationToken);
+    }
+
+    /// <summary>
+    /// Fires the candidate version of a webhook trigger defined as data next to its live version, with its
+    /// own subject mapping; nothing when its agent takes no triggers now or the body names no subject for
+    /// it. The caller reads the live version's receipt.
+    /// </summary>
+    internal async Task FireDataWebhookCandidateAsync(
+        NhAssistantTriggerDefinition candidate,
+        NhAssistantWebhookDelivery delivery,
+        string payloadJson,
+        CancellationToken cancellationToken)
+    {
+        if (await RefuseAgentAsync(candidate, candidate.AgentId, candidate.SkillId, null, cancellationToken) is not null
+            || candidate.WebhookSubject?.Invoke(delivery.Body) is not { } subject)
+        {
+            return;
+        }
+
+        await FireAsync(CandidateFire(candidate, DataWebhookFire(candidate, delivery, subject, payloadJson)), cancellationToken);
+    }
+
+    /// <summary>
+    /// Fires a verified delivery of a live webhook trigger defined as data for the shadow variants of its
+    /// agent that take it, whatever became of the live agent's fire.
+    /// </summary>
+    internal async Task MirrorDataWebhookAsync(
+        NhAssistantTriggerDefinition trigger,
+        NhAssistantWebhookDelivery delivery,
+        NhAiSubjectRef subject,
+        string payloadJson,
+        CancellationToken cancellationToken)
+    {
+        foreach (var variant in await AcceptingVariantsAsync(trigger, null, refusePaused: false, cancellationToken))
+        {
+            await FireAsync(
+                DataWebhookFire(trigger, delivery, subject, payloadJson) with { AgentId = variant, SkillId = SkillFor(trigger, variant) },
+                cancellationToken);
+        }
+    }
+
+    private static NhAssistantTriggerFire DataWebhookFire(
+        NhAssistantTriggerDefinition trigger,
+        NhAssistantWebhookDelivery delivery,
+        NhAiSubjectRef subject,
+        string payloadJson)
+    {
+        return new NhAssistantTriggerFire(
+            trigger.Id,
+            trigger.AgentId,
+            subject,
+            null,
+            trigger.Message(delivery),
+            trigger.Dedupe(delivery),
+            trigger.Conflict,
+            trigger.Debounce)
+        {
+            PayloadJson = payloadJson,
+            SkillId = trigger.SkillId,
+            TriggerKind = NhAssistantTriggerKinds.Webhook
+        };
     }
 
     private static NhAssistantTriggerFire Create(NhAssistantTriggerDefinition trigger, object evt, string? initiatorActorId)
