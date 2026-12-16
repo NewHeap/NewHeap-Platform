@@ -4288,6 +4288,133 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
         }
     }
 
+    [Fact]
+    public async Task SPM_420_an_operator_keeps_the_two_desks_as_a_folder_of_files_and_imports_the_folder_from_its_zip()
+    {
+        // SPM-420
+        const string desk = SampleAgentPackagesComposition.IntakeDeskId;
+        const string kickoff = SampleAgentPackagesComposition.KickoffDeskId;
+        const string review = SampleAgentPackagesComposition.KickoffReviewSkillId;
+        var reviewPart = NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Skill, review);
+        var actor = host.OwnerId.ToString("D");
+        using var administrator = host.CreateClient(host.OwnerId.ToString(), admin: true);
+        var work = Directory.CreateTempSubdirectory("spm-420-");
+        try
+        {
+            // The two desks of SPM-321, connected by a hand-off about projects; the kickoff desk reviews a
+            // project before it proposes to start it.
+            await CreateRuntimeAgentAsync(administrator, desk, "Intake desk", "Hand every draft project to the kickoff desk.", ["assistant.handoff.*"]);
+            await CreateRuntimeAgentAsync(administrator, kickoff, "Kickoff desk", "Explain why you proposed to start the project.", [ProjectAiTools.ChangeStatusToolId]);
+            await SaveRuntimeRunSettingsAsync(desk, ruleHandler: null);
+            await SaveRuntimeRunSettingsAsync(kickoff, SampleProjectStarterComposition.KickoffRules);
+            using (var connected = await administrator.PutAsJsonAsync(
+                       $"/api/assistant/admin/agents/{kickoff}/hand-offs/{ProjectSubjects.Type}",
+                       new NhAssistantDataHandOffRequest([desk], "Starts draft projects that are ready to start."),
+                       Json))
+            {
+                Assert.Equal(HttpStatusCode.OK, connected.StatusCode);
+            }
+            Assert.True((await ConfigureAsync(configuration => configuration.SaveSkillAsync(
+                kickoff,
+                review,
+                new NhAssistantDataSkillRequest("Reviews a project before it starts.", "Check that the plan is complete before you propose to start.", [ProjectAiTools.ChangeStatusToolId]),
+                actor))).Success);
+
+            // Other tests of this host may have imported the desks' package before: a package never goes back.
+            var installed = await InstalledVersionAsync(SampleAgentPackagesComposition.PackageId);
+            var request = new NhAssistantAgentPackageExportRequest([desk, kickoff], SampleAgentPackagesComposition.ExportOptions(installed + 1));
+            using var json = await administrator.PostAsJsonAsync("/api/assistant/admin/agent-packages/export", request, Json);
+            var exported = await json.Content.ReadAsStringAsync();
+
+            // The operator downloads the same export as the ZIP of its folder of files.
+            using var download = await administrator.PostAsJsonAsync("/api/assistant/admin/agent-packages/export-files", request, Json);
+            Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+            Assert.Equal("application/zip", download.Content.Headers.ContentType!.MediaType);
+            Assert.Equal(
+                "agent-package-" + SampleAgentPackagesComposition.PackageId + ".zip",
+                download.Content.Headers.ContentDisposition!.FileNameStar ?? download.Content.Headers.ContentDisposition.FileName);
+            var zip = await download.Content.ReadAsByteArrayAsync();
+
+            // The repository keeps the folder: the sample's command writes it from the JSON, which gives the
+            // files the ZIP holds, and reads it back to the export's JSON without a difference.
+            var jsonPath = Path.Combine(work.FullName, "agent-package-" + SampleAgentPackagesComposition.PackageId + ".json");
+            var folder = Path.Combine(work.FullName, SampleAgentPackagesComposition.PackageId);
+            var backPath = Path.Combine(work.FullName, "back.json");
+            await File.WriteAllTextAsync(jsonPath, exported);
+            using var output = new StringWriter();
+            Assert.Equal(0, await SampleAgentPackageCommand.RunAsync([SampleAgentPackageCommand.Name, "to-files", jsonPath, folder], output));
+            var written = await SampleAgentPackageCommand.ReadFolderAsync(folder);
+            Assert.Equal(NhAssistantAgentPackageFiles.ReadZip(zip).Data!, written);
+            var reviewInstructions = Path.Combine(folder, "agents", kickoff, "skills", review, "instructions.md");
+            Assert.Equal("Check that the plan is complete before you propose to start.\n", await File.ReadAllTextAsync(reviewInstructions));
+            Assert.Contains(written, file => file.Path == $"agents/{kickoff}/hand-offs/{ProjectSubjects.Type}.json");
+            // The technical account never travels, in the folder either.
+            Assert.DoesNotContain(written, file => file.Content.Contains(host.OperationsAccountId.ToString("D"), StringComparison.Ordinal));
+            Assert.Equal(0, await SampleAgentPackageCommand.RunAsync([SampleAgentPackageCommand.Name, "to-json", folder, backPath], output));
+            Assert.Equal(exported, await File.ReadAllTextAsync(backPath));
+
+            // A colleague edits the review skill's instructions in the repository; the host reads the
+            // folder's ZIP, names the edited skill and gives the package with its fresh hash.
+            const string edited = "Check that the plan and the budget are complete before you propose to start.";
+            await File.WriteAllTextAsync(reviewInstructions, edited + "\n");
+            var content = new ByteArrayContent(NhAssistantAgentPackageFiles.ToZip(await SampleAgentPackageCommand.ReadFolderAsync(folder)));
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/zip");
+            using var read = await administrator.PostAsync("/api/assistant/admin/agent-packages/read-files", content);
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            var folderPackage = (await read.Content.ReadFromJsonAsync<NhAssistantAgentPackageFilesReadDto>(Json))!;
+            Assert.Equal([new NhAssistantPackageEditedPart(kickoff, reviewPart, NhAssistantPackageEditedPartChanges.Changed)], folderPackage.EditedParts);
+            var package = NhAssistantAgentPackageFormat.Read(folderPackage.Package).Data!;
+
+            // The existing import takes it: the desks are taken over, the edited skill changes and the rest
+            // stays as it is.
+            var imported = await ImportPackageAsync(administrator, package, new NhAssistantAgentPackageImportOptions(Relink: [new(desk), new(kickoff)]));
+            Assert.Equal(NhAssistantPackagePartOutcomes.Changed, imported.Parts.Single(part => part.AgentId == kickoff && part.Part == reviewPart).Outcome);
+            Assert.All(imported.Parts.Where(part => part.Part != reviewPart), part => Assert.Equal(NhAssistantPackagePartOutcomes.Unchanged, part.Outcome));
+            using (var parts = await administrator.PostAsJsonAsync("/api/assistant/admin/agent-packages/read", new NhAssistantAgentPackageReadRequest([kickoff]), Json))
+            {
+                var onHost = (await parts.Content.ReadFromJsonAsync<NhAssistantAgentPackageReadDto>(Json))!;
+                Assert.Equal(edited, Assert.Single(onHost.Agents.Single().Skills!).Instructions);
+            }
+
+            // A ZIP whose entry leaves the folder is refused before anything is read.
+            var outside = NhAssistantAgentPackageFiles.ReadZip(zip).Data!
+                .Select(file => file.Path == NhAssistantAgentPackageFiles.ManifestPath ? file : file with { Path = "../" + file.Path });
+            using var slip = new MemoryStream();
+            using (var archive = new System.IO.Compression.ZipArchive(slip, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            {
+                foreach (var file in outside)
+                {
+                    await using var entry = archive.CreateEntry(file.Path).Open();
+                    await entry.WriteAsync(System.Text.Encoding.UTF8.GetBytes(file.Content));
+                }
+            }
+            var refusedContent = new ByteArrayContent(slip.ToArray());
+            refusedContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/zip");
+            using (var refused = await administrator.PostAsync("/api/assistant/admin/agent-packages/read-files", refusedContent))
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+                Assert.Equal(NhAssistantErrorCodes.PackageFilesInvalid, (await refused.Content.ReadFromJsonAsync<NhAssistantErrorDto>(Json))!.Code);
+            }
+
+            var audit = host.Services.GetRequiredService<SampleAssistantAuditLog>().Events;
+            Assert.Contains(audit, evt => evt.Kind == NhAssistantAuditEventKind.AdminAgentPackageExported && evt.PackageId == SampleAgentPackagesComposition.PackageId && evt.PackageVersion == installed + 1);
+        }
+        finally
+        {
+            // Unlinked first: an agent that belongs to a package cannot be deleted.
+            await using (var scope = host.Services.CreateAsyncScope())
+            {
+                var packages = scope.ServiceProvider.GetRequiredService<INhAssistantAgentPackages>();
+                await packages.UnlinkAsync(desk, null, actor);
+                await packages.UnlinkAsync(kickoff, null, actor);
+            }
+
+            await RemoveRuntimeAgentAsync(administrator, desk);
+            await RemoveRuntimeAgentAsync(administrator, kickoff);
+            work.Delete(recursive: true);
+        }
+    }
+
     /// <summary>
     /// SPM-344: the version of a package the host imported, or 0 for one it never imported.
     /// </summary>
