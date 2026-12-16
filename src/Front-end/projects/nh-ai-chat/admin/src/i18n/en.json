@@ -2255,7 +2255,26 @@
             "changed": "Version {{version}}, switched by {{user}} on {{date}}",
             "contract-changed": "The tool changed since it was switched, so it asks for approval again. Try it in shadow again first.",
             "unavailable": "Asks for approval: its code does not let this agent run it without approval.",
-            "not-candidate": "The numbers do not mark this kind as routine for this agent yet:"
+            "not-candidate": "The numbers do not mark this kind as routine for this agent yet:",
+            "setting": {
+              "off": "This application lets nothing run without approval: every switch reads as off, and only switching off is possible.",
+              "shadow-only": "This application allows shadow only: a switch set to run without approval stays in shadow, and no switch goes live."
+            },
+            "max-per-day": "At most {{max}} runs without approval per tool a day.",
+            "fallback": "After {{failures}} failed, stale or uncertain outcomes within {{hours}} hours a switch returns to shadow by itself.",
+            "rule-scripts": "The agent's live rule scripts use these switches too. A new live rule script puts a switch back in shadow.",
+            "code-rules": "The agent's code rules use these switches too.",
+            "held-by-setting": "Switched to run without approval; the application's setting keeps it at: {{mode}}.",
+            "script-changed": "Another rule script of this agent went live since this was switched, so it runs in shadow again. Put it live again once the new script proves itself.",
+            "fell-back": "Returned to shadow by the platform after repeated failures. Put it live again once the cause is fixed.",
+            "runs-today": "{{count}} of {{max}} runs without approval today",
+            "runs-today-unbounded": "{{count}} runs without approval today",
+            "application": "The application carries this out: running without approval approves its proposals in place of a person, and the application reports back.",
+            "application-not-allowed": "The application carries this out and does not let a switch approve it, so it always asks for approval.",
+            "max-label": "Daily maximum (optional)",
+            "max-hint": "At most {{max}}, the application's maximum. Leave empty for the application's maximum.",
+            "max-hint-unbounded": "Leave empty for no maximum of your own.",
+            "beyond-setting": "The application's setting does not allow this step."
           },
           "alert-model": {
             "title": "Alerts from the model",
