@@ -1488,6 +1488,59 @@ internal sealed class NhAssistantRunStore(NhAssistantDbContextFactory contextFac
     }
 
     /// <summary>
+    /// The newest run each of <paramref name="triggerIds"/> started in a thread of one of
+    /// <paramref name="agentIds"/>, live or shadow, with its thread (AO-12, the view "Schedule"): at most one
+    /// row per trigger id, agent and <see cref="AssistantRun.TriggerCandidate"/>, so the runs of a candidate
+    /// version stay apart from those of the live version. A replay is no run a trigger started. One query: it
+    /// finds the agents' threads by agent and their runs by conversation, and joins the newest creation time
+    /// of each group back to its run.
+    /// </summary>
+    public async Task<IReadOnlyList<NhAssistantRunRow>> FindLastTriggerRunsAsync(
+        IReadOnlyCollection<string> triggerIds,
+        IReadOnlyCollection<string> agentIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(triggerIds);
+        ArgumentNullException.ThrowIfNull(agentIds);
+        if (triggerIds.Count == 0 || agentIds.Count == 0)
+        {
+            return [];
+        }
+
+        var triggers = triggerIds.Distinct(StringComparer.Ordinal).ToArray();
+        var agents = agentIds.Distinct(StringComparer.Ordinal).ToArray();
+        await using var context = contextFactory.CreateDbContext();
+        var threads = context.Threads.AsNoTracking().Where(thread => agents.Contains(thread.AgentId));
+        var started = context.Runs.AsNoTracking()
+            .Where(run => triggers.Contains(run.TriggerId) && run.ReplayOfRunId == null)
+            .Join(threads, run => run.ConversationId, thread => thread.ConversationId, (run, thread) => new { run, thread });
+        var newest = started
+            .GroupBy(row => new { row.run.TriggerId, row.run.TriggerCandidate, row.thread.AgentId })
+            .Select(group => new
+            {
+                group.Key.TriggerId,
+                group.Key.TriggerCandidate,
+                group.Key.AgentId,
+                CreatedAt = group.Max(row => row.run.CreatedAt)
+            });
+        var rows = await started
+            .Join(
+                newest,
+                row => new { row.run.TriggerId, row.run.TriggerCandidate, row.thread.AgentId, row.run.CreatedAt },
+                last => new { last.TriggerId, last.TriggerCandidate, last.AgentId, last.CreatedAt },
+                (row, _) => row)
+            .ToListAsync(cancellationToken);
+
+        // Two runs of one group created at the same instant: the one with the greater id, as the runs view
+        // orders them.
+        return rows
+            .GroupBy(row => (row.run.TriggerId, row.run.TriggerCandidate, row.thread.AgentId))
+            .Select(group => group.MaxBy(row => row.run.Id)!)
+            .Select(row => new NhAssistantRunRow(row.run, row.thread))
+            .ToArray();
+    }
+
+    /// <summary>
     /// The threads with at least one run that matches the filter, in <paramref name="tenantId"/>'s
     /// tenant (none for a caller without one), ordered by their newest matching run, at most
     /// <paramref name="maximum"/>. Shadow threads only with <paramref name="includeShadow"/>. With
