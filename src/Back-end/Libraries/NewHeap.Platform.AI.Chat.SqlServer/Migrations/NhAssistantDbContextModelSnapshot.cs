@@ -2693,6 +2693,13 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("mcp");
+
                     b.Property<DateTimeOffset?>("LastConnectAt")
                         .HasColumnType("datetimeoffset");
 
