@@ -34,6 +34,12 @@ MCP connection storage, secret resolution and outbound rules that live there, an
 its own registry setup. Names of new methods, options, configuration keys and codes are suggestions for the
 lanes; the lane choices record what was built.
 
+Built on 2026-12-16 in three trains with ten lanes (A: LM, WA, RM, RV; B: HC, WT, SS; C: FS, SV, PX) and verified
+together on SQL Server and PostgreSQL, with both sample apps built. Released in `nuget-common` 41.3.0,
+`@newheap/platform-ai-chat` 0.44.0 and plugin 1.14.6. Not built: AO-4 (as decided), and of AO-8 the person's own
+OAuth, `forward-user-token` and OAuth client credentials (lane choice HC3). Every lane choice below is for Lars to
+review.
+
 ## Proposed decisions
 
 | # | Decision | Train |
