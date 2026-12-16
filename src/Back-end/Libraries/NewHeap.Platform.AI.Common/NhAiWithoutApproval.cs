@@ -39,8 +39,10 @@ public sealed record NhAiWithoutApprovalDecision(NhAiWithoutApprovalMode Mode, i
 /// live. The governed invoker asks it only for a tool that allows it in code
 /// (<see cref="NhAiToolDescriptor.AllowWithoutApproval"/>), only when the default effect policy asked
 /// for approval and no approval evidence exists, and only for an agent's own work: never in a person's
-/// turn, a consultation, a rule turn, a shadow run or a call for another object than the run's own
-/// (every scope that requires approval for effects). The assistant registers the implementation that
+/// turn, a consultation, a shadow run or a call for another object than the run's own (every scope that
+/// requires approval for effects), and in a rule turn only where the scope lets a switch lift the approval
+/// (<see cref="NhAiAgentInvocationScope.AllowWithoutApprovalSwitch"/>) or the rule script's write runs in
+/// a scope that does not require it. The assistant registers the implementation that
 /// reads the switches its administration stores; without the assistant every call stays
 /// <see cref="NhAiWithoutApprovalMode.Off"/>.
 /// </summary>
