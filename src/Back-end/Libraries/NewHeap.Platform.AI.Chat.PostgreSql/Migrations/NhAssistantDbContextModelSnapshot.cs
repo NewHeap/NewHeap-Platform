@@ -2708,6 +2708,13 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("mcp");
+
                     b.Property<DateTimeOffset?>("LastConnectAt")
                         .HasColumnType("timestamp with time zone");
 
