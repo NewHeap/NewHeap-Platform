@@ -117,7 +117,7 @@ internal static partial class NhAssistantSubjectSetQuery
         return filters.Count <= NhAssistantSubjectSetLimits.MaxFilters
                && orderBy.Count <= NhAssistantSubjectSetLimits.MaxOrderFields
                && filters.All(filter => IsField(filter.Key)
-                                        && IsField(filter.Operator)
+                                        && IsOperator(filter.Operator)
                                         && (filter.Value?.Length ?? 0) <= NhAssistantSubjectSetLimits.MaxFilterValueLength)
                && orderBy.All(order => IsField(order.Key)
                                        && order.Direction is NhAssistantSubjectSetDirections.Ascending or NhAssistantSubjectSetDirections.Descending)
@@ -162,6 +162,17 @@ internal static partial class NhAssistantSubjectSetQuery
     public static string? WriteOrder(IReadOnlyList<NhAssistantSubjectSetOrder> orderBy)
     {
         return orderBy.Count == 0 ? null : JsonSerializer.Serialize(orderBy, Options);
+    }
+
+    /// <summary>
+    /// An operator as the gateway's collection contract names it, such as <c>==</c>, <c>&gt;=</c> or
+    /// <c>NOT IN</c>: printable text without surrounding whitespace.
+    /// </summary>
+    private static bool IsOperator(string? value)
+    {
+        return value is { Length: > 0 and <= NhAssistantSubjectSetLimits.MaxFieldLength }
+               && value.Trim() == value
+               && !value.Any(char.IsControl);
     }
 
     private static bool IsField(string? value)
