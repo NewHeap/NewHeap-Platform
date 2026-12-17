@@ -53,9 +53,10 @@ public sealed class AssistantConversationDeliveryTests(AssistantDatabaseFixture 
         Assert.Equal(
             [NhAssistantConversationDeliveryKinds.Message, NhAssistantConversationDeliveryKinds.TurnEnded],
             delivered.Select(item => item.Kind));
+        // A person's chat is delivered to the person whose turn reached it.
         Assert.All(delivered, item => Assert.Equal(
-            (conversation.Id, ChannelCode, AssistantTestHost.UserId, sent.Data.TurnId, NhAssistantConversationKinds.Chat, false, 1),
-            (item.ConversationId, item.Channel, item.ReaderActorId, item.TurnId, item.ConversationKind, item.Withheld, item.Attempt)));
+            (conversation.Id, ChannelCode, AssistantTestHost.UserId, NhAssistantConversationDeliveryAudiences.Person, sent.Data.TurnId, NhAssistantConversationKinds.Chat, false, 1),
+            (item.ConversationId, item.Channel, item.ReaderActorId, item.Audience, item.TurnId, item.ConversationKind, item.Withheld, item.Attempt)));
         Assert.Equal("One roadmap project is visible.", TextOf(delivered[0].Message!));
         Assert.Equal(sent.Data.Message!.Id, delivered[0].Message!.Id);
         Assert.Equal((NhAssistantTurnStatuses.Completed, (string?)null), (delivered[1].TurnStatus, delivered[1].ErrorCode));
@@ -462,6 +463,9 @@ public sealed class RecordingDeliveryOperations
                 Pending.Enqueue(request);
                 return Task.FromResult(TaskResult<NhBackgroundOperationViewModel>.Succeeded(new NhBackgroundOperationViewModel { Id = Guid.NewGuid() }));
             });
+        // A run the test starts is executed by the test itself.
+        Service.EnqueueAsync(Arg.Any<NhAssistantAgentRunRequest>(), Arg.Any<NhBackgroundOperationEnqueueOptions>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(TaskResult<NhBackgroundOperationViewModel>.Succeeded(new NhBackgroundOperationViewModel { Id = Guid.NewGuid() })));
     }
 
     public INhBackgroundOperationService Service { get; }
