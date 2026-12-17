@@ -402,13 +402,16 @@ internal sealed class NhAssistantWithoutApprovalRuns(
             fallback.ToolId,
             fallback.Version,
             failures.ToString(CultureInfo.InvariantCulture));
+        var thread = await services.GetRequiredService<NhAssistantRunStore>().FindThreadByConversationAsync(run.ConversationId, CancellationToken.None);
+        // AO-21: the audit names the run whose outcome tipped the fallback and the object it worked on.
         await services.GetRequiredService<NhAssistantAgentEvents>().AgentToolWithoutApprovalFellBackAsync(
             fallback.AgentId,
             fallback.ToolId,
             fallback.Version,
             fallback.ReasonCode,
+            run.RunId,
+            thread,
             CancellationToken.None);
-        var thread = await services.GetRequiredService<NhAssistantRunStore>().FindThreadByConversationAsync(run.ConversationId, CancellationToken.None);
         if (thread is not null && services.GetService<NhAssistantAgentNotifier>() is { } notifier)
         {
             await notifier.WithoutApprovalFellBackAsync(

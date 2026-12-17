@@ -100,9 +100,11 @@ public sealed class AssistantConsultationProposalTests(AssistantDatabaseFixture 
         Assert.Contains("\"outcome\":\"executed\"", result);
         Assert.Contains("\"decision\":\"asker\"", result);
         Assert.Contains("I proposed to activate the project.", result);
-        Assert.Contains(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.ApprovalApproved
+        var approvedEvent = Assert.Single(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.ApprovalApproved
             && evt.ApprovalId == approval.Id
             && evt.ConsultationRoute == NhAssistantConsultationRoutes.AskerDecides);
+        // AO-21: the asker's decision is about the consulted agent's subject, as an approver's decision there is.
+        Assert.Equal(("project", ProjectId), (approvedEvent.SubjectType, approvedEvent.SubjectId));
         Assert.Contains(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentProposalExecuted
             && evt.ApprovalId == approval.Id
             && evt.ConsultationRoute == NhAssistantConsultationRoutes.AskerDecides);
@@ -383,7 +385,8 @@ public sealed class AssistantConsultationProposalTests(AssistantDatabaseFixture 
         Assert.Equal(NhAssistantConversationStatuses.Idle, freed.Status);
         Assert.Contains(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.ApprovalExpired
             && evt.ApprovalId == card.ApprovalId
-            && evt.ConsultationRoute == NhAssistantConsultationRoutes.AskerDecides);
+            && evt.ConsultationRoute == NhAssistantConsultationRoutes.AskerDecides
+            && evt.SubjectId == ProjectId);
         Assert.Equal(NhAssistantApprovalStatuses.Pending, (await StoredAsync(host, atSubject.Id)).Status);
 
         // The proposal at the subject expires at the end of its policy's lifetime, and its asker hears it.

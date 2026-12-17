@@ -237,7 +237,10 @@ public sealed class AssistantWithoutApprovalBoundsTests(AssistantDatabaseFixture
             (NhAssistantApprovalStatuses.Approved, NhAssistantWithoutApprovalMarks.Approved, 2, NhAssistantProposalInvalidation.SystemActorId, NhAssistantApprovalModes.Deferred),
             (approval.Status, approval.WithoutApprovalMark, approval.WithoutApprovalVersion, approval.DecidedByActorId, approval.Mode));
         Assert.Null(approval.NextReminderAt);
-        Assert.Contains(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentProposalApprovedWithoutApproval && evt.ApprovalId == approval.Id && evt.WithoutApprovalVersion == 2);
+        var approvedEvent = Assert.Single(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentProposalApprovedWithoutApproval && evt.ApprovalId == approval.Id);
+        Assert.Equal(2, approvedEvent.WithoutApprovalVersion);
+        // AO-21: the switch's decision names the run and the object, as a person's decision does.
+        Assert.Equal(((Guid?)ran.RunId, ran.Subject.Type, ran.Subject.Id), (approvedEvent.RunId, approvedEvent.SubjectType, approvedEvent.SubjectId));
         // It is queued for execution as after a person's approval, and handed over with the switch as evidence.
         Assert.Contains(approval.Id, host.Services.GetRequiredService<RecordingOperations>().Executions);
         await ExecuteAsync(host, approval.Id);
@@ -304,6 +307,11 @@ public sealed class AssistantWithoutApprovalBoundsTests(AssistantDatabaseFixture
         Assert.Equal((NhAssistantApprovalStatuses.Pending, 2, NhAssistantWithoutApprovalMarks.DailyMaximum), (heldApproval.Status, heldApproval.WithoutApprovalVersion, heldApproval.WithoutApprovalMark));
         var heldEvent = Assert.Single(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentToolWithoutApprovalHeld);
         Assert.Equal((heldApproval.Id, NhAssistantErrorCodes.WithoutApprovalDailyMaximum), (heldEvent.ApprovalId!.Value, heldEvent.ResultCode));
+        Assert.Equal(((Guid?)held.RunId, held.Subject.Type, held.Subject.Id), (heldEvent.RunId, heldEvent.SubjectType, heldEvent.SubjectId));
+        // A switch's run without a proposal names its run and object too (AO-21).
+        var ranEvents = host.Business.Events.Where(evt => evt.Kind == NhAssistantAuditEventKind.AgentToolRanWithoutApproval).ToArray();
+        Assert.Equal(2, ranEvents.Length);
+        Assert.All(ranEvents, evt => Assert.Equal(("project", true, true), (evt.SubjectType, evt.SubjectId is not null, evt.RunId is not null)));
         Assert.Equal(["one", "two"], recorder.Ran.ToArray());
         var today = Assert.Single((await ListAsync(host)).Tools, tool => tool.ToolId == WithoutApprovalToolCatalog.Tick.Id);
         Assert.Equal((2, 2), (today.RunsToday, today.MaxRunsPerDayInEffect!.Value));
@@ -334,6 +342,8 @@ public sealed class AssistantWithoutApprovalBoundsTests(AssistantDatabaseFixture
             (fellBack.Mode, fellBack.Version, fellBack.ChangedBy, fellBack.ReasonCode));
         var audited = Assert.Single(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentToolWithoutApprovalFellBack);
         Assert.Equal((NhAssistantProposalInvalidation.SystemActorId, 6, NhAssistantWithoutApprovalReasons.RepeatedFailures), (audited.ActorId, audited.WithoutApprovalVersion!.Value, audited.ResultCode));
+        // AO-21: the fallback names the run whose outcome tipped it and that run's object.
+        Assert.Equal(((Guid?)failedTwice.RunId, failedTwice.Subject.Type, failedTwice.Subject.Id), (audited.RunId, audited.SubjectType, audited.SubjectId));
         // The administrator who put it live is told through the agent notification channels.
         var told = Assert.Single(host.Services.GetRequiredService<RecordingChannel>().Deliveries, delivery => delivery.Context.Kind == NhAssistantAgentNotificationKind.WithoutApprovalFellBack);
         Assert.Equal([Administrator], told.Recipients);
@@ -571,12 +581,14 @@ public sealed class AssistantWithoutApprovalBoundsTests(AssistantDatabaseFixture
             CancellationToken.None);
         Assert.Equal(NhAssistantTurnStatuses.Completed, turn.Outcome);
         var proposal = log.Proposals.Count > before ? log.Proposals.Last() : null;
-        return new RuleRun(run.Id, proposal?.Outcome, proposal?.ApprovalId, proposal?.Code, proposal?.Result) { ConversationId = thread.ConversationId };
+        return new RuleRun(run.Id, proposal?.Outcome, proposal?.ApprovalId, proposal?.Code, proposal?.Result) { ConversationId = thread.ConversationId, Subject = subject };
     }
 
     private sealed record RuleRun(Guid RunId, NhAssistantProposeOutcome? Outcome, Guid? ApprovalId, string? Code, JsonElement? Result)
     {
         public Guid ConversationId { get; init; }
+
+        public NhAiSubjectRef Subject { get; init; } = NhAiSystemSubjects.Global;
     }
 
     private async Task<AssistantTestHost> CreateHostAsync(

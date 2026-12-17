@@ -141,6 +141,8 @@ internal sealed partial class NhAssistantTurnRunner
                 NhAssistantToolCallStatuses.Failed,
                 NhAssistantErrorCodes.ApprovalExpired,
                 CancellationToken.None);
+            // AO-21: the proposal waits in the consulted agent's thread, whose subject the expiry is about.
+            var consulted = await runs.FindThreadByConversationAsync(approval.ConversationId, CancellationToken.None);
             await RecordExpiryAsync(ExpiryEvent(conversation, turnId, approval, askingCall, actorId, channel, DateTimeOffset.UtcNow) with
             {
                 ToolId = approval.ToolId,
@@ -148,7 +150,10 @@ internal sealed partial class NhAssistantTurnRunner
                 ConsultationId = approval.ConsultationId,
                 ConsultationRoute = NhAssistantConsultationRoutes.AskerDecides,
                 GrantSource = approval.GrantSource,
-                ApprovalPolicyId = approval.PolicyId
+                ApprovalPolicyId = approval.PolicyId,
+                RunId = approval.RunId,
+                SubjectType = consulted?.SubjectType,
+                SubjectId = consulted?.SubjectId
             });
         }
 

@@ -112,8 +112,9 @@ internal sealed partial class NhAssistantTurnRunner
                 CancellationToken.None);
             await runs.EndAskingCallAsync(conversation.Id, approval.Id, NhAssistantToolCallStatuses.Failed, NhAssistantErrorCodes.ApprovalExpired, CancellationToken.None);
             await interceptor.RecordBusinessEventAsync(
-                AskerDecisionEvent(state, approval, askingCall, NhAssistantAuditEventKind.ApprovalExpired, NhAssistantErrorCodes.ApprovalExpired, now),
-                CancellationToken.None);
+                AskerDecisionEvent(state, approval, askingCall, decision.Thread, NhAssistantAuditEventKind.ApprovalExpired, NhAssistantErrorCodes.ApprovalExpired, now),
+                CancellationToken.None,
+                SubjectOf(decision.Thread));
             await FinishWithErrorAsync(state, NhAssistantErrorCodes.ApprovalExpired, NhAssistantConversationStatuses.Idle);
             return;
         }
@@ -141,8 +142,9 @@ internal sealed partial class NhAssistantTurnRunner
             }
 
             await interceptor.RecordBusinessEventAsync(
-                AskerDecisionEvent(state, approval, askingCall, NhAssistantAuditEventKind.ApprovalRejected, NhAssistantApprovalStatuses.Rejected, now),
-                CancellationToken.None);
+                AskerDecisionEvent(state, approval, askingCall, decision.Thread, NhAssistantAuditEventKind.ApprovalRejected, NhAssistantApprovalStatuses.Rejected, now),
+                CancellationToken.None,
+                SubjectOf(decision.Thread));
             // The asker declined their own request; the model gives a closing answer without tools.
             state.ToolsDisabled = true;
             outcome = new NhAssistantAskerOutcome(NhAssistantConsultationOutcomes.Rejected, NhAssistantApprovalStatuses.Rejected)
@@ -220,8 +222,9 @@ internal sealed partial class NhAssistantTurnRunner
         }
 
         await interceptor.RecordBusinessEventAsync(
-            AskerDecisionEvent(state, approval, askingCall, NhAssistantAuditEventKind.ApprovalApproved, NhAssistantApprovalStatuses.Approved, now),
-            CancellationToken.None);
+            AskerDecisionEvent(state, approval, askingCall, decision.Thread, NhAssistantAuditEventKind.ApprovalApproved, NhAssistantApprovalStatuses.Approved, now),
+            CancellationToken.None,
+            SubjectOf(decision.Thread));
 
         var subject = await services.GetRequiredService<NhAssistantSubjectAccessService>()
             .DescribeAsync(new NhAiSubjectRef(thread.SubjectType, thread.SubjectId), cancellationToken);
@@ -374,10 +377,15 @@ internal sealed partial class NhAssistantTurnRunner
         return JsonSerializer.SerializeToElement(result, NhAssistantContent.JsonOptions);
     }
 
+    /// <summary>
+    /// The asker's decision of a consultation's proposal, about the consulted agent's thread where the proposal
+    /// waits: its subject and the proposal's run (AO-21), as a decision of the subject's approvers records them.
+    /// </summary>
     private static NhAssistantAuditEvent AskerDecisionEvent(
         NhAssistantTurnState state,
         AssistantApproval approval,
         AssistantToolInvocation askingCall,
+        AssistantThread consulted,
         NhAssistantAuditEventKind kind,
         string code,
         DateTimeOffset occurredAt)
@@ -389,8 +397,17 @@ internal sealed partial class NhAssistantTurnRunner
             ConsultationId = approval.ConsultationId,
             ConsultationRoute = NhAssistantConsultationRoutes.AskerDecides,
             GrantSource = approval.GrantSource,
-            ApprovalPolicyId = approval.PolicyId
+            ApprovalPolicyId = approval.PolicyId,
+            RunId = approval.RunId,
+            SubjectType = consulted.SubjectType,
+            SubjectId = consulted.SubjectId
         };
+    }
+
+    /// <summary>The subject of an agent's thread, which an audit event of its proposal is about.</summary>
+    private static NhAiSubjectRef SubjectOf(AssistantThread thread)
+    {
+        return new NhAiSubjectRef(thread.SubjectType, thread.SubjectId);
     }
 }
 
