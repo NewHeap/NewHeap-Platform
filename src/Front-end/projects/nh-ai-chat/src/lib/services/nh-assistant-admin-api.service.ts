@@ -261,6 +261,8 @@ export class NhAssistantAdminApiService {
    * shadow (`assistant-without-approval-shadow-first`), `off` at any time. A tool that does not allow
    * it in code, or an agent without work of its own, fails with `assistant-without-approval-not-allowed`;
    * a mode the application's setting does not allow with `assistant-without-approval-setting` (AO-1);
+   * shadow or live, other than lowering from live to shadow, by someone who may not approve the tool themselves
+   * with `403 assistant-without-approval-not-approver` (AO-19);
    * a stale `expectedVersion` with `assistant-version-conflict`. `maxRunsPerDay` sets the administrator's
    * daily maximum (AO-5): above the application's it fails with the field error `maxRunsPerDay`.
    */

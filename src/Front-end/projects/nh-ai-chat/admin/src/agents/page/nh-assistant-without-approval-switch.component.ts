@@ -40,7 +40,9 @@ let nextId = 0;
  * numbers of the view per kind of action, going live from a kind the numbers do not mark as a candidate
  * says which thresholds they miss before it applies; the administrator decides. The switched tool comes
  * back through `changed`. Going live lets the tool run without a person, so it takes the agent rights policy;
- * shadow and off stay open to everybody here.
+ * shadow and off stay open to everybody here. Going to shadow or live also takes the rights to approve the tool
+ * oneself (AO-19): the form says so, and the server's refusal `assistant-without-approval-not-approver` reads as
+ * its localized message; switching off and back from live to shadow stay open.
  */
 @Component({
   selector: 'nh-assistant-without-approval-switch',
@@ -77,6 +79,9 @@ let nextId = 0;
     @if (change(); as mode) {
       <form class="change-form" [attr.data-without-approval-form]="mode" (submit)="$event.preventDefault(); apply()">
         <p class="muted">{{ 'nh-assistant.admin.agent-page.rollout.without-approval.explain.' + mode | translate: { tool: tool().toolId } }}</p>
+        @if (raises(mode)) {
+          <p class="muted" data-without-approval-approver-hint>{{ 'nh-assistant.admin.agent-page.rollout.without-approval.approver-hint' | translate: { tool: tool().toolId } }}</p>
+        }
         @if (mode === 'live' && candidate(); as numbers) {
           @if (!numbers.candidate) {
             <p class="message warning" data-without-approval-not-candidate>
@@ -210,6 +215,15 @@ export class NhAssistantWithoutApprovalSwitchComponent {
   constructor() {
     startNhAssistantAdminTranslations();
     inject(DestroyRef).onDestroy(() => this.subscription?.unsubscribe());
+  }
+
+  /**
+   * Whether a change to `mode` keeps the switch above off without lowering it from live to shadow, which only a
+   * person who may approve the tool themselves may do (AO-19); the server refuses others with
+   * `assistant-without-approval-not-approver`.
+   */
+  raises(mode: WithoutApprovalMode): boolean {
+    return mode === 'live' || (mode === 'shadow' && this.tool().mode !== 'live');
   }
 
   /** Whether the person may not put the switch in a mode, which only going live takes the rights for. */

@@ -1236,6 +1236,14 @@ public static class NhAssistantErrorCodes
     public const string WithoutApprovalSetting = "assistant-without-approval-setting";
 
     /// <summary>
+    /// The person who changes a switch could not approve a proposal of the tool themselves (AO-19): a switch
+    /// goes to shadow, stays above off or goes live only for someone who passes the tool's approve policies
+    /// and is not shut out by the approval policies of the agent's runs, so nobody hands out a standing
+    /// approval they could not give once. Lowering a switch, to off or from live to shadow, is always allowed.
+    /// </summary>
+    public const string WithoutApprovalNotApprover = "assistant-without-approval-not-approver";
+
+    /// <summary>
     /// A live switch would have let the call run without approval, but the agent and the tool reached the
     /// daily maximum of runs without approval (AO-5): the call became a proposal, marked with this code.
     /// </summary>

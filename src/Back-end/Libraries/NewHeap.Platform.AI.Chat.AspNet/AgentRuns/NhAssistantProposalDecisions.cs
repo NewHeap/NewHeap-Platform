@@ -172,13 +172,46 @@ internal sealed class NhAssistantApproverCheck(
     }
 
     /// <summary>
+    /// Whether the person could be one of the policy's approvers when no proposal and no subject are known
+    /// (AO-19), the subject-free form of <see cref="QualifiesAsync"/>: a rule that names a role on the subject or
+    /// the run's initiator may admit the person at some proposal, so it never shuts them out; a policy whose
+    /// approvers are all named by authorization policies admits only a person who passes one of them against
+    /// <paramref name="resource"/>, the scope the caller asks about.
+    /// </summary>
+    /// <param name="resource">The whole application in a division, or <see langword="null"/> to evaluate the
+    /// policies as the administration's own policies are, without a resource.</param>
+    internal async Task<bool> MayQualifyWithoutSubjectAsync(
+        NhAiApprovalPolicy policy,
+        ClaimsPrincipal principal,
+        NhAiSubjectAuthorizationResource? resource)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(principal);
+        if (policy.Approvers.Any(rule => rule is not NhAiPolicyApproverRule))
+        {
+            return true;
+        }
+
+        foreach (var rule in policy.Approvers.OfType<NhAiPolicyApproverRule>())
+        {
+            if ((await authorization.AuthorizeAsync(principal, resource, rule.PolicyName)).Succeeded)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Whether the person passes every approve policy of the tool, which keeps a person from approving
-    /// what they may not do themselves. A tool without one asks no principal.
+    /// what they may not do themselves. A tool without one asks no principal. The resource is the subject a
+    /// decision is about, or <see langword="null"/> for the subject-free form of a switch (AO-19).
     /// </summary>
     internal async Task<bool> SatisfiesToolPoliciesAsync(
         string toolId,
         Func<ValueTask<ClaimsPrincipal?>> principal,
-        NhAiSubjectAuthorizationResource resource)
+        NhAiSubjectAuthorizationResource? resource)
     {
         var toolPolicies = FindDescriptor(toolId)?.ApproverPolicies ?? [];
         if (toolPolicies.Count == 0)

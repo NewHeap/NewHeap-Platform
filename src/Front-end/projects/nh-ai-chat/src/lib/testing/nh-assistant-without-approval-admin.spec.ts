@@ -325,3 +325,78 @@ describe('Running without approval within the application\'s setting and bounds'
     expect(text(page.querySelector('[data-without-approval-setting]'))).toContain('Deze applicatie staat alleen schaduw toe');
   });
 });
+
+/**
+ * AO-19: a switch goes to shadow, stays live or goes live only for someone who may approve the tool themselves.
+ * The form says so before the change, the refusal explains why, and lowering stays open.
+ */
+describe('Running without approval only for someone who could approve the kind of action', () => {
+  const route = 'admin/agents/planner/tools/projects.complete-task/without-approval';
+  const notApprover: NhAssistantMockWithoutApprovalSetup = {
+    notApproverOf: ['projects.complete-task'],
+    switches: [{ agentId: 'planner', toolId: 'projects.complete-task', mode: 'live' }]
+  };
+
+  it('explains a refused step and still lets the administrator lower the switch', async () => {
+    await configure(true, 'en', false, notApprover);
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    const page = await openAgent(fixture, element, 'planner', 'rollout');
+    const row = () => page.querySelector('[data-without-approval-tool="projects.complete-task"]') as HTMLElement;
+
+    // Back to shadow lowers the switch: no hint, and it goes through.
+    (row().querySelector('[data-without-approval-action="shadow"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(row().querySelector('[data-without-approval-approver-hint]')).toBeNull();
+    (row().querySelector('[data-without-approval-confirm]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(row().getAttribute('data-without-approval-mode')).toBe('shadow');
+
+    // Live again needs the rights to approve the tool: the form says so, and the refusal explains why.
+    (row().querySelector('[data-without-approval-action="live"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(text(row().querySelector('[data-without-approval-approver-hint]'))).toContain('Only a person who may approve projects.complete-task themselves');
+    (row().querySelector('[data-without-approval-confirm]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(text(row().querySelector('[data-without-approval-error]'))).toContain('Only someone who may approve this kind of action themselves');
+    expect(row().getAttribute('data-without-approval-mode')).toBe('shadow');
+
+    // Switching off stays open, once the refused change is closed.
+    (row().querySelector('[data-without-approval-form] button.secondary[type="button"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    (row().querySelector('[data-without-approval-action="off"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    (row().querySelector('[data-without-approval-confirm]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(row().getAttribute('data-without-approval-mode')).toBe('off');
+  });
+
+  it('is refused by the mock API as by the server, with 403 and a code of its own', async () => {
+    await configure(true, 'en', false, notApprover);
+
+    const keepLive = await call('PUT', route, { mode: 'live', expectedVersion: 1, maxRunsPerDay: 3 });
+    const lowered = await call('PUT', route, { mode: 'shadow', expectedVersion: 1 });
+    const raised = await call('PUT', route, { mode: 'live', expectedVersion: 2 });
+    const off = await call('PUT', route, { mode: 'off', expectedVersion: 2 });
+    const shadowAgain = await call('PUT', route, { mode: 'shadow', expectedVersion: 3 });
+
+    expect([keepLive.status, keepLive.body.code]).toEqual([403, 'assistant-without-approval-not-approver']);
+    expect((lowered.body as WithoutApprovalSwitch).mode).toBe('shadow');
+    expect([raised.status, raised.body.code]).toEqual([403, 'assistant-without-approval-not-approver']);
+    expect((off.body as WithoutApprovalSwitch).mode).toBe('off');
+    expect([shadowAgain.status, shadowAgain.body.code]).toEqual([403, 'assistant-without-approval-not-approver']);
+  });
+
+  it('explains it in Dutch', async () => {
+    await configure(true, 'nl', false, { notApproverOf: ['projects.complete-task'] });
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    const page = await openAgent(fixture, element, 'planner', 'rollout');
+    const row = () => page.querySelector('[data-without-approval-tool="projects.complete-task"]') as HTMLElement;
+
+    (row().querySelector('[data-without-approval-action="shadow"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(text(row().querySelector('[data-without-approval-approver-hint]'))).toContain('Alleen wie projects.complete-task zelf mag goedkeuren');
+    (row().querySelector('[data-without-approval-confirm]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(text(row().querySelector('[data-without-approval-error]'))).toContain('Alleen wie dit soort actie zelf mag goedkeuren');
+  });
+});

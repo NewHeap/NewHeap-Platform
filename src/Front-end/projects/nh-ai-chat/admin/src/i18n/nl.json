@@ -2424,7 +2424,8 @@
             "max-label": "Maximum per dag (optioneel)",
             "max-hint": "Hoogstens {{max}}, het maximum van de applicatie. Laat leeg voor het maximum van de applicatie.",
             "max-hint-unbounded": "Laat leeg voor geen eigen maximum.",
-            "beyond-setting": "De instelling van de applicatie staat deze stap niet toe."
+            "beyond-setting": "De instelling van de applicatie staat deze stap niet toe.",
+            "approver-hint": "Alleen wie {{tool}} zelf mag goedkeuren, kan dit doen: een schakelaar geeft nooit een goedkeuring die de maker zelf niet één keer had kunnen geven."
           },
           "alert-model": {
             "title": "Attenties van het taalmodel",

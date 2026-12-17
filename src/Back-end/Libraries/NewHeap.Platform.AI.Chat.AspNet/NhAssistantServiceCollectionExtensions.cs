@@ -205,7 +205,10 @@ public static class NhAssistantServiceCollectionExtensions
             services.TryAddScoped<NhAssistantAgentControl>();
             services.TryAddScoped<INhAssistantAgentControl>(provider => provider.GetRequiredService<NhAssistantAgentControl>());
             // FB82: an administrator's switches that let one agent run a tool without approval.
-            services.TryAddScoped<INhAssistantWithoutApprovalSwitches, NhAssistantWithoutApprovalService>();
+            // AO-19: a switch stays above off only for a person who could approve a proposal of its tool.
+            services.TryAddScoped<NhAssistantWithoutApprovalApprovers>();
+            services.TryAddScoped<NhAssistantWithoutApprovalService>();
+            services.TryAddScoped<INhAssistantWithoutApprovalSwitches>(provider => provider.GetRequiredService<NhAssistantWithoutApprovalService>());
             // AO-5: what ran without approval across agents, for the view "Ran on its own" (AO-12).
             services.TryAddScoped<INhAssistantWithoutApprovalReport, NhAssistantWithoutApprovalReportService>();
             // AO-12: what starts the agents when across agents, for the view "Schedule".

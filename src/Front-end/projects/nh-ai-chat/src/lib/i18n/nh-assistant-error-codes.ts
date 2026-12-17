@@ -103,6 +103,7 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   'assistant-without-approval-not-allowed',
   'assistant-without-approval-shadow-first',
   'assistant-without-approval-setting',
+  'assistant-without-approval-not-approver',
   'assistant-not-shadow-variant',
   'assistant-service-account-not-used',
   'assistant-service-account-not-found',
