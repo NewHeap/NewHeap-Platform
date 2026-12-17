@@ -194,11 +194,13 @@ internal sealed partial class NhAssistantTurnRunner(
             return Failed(NhAssistantErrorCodes.ConversationBusy, "The assistant conversation already has an active turn.");
         }
 
+        // The turn of an author the application does not know has no person (EC-6): its caller is the
+        // agent, and no turn person is ambient.
         return Start(
             conversation,
             turnId,
             request.RequestAborted,
-            request.CallerContext,
+            request.ExternalAuthor is null ? request.CallerContext : null,
             request.Person,
             (events, token) => RunMessageTurnAsync(access, effectiveAgent, turnId, request, text, chatSubject.Data, clock, events, token));
     }
@@ -386,9 +388,11 @@ internal sealed partial class NhAssistantTurnRunner(
         }
 
         if (request.PolicyAuthorized
-            && request.AgentTurn is { InitiatorActorId: { } initiator } agentTurn
-            && !string.Equals(initiator, actorId, StringComparison.Ordinal))
+            && request.AgentTurn is { } agentTurn
+            && !string.Equals(agentTurn.InitiatorActorId, actorId, StringComparison.Ordinal))
         {
+            // The turn of an author the application does not know has no initiator (EC-6): an approver's
+            // decision continues it for the agent, as another person's decision continues an initiator's.
             // Another person's decision continues the initiator's request turn inside the decider's
             // request. The decider lends it neither rights nor credentials, and is not its person: it
             // works for the initiator as a headless turn does.
@@ -1240,8 +1244,11 @@ internal sealed partial class NhAssistantTurnRunner(
     private async Task AppendInputAsync(Guid conversationId, Guid turnId, NhAssistantAgentTurnInput input)
     {
         var clientMessageId = QueuedClientMessageId(input);
-        var author = input.AuthorActorId
-            ?? NhAssistantSpeakers.TriggerActorPrefix + (input.TriggerId ?? NhAssistantTriggerIds.Manual);
+        // A waiting message of an author the application does not know keeps that author (EC-6).
+        var external = input.AuthorActorId is null && input.ExternalAuthorId is not null;
+        var author = external
+            ? null
+            : input.AuthorActorId ?? NhAssistantSpeakers.TriggerActorPrefix + (input.TriggerId ?? NhAssistantTriggerIds.Manual);
         var text = NhAssistantContent.Bound(input.Text, registration.Limits.MaxMessageChars);
         IReadOnlyList<NhAiFileReference> files = input.AuthorActorId is null ? [] : input.Files;
         var message = new AssistantMessage
@@ -1250,7 +1257,10 @@ internal sealed partial class NhAssistantTurnRunner(
             ConversationId = conversationId,
             TurnId = turnId,
             Role = NhAssistantMessageRoles.User,
-            AuthorActorId = NhAssistantContent.Bound(author, 256),
+            AuthorActorId = author is null ? null : NhAssistantContent.Bound(author, 256),
+            ExternalAuthorId = external ? input.ExternalAuthorId : null,
+            ExternalAuthorName = external ? input.ExternalAuthorName : null,
+            Channel = input.Channel,
             PartsJson = NhAssistantContent.SerializeParts(MessageParts(text, files.Select(file =>
                 NhAssistantStoredFile.From(file, null, NhAssistantFileOrigins.Attachment)))),
             ClientMessageId = clientMessageId,
@@ -1269,9 +1279,9 @@ internal sealed partial class NhAssistantTurnRunner(
         {
             Sequence = message.Sequence,
             AuthorActorId = message.AuthorActorId
-        };
+        }.WithChannelOf(message, registration);
         await live.PublishAsync(
-            new NhAssistantLiveMessageCreated(conversationId, message.AuthorActorId!, view),
+            new NhAssistantLiveMessageCreated(conversationId, message.AuthorActorId ?? NhAssistantMessageAuthorKinds.External, view),
             CancellationToken.None);
     }
 
@@ -2010,13 +2020,19 @@ internal sealed partial class NhAssistantTurnRunner(
             conversation.Id,
             registration.Limits.MaxHistoryMessages,
             CancellationToken.None);
+        var external = request.ExternalAuthor;
         var userMessage = new AssistantMessage
         {
             Id = Guid.NewGuid(),
             ConversationId = conversation.Id,
             TurnId = turnId,
             Role = NhAssistantMessageRoles.User,
-            AuthorActorId = access.ActorId,
+            // An author the application does not know is no actor (EC-6); the message keeps the channel's
+            // id and name instead, also when the id is later linked to a person.
+            AuthorActorId = external is null ? access.ActorId : null,
+            ExternalAuthorId = external?.ExternalId,
+            ExternalAuthorName = external?.StoredName,
+            Channel = request.Channel,
             PartsJson = NhAssistantContent.SerializeParts(MessageParts(text, request.Files.Select(file =>
                 NhAssistantStoredFile.From(file, null, NhAssistantFileOrigins.Attachment)))),
             ClientMessageId = string.IsNullOrWhiteSpace(request.ClientMessageId) ? null : request.ClientMessageId,
@@ -2031,7 +2047,12 @@ internal sealed partial class NhAssistantTurnRunner(
         }
 
         var speakers = await LoadSpeakersAsync(conversation, access.ActorId, request.Language);
+        if (external is not null)
+        {
+            speakers?.UseExternalAuthor(external.Channel, external.ExternalId, external.StoredName);
+        }
         var state = await CreateStateAsync(conversation, effectiveAgent, turnId, userMessage.Id, request.CallerContext, request.Language, request.ClientContext, speakers, events, request.AgentTurn, channel: request.Channel, chatSubject: chatSubject, clock: clock);
+        state.Scope.ExternalAuthorId = external?.ExternalId;
         state.PageScreenshotAvailable = request.PageScreenshotAvailable
             && request.AgentTurn is null
             && services.GetRequiredService<NhAssistantUploads>().RulesOf(effectiveAgent)?.AcceptedMediaTypes.Contains("image/png") == true;
@@ -2102,9 +2123,12 @@ internal sealed partial class NhAssistantTurnRunner(
         {
             messages.Insert(0, new ChatMessage(ChatRole.System, briefing));
         }
+        var marked = external is null
+            ? speakers?.Mark(access.ActorId, text)
+            : speakers?.MarkExternal(external.Channel, external.ExternalId, external.StoredName, text);
         messages.Add(new ChatMessage(
             ChatRole.User,
-            [new TextContent(speakers?.Mark(access.ActorId, text) ?? text), .. attachments]));
+            [new TextContent(marked ?? text), .. attachments]));
         await RunModelAsync(state, request.CallerContext, messages, cancellationToken);
     }
 
@@ -2632,7 +2656,7 @@ internal sealed partial class NhAssistantTurnRunner(
     internal static NhAssistantMcpToolRequest CreateMcpToolRequest(NhAssistantTurnState state)
     {
         if (state.AgentTurn is not { } agentTurn
-            || (agentTurn.IsRequestTurn && !agentTurn.ContinuedByAnotherPerson)
+            || (agentTurn.IsRequestTurn && !agentTurn.ContinuedByAnotherPerson && !agentTurn.FromExternalAuthor)
             || CreateAgentScope(state) is not { } scope)
         {
             // A person's request: that person's own connections serve it.
@@ -3036,13 +3060,17 @@ internal sealed partial class NhAssistantTurnRunner(
         IReadOnlyList<NhAiFileReference> files)
     {
         var conversationId = access.Conversation.Id;
-        var read = await store.MarkReadAsync(access, message.Sequence, CancellationToken.None);
-        if (read is { } position)
+        // An author the application does not know reads nothing here (EC-6); a person read up to their message.
+        if (message.AuthorActorId is not null)
         {
-            await live.PublishToAsync(
-                access.ActorId,
-                new NhAssistantLiveConversationRead(conversationId, position),
-                CancellationToken.None);
+            var read = await store.MarkReadAsync(access, message.Sequence, CancellationToken.None);
+            if (read is { } position)
+            {
+                await live.PublishToAsync(
+                    access.ActorId,
+                    new NhAssistantLiveConversationRead(conversationId, position),
+                    CancellationToken.None);
+            }
         }
         var view = new NhAssistantMessageView(
             message.Id,
@@ -3051,10 +3079,10 @@ internal sealed partial class NhAssistantTurnRunner(
             [new NhAssistantTextPartView(text), .. files.Select(NhAssistantFilePartView.From)])
         {
             Sequence = message.Sequence,
-            AuthorActorId = access.ActorId
-        };
+            AuthorActorId = message.AuthorActorId
+        }.WithChannelOf(message, registration);
         await live.PublishAsync(
-            new NhAssistantLiveMessageCreated(conversationId, access.ActorId, view),
+            new NhAssistantLiveMessageCreated(conversationId, message.AuthorActorId ?? NhAssistantMessageAuthorKinds.External, view),
             CancellationToken.None);
     }
 
@@ -4228,14 +4256,19 @@ internal sealed partial class NhAssistantTurnRunner(
             }
             else if (isUser && speakers is not null)
             {
-                text = speakers.Mark(message.AuthorActorId ?? speakers.OwnerActorId, text);
+                // An author the application does not know is marked with the name the message keeps (EC-6).
+                text = message.ExternalAuthorName is not null
+                    ? speakers.MarkExternal(message.Channel, message.ExternalAuthorId, message.ExternalAuthorName, text)
+                    : speakers.Mark(message.AuthorActorId ?? speakers.OwnerActorId, text);
             }
             budget -= text.Length;
             if (budget < 0)
             {
                 break;
             }
-            var author = isUser ? message.AuthorActorId ?? state?.Scope.ConversationOwnerActorId : null;
+            var author = isUser && message.ExternalAuthorName is null
+                ? message.AuthorActorId ?? state?.Scope.ConversationOwnerActorId
+                : null;
             selected.Add((parts, new ChatMessage(isUser || isApplication ? ChatRole.User : ChatRole.Assistant, text), message.Id, author));
         }
 

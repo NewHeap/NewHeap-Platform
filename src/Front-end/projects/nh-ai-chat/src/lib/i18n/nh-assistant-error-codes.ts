@@ -16,6 +16,11 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   'assistant-message-invalid',
   'assistant-message-too-long',
   'assistant-message-duplicate',
+  // Channel threads: what a channel may not do in an agent's thread, and the day's limit of a thread
+  'assistant-channel-thread-unavailable',
+  'assistant-external-authors-not-allowed',
+  'assistant-context-messages-not-allowed',
+  'assistant-channel-limit-reached',
   'assistant-title-invalid',
   'assistant-approval-not-found',
   'assistant-approval-not-pending',

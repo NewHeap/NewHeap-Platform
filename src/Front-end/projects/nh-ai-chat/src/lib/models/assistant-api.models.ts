@@ -260,6 +260,26 @@ export interface Message {
   canGiveFeedback?: boolean;
   /** The caller's own rating of the message; missing when they gave none. */
   feedback?: MessageFeedback | null;
+  /**
+   * The application's channel a user message came through, such as `team-channel`; missing for a
+   * message of the client or a run, and on older servers.
+   */
+  channel?: string | null;
+  /**
+   * The name people see of `channel`, as the application named it (`UseChannelThreads` on the
+   * server); the thread shows "via" it. Missing for a channel the application did not name.
+   */
+  channelName?: string | null;
+  /**
+   * The name of the author the application does not know who wrote the message in its channel
+   * (`authorKind` `external`, without `authorActorId`); missing for every other message.
+   */
+  externalAuthorName?: string | null;
+  /**
+   * `true` for a message that reached a channel thread without addressing the agent and started no
+   * turn; missing otherwise.
+   */
+  isContext?: boolean | null;
 }
 
 /** How a person rated an assistant message. */
@@ -294,9 +314,10 @@ export interface MessageFeedback {
 /**
  * `person` for a message a person wrote; `trigger` for one a trigger wrote into an agent thread;
  * `rule` for an assistant message the agent's rules wrote without a model; `application` for a
- * message the application posted into the conversation.
+ * message the application posted into the conversation; `external` for a message of an author the
+ * application does not know, which its channel delivered.
  */
-export type MessageAuthorKind = 'person' | 'trigger' | 'rule' | 'application';
+export type MessageAuthorKind = 'person' | 'trigger' | 'rule' | 'application' | 'external';
 
 /**
  * What the application said about a message it posted, besides its text: an optional heading, who in

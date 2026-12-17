@@ -15,7 +15,8 @@ internal sealed class NhAssistantConversationReader(
     TimeProvider? timeProvider = null,
     NhAssistantRunStore? runs = null,
     Runs.NhAssistantConsultationProposals? consultationProposals = null,
-    Runs.NhAssistantSubjectAccessService? subjects = null)
+    Runs.NhAssistantSubjectAccessService? subjects = null,
+    NhAssistantRegistrationState? registration = null)
 {
     public const int MaxMessages = 200;
 
@@ -159,14 +160,19 @@ internal sealed class NhAssistantConversationReader(
             messageViews.Add(new NhAssistantMessageView(message.Id, message.Role, message.CreatedAt, parts)
             {
                 Sequence = message.Sequence,
-                // An agent message keeps its author only to tell a rule's message from the model's.
-                AuthorActorId = message.Role == NhAssistantMessageRoles.User
+                // An agent message keeps its author only to tell a rule's message from the model's. A
+                // message of an external author names no actor, never the owner.
+                AuthorActorId = message.Role == NhAssistantMessageRoles.User && message.ExternalAuthorName is null
                     ? message.AuthorActorId ?? conversation.OwnerActorId
                     : message.AuthorActorId,
                 Application = message.Role == NhAssistantMessageRoles.Application
                     ? NhAssistantApplicationMessageView.From(storedParts[message.Id])
                     : null,
-                SkillId = skillId
+                SkillId = skillId,
+                Channel = message.Channel,
+                ChannelName = registration?.ChannelThreads?.NameOf(message.Channel),
+                ExternalAuthorName = message.ExternalAuthorName,
+                IsContext = message.IsContext
             });
         }
 

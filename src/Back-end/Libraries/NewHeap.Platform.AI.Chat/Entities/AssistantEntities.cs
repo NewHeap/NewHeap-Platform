@@ -119,6 +119,30 @@ public sealed class AssistantMessage
     /// </summary>
     public string? AuthorActorId { get; set; }
 
+    /// <summary>
+    /// The application's channel the message came through (<c>NhAssistantConversationTurnOptions.Channel</c>,
+    /// EC-3), such as <c>team-channel</c>; <see langword="null"/> for a message of the client or a run.
+    /// </summary>
+    public string? Channel { get; set; }
+
+    /// <summary>
+    /// The channel's id of the author the application does not know (<see cref="NhAssistantExternalAuthor"/>,
+    /// EC-6); <see cref="AuthorActorId"/> is then <see langword="null"/>. Kept as written, also when the same id
+    /// is later linked to a person.
+    /// </summary>
+    public string? ExternalAuthorId { get; set; }
+
+    /// <summary>
+    /// The normalized name of the external author, as the model and people read it.
+    /// </summary>
+    public string? ExternalAuthorName { get; set; }
+
+    /// <summary>
+    /// The message reached a channel thread without addressing the agent and started no turn (EC-7): later
+    /// turns read it as history, and it never decides or answers anything.
+    /// </summary>
+    public bool IsContext { get; set; }
+
     public int PartsVersion { get; set; } = 1;
 
     public string PartsJson { get; set; } = "[]";

@@ -732,6 +732,10 @@
         "name": "Snelle antwoorden",
         "description": "Beantwoordt korte vragen over de projecten van je divisie; bijlagen neemt het niet aan."
       },
+      "sample-team-channel-assistant": {
+        "name": "Teamkanaalassistent",
+        "description": "Beantwoordt mensen in het teamkanaal van een project, ook gasten van het kanaal, met zijn eigen rechten, en doet mee bij vragen over het project."
+      },
       "sample-project-closer": {
         "name": "Projectafsluiter",
         "description": "Stelt volgens vaste regels voor een actief project te voltooien zodra alle taken zijn afgerond."

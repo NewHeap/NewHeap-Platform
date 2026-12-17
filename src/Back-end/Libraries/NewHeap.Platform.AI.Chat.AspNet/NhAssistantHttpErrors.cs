@@ -323,6 +323,15 @@ internal static class NhAssistantHttpErrors
             NhAssistantErrorCodes.FileScanRefused);
         Add(statuses, StatusCodes.Status429TooManyRequests,
             NhAssistantAdminErrorCodes.McpTooManyAuthorizations);
+        // Channel threads (EC-1, EC-6, EC-7): a thread the channels do not reach, what the agent does not
+        // take from a channel, and the day's limit of a thread.
+        Add(statuses, StatusCodes.Status404NotFound,
+            NhAssistantErrorCodes.ChannelThreadUnavailable);
+        Add(statuses, StatusCodes.Status403Forbidden,
+            NhAssistantErrorCodes.ExternalAuthorsNotAllowed,
+            NhAssistantErrorCodes.ContextMessagesNotAllowed);
+        Add(statuses, StatusCodes.Status429TooManyRequests,
+            NhAssistantErrorCodes.ChannelLimitReached);
         // Two MCP tools that would share one function name in a turn.
         Add(statuses, StatusCodes.Status409Conflict,
             NhAssistantAdminErrorCodes.McpToolNameConflict);

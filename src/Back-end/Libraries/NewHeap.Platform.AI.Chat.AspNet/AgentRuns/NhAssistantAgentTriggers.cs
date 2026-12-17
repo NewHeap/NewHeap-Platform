@@ -257,6 +257,26 @@ internal sealed record NhAssistantTriggerFire(
     public IReadOnlyList<NhAiFileReference> Files { get; init; } = [];
 
     /// <summary>
+    /// The application's channel a message that waits for the next run came through (EC-3), which its
+    /// message in the thread keeps.
+    /// </summary>
+    public string? Channel { get; init; }
+
+    /// <summary>
+    /// The author the application does not know whose message waits for the next run (EC-6). The fire has
+    /// no initiator then, and needs no clearance of the start rule: the application vouched for the author
+    /// and the agent allows external authors within its limits. Only a <see cref="NhAssistantTriggerIds.QueuedMessage"/>
+    /// fire carries one.
+    /// </summary>
+    public NhAssistantExternalAuthor? ExternalAuthor { get; init; }
+
+    /// <summary>
+    /// The channel's id of a message that waits for the next run, so the channel's repeated delivery is
+    /// recognized; <see langword="null"/> without one.
+    /// </summary>
+    public string? ClientMessageId { get; init; }
+
+    /// <summary>
     /// The id of the input this fire writes. A deferred fire carries it, so a retried operation
     /// finds the input it wrote and fires only once.
     /// </summary>
@@ -971,6 +991,7 @@ internal sealed class NhAssistantAgentTriggers(
     {
         return !fire.Resume
                && fire.ReplayOfRunId is null
+               && fire.ExternalAuthor is null
                && NhAssistantTriggerIds.IsAskedByPerson(fire.TriggerId);
     }
 
@@ -1880,6 +1901,14 @@ internal sealed class NhAssistantAgentTriggers(
             throw new InvalidOperationException(
                 $"Trigger '{fire.TriggerId}' for agent '{fire.AgentId}' names a person as initiator without the clearance of the start rule.");
         }
+        if (fire.ExternalAuthor is not null
+            && (fire.InitiatorActorId is not null || fire.TriggerId != NhAssistantTriggerIds.QueuedMessage))
+        {
+            // Only a waiting message of an author the application does not know carries one, and it has no
+            // initiator: it never lends anyone's rights (EC-6).
+            throw new InvalidOperationException(
+                $"Trigger '{fire.TriggerId}' for agent '{fire.AgentId}' carries an external author next to an initiator or outside a waiting message.");
+        }
         // Every fire, from events, schedules, webhooks, people, requests, hand-offs, follow-ups,
         // replays and resumes, passes the gate of agent work first (FB17).
         if (NhAssistantAgentWorkGate.RefusalOf(assistantOptions) is { } refusal)
@@ -2245,6 +2274,11 @@ internal sealed class NhAssistantAgentTriggers(
             ConversationId = conversationId,
             Kind = personal ? NhAssistantQueuedInputKinds.Message : NhAssistantQueuedInputKinds.Event,
             AuthorActorId = personal ? fire.InitiatorActorId : null,
+            // A message of an author the application does not know keeps that author (EC-6).
+            ExternalAuthorId = personal ? fire.ExternalAuthor?.ExternalId : null,
+            ExternalAuthorName = personal ? fire.ExternalAuthor?.StoredName : null,
+            Channel = fire.Channel,
+            ClientMessageId = personal ? fire.ClientMessageId : null,
             TriggerId = fire.TriggerId,
             Text = text,
             PayloadJson = fire.PayloadJson,

@@ -8093,6 +8093,46 @@
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-package-files.spec.ts",
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-package-files-admin.spec.ts"
       ]
+    },
+    {
+      "id": "SPM-421",
+      "categoryId": "18",
+      "title": "People and guests reach the assistant from a project's team channel, whose conversation is the agent's thread on the project",
+      "surface": "`UseChannelThreads` with `NhAssistantChannelThreadsBuilder` (`ForAgent`, `ForSubjectTypes`, `Channel`), `NhAssistantChannelThreadAgentBuilder.AllowExternalAuthors` and `NhAssistantChannelLimits`; `INhAssistantConversationTurns.OpenThreadAsync` with `NhAssistantChannelThread`, `SendAsync`, `DecideAsync`, `AnswerAsync` and `WaitAsync` in channel threads, the overloads with `NhAssistantExternalAuthor` and `NhAssistantTurnStatuses.Queued` with `NhAssistantConversationTurnResult.Queued`; `NhAssistantChannels`; the codes `assistant-channel-thread-unavailable` (404), `assistant-external-authors-not-allowed` (403) and `assistant-channel-limit-reached` (429); `NhAssistantMessageAuthorKinds.External`, `NhAssistantMessageDto.Channel`, `ChannelName` and `ExternalAuthorName`; `NhAssistantAuditEvent.ExternalAuthorId`; the `ChannelThreads` migrations on SQL Server and PostgreSQL; the start-up checks of channel agents; in @newheap/platform-ai-chat the \"via\" label and the external author of a message in English and Dutch",
+      "outcome": "A project approver binds the project's team channel to the team channel assistant through `POST assistant-team-channel/bindings`, which opens the assistant's thread on the project with `OpenThreadAsync` and issues a binding token that names the project and whether guests write. The channel's provider delivers every message with that token to `POST assistant-team-channel/deliveries`. `SampleTeamChannel` sends a mention of the assistant as the sender: a person of the application, rebuilt from the user store, or a guest as an `NhAssistantExternalAuthor` when the binding lets guests write (`sample-team-channel-guests-not-allowed` otherwise). Two people write in one thread with one history: the model reads each message as `[name] text`. The project's resolver decides who types: a reader is refused (`assistant-subject-access-denied`) in the channel and in the portal. The assistant works with its own rights only, so the search of a person's division is not offered whoever asks. A guest's turn has no person: the model reads the guest's name, the assistant is the actor, the audit names the guest's external id, and the fourth turn of guests in a day is refused with `429 assistant-channel-limit-reached`. A status change the guest asks for waits for a project approver: the guest's decision is refused (`sample-team-channel-guest-cannot-decide`), a participant's with `assistant-approval-policy-denied`, and the owner decides from the channel through `POST assistant-team-channel/decisions`, after which the change executes for the assistant. A message while the assistant works waits for its next run (`queued`) with its author and channel. A repeated delivery is refused. Every message keeps the channel, and the portal shows it as \"via Team channel\" and the guest as an external author. The start-up checks refuse a channel agent that is chat-only, a shadow variant, without `ConfigureAgent`, with `DelegateFromInitiator` or that works on none of its subject types. The library tests prove the same on SQL Server and PostgreSQL.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleTeamChannelComposition.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/AssistantTeamChannelController.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Models/AssistantTeamChannelModels.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Program.cs",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantTeamChannelSamplesTests.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantThreadTurns.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217113034_ChannelThreads.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217113053_ChannelThreads.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantChannelThreadTests.cs",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.html"
+      ]
+    },
+    {
+      "id": "SPM-422",
+      "categoryId": "18",
+      "title": "The assistant keeps a team channel's unaddressed messages as context and joins in on a question about the project only",
+      "surface": "`NhAssistantChannelThreadAgentBuilder.AllowContextMessages`, `INhAssistantConversationTurns.PostContextAsync` with `NhAssistantContextMessageReceipt` for a person and an `NhAssistantExternalAuthor`, the code `assistant-context-messages-not-allowed` (403), `NhAssistantMessageDto.IsContext`, `INhAssistantAgentTriggers.PublishAsync` with `AddTrigger<TEvent>` and a rule handler's `HandOver` and `Done`; in @newheap/platform-ai-chat the tag of a message that did not address the assistant",
+      "outcome": "With joining in on in the channel's binding, `SampleTeamChannel` keeps a message without a mention of the assistant as context of the project's thread through `PostContextAsync`, for a person and for a guest, and raises the application's own event `SampleTeamChannelMessagePosted`, whose trigger starts the assistant's rules. The rules stay out of small talk without a model call and hand a question about the project to the model, which answers in the thread with the kept messages in its history as `[name] text`. The portal marks the kept messages as not addressed to the assistant. Where the binding does not let the assistant join in, a message without a mention is neither read nor kept. The library tests prove on SQL Server and PostgreSQL that context starts no turn, is refused for a reader, an empty message and a repeated client message id, stops at the agent's daily limit, is refused for an agent without `AllowContextMessages`, and appears in the next turn's history.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleTeamChannelComposition.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantTeamChannelSamplesTests.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnRunner.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantChannelThreadTests.cs"
+      ]
     }
   ]
 }

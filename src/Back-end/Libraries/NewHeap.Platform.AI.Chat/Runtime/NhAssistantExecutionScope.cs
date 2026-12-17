@@ -138,20 +138,30 @@ internal sealed class NhAssistantTurnScope
     public string? Channel { get; set; }
 
     /// <summary>
+    /// The channel's id of the author the application does not know whose message started the turn (EC-6),
+    /// which its audit events record; <see langword="null"/> for a person's turn and a run.
+    /// </summary>
+    public string? ExternalAuthorId { get; set; }
+
+    /// <summary>
     /// The subject of a person's chat about one (FB25), which the turn's tool calls carry as
     /// <see cref="NhAiInvocationContext.ConversationSubject"/>; <see langword="null"/> otherwise.
     /// </summary>
     public NhAiSubjectRef? ConversationSubject { get; init; }
 
     /// <summary>
-    /// Adds the content-free prompt identity of this turn to an audit event, and the channel that started
-    /// the turn to an event that names none.
+    /// Adds the content-free prompt identity of this turn to an audit event, and the channel and the
+    /// external author that started the turn to an event that names none.
     /// </summary>
     public NhAssistantAuditEvent WithPromptIdentity(NhAssistantAuditEvent evt)
     {
         if (Channel is not null && evt.Channel is null)
         {
             evt = evt with { Channel = Channel };
+        }
+        if (ExternalAuthorId is not null && evt.ExternalAuthorId is null)
+        {
+            evt = evt with { ExternalAuthorId = ExternalAuthorId };
         }
 
         return Prompt is null

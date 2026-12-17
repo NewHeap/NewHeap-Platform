@@ -1057,6 +1057,13 @@ public sealed record NhAssistantAuditEvent(
     public string? Channel { get; init; }
 
     /// <summary>
+    /// The channel's id of the author the application does not know whose message started the turn
+    /// (<see cref="NhAssistantExternalAuthor.ExternalId"/>, EC-6), on every event of that turn, with
+    /// <see cref="Channel"/>; the turn's actor is then the agent. <see langword="null"/> for other events.
+    /// </summary>
+    public string? ExternalAuthorId { get; init; }
+
+    /// <summary>
     /// The application's idempotency key of a decision through the proposal decision service, such as
     /// the id of the delivered reply that decided it: at most 100 printable characters without white
     /// space. The audit is the only place that records it. Null for other events and for decisions

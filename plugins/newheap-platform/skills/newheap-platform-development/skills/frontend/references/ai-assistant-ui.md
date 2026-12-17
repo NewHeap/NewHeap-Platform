@@ -649,7 +649,12 @@ the application's report (`ContinueChatAfterReport`, SPM-328), the turn the serv
 nothing of the panel: it arrives live as a turn of another session does, with `turn.started`, the
 answer and the proposal it waits for, and the panel reloads the conversation when it ends; it has no
 message of the person. A message a trigger wrote (`authorKind: 'trigger'`) reads as an event instead of
-a participant. A message the application posted (`role: 'application'`, SPM-312) reads as the
+a participant. A message that came through a channel the application named on the server
+(`UseChannelThreads(...).Channel(code, name)`, SPM-421) carries a small "via <name>" label
+(`Message.channel`, `Message.channelName`); a channel without a name shows none. A message of an author
+the application does not know (`authorKind: 'external'`, `Message.externalAuthorName`) reads with that
+name and a "Guest" tag, never as the current user or a participant, and a message kept as context of a
+channel thread (`Message.isContext`, SPM-422) carries the tag "Not addressed to the assistant". A message the application posted (`role: 'application'`, SPM-312) reads as the
 application's in chats and threads alike: a card with the application's mark, the sender with an
 "Application" tag, the title, the text as Markdown and the link (`Message.application`,
 `ApplicationMessageDetails`), which opens a route through the router or an `https` address and

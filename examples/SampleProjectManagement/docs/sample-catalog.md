@@ -913,6 +913,22 @@ channel reports the tools it uses and how long it took, and when the provider's 
 same time and an unreachable one costs one turn its timeout (SPM-384), which the library's
 `AssistantMcpConnectionSpeedTests` prove.
 
+A project's team channel, a chat tool many people read, reaches the team channel assistant (SPM-421). A
+project approver binds the channel through `POST assistant-team-channel/bindings`, which opens the
+assistant's thread on the project with `INhAssistantConversationTurns.OpenThreadAsync` and issues a binding
+token; the channel's provider delivers every message with it to `POST assistant-team-channel/deliveries`. The
+channel's conversation is the agent's thread on the project (`UseChannelThreads`): two people write in one
+history, the project's resolver decides who types, and the assistant reads and changes only what its own
+rights allow, whoever asks. A guest of the channel writes as an external author when the binding lets guests
+write: the model reads the guest's name, the turn runs on the assistant's budget, and its daily limit refuses
+the fourth turn of guests. A status change a guest asks for waits for the project's owner, who decides it from
+the channel through `POST assistant-team-channel/decisions`; the guest and a participant cannot. A message
+while the assistant works waits for its next run, and every message keeps the channel, which the portal shows
+as "via Team channel". With joining in on (SPM-422), a message without a mention is kept as context and the
+application's own event starts the assistant's rules, which stay out of small talk and hand a question about
+the project to the model. `AssistantTeamChannelSamplesTests` runs both cases; the library's
+`AssistantChannelThreadTests` prove them on SQL Server and PostgreSQL.
+
 People who chat with the planner reach its skills too (SPM-333). With `SkillsInChat` a chat turn starts
 without a skill, and the model loads the task follow-up skill with `use_skill` when the person asks
 which task comes next: no triage call, the skill's instructions and only the status tool it selects,

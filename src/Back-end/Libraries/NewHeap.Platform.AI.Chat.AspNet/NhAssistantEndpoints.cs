@@ -452,18 +452,16 @@ public static class NhAssistantEndpointRouteBuilderExtensions
                 return Error(NhAssistantErrorCodes.SubjectAccessDenied);
             }
 
-            var created = await httpContext.RequestServices.GetRequiredService<NhAssistantAgentTurnFactory>().CreateAsync(
-                id,
-                null,
-                NhAssistantConversationKinds.Chat,
+            var created = await NhAssistantThreadTurns.CreateRequestTurnAsync(
+                httpContext.RequestServices,
+                threadAccess.Thread,
                 caller.Data.ActorId,
-                threadAccess.Thread.AccountableOwnerId,
                 httpContext.RequestAborted);
             if (!created.Success)
             {
                 return FromFailure(created);
             }
-            agentTurn = created.Data! with { IsRequestTurn = true };
+            agentTurn = created.Data!;
         }
 
         var text = request.Text ?? string.Empty;
@@ -495,40 +493,20 @@ public static class NhAssistantEndpointRouteBuilderExtensions
             // it may start: only for someone who may start the agent by hand (K9), as POST
             // threads/start decides. Anyone else finds the thread busy, as a busy chat is, and
             // nothing is created for them.
-            var clearance = await httpContext.RequestServices.GetRequiredService<NhAssistantManualStarts>().ClearAsync(
-                agentTurn.Thread.AgentId,
-                agentTurn.Subject.Subject,
-                caller.Data.ActorId,
-                httpContext.User,
+            var queued = await NhAssistantThreadTurns.QueueMessageAsync(
+                httpContext.RequestServices,
+                agentTurn,
+                new NhAssistantQueuedMessage(caller.Data.ActorId, httpContext.User, null, text, files, null),
                 httpContext.RequestAborted);
-            if (!clearance.Success)
+            if (queued.FilesRefusal is { } filesCode)
+            {
+                return Error(filesCode);
+            }
+            if (queued.Receipt is not { } receipt)
             {
                 return FromFailure(started);
             }
 
-            // The message keeps its attachments (A13). The turn already checked the references; an
-            // agent that takes no files, or fewer, refuses them now rather than in the run.
-            if (files.Count > 0 && QueuedFilesRefusal(httpContext, agentTurn.Thread.AgentId, files.Count) is { } filesCode)
-            {
-                return Error(filesCode);
-            }
-
-            var triggers = httpContext.RequestServices.GetRequiredService<NhAssistantAgentTriggers>();
-            var receipt = await triggers.FireAsync(
-                new NhAssistantTriggerFire(
-                    NhAssistantTriggerIds.QueuedMessage,
-                    agentTurn.Thread.AgentId,
-                    agentTurn.Subject.Subject,
-                    caller.Data.ActorId,
-                    text.Trim(),
-                    null,
-                    NhAssistantTriggerConflict.Coalesce,
-                    TimeSpan.Zero)
-                {
-                    Files = files,
-                    StartClearance = clearance.Data
-                },
-                httpContext.RequestAborted);
             return TypedResults.Json(
                 new NhAssistantTriggerReceiptDto(receipt.TriggerId, receipt.Outcome, receipt.RunId, receipt.ConversationId, receipt.ReasonCode),
                 NhAssistantAgentRunJsonSerializerContext.Default.NhAssistantTriggerReceiptDto,
@@ -538,22 +516,6 @@ public static class NhAssistantEndpointRouteBuilderExtensions
         return started.Success
             ? new NhAssistantServerSentEventsResult(started.Data)
             : FromFailure(started);
-    }
-
-    /// <summary>
-    /// Why a message to a busy agent thread may not wait with <paramref name="count"/> files: the agent
-    /// takes no files, or fewer in one message. <see langword="null"/> when they may wait; the run opens
-    /// them with the limits of the skill it works in.
-    /// </summary>
-    private static string? QueuedFilesRefusal(HttpContext httpContext, string agentId, int count)
-    {
-        var limits = httpContext.RequestServices.GetRequiredService<NhAssistantTurnFiles>().LimitsOfAgent(agentId);
-        if (limits is null)
-        {
-            return NhAssistantErrorCodes.FilesNotAccepted;
-        }
-
-        return count > limits.MaxFilesPerTurn ? NhAssistantErrorCodes.FileCountLimit : null;
     }
 
     /// <summary>
@@ -675,56 +637,32 @@ public static class NhAssistantEndpointRouteBuilderExtensions
             if (threadAccess is not null)
             {
                 // The asking turn continues in its own thread, as the asker's request turn.
-                var created = await httpContext.RequestServices.GetRequiredService<NhAssistantAgentTurnFactory>().CreateAsync(
-                    id,
-                    null,
-                    NhAssistantConversationKinds.Chat,
+                var created = await NhAssistantThreadTurns.CreateRequestTurnAsync(
+                    httpContext.RequestServices,
+                    threadAccess.Thread,
                     caller.ActorId,
-                    threadAccess.Thread.AccountableOwnerId,
                     httpContext.RequestAborted);
                 if (!created.Success)
                 {
                     return (null, FromFailure(created));
                 }
-                agentTurn = created.Data! with { IsRequestTurn = true };
+                agentTurn = created.Data!;
             }
         }
         else if (threadAccess is not null)
         {
-            var services = httpContext.RequestServices;
-            var approval = await services.GetRequiredService<INhAssistantStore>().FindApprovalAsync(approvalId, httpContext.RequestAborted);
-            if (approval is null || approval.ConversationId != id)
-            {
-                return (null, Error(NhAssistantErrorCodes.ApprovalNotFound));
-            }
-            if (approval.RunId is not null)
-            {
-                // A run's proposal is decided through approvals/{approvalId}/decisions.
-                return (null, Error(NhAssistantErrorCodes.ApprovalDecisionInvalid));
-            }
-            var check = await services.GetRequiredService<NhAssistantApproverCheck>().CheckAsync(
-                approval,
+            var prepared = await NhAssistantThreadTurns.PrepareInlineDecisionAsync(
+                httpContext.RequestServices,
                 threadAccess.Thread,
+                approvalId,
                 caller.ActorId,
                 httpContext.User,
                 httpContext.RequestAborted);
-            if (!check.Success)
+            if (!prepared.Success)
             {
-                return (null, Error(NhAssistantErrorCodes.ApprovalPolicyDenied));
+                return (null, FromFailure(prepared));
             }
-
-            var created = await services.GetRequiredService<NhAssistantAgentTurnFactory>().CreateAsync(
-                id,
-                null,
-                NhAssistantConversationKinds.Chat,
-                approval.InitiatorActorId ?? caller.ActorId,
-                threadAccess.Thread.AccountableOwnerId,
-                httpContext.RequestAborted);
-            if (!created.Success)
-            {
-                return (null, FromFailure(created));
-            }
-            agentTurn = created.Data! with { IsRequestTurn = true };
+            agentTurn = prepared.Data!;
         }
 
         var outlives = KeepsTurnAfterDisconnect(httpContext);
