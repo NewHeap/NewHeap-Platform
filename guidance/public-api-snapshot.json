@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.6",
   "backEnd": {
-    "hash": "da0623a931ead37256cae4de223759d635373f6c087bdc8b7cc9425000f3f06a",
-    "declarationCount": 15506,
+    "hash": "a5abafc3c5d33df5bbd360a6316670a50cd5acabf23501f58b06416a120ccc02",
+    "declarationCount": 15512,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -11875,7 +11875,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationDeliveries.cs",
-        "declaration": "public sealed record NhAssistantConversationDelivery( Guid DeliveryId, Guid ConversationId, string Channel, string ReaderActorId, long Sequence, string Kind, Guid TurnId) {"
+        "declaration": "public sealed record NhAssistantConversationDelivery( Guid DeliveryId, Guid ConversationId, string Channel, string? ReaderActorId, long Sequence, string Kind, Guid TurnId) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationDeliveries.cs",
+        "declaration": "public string Audience { get; init; } = NhAssistantConversationDeliveryAudiences.Person;"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationDeliveries.cs",
@@ -11951,7 +11955,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationDeliveries.cs",
-        "declaration": "public async Task ReachAsync( AssistantConversation conversation, string channel, NhAiInvocationContext person, string language, CancellationToken cancellationToken) {"
+        "declaration": "public async Task ReachAsync( AssistantConversation conversation, string channel, NhAiInvocationContext caller, string language, bool channelAudience, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationDeliveries.cs",
+        "declaration": "public async Task ReachChannelAsync( AssistantThread thread, string channel, string? tenantId, string language, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationDeliveries.cs",
@@ -23919,6 +23927,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantConversationDeliveryEntities.cs",
+        "declaration": "public const string ChannelAudience = \"\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantConversationDeliveryEntities.cs",
         "declaration": "public Guid ConversationId { get; set; }"
       },
       {
@@ -29464,6 +29476,18 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConversationDeliveryKinds.cs",
         "declaration": "public const string TurnEnded = \"turn-ended\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConversationDeliveryKinds.cs",
+        "declaration": "public static class NhAssistantConversationDeliveryAudiences {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConversationDeliveryKinds.cs",
+        "declaration": "public const string Person = \"person\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConversationDeliveryKinds.cs",
+        "declaration": "public const string Channel = \"channel\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantFileReaders.cs",
@@ -67392,6 +67416,7 @@
       "NhAssistantConversationDeliveryFilterBuilder",
       "NhAssistantConversationDelivery",
       "NhAssistantConversationDeliveryKinds",
+      "NhAssistantConversationDeliveryAudiences",
       "NhAssistantConversationDeliveryRequest",
       "AssistantConversationChannel",
       "AssistantConversationDelivery"

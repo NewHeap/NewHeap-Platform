@@ -25,15 +25,20 @@ changes.
 ## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: what a conversation gets, delivered to the application's channel (EC-4)
 
 - `AddConversationDeliveryHandler<THandler>(filter)` registers an `INhAssistantConversationDeliveryHandler`. Once a
-  person's turn reached a chat or an agent's thread through `INhAssistantConversationTurns` with a channel the
-  filter wants (`ForChannels`, `ForAgents`), the end of every turn in that conversation writes, in its own
-  transaction, what the turn brought to an outbox: the assistant's message, the approval or the question it waits
-  for, and its end (`NhAssistantConversationDeliveryKinds`), each with the next sequence number per conversation and
-  person.
+  channel the filter wants (`ForChannels`, `ForAgents`) reached a conversation through
+  `INhAssistantConversationTurns`, the end of every turn in that conversation writes, in its own transaction, what
+  the turn brought to an outbox: the assistant's message, the approval or the question it waits for, and its end
+  (`NhAssistantConversationDeliveryKinds`), each with the next sequence number.
+- A channel thread (`UseChannelThreads`) is delivered once to the channel's audience
+  (`NhAssistantConversationDeliveryAudiences.Channel`, `ReaderActorId` `null`) with one sequence, whoever wrote: a
+  person, an external author or the agent's own run after a context message. Opening the thread, a turn and a
+  context message through the channel record it; a context message itself delivers nothing. Any other conversation,
+  such as a person's chat, is delivered to that person (`NhAssistantConversationDeliveryAudiences.Person`).
 - After the commit a background operation of `AddAssistantAgentRuns` (`ConversationDelivery`) hands each
-  `NhAssistantConversationDelivery` to the handlers in sequence order, at least once, with the content as the person
-  may read it then (`Message`, `Approval` with its proposal hash, `Question`, `TurnStatus`, `ErrorCode`), or
-  `Withheld` without content for a person who may no longer read the conversation. A handler that throws never
+  `NhAssistantConversationDelivery` to the handlers in sequence order, at least once, with the content
+  (`Message`, `Approval` with its proposal hash, `Question`, `TurnStatus`, `ErrorCode`) as a channel thread shows
+  itself to the channel, without what calls returned with the agent's own rights, or as the person may read it
+  then; `Withheld` without content when it may no longer be read. A handler that throws never
   fails the turn and is retried from the delivery it threw on; the maintenance queues deliveries whose queuing was
   lost and removes them after a week.
 - Without a handler nothing changes. `WaitAsync` and reading the conversation stay.
