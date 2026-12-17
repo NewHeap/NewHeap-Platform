@@ -9,16 +9,21 @@ namespace NewHeap.Platform.AI.Chat.Collaboration;
 internal sealed class NhAssistantSpeakers
 {
     private readonly Dictionary<string, string> _names;
+    private readonly HashSet<string> _used;
+    private readonly Dictionary<string, string> _externals = new(StringComparer.Ordinal);
     private readonly bool _dutch;
+    private string? _currentExternal;
 
     private NhAssistantSpeakers(
         Dictionary<string, string> names,
+        HashSet<string> used,
         IReadOnlyList<string> people,
         string ownerActorId,
         string currentActorId,
         bool dutch)
     {
         _names = names;
+        _used = used;
         People = people;
         OwnerActorId = ownerActorId;
         CurrentActorId = currentActorId;
@@ -34,7 +39,11 @@ internal sealed class NhAssistantSpeakers
     /// </summary>
     public IReadOnlyList<string> People { get; }
 
-    public string CurrentName => NameOf(CurrentActorId);
+    /// <summary>
+    /// The writer of the latest message: the external author of the turn
+    /// (<see cref="UseExternalAuthor"/>), otherwise the person whose turn it is.
+    /// </summary>
+    public string CurrentName => _currentExternal is { } key ? _externals[key] : NameOf(CurrentActorId);
 
     public static NhAssistantSpeakers Create(
         AssistantConversation conversation,
@@ -56,7 +65,7 @@ internal sealed class NhAssistantSpeakers
             Add(participant.ActorId, participant.DisplayName, (dutch ? "Deelnemer " : "Participant ") + number);
             number++;
         }
-        return new NhAssistantSpeakers(names, people, conversation.OwnerActorId, currentActorId, dutch);
+        return new NhAssistantSpeakers(names, used, people, conversation.OwnerActorId, currentActorId, dutch);
 
         void Add(string actorId, string? displayName, string fallback)
         {
@@ -141,5 +150,51 @@ internal sealed class NhAssistantSpeakers
     public string Mark(string actorId, string text)
     {
         return "[" + NameOf(actorId) + "] " + text;
+    }
+
+    /// <summary>
+    /// The name of an author the application does not know (EC-6), who wrote through
+    /// <paramref name="channel"/> as <paramref name="externalId"/>: the stored name, distinct from the
+    /// people's names and from other external authors, so nobody reads as someone else.
+    /// </summary>
+    public string NameOfExternal(string? channel, string? externalId, string? storedName)
+    {
+        var key = (channel ?? string.Empty) + "\n" + (externalId ?? string.Empty);
+        if (_externals.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+
+        var name = NhAssistantParticipantNames.Normalize(storedName);
+        if (name.Length == 0)
+        {
+            name = _dutch ? "Gast" : "Guest";
+        }
+        var distinct = name;
+        var suffix = 2;
+        while (!_used.Add(distinct))
+        {
+            distinct = $"{name} ({suffix++})";
+        }
+
+        _externals[key] = distinct;
+        return distinct;
+    }
+
+    /// <summary>
+    /// Prefixes a message of an external author with the author's name.
+    /// </summary>
+    public string MarkExternal(string? channel, string? externalId, string? storedName, string text)
+    {
+        return "[" + NameOfExternal(channel, externalId, storedName) + "] " + text;
+    }
+
+    /// <summary>
+    /// Makes the external author the writer of the latest message, for a turn such an author started.
+    /// </summary>
+    public void UseExternalAuthor(string channel, string externalId, string storedName)
+    {
+        NameOfExternal(channel, externalId, storedName);
+        _currentExternal = channel + "\n" + externalId;
     }
 }

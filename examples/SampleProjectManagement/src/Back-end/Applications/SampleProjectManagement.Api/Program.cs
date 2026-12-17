@@ -432,6 +432,9 @@ builder.Services.AddSampleAgentBuilder();
 builder.Services.AddSampleWeeklyCount();
 // SPM-400: client tools of the project assistant open a project's page or the create-task form in the portal.
 builder.Services.AddSampleClientTools();
+// SPM-421 and SPM-422: a project's team channel reaches the team channel assistant's thread on the project
+// (UseChannelThreads), with guests as external authors and messages without a mention kept as context.
+builder.Services.AddSampleTeamChannel();
 if (builder.Environment.IsDevelopment())
 {
     // After the assistant's own start-up work: its schema exists when the project starter is created.

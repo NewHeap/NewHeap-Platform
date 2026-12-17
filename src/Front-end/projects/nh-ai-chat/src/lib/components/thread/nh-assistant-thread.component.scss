@@ -208,6 +208,28 @@ cdk-virtual-scroll-viewport.scroller {
   background: var(--nha-surface-strong);
 }
 
+.message[data-author='external'] .author,
+.channel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.channel {
+  margin: 0;
+  color: var(--nha-text-muted);
+  font-size: 11px;
+}
+
+.message[data-author='external'] .tag,
+.channel .tag {
+  border: 1px solid var(--nha-border);
+  border-radius: 999px;
+  padding: 0 6px;
+  color: var(--nha-text-muted);
+  font-weight: 500;
+}
+
 .message[data-author='application'] .author {
   display: flex;
   align-items: center;

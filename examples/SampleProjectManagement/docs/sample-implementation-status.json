@@ -407,6 +407,8 @@
     "SPM-418",
     "SPM-419",
     "SPM-420",
+    "SPM-421",
+    "SPM-422",
     "SPM-425"
   ],
   "gaps": {
@@ -5147,6 +5149,30 @@
       "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-package-files.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-package-files.spec.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-package-files-admin.spec.ts"
+    ],
+    "SPM-421": [
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleTeamChannelComposition.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Controllers/AssistantTeamChannelController.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Models/AssistantTeamChannelModels.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Program.cs",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantTeamChannelSamplesTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantThreadTurns.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217113034_ChannelThreads.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217113053_ChannelThreads.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantChannelThreadTests.cs",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/components/thread/nh-assistant-thread.component.html"
+    ],
+    "SPM-422": [
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleTeamChannelComposition.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantTeamChannelSamplesTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnRunner.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantChannelThreadTests.cs"
     ],
     "SPM-425": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantChannelDeliveriesComposition.cs",

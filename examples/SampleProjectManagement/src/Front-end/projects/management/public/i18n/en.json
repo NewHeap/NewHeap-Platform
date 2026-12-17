@@ -732,6 +732,10 @@
         "name": "Quick answers",
         "description": "Answers short questions about your division's projects; it takes no attachments."
       },
+      "sample-team-channel-assistant": {
+        "name": "Team channel assistant",
+        "description": "Answers people in a project's team channel, also guests of the channel, with its own rights, and joins in on questions about the project."
+      },
       "sample-project-closer": {
         "name": "Project closer",
         "description": "Proposes by fixed rules to complete an active project once all its tasks are completed."

@@ -164,3 +164,49 @@ the limits.
 | Breaking change | Required action |
 | --- | --- |
 | The mock API's run catalog and rule scripts answer `limits` with `floor`. | Use `jasmine.objectContaining` or add the field in a spec that compares the whole answer. |
+
+## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: agents in the application's channels (EC-1, EC-3, EC-6, EC-7)
+
+- `UseChannelThreads(channels => channels.ForAgent(id).ForSubjectTypes(types).Channel(code, name))` lets the
+  application's channels reach agent threads through `INhAssistantConversationTurns`: a conversation in a channel
+  many people read is the agent's thread on a subject the application defines. `OpenThreadAsync` finds or opens
+  the thread as `POST threads/open` does; `SendAsync`, `DecideAsync`, `AnswerAsync` and `WaitAsync` serve it with
+  the thread rules (the sender is the initiator, inline approvals by people the approval policy admits, a message
+  while a run works waits for the next run with status `queued` and the run's receipt in `Queued`). A channel
+  turn never delegates the sender's rights, and its result leaves out what a call returned with the agent's own
+  rights. Without `UseChannelThreads` nothing changes.
+- Start-up refuses an agent `UseChannelThreads` names without `ConfigureAgent`, chat-only, a shadow variant, with
+  `DelegateFromInitiator` or working on none of its subject types (EC-2).
+- Every message of a turn through `INhAssistantConversationTurns` keeps its channel; `NhAssistantMessageDto`
+  carries `channel` and, for a channel `UseChannelThreads` named, `channelName` (EC-3).
+- `AllowExternalAuthors(new NhAssistantChannelLimits(perThreadPerDay, maxMessageChars))` lets an
+  `NhAssistantExternalAuthor` write through the overloads of `OpenThreadAsync`, `SendAsync`, `WaitAsync` and
+  `PostContextAsync`: no person, the agent's budget and the daily limit per thread; the message keeps the
+  channel, external id and name (`authorKind` `external`, `externalAuthorName`), the model reads `[name] text`,
+  and the audit records `NhAssistantAuditEvent.ExternalAuthorId` (EC-6).
+- `AllowContextMessages(limits)` and `PostContextAsync` keep a message that does not address the agent as
+  context of the thread without a turn (`isContext`); the application's own event and the agent's trigger rules
+  decide whether it joins in (EC-7).
+- New codes: `assistant-channel-thread-unavailable` (404), `assistant-external-authors-not-allowed` (403),
+  `assistant-context-messages-not-allowed` (403) and `assistant-channel-limit-reached` (429).
+- The thread logic of `POST conversations/{id}/messages` and of the decision endpoint is shared with the channels;
+  the endpoints answer as before.
+
+| Breaking change | Required action |
+| --- | --- |
+| The `ChannelThreads` migrations add `Channel`, `ExternalAuthorId`, `ExternalAuthorName` and `IsContext` to `AssistantMessage`, and `Channel`, `ExternalAuthorId` and `ExternalAuthorName` to `AssistantQueuedInput`, on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
+| `INhAssistantConversationTurns` has new members (`OpenThreadAsync`, `PostContextAsync` and overloads with `NhAssistantExternalAuthor`). | Implement them in a test double of the interface, or use the platform's service. |
+| A message of a turn through `INhAssistantConversationTurns` stores its channel, and the message DTO carries `channel`. | Use `jasmine.objectContaining` or add the field in a test that compares a whole message of a channel's turn. |
+| `NhAssistantMessageAuthorKinds` has the value `external` for a message without an author actor. | Handle `external` where code switches over the author kind. |
+
+## @newheap/platform-ai-chat: the channel of a message, external authors and context messages (EC-3, EC-6, EC-7)
+
+The thread shows a small "via <channel name>" label on a user message that came through a channel the
+application named, the name of an author the application does not know with a Guest tag (`authorKind`
+`external`, `externalAuthorName`), and a tag on a message that did not address the assistant (`isContext`), in
+English and Dutch. `Message` has `channel`, `channelName`, `externalAuthorName` and `isContext`, and the new
+failure codes have texts.
+
+| Breaking change | Required action |
+| --- | --- |
+| `MessageAuthorKind` has the value `external`. | Handle `external` where code switches over the author kind exhaustively. |

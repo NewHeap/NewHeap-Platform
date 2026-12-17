@@ -197,6 +197,9 @@ public sealed class NhAssistantDbContext : DbContext
             message.Property(item => item.Id).ValueGeneratedNever();
             message.Property(item => item.Role).HasMaxLength(16).IsRequired();
             message.Property(item => item.AuthorActorId).HasMaxLength(256);
+            message.Property(item => item.Channel).HasMaxLength(NhAssistantChannels.MaxLength);
+            message.Property(item => item.ExternalAuthorId).HasMaxLength(NhAssistantExternalAuthor.MaxExternalIdLength);
+            message.Property(item => item.ExternalAuthorName).HasMaxLength(NhAssistantExternalAuthor.MaxDisplayNameLength);
             message.Property(item => item.PartsJson).IsRequired();
             message.Property(item => item.ClientMessageId).HasMaxLength(128);
             message.Property(item => item.ClientContextJson).HasMaxLength(4000);
@@ -485,6 +488,9 @@ public sealed class NhAssistantDbContext : DbContext
             input.Property(item => item.Id).ValueGeneratedNever();
             input.Property(item => item.Kind).HasMaxLength(16).IsRequired();
             input.Property(item => item.AuthorActorId).HasMaxLength(256);
+            input.Property(item => item.Channel).HasMaxLength(NhAssistantChannels.MaxLength);
+            input.Property(item => item.ExternalAuthorId).HasMaxLength(NhAssistantExternalAuthor.MaxExternalIdLength);
+            input.Property(item => item.ExternalAuthorName).HasMaxLength(NhAssistantExternalAuthor.MaxDisplayNameLength);
             input.Property(item => item.TriggerId).HasMaxLength(128);
             input.Property(item => item.Text).HasMaxLength(8_000).IsRequired();
             // As wide as the hard maximum (AO-6), so raising the limit in effect needs no migration.

@@ -255,6 +255,28 @@ internal sealed record NhAssistantMessageView(
     public string? SkillId { get; init; }
 
     /// <summary>
+    /// The application's channel the message came through (EC-3); <see langword="null"/> otherwise.
+    /// </summary>
+    public string? Channel { get; init; }
+
+    /// <summary>
+    /// The name people see of <see cref="Channel"/>, as the application named it with <c>UseChannelThreads</c>;
+    /// <see langword="null"/> for a channel it did not name.
+    /// </summary>
+    public string? ChannelName { get; init; }
+
+    /// <summary>
+    /// The name of an author the application does not know (EC-6); <see langword="null"/> for every other
+    /// message.
+    /// </summary>
+    public string? ExternalAuthorName { get; init; }
+
+    /// <summary>
+    /// The message reached a channel thread without addressing the agent and started no turn (EC-7).
+    /// </summary>
+    public bool IsContext { get; init; }
+
+    /// <summary>
     /// One of the values in <see cref="NhAssistantMessageAuthorKinds"/> for a user message, an
     /// agent message a rule run wrote or a message the application posted, or
     /// <see langword="null"/> for the model's messages.
@@ -273,11 +295,32 @@ internal sealed record NhAssistantMessageView(
                     ? NhAssistantMessageAuthorKinds.Rule
                     : null;
             }
+            if (ExternalAuthorName is not null)
+            {
+                return NhAssistantMessageAuthorKinds.External;
+            }
 
             return AuthorActorId?.StartsWith(NhAssistantSpeakers.TriggerActorPrefix, StringComparison.Ordinal) == true
                 ? NhAssistantMessageAuthorKinds.Trigger
                 : NhAssistantMessageAuthorKinds.Person;
         }
+    }
+
+    /// <summary>
+    /// This view with the channel, its name, the external author and the context mark of the stored
+    /// <paramref name="message"/>, for a view built while the message is written.
+    /// </summary>
+    public NhAssistantMessageView WithChannelOf(AssistantMessage message, NhAssistantRegistrationState registration)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(registration);
+        return this with
+        {
+            Channel = message.Channel,
+            ChannelName = registration.ChannelThreads?.NameOf(message.Channel),
+            ExternalAuthorName = message.ExternalAuthorName,
+            IsContext = message.IsContext
+        };
     }
 }
 

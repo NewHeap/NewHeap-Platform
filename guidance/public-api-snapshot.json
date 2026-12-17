@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.6",
   "backEnd": {
-    "hash": "50a692383bd578c9fa8ebd9b94bed651a60f08b8c38bcd6e1abaa3c633bfc5a0",
-    "declarationCount": 15409,
+    "hash": "7f30b06bd709b1751829f1ad081c0e163006ddb5620919288b495d5997ad6a90",
+    "declarationCount": 15498,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -6791,6 +6791,18 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
+        "declaration": "public string? Channel { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
+        "declaration": "public NhAssistantExternalAuthor? ExternalAuthor { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
+        "declaration": "public string? ClientMessageId { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentTriggers.cs",
         "declaration": "public Guid? InputId { get; init; }"
       },
       {
@@ -10947,6 +10959,22 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantContracts.cs",
+        "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Channel { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantContracts.cs",
+        "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ChannelName { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantContracts.cs",
+        "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ExternalAuthorName { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantContracts.cs",
+        "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? IsContext { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantContracts.cs",
         "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? CanGiveFeedback { get; init; }"
       },
       {
@@ -11938,8 +11966,48 @@
         "declaration": "public async Task<TaskResult> ExecuteAsync( NhAssistantConversationDeliveryRequest request, INhBackgroundOperationContext context, CancellationToken cancellationToken) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+        "declaration": "public Task<TaskResult<NhAssistantChannelThread>> OpenThreadAsync( NhAssistantDecidingPerson person, string agentId, NhAiSubjectRef subject, NhAssistantConversationTurnOptions options, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+        "declaration": "public Task<TaskResult<NhAssistantChannelThread>> OpenThreadAsync( NhAssistantExternalAuthor author, string agentId, NhAiSubjectRef subject, NhAssistantConversationTurnOptions options, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+        "declaration": "public Task<TaskResult<NhAssistantConversationTurnResult>> SendAsync( NhAssistantExternalAuthor author, Guid threadId, NhAssistantConversationMessage message, NhAssistantConversationTurnOptions options, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+        "declaration": "public Task<TaskResult<NhAssistantConversationTurnResult>> WaitAsync( NhAssistantExternalAuthor author, Guid threadId, NhAssistantTurnWait wait, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+        "declaration": "public Task<TaskResult<NhAssistantContextMessageReceipt>> PostContextAsync( NhAssistantDecidingPerson person, Guid threadId, NhAssistantConversationMessage message, NhAssistantConversationTurnOptions options, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+        "declaration": "public Task<TaskResult<NhAssistantContextMessageReceipt>> PostContextAsync( NhAssistantExternalAuthor author, Guid threadId, NhAssistantConversationMessage message, NhAssistantConversationTurnOptions options, CancellationToken cancellationToken = default)"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
         "declaration": "public interface INhAssistantConversationTurns {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public sealed record NhAssistantChannelThread(Guid ConversationId, string AgentId, NhAiSubjectRef Subject) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public bool Created { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public NhAiSubjectRole? Role { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public sealed record NhAssistantContextMessageReceipt(Guid ConversationId, Guid MessageId, int Sequence);"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
@@ -12023,6 +12091,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public NhAssistantTriggerReceipt? Queued { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
         "declaration": "public Task<TaskResult<NhAssistantConversationTurnResult>> SendAsync( NhAssistantDecidingPerson person, Guid conversationId, NhAssistantConversationMessage message, NhAssistantConversationTurnOptions options, CancellationToken cancellationToken = default)"
       },
       {
@@ -12036,6 +12108,34 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
         "declaration": "public Task<TaskResult<NhAssistantConversationTurnResult>> WaitAsync( NhAssistantDecidingPerson person, Guid conversationId, NhAssistantTurnWait wait, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public static TurnCaller Of(NhAssistantDecidingPerson person) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public static TurnCaller Of(NhAssistantExternalAuthor author) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public ChannelThreadTurn? Thread { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public NhAssistantExternalAuthor? External { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public string Language { get; init; } = \"en\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public CancellationToken TurnCancellation { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "declaration": "public static TaskResult<TurnStart> From(TaskResult<NhAssistantTurnHandle> started) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationUploads.cs",
@@ -12688,6 +12788,26 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantShareTokenProtector.cs",
         "declaration": "public string? Unprotect(string protectedToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantThreadTurns.cs",
+        "declaration": "public static async Task<TaskResult<NhAssistantAgentTurnContext>> CreateRequestTurnAsync( IServiceProvider services, AssistantThread thread, string? initiatorActorId, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantThreadTurns.cs",
+        "declaration": "public static async Task<NhAssistantQueuedMessageOutcome> QueueMessageAsync( IServiceProvider services, NhAssistantAgentTurnContext agentTurn, NhAssistantQueuedMessage message, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantThreadTurns.cs",
+        "declaration": "public static async Task<TaskResult<NhAssistantAgentTurnContext>> PrepareInlineDecisionAsync( IServiceProvider services, AssistantThread thread, Guid approvalId, string actorId, ClaimsPrincipal user, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantThreadTurns.cs",
+        "declaration": "public string? ClientMessageId { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantThreadTurns.cs",
+        "declaration": "public static NhAssistantQueuedMessageOutcome NotCleared { get; } = new(null, null);"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantTurnProgress.cs",
@@ -14234,19 +14354,19 @@
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217113113_ConversationDeliveries.Designer.cs",
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217113053_ChannelThreads.Designer.cs",
         "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217113113_ConversationDeliveries.cs",
-        "declaration": "public partial class ConversationDeliveries : Migration {"
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217113053_ChannelThreads.cs",
+        "declaration": "public partial class ChannelThreads : Migration {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217113113_ConversationDeliveries.cs",
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217113053_ChannelThreads.cs",
         "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217113113_ConversationDeliveries.cs",
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217113053_ChannelThreads.cs",
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
@@ -15566,19 +15686,19 @@
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217113101_ConversationDeliveries.Designer.cs",
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217113034_ChannelThreads.Designer.cs",
         "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217113101_ConversationDeliveries.cs",
-        "declaration": "public partial class ConversationDeliveries : Migration {"
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217113034_ChannelThreads.cs",
+        "declaration": "public partial class ChannelThreads : Migration {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217113101_ConversationDeliveries.cs",
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217113034_ChannelThreads.cs",
         "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217113101_ConversationDeliveries.cs",
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217113034_ChannelThreads.cs",
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
@@ -21027,7 +21147,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Collaboration/NhAssistantSpeakers.cs",
-        "declaration": "public string CurrentName => NameOf(CurrentActorId);"
+        "declaration": "public string CurrentName => _currentExternal is { } key ? _externals[key] : NameOf(CurrentActorId);"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Collaboration/NhAssistantSpeakers.cs",
@@ -21060,6 +21180,18 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Collaboration/NhAssistantSpeakers.cs",
         "declaration": "public string Mark(string actorId, string text) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Collaboration/NhAssistantSpeakers.cs",
+        "declaration": "public string NameOfExternal(string? channel, string? externalId, string? storedName) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Collaboration/NhAssistantSpeakers.cs",
+        "declaration": "public string MarkExternal(string? channel, string? externalId, string? storedName, string text) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Collaboration/NhAssistantSpeakers.cs",
+        "declaration": "public void UseExternalAuthor(string channel, string externalId, string storedName) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Compositions/NhAssistantCompositionActivity.cs",
@@ -22975,6 +23107,18 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAgentRunEntities.cs",
+        "declaration": "public string? Channel { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAgentRunEntities.cs",
+        "declaration": "public string? ExternalAuthorId { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAgentRunEntities.cs",
+        "declaration": "public string? ExternalAuthorName { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAgentRunEntities.cs",
         "declaration": "public string? TriggerId { get; set; }"
       },
       {
@@ -23948,6 +24092,22 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantEntities.cs",
         "declaration": "public string? AuthorActorId { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantEntities.cs",
+        "declaration": "public string? Channel { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantEntities.cs",
+        "declaration": "public string? ExternalAuthorId { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantEntities.cs",
+        "declaration": "public string? ExternalAuthorName { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantEntities.cs",
+        "declaration": "public bool IsContext { get; set; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantEntities.cs",
@@ -26235,6 +26395,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
+        "declaration": "public NhAssistantBuilder UseChannelThreads(Action<NhAssistantChannelThreadsBuilder> configure) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
         "declaration": "public NhAssistantBuilder AddAgentGroup(string groupId, Action<NhAssistantAgentGroupBuilder> configure) {"
       },
       {
@@ -26503,6 +26667,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
+        "declaration": "public NhAssistantChannelThreadOptions? ChannelThreads { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
         "declaration": "public NhAiTextAsset? DefaultApplicationContext { get; set; }"
       },
       {
@@ -26762,6 +26930,114 @@
         "declaration": "public void AddAgent(NhAssistantAgentDefinition agent) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public sealed partial class NhAssistantChannelThreadsBuilder {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public NhAssistantChannelThreadsBuilder ForAgent(string agentId, Action<NhAssistantChannelThreadAgentBuilder>? configure = null)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public NhAssistantChannelThreadsBuilder ForSubjectTypes(params string[] subjectTypes) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public NhAssistantChannelThreadsBuilder Channel(string channel, string displayName) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public sealed class NhAssistantChannelThreadAgentBuilder {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public NhAssistantChannelThreadAgentBuilder AllowExternalAuthors(NhAssistantChannelLimits limits) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public NhAssistantChannelThreadAgentBuilder AllowContextMessages(NhAssistantChannelLimits limits) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public sealed record NhAssistantChannelLimits(int PerThreadPerDay, int MaxMessageChars) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public const int MaxPerThreadPerDay = 10_000;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public sealed record NhAssistantExternalAuthor(string Channel, string ExternalId, string DisplayName) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public const int MaxExternalIdLength = 256;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public const int MaxDisplayNameLength = NhAssistantParticipantNames.MaxLength;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public string? TenantId { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public static partial class NhAssistantChannels {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public const int MaxLength = 50;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public const int MaxDisplayNameLength = 60;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public static bool IsValid(string? channel) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public Dictionary<string, NhAssistantChannelThreadAgentOptions> Agents { get; } = new(StringComparer.Ordinal);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public HashSet<string> SubjectTypes { get; } = new(StringComparer.Ordinal);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public Dictionary<string, string> Channels { get; } = new(StringComparer.Ordinal);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public NhAssistantChannelThreadAgentOptions? Serving(string agentId, string subjectType, string channel) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public NhAssistantChannelThreadAgentOptions? Serving(string agentId, string subjectType) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public void Validate( IReadOnlyDictionary<string, NhAssistantAgentRunOptions> codeAgentRuns, Func<string, bool> isKnownSubjectType) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public string? NameOf(string? channel) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public string AgentId { get; } = agentId;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public NhAssistantChannelLimits? ExternalAuthors { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantChannelThreads.cs",
+        "declaration": "public NhAssistantChannelLimits? ContextMessages { get; set; }"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public static class NhAssistantConversationStatuses {"
       },
@@ -26816,6 +27092,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string Application = \"application\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string External = \"external\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
@@ -27560,6 +27840,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string Running = \"running\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string Queued = \"queued\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
@@ -28504,6 +28788,22 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string PlanUpdateLimitReached = \"assistant-plan-update-limit-reached\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string ChannelThreadUnavailable = \"assistant-channel-thread-unavailable\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string ExternalAuthorsNotAllowed = \"assistant-external-authors-not-allowed\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string ContextMessagesNotAllowed = \"assistant-context-messages-not-allowed\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string ChannelLimitReached = \"assistant-channel-limit-reached\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
@@ -29608,6 +29908,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantHooks.cs",
         "declaration": "public string? Channel { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantHooks.cs",
+        "declaration": "public string? ExternalAuthorId { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantHooks.cs",
@@ -33095,6 +33399,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunStore.cs",
+        "declaration": "public async Task<bool> QueuedMessageExistsAsync( Guid conversationId, string clientMessageId, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRunStore.cs",
         "declaration": "public async Task<IReadOnlyDictionary<Guid, AssistantThread>> FindThreadsByConversationsAsync( IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken) {"
       },
       {
@@ -33952,6 +34260,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantStore.cs",
         "declaration": "public async Task<int> GetToolCallsAsync( string actorId, DateOnly day, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantStore.cs",
+        "declaration": "public async Task<int> CountChannelMessagesAsync( Guid conversationId, bool context, DateTimeOffset since, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantStore.cs",
@@ -36235,6 +36547,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
+        "declaration": "public NhAssistantExternalAuthor? ExternalAuthor { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
         "declaration": "public IReadOnlyList<NhAiFileReference> Files { get; init; } = [];"
       },
       {
@@ -36331,6 +36647,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
+        "declaration": "public bool FromExternalAuthor { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
         "declaration": "public bool ContinuedByAnotherPerson { get; init; }"
       },
       {
@@ -36344,6 +36664,18 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
         "declaration": "public IReadOnlyList<NhAiFileReference> Files { get; init; } = [];"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
+        "declaration": "public string? Channel { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
+        "declaration": "public string? ExternalAuthorId { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
+        "declaration": "public string? ExternalAuthorName { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/INhAssistantTurnRunner.cs",
@@ -37028,6 +37360,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantExecutionScope.cs",
         "declaration": "public string? Channel { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantExecutionScope.cs",
+        "declaration": "public string? ExternalAuthorId { get; set; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantExecutionScope.cs",
@@ -38231,7 +38567,27 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnEvents.cs",
+        "declaration": "public string? Channel { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnEvents.cs",
+        "declaration": "public string? ChannelName { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnEvents.cs",
+        "declaration": "public string? ExternalAuthorName { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnEvents.cs",
+        "declaration": "public bool IsContext { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnEvents.cs",
         "declaration": "public string? AuthorKind {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnEvents.cs",
+        "declaration": "public NhAssistantMessageView WithChannelOf(AssistantMessage message, NhAssistantRegistrationState registration) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnEvents.cs",
@@ -66986,6 +67342,18 @@
       "NhAssistantDefaultPreferencesDto",
       "NhAssistantUpdateDefaultPreferencesRequest",
       "NhAssistantPreferenceDefaultsDto",
+      "UseChannelThreads",
+      "NhAssistantChannelThreadsBuilder",
+      "NhAssistantChannelThreadAgentBuilder",
+      "NhAssistantChannelLimits",
+      "NhAssistantExternalAuthor",
+      "NhAssistantChannels",
+      "NhAssistantChannelThread",
+      "NhAssistantContextMessageReceipt",
+      "OpenThreadAsync",
+      "PostContextAsync",
+      "AllowExternalAuthors",
+      "AllowContextMessages",
       "INhAssistantConversationDeliveryHandler",
       "AddConversationDeliveryHandler",
       "NhAssistantConversationDeliveryHandlerExtensions",

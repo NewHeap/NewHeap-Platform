@@ -1415,8 +1415,9 @@ if (waited.Success && waited.Data!.Status == NhAssistantTurnStatuses.Running)
 - A turn is the endpoint's turn, through the same runner and with the same rules: the person's
   conversation (the owner, or a participant of the same tenant), the assistant's access policy and
   the agent's own policy (`assistant-agent-forbidden`), the message limits, the approval rules and the
-  person's own rights for every tool. Only chats are served; an agent's thread answers
-  `assistant-conversation-not-found`.
+  person's own rights for every tool. Chats are served, and the agent threads that
+  `UseChannelThreads` names (see "Agent threads in the application's channels"); any other thread
+  answers `assistant-conversation-not-found`.
 - The person's invocation context comes from the application's
   `INhAiAuthenticatedInvocationContextResolver`, run over a request that carries only the principal.
   When it refuses the principal, or resolves another actor id or tenant than the person names, the
@@ -1941,6 +1942,88 @@ run (`202 Accepted` with a receipt). Request-bound turns end with the request, a
 their cancellation reaches only the process that runs them; work that must outlive a
 request belongs in an agent run.
 
+## Agent threads in the application's channels (SPM-421, SPM-422)
+
+A conversation in a channel that many people read, such as one reply chain of a Teams channel, is the
+agent's thread on a subject the application defines. The transport stays the application's: the
+provider's registration, payloads, senders' identities and delivery. The libraries name no provider;
+channel strings come from the application. Turn it on per agent, subject type and channel; without
+`UseChannelThreads` nothing changes and `INhAssistantConversationTurns` serves chats only:
+
+```csharp
+services.AddNewHeapAssistant(assistant => assistant
+    // The agent keeps threads and never lends the sender's rights.
+    .ConfigureAgent("team-assistant", run => run
+        .WorksOn("project")
+        .Grant("projects.change-status")
+        .UseApprovalPolicy("project-review")
+        .UseRuleHandler<TeamChannelRules>())
+    .UseChannelThreads(channels => channels
+        .ForAgent("team-assistant", agent => agent
+            // Senders the application does not know write as external authors.
+            .AllowExternalAuthors(new NhAssistantChannelLimits(PerThreadPerDay: 20, MaxMessageChars: 2_000))
+            // Messages that do not address the agent are kept as context.
+            .AllowContextMessages(new NhAssistantChannelLimits(PerThreadPerDay: 200, MaxMessageChars: 2_000)))
+        .ForSubjectTypes("project")
+        .Channel("team-channel", "Team channel")));
+
+var thread = await turns.OpenThreadAsync(person, "team-assistant", new NhAiSubjectRef("project", id), options, cancellationToken);
+var sent = await turns.SendAsync(person, thread.Data!.ConversationId, new NhAssistantConversationMessage(text) { ClientMessageId = deliveryId }, options, cancellationToken);
+var guest = new NhAssistantExternalAuthor("team-channel", providerUserId, displayName) { TenantId = tenantId };
+await turns.SendAsync(guest, thread.Data!.ConversationId, new NhAssistantConversationMessage(text), options, cancellationToken);
+await turns.PostContextAsync(person, thread.Data!.ConversationId, new NhAssistantConversationMessage(unaddressed), options, cancellationToken);
+```
+
+- `OpenThreadAsync` finds or opens the thread without a run, as `POST threads/open` does: the person needs
+  a role on the subject to find it and what starting the agent by hand needs to open it
+  (`assistant-subject-not-found`, `assistant-subject-access-denied`, `assistant-agent-forbidden`,
+  `assistant-agent-does-not-work-on`, `assistant-no-accountable-owner`). An agent, subject type or channel
+  that `UseChannelThreads` does not name answers `assistant-channel-thread-unavailable` (404).
+- `SendAsync`, `DecideAsync`, `AnswerAsync` and `WaitAsync` serve those threads with the thread rules: the
+  sender, with at least the participant role, is the initiator; the agent's run settings decide what it
+  reads and changes, and a channel turn never delegates the sender's rights, also when the run settings
+  change at runtime; an inline proposal is decided by a person the approval policy admits, from the channel
+  or in the web app; `AnswerAsync` answers `assistant-question-not-found`, as the endpoint does for a thread.
+  A message while a run works waits for the next run: status `queued` with the run's
+  `NhAssistantTriggerReceipt` in `Queued`, for a person who may start the agent by hand and for an external
+  author; anyone else finds the thread busy. `KeepTurnAfterCallerLeaves` applies as in a chat. The result of
+  a channel turn leaves out what a call returned with the agent's own rights or a delegated read, because
+  everyone in the channel reads it.
+- The start-up checks refuse an agent that `UseChannelThreads` names without `ConfigureAgent`, chat-only, a
+  shadow variant, with `DelegateFromInitiator`, or that works on none of its subject types; and a subject
+  type without a resolver.
+- Every message of a turn through `INhAssistantConversationTurns` keeps its channel
+  (`AssistantMessage.Channel`), also in a chat. The conversation and thread DTOs carry `channel` and, for a
+  channel the application named, `channelName`, which `@newheap/platform-ai-chat` shows as a small "via"
+  label. The `ChannelThreads` migrations add the columns on SQL Server and PostgreSQL.
+- An `NhAssistantExternalAuthor` (channel, external id, name and optional tenant) writes only to an agent
+  with `AllowExternalAuthors` (`assistant-external-authors-not-allowed`). The application vouches that its
+  channel delivered the message; it is never a sign-in. The turn has no person: the agent is its caller,
+  nothing is delegated, no person's budget or connection serves it; the agent's budget and the daily limit
+  per thread apply (`assistant-channel-limit-reached`, 429), the message size limit answers
+  `assistant-message-too-long`, and attachments `assistant-files-not-accepted`. The message keeps the
+  channel, external id and name without an actor id (`authorKind` `external`, `externalAuthorName`), also
+  when the id is later linked to a person; the model reads it as `[name] text`, distinct from people's names.
+  The audit records the external id (`NhAssistantAuditEvent.ExternalAuthorId`) next to the channel. An
+  external author decides and answers nothing: `DecideAsync` needs a person, and an approver's decision of
+  such a proposal continues the turn for the agent.
+- `PostContextAsync` keeps a message that does not address the agent as context, for an agent with
+  `AllowContextMessages` (`assistant-context-messages-not-allowed`): it starts no turn, needs the
+  participant role of a person, holds text only, repeats are refused by `ClientMessageId`, and the daily
+  limit per thread applies. Later turns read it as `[name] text` within the history limits, the DTO marks it
+  `isContext`, and it never decides or answers anything. Whether the agent joins in is the application's own
+  event and the agent's trigger (`AddTrigger<TEvent>`) whose rules decide cheaply and hand over to the model
+  (`HandOver`); the run answers in its own thread.
+- The daily limits count without a lock, so deliveries that arrive at the same moment may pass them by a
+  few.
+
+SampleProjectManagement's team channel (SPM-421, `SampleTeamChannel`) binds a project's team channel with a
+binding token that names the project and whether guests write and the assistant joins in. People of the
+application write as themselves, guests as external authors, a change waits for a project approver who
+decides from the channel while a guest decides nothing, and a message while a run works waits for the next
+run. SPM-422 keeps messages without a mention as context; its rules join in on a question about the project
+and stay out of small talk.
+
 ## Context for a reviewed MCP tool
 
 When a remote service needs the conversation to answer, keep its model-facing schema
@@ -2271,6 +2354,11 @@ checks the protocol on both providers; `nh-assistant-screenshot.spec.ts` checks 
 
 ## Avoid
 
+- Mapping every sender of a channel to one technical account, or building a conversation kind of your own
+  for a channel; use `UseChannelThreads` with external authors, so history and audit keep who wrote. Never
+  let a channel agent delegate the sender's rights (`DelegateFromInitiator`): everyone in the channel reads
+  the answer.
+
 - Selecting the agent, the person or the history from an AG-UI request, or adding a client's tool
   descriptions, state or context to a turn; map one `MapNewHeapAssistantAGUI` endpoint per agent and
   let the assistant's store and declared client tools govern the run.
@@ -2421,6 +2509,13 @@ checks the protocol on both providers; `nh-assistant-screenshot.spec.ts` checks 
   people's data into an application message's Markdown without `NhAssistantMarkdown.Escape`.
 
 ## Verification
+
+For channel threads, assert on SQL Server and PostgreSQL that `OpenThreadAsync` opens one thread per agent
+and subject and checks the resolver's role, that people's turns share one history with authors and keep the
+channel, that a reader cannot type and an unnamed channel, agent or thread reaches nothing, that an external
+author's turn runs on the agent's budget within the daily limit and only an approver decides its proposal,
+that a message while a run works waits with its author and channel, that context messages start no turn and
+appear in the next turn's history, and that start-up refuses a chat-only or delegating agent.
 
 For a chat about a subject, assert on SQL Server and PostgreSQL that creating it checks the subject's
 form, type, existence, tenant, the person's role and what the agent works on or chats about, that `RequireChatSubject`
@@ -2890,6 +2985,16 @@ opt-in no imported tool is listed (SPM-399).
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantDefaultPreferencesSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantDefaultPreferencesSamplesTests.cs)
   - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)
   - [src/Front-end/projects/management/src/app/assistant-playground/assistant-admin-page.component.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-admin-page.component.ts)
+- SPM-421 — People and guests reach the assistant from a project's team channel, whose conversation is the agent's thread on the project
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleTeamChannelComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleTeamChannelComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Controllers/AssistantTeamChannelController.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Controllers/AssistantTeamChannelController.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Models/AssistantTeamChannelModels.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Models/AssistantTeamChannelModels.cs)
+- SPM-422 — The assistant keeps a team channel's unaddressed messages as context and joins in on a question about the project only
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleTeamChannelComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleTeamChannelComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs)
+  - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantTeamChannelSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantTeamChannelSamplesTests.cs)
+  - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs)
 - SPM-425 — The messaging channel receives every answer, approval and question of its chats after each turn, once and in order, also after the messaging app was down
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantChannelDeliveriesComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantChannelDeliveriesComposition.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantChannelDeliveries.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantChannelDeliveries.cs)

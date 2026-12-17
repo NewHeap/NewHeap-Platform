@@ -139,9 +139,16 @@ internal sealed record NhAssistantMessageTurnRequest(
 
     /// <summary>
     /// The application's channel that started the turn (<c>INhAssistantConversationTurns</c>), recorded on
-    /// the turn's audit events; <see langword="null"/> for the endpoints.
+    /// the turn's audit events and on its message (EC-3); <see langword="null"/> for the endpoints.
     /// </summary>
     public string? Channel { get; init; }
+
+    /// <summary>
+    /// The author the application does not know who wrote the message in its channel (EC-6); the turn then
+    /// has no person: <see cref="CallerContext"/> is the agent's, the message names no actor and no turn
+    /// person is ambient. <see langword="null"/> for a person's message.
+    /// </summary>
+    public NhAssistantExternalAuthor? ExternalAuthor { get; init; }
 
     /// <summary>
     /// The files the person attached to the message, as the application's file source stored them.
@@ -329,6 +336,12 @@ internal sealed record NhAssistantAgentTurnContext(
     public IReadOnlyList<string> RequestedBy { get; init; } = [];
 
     /// <summary>
+    /// The request turn answers an author the application does not know (EC-6): it has no person, so its
+    /// MCP servers serve it as they serve a headless turn, with no person's own connection.
+    /// </summary>
+    public bool FromExternalAuthor { get; init; }
+
+    /// <summary>
     /// The request turn continues inside the request of another person than its initiator: an approver
     /// decided one of its proposals under the approval policy. That person lends the turn neither
     /// rights nor credentials. The turn works for its initiator as a headless turn does: its MCP
@@ -356,6 +369,22 @@ internal sealed record NhAssistantAgentTurnInput(
     /// attachments, with <see cref="AuthorActorId"/> as actor.
     /// </summary>
     public IReadOnlyList<NhAiFileReference> Files { get; init; } = [];
+
+    /// <summary>
+    /// The application's channel a waiting message came through (EC-3), which its message keeps.
+    /// </summary>
+    public string? Channel { get; init; }
+
+    /// <summary>
+    /// The channel's id of the author the application does not know who wrote a waiting message (EC-6);
+    /// <see cref="AuthorActorId"/> is then <see langword="null"/>.
+    /// </summary>
+    public string? ExternalAuthorId { get; init; }
+
+    /// <summary>
+    /// The normalized name of that author.
+    /// </summary>
+    public string? ExternalAuthorName { get; init; }
 }
 
 internal sealed record NhAssistantAgentTurnRequest(

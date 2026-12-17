@@ -852,6 +852,36 @@ internal sealed class NhAssistantStore(
             .SingleOrDefaultAsync(cancellationToken) ?? 0;
     }
 
+    public async Task<int> CountChannelMessagesAsync(
+        Guid conversationId,
+        bool context,
+        DateTimeOffset since,
+        CancellationToken cancellationToken)
+    {
+        await using var database = contextFactory.CreateDbContext();
+        var messages = await database.Messages
+            .Where(message => message.ConversationId == conversationId
+                && message.CreatedAt >= since
+                && message.Role == NhAssistantMessageRoles.User
+                && message.IsContext == context
+                && (context || message.ExternalAuthorId != null))
+            .CountAsync(cancellationToken);
+        if (context)
+        {
+            return messages;
+        }
+
+        // A message that waits for the next run is a turn of its author too; once a run took it, its
+        // message counts instead.
+        var waiting = await database.QueuedInputs
+            .Where(input => input.ConversationId == conversationId
+                && input.CreatedAt >= since
+                && input.ConsumedAt == null
+                && input.ExternalAuthorId != null)
+            .CountAsync(cancellationToken);
+        return messages + waiting;
+    }
+
     public async Task<bool> TryReleaseWaitingTurnAsync(
         Guid conversationId,
         Guid turnId,

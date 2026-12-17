@@ -39,6 +39,12 @@ public static class NhAssistantMessageAuthorKinds
     /// is <see cref="NhAssistantMessageRoles.Application"/>.
     /// </summary>
     public const string Application = "application";
+
+    /// <summary>
+    /// A user message of someone the application does not know, which its channel delivered
+    /// (<see cref="NhAssistantExternalAuthor"/>, EC-6): it names no actor, only the author's name.
+    /// </summary>
+    public const string External = "external";
 }
 
 /// <summary>
@@ -845,6 +851,13 @@ public static class NhAssistantTurnStatuses
     /// when its bound passed first. It is never a <c>turn.completed</c> status.
     /// </summary>
     public const string Running = "running";
+
+    /// <summary>
+    /// The message waits for the next run of the agent whose run works in the thread: only the result of
+    /// <c>INhAssistantConversationTurns.SendAsync</c> to a channel thread says so, as <c>202 Accepted</c> does
+    /// for <c>POST conversations/{id}/messages</c>. It is never a <c>turn.completed</c> status.
+    /// </summary>
+    public const string Queued = "queued";
 }
 
 /// <summary>
@@ -2027,6 +2040,30 @@ public static class NhAssistantErrorCodes
     /// the plan stayed as it was.
     /// </summary>
     public const string PlanUpdateLimitReached = "assistant-plan-update-limit-reached";
+
+    /// <summary>
+    /// The application's channels do not reach the agent's threads on the subject's type through the channel
+    /// (<c>UseChannelThreads</c>), so <c>INhAssistantConversationTurns.OpenThreadAsync</c> opens none (EC-1).
+    /// </summary>
+    public const string ChannelThreadUnavailable = "assistant-channel-thread-unavailable";
+
+    /// <summary>
+    /// The agent takes no messages of authors the application does not know
+    /// (<c>AllowExternalAuthors</c> of <c>UseChannelThreads</c>, EC-6).
+    /// </summary>
+    public const string ExternalAuthorsNotAllowed = "assistant-external-authors-not-allowed";
+
+    /// <summary>
+    /// The agent keeps no messages that do not address it (<c>AllowContextMessages</c> of
+    /// <c>UseChannelThreads</c>, EC-7).
+    /// </summary>
+    public const string ContextMessagesNotAllowed = "assistant-context-messages-not-allowed";
+
+    /// <summary>
+    /// The thread took the most messages of the kind that its agent's channel limits allow today: turns of
+    /// external authors or context messages (<see cref="NhAssistantChannelLimits.PerThreadPerDay"/>).
+    /// </summary>
+    public const string ChannelLimitReached = "assistant-channel-limit-reached";
 
     /// <summary>
     /// Creates the localization key for a code.

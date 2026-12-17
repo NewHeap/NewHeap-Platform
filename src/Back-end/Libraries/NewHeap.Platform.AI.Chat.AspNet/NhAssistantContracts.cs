@@ -353,6 +353,35 @@ public sealed record NhAssistantMessageDto(
     public string? SkillId { get; init; }
 
     /// <summary>
+    /// The application's channel a user message came through, such as <c>team-channel</c> (EC-3); left out for
+    /// a message of the client or a run.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Channel { get; init; }
+
+    /// <summary>
+    /// The name people see of <see cref="Channel"/>, as the application named it with <c>UseChannelThreads</c>,
+    /// for a small "via" label; left out for a channel the application did not name.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ChannelName { get; init; }
+
+    /// <summary>
+    /// The name of the author the application does not know who wrote the message in its channel (EC-6),
+    /// with <see cref="AuthorKind"/> <c>external</c> and no <see cref="AuthorActorId"/>; left out for every
+    /// other message.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExternalAuthorName { get; init; }
+
+    /// <summary>
+    /// <see langword="true"/> for a message that reached a channel thread without addressing the agent and
+    /// started no turn (EC-7); left out otherwise.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsContext { get; init; }
+
+    /// <summary>
     /// Whether the caller may rate the message with <c>PUT conversations/{id}/messages/{messageId}/feedback</c>:
     /// an assistant message of a chat whose turn has ended. Left out where it does not apply, such
     /// as in the events of a running turn.

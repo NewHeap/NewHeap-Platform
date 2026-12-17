@@ -1062,7 +1062,10 @@ internal sealed class NhAssistantAgentRunOperation(
         {
             PayloadJson = input.PayloadJson,
             CreatedAt = input.CreatedAt,
-            Files = NhAssistantContent.DeserializeFiles(input.FilesJson)
+            Files = NhAssistantContent.DeserializeFiles(input.FilesJson),
+            Channel = input.Channel,
+            ExternalAuthorId = input.ExternalAuthorId,
+            ExternalAuthorName = input.ExternalAuthorName
         };
     }
 
