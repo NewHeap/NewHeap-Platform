@@ -124,6 +124,15 @@ public sealed record NhAssistantAgentRunFacts(
     public string? ResultJson { get; init; }
 
     /// <summary>
+    /// Why the run's typed result did not fit the result schema of <see cref="SkillId"/> (AO-16): the place in
+    /// the schema first and what fits there, such as <c>result.daysLate: expected integer, got string.</c>, or
+    /// <c>result: missing.</c>; never the result's values, at most 512 characters. Set when the run failed with
+    /// <c>assistant-run-result-invalid</c> or <c>assistant-run-result-missing</c>, so the application's flow can
+    /// tell what went wrong; <see langword="null"/> otherwise.
+    /// </summary>
+    public string? ResultProblem { get; init; }
+
+    /// <summary>
     /// The skill the run ended in, whose result schema <see cref="ResultJson"/> fits; <see langword="null"/>
     /// for the agent's own tools.
     /// </summary>
@@ -277,6 +286,7 @@ internal sealed class NhAssistantAgentRunLookup(
             run.EndedAt)
         {
             ResultJson = run.ResultJson,
+            ResultProblem = run.ResultProblem,
             SkillId = run.SkillId,
             SkillVersion = run.SkillVersion,
             TriggerEventKey = run.TriggerEventKey,

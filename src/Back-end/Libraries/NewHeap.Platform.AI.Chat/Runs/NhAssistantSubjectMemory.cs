@@ -575,6 +575,20 @@ internal sealed class NhAssistantMemoryFunction(
         "Keeps the plan the agent shows of its work.",
         NhAiToolEffect.ReadOnly);
 
+    /// <summary>The function name of <see cref="SubmitResultDescriptor"/>.</summary>
+    public const string SubmitResultName = "submit_result";
+
+    /// <summary>
+    /// <c>submit_result</c>: gives the typed result of a run in a skill with a result schema (AO-16). Its
+    /// parameters are the schema; it checks the result, keeps one that fits and ends the turn, and returns
+    /// where one does not fit. It changes nothing outside the run.
+    /// </summary>
+    public static NhAiToolDescriptor SubmitResultDescriptor { get; } = Create(
+        "assistant.submit-result",
+        SubmitResultName,
+        "Gives the typed result of the run.",
+        NhAiToolEffect.ReadOnly);
+
     private readonly JsonElement _schema = JsonDocument.Parse(schema).RootElement.Clone();
 
     public NhAiToolDescriptor Descriptor { get; } = descriptor;

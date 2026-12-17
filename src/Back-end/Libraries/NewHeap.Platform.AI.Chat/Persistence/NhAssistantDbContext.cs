@@ -412,6 +412,8 @@ public sealed class NhAssistantDbContext : DbContext
             run.Property(item => item.ResultsJson);
             // AO-11: the typed result, bounded like the run's result to the hard maximum.
             run.Property(item => item.ResultJson).HasMaxLength(NhAssistantLimitOptions.HardMaxRunResultCharacters);
+            // AO-16: why the typed result did not fit, the place in the schema first, content-free.
+            run.Property(item => item.ResultProblem).HasMaxLength(NewHeap.Platform.AI.Chat.Runs.NhAssistantRunTypedResults.MaxProblemLength);
             run.Property(item => item.McpConnectionSkips).HasMaxLength(NewHeap.Platform.AI.Chat.Runs.NhAssistantRunMcpSkips.MaxLength);
             run.Property(item => item.Kind)
                 .HasMaxLength(24)

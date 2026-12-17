@@ -64,6 +64,13 @@
           <dd data-run-failure>{{ codeKeys(code) | nhAssistantTranslate: code }}</dd>
         </div>
       }
+      <!-- AO-16: where the typed result did not fit its schema, content-free, shown as text. -->
+      @if (current.resultProblem; as problem) {
+        <div>
+          <dt>{{ 'nh-assistant.agent-runs.result.result-problem' | translate }}</dt>
+          <dd><code class="result-problem" data-run-result-problem>{{ problem }}</code></dd>
+        </div>
+      }
       @if (run.mcpConnectionSkips?.length) {
         <div>
           <dt>{{ 'nh-assistant.agent-runs.result.mcp-skipped' | translate }}</dt>

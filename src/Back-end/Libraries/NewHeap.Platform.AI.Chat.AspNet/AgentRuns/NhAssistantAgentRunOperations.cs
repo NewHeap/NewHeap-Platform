@@ -911,10 +911,12 @@ internal sealed class NhAssistantAgentRunOperation(
 
     /// <summary>
     /// Keeps the typed result of a run that completed in a skill with a result schema (AO-11): what its rules
-    /// ended the last turn with, or the JSON object the model's last answer ends with, checked against the
-    /// schema of the skill the run ended in and bounded by the run result characters of the limits in effect.
-    /// Returns the code the run fails with when the result is missing or does not fit, and
-    /// <see langword="null"/> when it was kept or the skill keeps no result.
+    /// ended the last turn with, what its model gave with <c>submit_result</c> (AO-16), or else the JSON object
+    /// the model's last answer ends with, checked against the schema of the skill the run ended in and bounded by
+    /// the run result characters of the limits in effect. A model that called <c>submit_result</c> without a
+    /// result that fit fails the run with its last attempt's problem; its answer is not read. Returns the code
+    /// the run fails with when the result is missing or does not fit, and <see langword="null"/> when it was kept
+    /// or the skill keeps no result. Either way the run keeps what became of it: the result, or why it did not fit.
     /// </summary>
     private async Task<string?> KeepTypedResultAsync(
         AssistantRun run,
@@ -928,9 +930,20 @@ internal sealed class NhAssistantAgentRunOperation(
             return null;
         }
 
-        var candidate = result.RuleResultJson
-            ?? (result.Kind == NhAssistantRunKinds.Rule ? null : NhAssistantRunTypedResults.FromAnswer(result.Answer));
-        var check = NhAssistantRunTypedResults.Check(skill, candidate, limits.Current.MaxRunResultCharacters);
+        NhAssistantTypedResultCheck check;
+        if (result is { RuleResultJson: null, SubmittedResultJson: null, ResultMisfit: { } misfit })
+        {
+            check = misfit;
+        }
+        else
+        {
+            var fromAnswer = result.Kind != NhAssistantRunKinds.Rule && result.ResultSubmissions == 0;
+            var candidate = result.RuleResultJson
+                ?? result.SubmittedResultJson
+                ?? (fromAnswer ? NhAssistantRunTypedResults.FromAnswer(result.Answer) : null);
+            check = NhAssistantRunTypedResults.Check(skill, candidate, limits.Current.MaxRunResultCharacters);
+        }
+
         if (check.Code is { } code)
         {
             logger.LogWarning(
@@ -939,10 +952,12 @@ internal sealed class NhAssistantAgentRunOperation(
                 skill.Id,
                 code,
                 check.Message);
+            // AO-16: the run keeps where the result did not fit, so the application's flow can tell.
+            await runs.SetRunResultAsync(run.Id, null, check.Problem, cancellationToken);
             return code;
         }
 
-        await runs.SetRunResultJsonAsync(run.Id, check.Json, cancellationToken);
+        await runs.SetRunResultAsync(run.Id, check.Json, null, cancellationToken);
         return null;
     }
 

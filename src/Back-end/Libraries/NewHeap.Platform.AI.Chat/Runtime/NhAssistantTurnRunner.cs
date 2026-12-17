@@ -703,7 +703,8 @@ internal sealed partial class NhAssistantTurnRunner(
             }
             if (IsRun(state) && Runs.NhAssistantRunTypedResults.InstructionOf(state.Skill) is { } resultInstruction)
             {
-                // AO-11: a skill with a result schema asks its model for the result last, after the history.
+                // AO-11: a skill with a result schema asks its model for the result last, after the history;
+                // the model gives it with submit_result (AO-16).
                 messages.Add(new ChatMessage(ChatRole.System, resultInstruction));
             }
             await RunModelAsync(state, callerContext, messages, cancellation.Token);
@@ -1543,6 +1544,9 @@ internal sealed partial class NhAssistantTurnRunner(
             UsedRestrictedResults = state.UsedRestrictedResults,
             LocalizedAnswer = state.LocalizedAnswer,
             RuleResultJson = state.RuleResultJson,
+            SubmittedResultJson = state.SubmittedResultJson,
+            ResultSubmissions = state.ResultSubmissions,
+            ResultMisfit = state.ResultMisfit,
             MissingMcpConnections = state.McpTools?.MissingConnections is { Count: > 0 } loaded ? loaded : state.MissingMcpConnections
         };
     }
@@ -2797,11 +2801,13 @@ internal sealed partial class NhAssistantTurnRunner(
                     updates,
                     timeout.Token);
                 var conversation = messages;
-                while (!providerFailed && state.RequestedSkill is { } next)
+                // A typed result that fit ends the turn: a skill switch asked for in the same answer does not happen (AO-16).
+                while (!providerFailed && state.RequestedSkill is { } next && state.SubmittedResultJson is null)
                 {
                     // use_skill: the same turn continues in the chosen skill, with the messages so far.
                     conversation = [.. conversation, .. updates.ToAgentResponse().Messages];
                     var why = state.RequestedSkillReason;
+                    var left = state.Skill;
                     state.RequestedSkill = null;
                     state.RequestedSkillReason = null;
                     await EnterSkillAsync(state, next, NhAssistantSkillChoosers.Model, callerContext, record: true, timeout.Token);
@@ -2810,6 +2816,13 @@ internal sealed partial class NhAssistantTurnRunner(
                         "You now work in skill '" + next.Id + "': " + next.Description
                         + (string.IsNullOrWhiteSpace(why) ? string.Empty : " You chose it because: " + NhAssistantContent.Bound(why.ReplaceLineEndings(" "), 500))
                         + " Continue the task with its tools."));
+                    if (IsRun(state) && SwitchedResultInstruction(left, next) is { } resultInstruction)
+                    {
+                        // AO-16: the run asks for the typed result of the skill it now works in, which the run
+                        // checks when it ends, and submit_result follows that skill's schema.
+                        conversation.Add(new ChatMessage(ChatRole.System, resultInstruction));
+                    }
+
                     var switched = await CreateAgentAsync(state, callerContext, interceptor, timeout.Token);
                     if (switched is null)
                     {
@@ -2824,17 +2837,24 @@ internal sealed partial class NhAssistantTurnRunner(
                 if (!providerFailed && NeedsClosingAnswer(state))
                 {
                     // The tool loop ended at a limit before the model answered. One tool-free call turns
-                    // the gathered results into an answer instead of ending the turn silently.
+                    // the gathered results into an answer instead of ending the turn silently. A run that
+                    // still owes its typed result is asked for it last, with submit_result as the only
+                    // tool (AO-16).
+                    var owesResult = state.MaySubmitResult;
                     state.ToolsDisabled = true;
                     await SeparateClosingTextAsync(state);
                     var closing = new List<ChatMessage>(conversation);
                     closing.AddRange(updates.ToAgentResponse().Messages);
-                    closing.Add(new ChatMessage(ChatRole.System, NhAssistantToolHistory.ClosingInstruction));
+                    closing.Add(new ChatMessage(
+                        ChatRole.System,
+                        owesResult
+                            ? Runs.NhAssistantRunTypedResults.ClosingInstructionOf(state.Skill!)
+                            : NhAssistantToolHistory.ClosingInstruction));
                     providerFailed = await StreamModelAsync(
                         state,
                         agent,
                         closing,
-                        ClosingRunOptions(state),
+                        ClosingRunOptions(state, owesResult),
                         null,
                         timeout.Token);
                 }
@@ -3207,16 +3227,57 @@ internal sealed partial class NhAssistantTurnRunner(
 
     /// <summary>
     /// Run options of the closing answer: the model may not choose a tool. MCP tools stay declared
-    /// because the replayed messages can contain their calls; the interceptor refuses any call.
+    /// because the replayed messages can contain their calls; the interceptor refuses any call. A run
+    /// that still owes its typed result (<paramref name="owesResult"/>) must call <c>submit_result</c>,
+    /// the one tool the interceptor still runs (AO-16); after a result that does not fit, the model
+    /// chooses again, as the function loop requires a tool in its first round only.
     /// </summary>
-    private static ChatClientAgentRunOptions ClosingRunOptions(NhAssistantTurnState state)
+    private static ChatClientAgentRunOptions ClosingRunOptions(NhAssistantTurnState state, bool owesResult = false)
     {
         var options = new ChatOptions { ToolMode = ChatToolMode.None };
-        if (state.McpTools is { Functions.Count: > 0 } tools)
+        var tools = new List<AITool>();
+        if (state.McpTools is { Functions.Count: > 0 } mcp)
         {
-            options.Tools = [.. tools.Functions];
+            tools.AddRange(mcp.Functions);
         }
+        if (owesResult && SubmitResultFunctionOf(state) is { } submit)
+        {
+            tools.Add(submit);
+            options.ToolMode = ChatToolMode.RequireSpecific(submit.Name);
+        }
+        if (tools.Count > 0)
+        {
+            options.Tools = tools;
+        }
+
         return new ChatClientAgentRunOptions(options);
+    }
+
+    /// <summary>
+    /// The turn's <c>submit_result</c> (AO-16); <see langword="null"/> when the turn does not offer it.
+    /// </summary>
+    private static AIFunction? SubmitResultFunctionOf(NhAssistantTurnState state)
+    {
+        return state.ExtraFunctions
+            .OfType<NhAssistantMemoryFunction>()
+            .FirstOrDefault(function => ReferenceEquals(function.Descriptor, NhAssistantMemoryFunction.SubmitResultDescriptor));
+    }
+
+    /// <summary>
+    /// The instruction about the typed result after <c>use_skill</c> moved a run from <paramref name="left"/>
+    /// to <paramref name="entered"/> (AO-16): the result the entered skill asks for, or that none is asked for
+    /// any more; <see langword="null"/> when neither skill has a result schema.
+    /// </summary>
+    private static string? SwitchedResultInstruction(NhAssistantSkillOptions? left, NhAssistantSkillOptions entered)
+    {
+        if (Runs.NhAssistantRunTypedResults.InstructionOf(entered) is { } instruction)
+        {
+            return instruction;
+        }
+
+        return left is { HasResultSchema: true }
+            ? Runs.NhAssistantRunTypedResults.NoResultInstructionOf(entered)
+            : null;
     }
 
     private async Task<AIAgent?> CreateAgentAsync(

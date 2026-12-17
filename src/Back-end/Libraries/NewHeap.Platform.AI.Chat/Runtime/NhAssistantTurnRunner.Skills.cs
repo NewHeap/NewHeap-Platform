@@ -315,6 +315,13 @@ internal sealed partial class NhAssistantTurnRunner
         {
             functions.Add(CreateUseSkillFunction(state, others));
         }
+
+        // AO-16: a run's model in a skill with a result schema gives its typed result with submit_result.
+        state.OffersResultTool = IsRun(state) && !state.RuleTurn && state.Skill is { HasResultSchema: true };
+        if (state.OffersResultTool)
+        {
+            functions.Add(CreateSubmitResultFunction(state, state.Skill!));
+        }
         if (OffersQuestions(state))
         {
             functions.Add(CreateAskQuestionFunction(state));
@@ -396,6 +403,71 @@ internal sealed partial class NhAssistantTurnRunner
             });
     }
 
+    /// <summary>
+    /// <c>submit_result</c> of a run in <paramref name="skill"/> (AO-16): its parameters are the skill's result
+    /// schema and its arguments the result. It checks the result as the run checks it when it completes: one that
+    /// fits is kept and ends the turn, one that does not fit returns the code and the place, so the model corrects
+    /// it, until the last attempt ends the turn.
+    /// </summary>
+    private static NhAssistantMemoryFunction CreateSubmitResultFunction(NhAssistantTurnState state, NhAssistantSkillOptions skill)
+    {
+        var description = "Gives the typed result of this run in skill '" + skill.Id + "', which the application "
+            + "continues on. Its arguments are the result, exactly as the parameters describe it. When the result does "
+            + "not fit, it returns the place and what fits there: correct the result and call it again with the whole "
+            + "result. A result that fits ends the turn, so write what people should read before you call it.";
+        return new NhAssistantMemoryFunction(
+            NhAssistantMemoryFunction.SubmitResultDescriptor,
+            description,
+            skill.ResultSchema!,
+            (arguments, _) => ValueTask.FromResult<object?>(SubmitResult(state, skill, arguments)));
+    }
+
+    private static JsonElement SubmitResult(NhAssistantTurnState state, NhAssistantSkillOptions skill, AIFunctionArguments arguments)
+    {
+        if (state.SubmittedResultJson is not null)
+        {
+            return SkillResult(true, null, "The result was kept already; this turn ends.");
+        }
+        if (state.ResultSubmissions >= NhAssistantRunTypedResults.MaxSubmissionsPerTurn)
+        {
+            state.ResultEndsTurn = true;
+            return SkillResult(false, NhAssistantErrorCodes.RunResultInvalid, "No attempts to give the result are left in this turn.");
+        }
+
+        state.ResultSubmissions++;
+        var check = NhAssistantRunTypedResults.Check(
+            skill,
+            NhAssistantRunTypedResults.FromArguments(arguments),
+            state.WorkLimits.MaxRunResultCharacters);
+        if (check.Code is null)
+        {
+            // The result is kept and the turn ends: no tool runs after it (AO-16).
+            state.SubmittedResultJson = check.Json;
+            state.ResultMisfit = null;
+            state.ResultEndsTurn = true;
+            state.ToolsDisabled = true;
+            return SkillResult(true, null, "The result fits and was kept. This turn ends now.");
+        }
+
+        state.ResultMisfit = check;
+        var last = state.ResultSubmissions >= NhAssistantRunTypedResults.MaxSubmissionsPerTurn;
+        if (last)
+        {
+            state.ResultEndsTurn = true;
+        }
+
+        return JsonSerializer.SerializeToElement(new Dictionary<string, object?>
+        {
+            ["success"] = false,
+            ["code"] = check.Code,
+            ["place"] = check.Place,
+            ["message"] = "The result does not fit: " + check.Problem
+                + (last
+                    ? " No attempts are left in this turn."
+                    : " Correct it and call " + NhAssistantMemoryFunction.SubmitResultName + " again with the whole result.")
+        });
+    }
+
     private static string? Text(AIFunctionArguments arguments, string name)
     {
         return arguments.TryGetValue(name, out var value)
@@ -434,6 +506,11 @@ internal sealed partial class NhAssistantTurnRunner
         state.Skill = skill;
         state.Scope.SkillId = skill?.Id;
         state.SkillChosenBy = skill is null ? null : chosenBy;
+        // AO-16: the typed result is the new skill's; what the model gave for another skill does not count, and
+        // a last attempt there does not end the work here.
+        state.ResultSubmissions = 0;
+        state.ResultMisfit = null;
+        state.ResultEndsTurn = false;
         var agent = ForSkill(
             state.EffectiveAgent.Definition,
             skill,

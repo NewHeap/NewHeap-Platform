@@ -1159,20 +1159,29 @@ internal sealed class NhAssistantRunStore(
     }
 
     /// <summary>
-    /// Keeps the typed result of a run (AO-11), checked against its skill's schema and bounded by the run
-    /// result characters of the limits in effect before the run ends.
+    /// Keeps what became of the typed result of a run before it ends: the result (AO-11), checked against its
+    /// skill's schema and bounded by the run result characters of the limits in effect, or why it did not fit
+    /// (AO-16), the place in the schema first. One of the two is kept and the other cleared.
     /// </summary>
-    public async Task SetRunResultJsonAsync(Guid runId, string? resultJson, CancellationToken cancellationToken)
+    public async Task SetRunResultAsync(Guid runId, string? resultJson, string? resultProblem, CancellationToken cancellationToken)
     {
         if (resultJson is { Length: > NhAssistantLimitOptions.HardMaxRunResultCharacters })
         {
             throw new ArgumentOutOfRangeException(nameof(resultJson), "A run's typed result is bounded before it is stored.");
         }
+        if (resultProblem is { Length: > NhAssistantRunTypedResults.MaxProblemLength })
+        {
+            throw new ArgumentOutOfRangeException(nameof(resultProblem), "Why a run's typed result did not fit is bounded before it is stored.");
+        }
 
         await using var context = contextFactory.CreateDbContext();
         await context.Runs
             .Where(run => run.Id == runId)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(run => run.ResultJson, resultJson), cancellationToken);
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(run => run.ResultJson, resultJson)
+                    .SetProperty(run => run.ResultProblem, resultProblem),
+                cancellationToken);
     }
 
     /// <summary>

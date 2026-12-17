@@ -2802,12 +2802,6 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<bool>("OwnSendTool")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("OwnSendToolWithoutIndividualDecision")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("ProtectedOAuthClientSecret")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
@@ -3651,6 +3645,10 @@ namespace NewHeap.Platform.AI.Chat.PostgreSql.Migrations
                     b.Property<string>("ResultJson")
                         .HasMaxLength(100000)
                         .HasColumnType("character varying(100000)");
+
+                    b.Property<string>("ResultProblem")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
 
                     b.Property<bool>("ResultTruncated")
                         .HasColumnType("boolean");

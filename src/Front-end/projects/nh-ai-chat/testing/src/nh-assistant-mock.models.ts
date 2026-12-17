@@ -962,6 +962,11 @@ export interface NhAssistantMockRun {
    * returns it. Default none.
    */
   resultJson?: string;
+  /**
+   * Why the run's typed result did not fit its skill's result schema (AO-16), the place first, as `GET runs/{id}`
+   * returns it with a run that failed with `assistant-run-result-invalid`. Default none.
+   */
+  resultProblem?: string;
 }
 
 /**

@@ -117,9 +117,12 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
         var invalid = await RunAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Check });
         Assert.Equal((NhAssistantRunStatuses.Failed, NhAssistantErrorCodes.RunResultInvalid, NhAssistantRunFailureClasses.Validation), (invalid.Status, invalid.FailureCode, invalid.FailureClass));
         Assert.Null(invalid.ResultJson);
+        // AO-16: the run keeps where the result does not fit, never its values.
+        Assert.Equal("result.carrier: not a property of the result type.", invalid.ResultProblem);
         rules.Run = (_, _) => Task.FromResult(NhAssistantRuleResult.Done("Checked."));
         var missing = await RunAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Check });
         Assert.Equal((NhAssistantRunStatuses.Failed, NhAssistantErrorCodes.RunResultMissing), (missing.Status, missing.FailureCode));
+        Assert.Equal("result: missing.", missing.ResultProblem);
 
         // A skill without a schema completes as before and keeps no result, whatever its rules give.
         rules.Run = (_, _) => Task.FromResult(NhAssistantRuleResult.Done("Noted.").WithResult(new { anything = true }));
@@ -151,18 +154,146 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
         Assert.Equal(NhAssistantRunStatuses.Completed, answered.Status);
         Assert.Equal("""{ "verdict": "late", "newDate": "2027-01-11" }""", answered.ResultJson);
         Assert.Equal(new DeliveryVerdict("late", new DateOnly(2027, 1, 11)), answered.GetResult<DeliveryVerdict>());
+        Assert.Null(answered.ResultProblem);
         var asked = model.Requests[0].Messages.Last(message => message.Role == Microsoft.Extensions.AI.ChatRole.System).Text;
         Assert.Contains("typed result", asked, StringComparison.Ordinal);
-        Assert.Contains("\"verdict\"", asked, StringComparison.Ordinal);
+        Assert.Contains("submit_result", asked, StringComparison.Ordinal);
+        // AO-16: the model is offered submit_result, whose parameters are the skill's schema.
+        Assert.Contains("\"verdict\"", SubmitResultTool(model.Requests[0]).JsonSchema.GetRawText(), StringComparison.Ordinal);
 
-        // A final answer without the JSON object fails the run.
+        // A final answer without the JSON object fails the run, and the run keeps that the result is missing.
         var unanswered = await RunAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Judge });
         Assert.Equal((NhAssistantRunStatuses.Failed, NhAssistantErrorCodes.RunResultMissing), (unanswered.Status, unanswered.FailureCode));
+        Assert.Equal("result: missing.", unanswered.ResultProblem);
 
         // The answer's last fenced object counts; an answer that is one object counts as a whole.
         Assert.Equal("""{"b":2}""", NhAssistantRunTypedResults.FromAnswer("```json\n{\"a\":1}\n```\nthen\n```\n{\"b\":2}\n```"));
         Assert.Equal("""{"a":1}""", NhAssistantRunTypedResults.FromAnswer("""  {"a":1}  """));
         Assert.Null(NhAssistantRunTypedResults.FromAnswer("```json\n[1, 2]\n```"));
+    }
+
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task A_model_corrects_a_result_that_does_not_fit_with_submit_result_in_the_same_turn(AssistantTestProvider provider)
+    {
+        // AO-16: the first result names no date the type reads; submit_result returns the place, and the second fits.
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall("submit_result", new { verdict = "late", newDate = "next week" }, "call-first", "The supplier confirmed a new date.")
+            .RespondWithFunctionCall("submit_result", new { verdict = "late", newDate = "2027-01-11" }, "call-second");
+        await using var host = await CreateHostAsync(provider, model);
+
+        var run = await RunAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Judge, Message = "Judge the delivery of PO-18." });
+        Assert.Equal((NhAssistantRunStatuses.Completed, (string?)null), (run.Status, run.FailureCode));
+        Assert.Equal("""{"verdict":"late","newDate":"2027-01-11"}""", run.ResultJson);
+        Assert.Null(run.ResultProblem);
+        Assert.Contains("The supplier confirmed a new date.", run.Result, StringComparison.Ordinal);
+
+        // The misfit reached the model with its code and place, never the value; the fitting result ended the turn.
+        var misfit = JsonSerializer.SerializeToElement(model.FunctionResults[0].Result);
+        Assert.False(misfit.GetProperty("success").GetBoolean());
+        Assert.Equal(NhAssistantErrorCodes.RunResultInvalid, misfit.GetProperty("code").GetString());
+        Assert.Equal("result.newDate", misfit.GetProperty("place").GetString());
+        Assert.Contains("result.newDate: expected a date as yyyy-MM-dd.", misfit.GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("next week", misfit.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(2, model.Requests.Count);
+        Assert.Equal(0, model.RemainingSteps);
+    }
+
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task A_model_whose_results_never_fit_fails_the_run_with_the_place_and_its_answer_is_not_read(AssistantTestProvider provider)
+    {
+        // AO-16: three attempts without a verdict end the turn; the fenced block of its answer does not count.
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall("submit_result", new { newDate = "2027-01-11" }, "call-1")
+            .RespondWithFunctionCall("submit_result", new { newDate = "2027-01-11" }, "call-2")
+            .RespondWithFunctionCall("submit_result", new { newDate = "2027-01-11" }, "call-3", "```json\n{ \"verdict\": \"late\" }\n```");
+        await using var host = await CreateHostAsync(provider, model);
+
+        var run = await RunAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Judge, Message = "Judge the delivery of PO-19." });
+        Assert.Equal((NhAssistantRunStatuses.Failed, NhAssistantErrorCodes.RunResultInvalid, NhAssistantRunFailureClasses.Validation), (run.Status, run.FailureCode, run.FailureClass));
+        Assert.Null(run.ResultJson);
+        Assert.Equal("result.verdict: required.", run.ResultProblem);
+        Assert.Equal(3, model.Requests.Count);
+        Assert.Contains("Correct it and call submit_result again", JsonSerializer.Serialize(model.FunctionResults[^1].Result), StringComparison.Ordinal);
+        await using (var context = host.Services.GetRequiredService<NhAssistantDbContextFactory>().CreateDbContext())
+        {
+            // The last attempt ended the turn without another model call; its stored result says so.
+            var last = await context.ToolInvocations.AsNoTracking().SingleAsync(call => call.CallId == "call-3" && call.ConversationId == run.ConversationId);
+            Assert.Equal((NhAssistantToolCallStatuses.Failed, "assistant.submit-result"), (last.Status, last.ToolId));
+            Assert.Contains("No attempts are left", last.ResultJson, StringComparison.Ordinal);
+        }
+
+        // The application's handler reads the same problem with the run's facts.
+        var signalled = await SignalAsync(host, run.RunId);
+        Assert.Equal((NhAssistantErrorCodes.RunResultInvalid, "result.verdict: required."), (signalled.FailureCode, signalled.ResultProblem));
+    }
+
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task A_turn_at_its_tool_limit_keeps_a_call_free_for_the_result_and_its_closing_call_offers_only_submit_result(AssistantTestProvider provider)
+    {
+        // AO-16: of two tool calls, other tools get one; the second search stops the loop, and the closing call
+        // must call submit_result.
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall("projects_search_v1", new { input = new { query = "PO-20" } }, "call-search-1")
+            .RespondWithFunctionCall("projects_search_v1", new { input = new { query = "PO-20 supplier" } }, "call-search-2")
+            .RespondWithFunctionCall("submit_result", new { verdict = "on-time" }, "call-result");
+        await using var host = await CreateHostAsync(provider, model, limits: limits => limits.MaxToolCallsPerTurn = 2);
+
+        var run = await RunAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Judge, Message = "Judge the delivery of PO-20." });
+        Assert.Equal(NhAssistantRunStatuses.Completed, run.Status);
+        Assert.Equal("""{"verdict":"on-time"}""", run.ResultJson);
+        Assert.Contains(NhAssistantErrorCodes.ToolCallLimitReached, JsonSerializer.Serialize(model.FunctionResults[1].Result), StringComparison.Ordinal);
+
+        var closing = model.Requests[2];
+        var required = Assert.IsType<Microsoft.Extensions.AI.RequiredChatToolMode>(closing.Options!.ToolMode);
+        Assert.Equal("submit_result", required.RequiredFunctionName);
+        Assert.Contains("submit_result", closing.Messages[^1].Text, StringComparison.Ordinal);
+        Assert.Contains("tool limit", closing.Messages[^1].Text, StringComparison.Ordinal);
+        Assert.Equal(3, model.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task A_model_that_switches_into_a_skill_with_a_schema_is_asked_for_its_result_and_offered_its_schema(AssistantTestProvider provider)
+    {
+        // AO-16: a run that starts without a skill switches with use_skill; the turn then asks for the result of the
+        // skill it is in, which the run checks when it ends.
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall("use_skill", new { skill = Judge, reason = "The delivery needs a verdict." }, "call-skill")
+            .RespondWithFunctionCall("submit_result", new { verdict = "late" }, "call-result");
+        await using var host = await CreateHostAsync(provider, model);
+
+        var run = await RunAsync(host, new NhAssistantAgentStart(AgentId, Subject) { Message = "Look at the delivery of PO-21." });
+        Assert.Equal((NhAssistantRunStatuses.Completed, Judge), (run.Status, run.SkillId));
+        Assert.Equal("""{"verdict":"late"}""", run.ResultJson);
+
+        // Before the switch the turn offered no submit_result; after it, the skill's schema and its instruction.
+        Assert.DoesNotContain(model.Requests[0].Options!.Tools!, tool => tool.Name == "submit_result");
+        Assert.Contains("\"verdict\"", SubmitResultTool(model.Requests[1]).JsonSchema.GetRawText(), StringComparison.Ordinal);
+        var instruction = model.Requests[1].Messages.Last(message => message.Role == Microsoft.Extensions.AI.ChatRole.System).Text;
+        Assert.Contains("skill '" + Judge + "'", instruction, StringComparison.Ordinal);
+        Assert.Contains("submit_result", instruction, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_place_of_a_problem_and_the_result_of_submit_results_arguments()
+    {
+        // The places of the schema checks, also of property names a path must quote.
+        Assert.Equal("result.items[1].unit", NhAssistantRunTypedResults.PlaceOf("result.items[1].unit: expected string, got number."));
+        Assert.Equal("""result["unit: price"]""", NhAssistantRunTypedResults.PlaceOf("""result["unit: price"]: required."""));
+        Assert.Equal("result", NhAssistantRunTypedResults.PlaceOf("no place"));
+        Assert.Equal("""{"a":1,"b":"two","c":[true]}""", NhAssistantRunTypedResults.FromArguments(
+        [
+            new KeyValuePair<string, object?>("a", 1),
+            new KeyValuePair<string, object?>("b", JsonSerializer.SerializeToElement("two")),
+            new KeyValuePair<string, object?>("c", JsonSerializer.SerializeToElement(new[] { true }))
+        ]));
     }
 
     [Theory]
@@ -263,6 +394,7 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
         rules.Run = (_, _) => Task.FromResult(NhAssistantRuleResult.Done("Reviewed.").WithResult(new { verdict = "unknown" }));
         var refused = await RunAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Review });
         Assert.Equal((NhAssistantRunStatuses.Failed, NhAssistantErrorCodes.RunResultInvalid), (refused.Status, refused.FailureCode));
+        Assert.Equal("""result.verdict: expected one of "on-time", "late".""", refused.ResultProblem);
 
         var removed = await SaveSkillAsync(host, string.Empty, expectedVersion: 2);
         Assert.Equal((3, (string?)null), (removed.Data!.Version, removed.Data.ResultSchema));
@@ -422,12 +554,17 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
 
     /// <param name="filtered">The handlers declare filters: the step handler wants only the application's steps
     /// and another handler only the runs of another agent.</param>
-    private async Task<AssistantTestHost> CreateHostAsync(AssistantTestProvider provider, NhAiScriptedChatClient? model = null, bool filtered = false)
+    private async Task<AssistantTestHost> CreateHostAsync(
+        AssistantTestProvider provider,
+        NhAiScriptedChatClient? model = null,
+        bool filtered = false,
+        Action<NhAssistantLimits>? limits = null)
     {
         return await AssistantTestHost.CreateAsync(
             database,
             provider,
             model ?? new NhAiScriptedChatClient(),
+            limits,
             configure: services =>
             {
                 services.AddSingleton<AlertTestSubjects>();
@@ -562,6 +699,12 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
     private static NhAssistantRegistrationState State(AssistantTestHost host)
     {
         return host.Services.GetRequiredService<NhAssistantRegistrationState>();
+    }
+
+    /// <summary>The <c>submit_result</c> the model was offered in <paramref name="request"/> (AO-16).</summary>
+    private static Microsoft.Extensions.AI.AIFunction SubmitResultTool(NhAiRecordedChatRequest request)
+    {
+        return Assert.Single(request.Options!.Tools!.OfType<Microsoft.Extensions.AI.AIFunction>(), tool => tool.Name == "submit_result");
     }
 
     private static (string Field, string Error) FieldError(TaskResult result)

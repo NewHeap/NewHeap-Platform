@@ -857,6 +857,13 @@ public sealed record NhAssistantRunResultDto(
     /// without one.
     /// </summary>
     public string? ResultJson { get; init; }
+
+    /// <summary>
+    /// Why the typed result did not fit the result schema of the skill the run ended in (AO-16): the place in the
+    /// schema first and what fits there, content-free, at most 512 characters; <see langword="null"/> unless the
+    /// run failed with <c>assistant-run-result-invalid</c> or <c>assistant-run-result-missing</c>.
+    /// </summary>
+    public string? ResultProblem { get; init; }
 }
 
 /// <summary>
