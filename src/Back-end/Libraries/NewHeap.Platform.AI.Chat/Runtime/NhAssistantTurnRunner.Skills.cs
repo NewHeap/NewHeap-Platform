@@ -506,9 +506,11 @@ internal sealed partial class NhAssistantTurnRunner
         state.Skill = skill;
         state.Scope.SkillId = skill?.Id;
         state.SkillChosenBy = skill is null ? null : chosenBy;
-        // AO-16: the typed result is the new skill's; what the model gave for another skill does not count.
+        // AO-16: the typed result is the new skill's; what the model gave for another skill does not count, and
+        // a last attempt there does not end the work here.
         state.ResultSubmissions = 0;
         state.ResultMisfit = null;
+        state.ResultEndsTurn = false;
         var agent = ForSkill(
             state.EffectiveAgent.Definition,
             skill,
