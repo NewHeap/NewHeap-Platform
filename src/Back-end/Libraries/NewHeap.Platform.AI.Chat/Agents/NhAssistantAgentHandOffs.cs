@@ -282,23 +282,24 @@ internal interface INhAssistantHandOffs
 internal static class NhAssistantHandOffPayloads
 {
     /// <summary>
-    /// The payload as JSON of at most <paramref name="maxCharacters"/>, the payload limit in effect (AO-6).
+    /// The payload as JSON with the web defaults; <see langword="null"/> without one. The hand-off checks
+    /// its length against the payload limit in effect (<see cref="Fits"/>).
     /// </summary>
-    public static string? Serialize(object? payload, int maxCharacters)
+    public static string? Serialize(object? payload)
     {
-        if (payload is null)
-        {
-            return null;
-        }
+        return payload is null
+            ? null
+            : JsonSerializer.Serialize(payload, payload.GetType(), JsonSerializerOptions.Web);
+    }
 
-        var json = JsonSerializer.Serialize(payload, payload.GetType(), JsonSerializerOptions.Web);
-        if (json.Length > maxCharacters)
-        {
-            throw new ArgumentException(
-                $"A hand-off payload has at most {maxCharacters} characters of JSON.",
-                nameof(payload));
-        }
-
-        return json;
+    /// <summary>
+    /// Whether <paramref name="payloadJson"/> has at most <paramref name="maxCharacters"/>, the payload limit in
+    /// effect (AO-6). A payload's size depends on the application's data and the limit on the installation,
+    /// which a rule cannot read, so a longer one is a refusal with
+    /// <see cref="NhAssistantErrorCodes.HandOffPayloadTooLarge"/>, not an error of the rule (AO-14).
+    /// </summary>
+    public static bool Fits(string? payloadJson, int maxCharacters)
+    {
+        return payloadJson is null || payloadJson.Length <= maxCharacters;
     }
 }

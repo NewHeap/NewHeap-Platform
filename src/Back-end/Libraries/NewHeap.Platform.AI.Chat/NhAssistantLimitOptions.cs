@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace NewHeap.Platform.AI.Chat;
@@ -18,6 +19,14 @@ namespace NewHeap.Platform.AI.Chat;
 /// outside that range counts as the nearest bound. Without <c>ConfigureLimits</c> configuration cannot
 /// raise anything. The limits are read for every piece of work they bound, so a reloaded configuration
 /// applies to the next one.
+/// <para>
+/// Today's value is the floor of every limit (AO-14): running or stored work was validated against it, so
+/// no layer goes below it. When the host starts, a configured value that does not take effect as it reads
+/// is logged once as a warning that names the key, the configured value and the value in effect: below the
+/// floor, above the ceiling of code, or a script length the stored arguments cannot hold. A small
+/// installation lowers its load with the agents' script limits, budgets, schedules and the daily maximum of
+/// running without approval instead.
+/// </para>
 /// </remarks>
 public sealed class NhAssistantLimitOptions
 {
@@ -295,7 +304,8 @@ internal interface INhAssistantLimitCheck
 /// <summary>
 /// The startup checks of the limits of agent work (AO-6): what code declared elsewhere must fit the ceiling
 /// of <c>ConfigureLimits</c>, so the host stops at startup instead of cutting a composition or a rule script
-/// ceiling short at runtime.
+/// ceiling short at runtime. What configuration chose that does not take effect as it reads only warns
+/// (AO-14): configuration may differ per installation, and the value in effect is safe.
 /// </summary>
 internal static class NhAssistantLimitChecks
 {
@@ -339,4 +349,142 @@ internal static class NhAssistantLimitChecks
             check.Check(ceiling);
         }
     }
+
+    /// <summary>
+    /// The configured limits (<c>NewHeap:AI:Assistant:Limits</c>) that do not take effect as they read
+    /// (AO-14), in the order of <see cref="NhAssistantLimitOptions"/>: a value below today's value counts as
+    /// today's value, a value above the ceiling of code as the ceiling, and a script length the stored
+    /// arguments cannot hold when every character is escaped as the length they hold. A value configuration
+    /// does not name holds the ceiling and never differs.
+    /// </summary>
+    public static IReadOnlyList<NhAssistantLimitWarning> ConfigurationWarningsOf(
+        NhAssistantLimitOptions ceiling,
+        NhAssistantLimitOptions configured)
+    {
+        ArgumentNullException.ThrowIfNull(ceiling);
+        ArgumentNullException.ThrowIfNull(configured);
+        var inEffect = NhAssistantLimitValues.Resolve(ceiling, configured);
+        var warnings = new List<NhAssistantLimitWarning>();
+        Compare(warnings, nameof(NhAssistantLimitOptions.MaxToolSteps), configured.MaxToolSteps, NhAssistantLimitOptions.DefaultMaxToolSteps, ceiling.MaxToolSteps, inEffect.MaxToolSteps);
+        Compare(warnings, nameof(NhAssistantLimitOptions.MaxScriptLength), configured.MaxScriptLength, NhAssistantLimitOptions.DefaultMaxScriptLength, ceiling.MaxScriptLength, inEffect.MaxScriptLength, inEffect.MaxStoredJsonCharacters);
+        Compare(warnings, nameof(NhAssistantLimitOptions.MaxRuleScriptWritesPerRun), configured.MaxRuleScriptWritesPerRun, NhAssistantLimitOptions.DefaultMaxRuleScriptWritesPerRun, ceiling.MaxRuleScriptWritesPerRun, inEffect.MaxRuleScriptWritesPerRun);
+        Compare(warnings, nameof(NhAssistantLimitOptions.MaxDryRunSubjects), configured.MaxDryRunSubjects, NhAssistantLimitOptions.DefaultMaxDryRunSubjects, ceiling.MaxDryRunSubjects, inEffect.MaxDryRunSubjects);
+        Compare(warnings, nameof(NhAssistantLimitOptions.MaxShadowRunsKept), configured.MaxShadowRunsKept, NhAssistantLimitOptions.DefaultMaxShadowRunsKept, ceiling.MaxShadowRunsKept, inEffect.MaxShadowRunsKept);
+        Compare(warnings, nameof(NhAssistantLimitOptions.MaxInputPayloadCharacters), configured.MaxInputPayloadCharacters, NhAssistantLimitOptions.DefaultMaxInputPayloadCharacters, ceiling.MaxInputPayloadCharacters, inEffect.MaxInputPayloadCharacters);
+        Compare(warnings, nameof(NhAssistantLimitOptions.MaxStoredJsonCharacters), configured.MaxStoredJsonCharacters, NhAssistantLimitOptions.DefaultMaxStoredJsonCharacters, ceiling.MaxStoredJsonCharacters, inEffect.MaxStoredJsonCharacters);
+        Compare(warnings, nameof(NhAssistantLimitOptions.MaxRunResultCharacters), configured.MaxRunResultCharacters, NhAssistantLimitOptions.DefaultMaxRunResultCharacters, ceiling.MaxRunResultCharacters, inEffect.MaxRunResultCharacters);
+        return warnings;
+    }
+
+    /// <summary>
+    /// Logs a warning, once when the host starts, for every configured limit that does not take effect as
+    /// it reads (<see cref="ConfigurationWarningsOf"/>): the key, the configured value and the value in
+    /// effect, and what to do instead. The host goes on: the value in effect is safe, it is only not what
+    /// the operator asked for. A reloaded configuration is not checked again; the run catalog shows the
+    /// limits in effect next to their floor.
+    /// </summary>
+    public static void LogConfigurationWarnings(
+        NhAssistantLimitOptions ceiling,
+        NhAssistantLimitOptions? configured,
+        ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(ceiling);
+        ArgumentNullException.ThrowIfNull(logger);
+        if (configured is null)
+        {
+            return;
+        }
+
+        foreach (var warning in ConfigurationWarningsOf(ceiling, configured))
+        {
+            switch (warning.Reason)
+            {
+                case NhAssistantLimitWarningReasons.BelowFloor:
+                    logger.LogWarning(
+                        "NewHeap:AI:Assistant:Limits:{Key} is {Configured}, below today's value {Floor}, the lowest this limit may be because running and stored work was validated against it: {InEffect} is in effect. "
+                        + "A small installation lowers its load with the agents' script limits, budgets, schedules and the daily maximum of running without approval instead.",
+                        warning.Key,
+                        warning.Configured,
+                        warning.Bound,
+                        warning.InEffect);
+                    break;
+                case NhAssistantLimitWarningReasons.AboveCeiling:
+                    logger.LogWarning(
+                        "NewHeap:AI:Assistant:Limits:{Key} is {Configured}, above the {Ceiling} the application's code allows: {InEffect} is in effect. "
+                        + "Configuration chooses only within the ceiling of code; raise it there first with ConfigureLimits.",
+                        warning.Key,
+                        warning.Configured,
+                        warning.Bound,
+                        warning.InEffect);
+                    break;
+                default:
+                    logger.LogWarning(
+                        "NewHeap:AI:Assistant:Limits:{Key} is {Configured}, but MaxStoredJsonCharacters of {StoredJsonCharacters} holds a script of at most {InEffect} characters when every character is escaped, so that is in effect. "
+                        + "Raise MaxStoredJsonCharacters to at least six times the script length and 13.",
+                        warning.Key,
+                        warning.Configured,
+                        warning.Bound,
+                        warning.InEffect);
+                    break;
+            }
+        }
+    }
+
+    /// <param name="cutBy">The limit in effect that may cut a value within its range: the stored arguments
+    /// (<see cref="NhAssistantLimitOptions.MaxStoredJsonCharacters"/>) for the script length, 0 for the
+    /// others.</param>
+    private static void Compare(
+        List<NhAssistantLimitWarning> warnings,
+        string key,
+        int configured,
+        int floor,
+        int ceiling,
+        int inEffect,
+        int cutBy = 0)
+    {
+        if (configured < floor)
+        {
+            warnings.Add(new NhAssistantLimitWarning(key, configured, inEffect, NhAssistantLimitWarningReasons.BelowFloor, floor));
+            return;
+        }
+
+        var top = Math.Max(floor, ceiling);
+        if (configured > top)
+        {
+            warnings.Add(new NhAssistantLimitWarning(key, configured, inEffect, NhAssistantLimitWarningReasons.AboveCeiling, top));
+            return;
+        }
+
+        if (configured != inEffect)
+        {
+            // Only a script length is cut by another limit: the stored arguments that must hold it.
+            warnings.Add(new NhAssistantLimitWarning(key, configured, inEffect, NhAssistantLimitWarningReasons.StoredArgumentsTooSmall, cutBy));
+        }
+    }
+}
+
+/// <summary>
+/// A configured limit of agent work that does not take effect as it reads (AO-14).
+/// </summary>
+/// <param name="Key">The limit's key under <c>NewHeap:AI:Assistant:Limits</c>, such as <c>MaxShadowRunsKept</c>.</param>
+/// <param name="Configured">The value the configuration holds.</param>
+/// <param name="InEffect">The value in effect.</param>
+/// <param name="Reason">One of <see cref="NhAssistantLimitWarningReasons"/>.</param>
+/// <param name="Bound">The bound that decided: the floor, the ceiling of code, or the stored arguments in
+/// effect (<see cref="NhAssistantLimitOptions.MaxStoredJsonCharacters"/>) that cut a script length.</param>
+internal sealed record NhAssistantLimitWarning(string Key, int Configured, int InEffect, string Reason, int Bound);
+
+/// <summary>
+/// Why a configured limit of agent work does not take effect as it reads.
+/// </summary>
+internal static class NhAssistantLimitWarningReasons
+{
+    /// <summary>Below today's value, the floor: today's value is in effect.</summary>
+    public const string BelowFloor = "below-floor";
+
+    /// <summary>Above the ceiling <c>ConfigureLimits</c> set, today's value without it: the ceiling is in effect.</summary>
+    public const string AboveCeiling = "above-ceiling";
+
+    /// <summary>A script length the stored arguments cannot hold when every character is escaped.</summary>
+    public const string StoredArgumentsTooSmall = "stored-arguments-too-small";
 }

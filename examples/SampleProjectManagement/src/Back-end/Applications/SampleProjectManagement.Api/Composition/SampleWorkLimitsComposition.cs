@@ -27,6 +27,14 @@ public sealed record ProjectDocumentsImported(Guid ProjectId, IReadOnlyList<stri
 /// <c>inputs</c> and ends the run with their number; it is longer than today's limit because it carries the
 /// notes for its reviewers. Call it after <c>AddSampleRuleScripts</c>, which registers the document check.
 /// </para>
+/// <para>
+/// Today's values are the floor (AO-14): configuration cannot lower a limit below it, and the host logs a
+/// warning once when it starts for a value that does not take effect as it reads. An import larger than the
+/// payload limit in effect rejects the trigger with <c>assistant-trigger-payload-too-large</c> in the receipt
+/// <c>PublishAsync</c> returns, so the application splits the import or raises the limit. A small
+/// installation lowers its load with the agents' script limits, budgets, schedules and the daily maximum of
+/// running without approval, not with these limits.
+/// </para>
 /// </summary>
 public static class SampleWorkLimitsComposition
 {

@@ -260,6 +260,14 @@ public sealed record NhAssistantLimitsInEffectDto(
     int MaxStoredJsonCharacters,
     int MaxRunResultCharacters)
 {
+    /// <summary>
+    /// The floor of each limit, today's value (AO-14): no layer goes below it, and a value configured below
+    /// it counts as it, with a warning in the log when the host starts. A limit in effect above its floor
+    /// was raised on this host, so a script, payload or result that needs more may not work on an
+    /// installation that did not raise it.
+    /// </summary>
+    public NhAssistantLimitFloorDto Floor { get; init; } = NhAssistantLimitFloorDto.Today;
+
     internal static NhAssistantLimitsInEffectDto Of(NhAssistantLimitValues limits)
     {
         ArgumentNullException.ThrowIfNull(limits);
@@ -273,6 +281,36 @@ public sealed record NhAssistantLimitsInEffectDto(
             limits.MaxStoredJsonCharacters,
             limits.MaxRunResultCharacters);
     }
+}
+
+/// <summary>
+/// The floor of the limits of agent work (AO-14): today's values, the <c>Default…</c> constants of
+/// <see cref="NhAssistantLimitOptions"/>. No layer goes below them: a value set in code below its floor stops
+/// the host, and a value configured below it counts as the floor. The fields name the limits of
+/// <see cref="NhAssistantLimitsInEffectDto"/>.
+/// </summary>
+public sealed record NhAssistantLimitFloorDto(
+    int MaxToolSteps,
+    int MaxScriptLength,
+    int MaxRuleScriptWritesPerRun,
+    int MaxDryRunSubjects,
+    int MaxShadowRunsKept,
+    int MaxInputPayloadCharacters,
+    int MaxStoredJsonCharacters,
+    int MaxRunResultCharacters)
+{
+    /// <summary>
+    /// Today's values, the same on every host.
+    /// </summary>
+    internal static NhAssistantLimitFloorDto Today { get; } = new(
+        NhAssistantLimitOptions.DefaultMaxToolSteps,
+        NhAssistantLimitOptions.DefaultMaxScriptLength,
+        NhAssistantLimitOptions.DefaultMaxRuleScriptWritesPerRun,
+        NhAssistantLimitOptions.DefaultMaxDryRunSubjects,
+        NhAssistantLimitOptions.DefaultMaxShadowRunsKept,
+        NhAssistantLimitOptions.DefaultMaxInputPayloadCharacters,
+        NhAssistantLimitOptions.DefaultMaxStoredJsonCharacters,
+        NhAssistantLimitOptions.DefaultMaxRunResultCharacters);
 }
 
 /// <summary>

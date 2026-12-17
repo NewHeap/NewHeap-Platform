@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.6",
   "backEnd": {
-    "hash": "ab503e48abad6c24c0ccbc28fd4564d3a656dd0ce8c958842094782a91974960",
-    "declarationCount": 15263,
+    "hash": "209005ac090f1736d36a60a0bc7727f1c29ea9134ddae00804cc34cca6c3b6a5",
+    "declarationCount": 15273,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -16075,7 +16075,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentHandOffs.cs",
-        "declaration": "public static string? Serialize(object? payload, int maxCharacters) {"
+        "declaration": "public static string? Serialize(object? payload) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentHandOffs.cs",
+        "declaration": "public static bool Fits(string? payloadJson, int maxCharacters) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMemory.cs",
@@ -27787,6 +27791,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string TriggerPayloadTooLarge = \"assistant-trigger-payload-too-large\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string ArtifactInvalid = \"assistant-artifact-invalid\";"
       },
       {
@@ -27928,6 +27936,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string HandOffLimitReached = \"assistant-handoff-limit-reached\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string HandOffPayloadTooLarge = \"assistant-handoff-payload-too-large\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
@@ -29380,6 +29392,26 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
         "declaration": "public static void Validate(NhAssistantRegistrationState state, IEnumerable<INhAssistantLimitCheck> checks) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public static IReadOnlyList<NhAssistantLimitWarning> ConfigurationWarningsOf( NhAssistantLimitOptions ceiling, NhAssistantLimitOptions configured) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public static void LogConfigurationWarnings( NhAssistantLimitOptions ceiling, NhAssistantLimitOptions? configured, ILogger logger) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const string BelowFloor = \"below-floor\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const string AboveCeiling = \"above-ceiling\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const string StoredArgumentsTooSmall = \"stored-arguments-too-small\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimits.cs",
@@ -33780,6 +33812,14 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
         "declaration": "public sealed record NhAssistantLimitsInEffectDto( int MaxToolSteps, int MaxScriptLength, int MaxRuleScriptWritesPerRun, int MaxDryRunSubjects, int MaxShadowRunsKept, int MaxInputPayloadCharacters, int MaxStoredJsonCharacters, int MaxRunResultCharacters) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
+        "declaration": "public NhAssistantLimitFloorDto Floor { get; init; } = NhAssistantLimitFloorDto.Today;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
+        "declaration": "public sealed record NhAssistantLimitFloorDto( int MaxToolSteps, int MaxScriptLength, int MaxRuleScriptWritesPerRun, int MaxDryRunSubjects, int MaxShadowRunsKept, int MaxInputPayloadCharacters, int MaxStoredJsonCharacters, int MaxRunResultCharacters) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
@@ -65738,6 +65778,7 @@
       "ConfigureLimits",
       "NhAssistantLimitOptions",
       "NhAssistantLimitsInEffectDto",
+      "NhAssistantLimitFloorDto",
       "ConfigureWithoutApproval",
       "NhAssistantWithoutApprovalOptions",
       "NhAssistantWithoutApprovalSetting",
@@ -66731,7 +66772,9 @@
       "NhAssistantMockRuleScriptVersion",
       "NhAssistantLimitsInEffectDto",
       "AssistantLimitsInEffect",
-      "NH_ASSISTANT_DEFAULT_LIMITS"
+      "NH_ASSISTANT_DEFAULT_LIMITS",
+      "NhAssistantLimitFloorDto",
+      "AssistantLimitFloor"
     ],
     "nh-ai-scripting": [
       "AddNewHeapPlatformAIScripting",

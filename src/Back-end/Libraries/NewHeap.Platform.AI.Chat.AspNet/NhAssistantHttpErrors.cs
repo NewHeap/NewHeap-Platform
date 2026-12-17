@@ -306,6 +306,11 @@ internal static class NhAssistantHttpErrors
         // not fit its skill's schema, which fails the run.
         Add(statuses, StatusCodes.Status413PayloadTooLarge,
             NhAssistantErrorCodes.AgentStartPayloadTooLarge);
+        // AO-14: a published event's payload and a rule's hand-off payload over the limit in effect. Both
+        // reach only the receipt the application's code or the rule reads, never an HTTP response.
+        Add(statuses, StatusCodes.Status413PayloadTooLarge,
+            NhAssistantErrorCodes.TriggerPayloadTooLarge,
+            NhAssistantErrorCodes.HandOffPayloadTooLarge);
         Add(statuses, StatusCodes.Status422UnprocessableEntity,
             NhAssistantErrorCodes.RunResultMissing,
             NhAssistantErrorCodes.RunResultInvalid);
