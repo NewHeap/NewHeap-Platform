@@ -565,9 +565,15 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
     // triggers, a webhook and a paused agent. The API lists the sample's own triggers.
     // SPM-414: the named HTTP connections of http.get and http.send next to the MCP servers, as the API has
     // them with AddHttpConnections and its development settings allow the supplier's host: the supplier's
-    // connection with its stored secret, tested once.
+    // connection with its stored secret, tested once. The API allows a send tool per connection whose requests
+    // may be decided together (AO-15), and the supplier's connection has one, http.send.supplier, decided
+    // together with "Decide all".
     httpConnections: {
-      settings: { allowedHosts: ['localhost', 'suppliers.example.org'] },
+      settings: {
+        allowedHosts: ['localhost', 'suppliers.example.org'],
+        sendToolPerConnectionAllowed: true,
+        sendToolWithoutIndividualDecisionAllowed: true
+      },
       connections: [{
         id: 'supplier',
         displayName: 'Supplier orders',
@@ -575,7 +581,9 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
         authMode: 'bearer',
         hasSecret: true,
         lastTestAt: '2026-12-16T08:00:00Z',
-        lastTestCode: null
+        lastTestCode: null,
+        ownSendTool: true,
+        ownSendToolRequiresIndividualDecision: false
       }]
     },
     // SPM-417: the gateway's project resources the API declares as sources of subject sets
