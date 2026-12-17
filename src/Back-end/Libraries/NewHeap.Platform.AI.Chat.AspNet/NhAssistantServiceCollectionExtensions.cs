@@ -169,6 +169,9 @@ public static class NhAssistantServiceCollectionExtensions
             services.TryAddScoped<INhAssistantProposals, NhAssistantProposals>();
             // A person's turns in their chat for the application's own channels, without their request (LS19).
             services.TryAddScoped<INhAssistantConversationTurns, NhAssistantConversationTurns>();
+            // EC-4: what the conversations those turns reached get, for the application's delivery handlers.
+            services.TryAddScoped<NhAssistantConversationDeliveries>();
+            services.TryAddScoped<Runtime.INhAssistantConversationDeliveryQueue>(provider => provider.GetRequiredService<NhAssistantConversationDeliveries>());
             // Creating, reading and stopping a person's chat for the same channels (FB5).
             services.TryAddScoped<INhAssistantConversations, NhAssistantConversations>();
             // The person of the turn, for the application's tools, policies and turn context providers.
@@ -414,6 +417,14 @@ internal sealed class NhAssistantStartupValidator(
                 throw new InvalidOperationException(
                     $"Alert channel {channel.GetType().Name} needs a dash-case Id of at most 32 characters other than web-push and in-app.");
             }
+        }
+        // EC-4: deliveries to the application's channels are background operations of the assistant.
+        if (provider.GetService<Runtime.NhAssistantConversationDeliverySwitch>() is not null
+            && (provider.GetService<NewHeap.Platform.AspNet.Common.Services.BackgroundOperations.NhBackgroundOperationRegistry>() is not { } operationTypes
+                || !operationTypes.TryGetForOperationType(NhAssistantAgentRunOperationTypes.ConversationDelivery, out _)))
+        {
+            throw new InvalidOperationException(
+                "A conversation delivery handler (AddConversationDeliveryHandler) needs background operations. Call AddAssistantAgentRuns inside WithBackgroundOperations.");
         }
         var forwardedTokenLifetime = options.Value.Mcp.ForwardedTokenLifetime;
         if (forwardedTokenLifetime <= TimeSpan.Zero || forwardedTokenLifetime > NhAiMcpDelegatedTokenDefaults.MaxLifetime)

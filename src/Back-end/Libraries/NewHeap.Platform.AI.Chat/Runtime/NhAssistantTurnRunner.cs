@@ -1703,7 +1703,7 @@ internal sealed partial class NhAssistantTurnRunner(
         var conversationStatus = outcomeStatus == NhAssistantTurnStatuses.Failed
             ? NhAssistantConversationStatuses.Failed
             : NhAssistantConversationStatuses.Idle;
-        await store.TryEndTurnAsync(state.Conversation.Id, state.Scope.TurnId, conversationStatus, CancellationToken.None);
+        await EndTurnAsync(state, conversationStatus, outcomeStatus, errorCode);
         state.OutcomeStatus = outcomeStatus;
         state.ErrorCode = errorCode;
         logger.LogInformation(
@@ -2954,7 +2954,7 @@ internal sealed partial class NhAssistantTurnRunner(
             }
         }
 
-        await store.TryEndTurnAsync(state.Conversation.Id, state.Scope.TurnId, conversationStatus, CancellationToken.None);
+        await EndTurnAsync(state, conversationStatus, outcomeStatus, errorCode);
         state.OutcomeStatus = outcomeStatus;
         state.ErrorCode = errorCode;
         var timings = state.Scope.Clock.Snapshot();
@@ -2996,6 +2996,35 @@ internal sealed partial class NhAssistantTurnRunner(
     }
 
     /// <summary>
+    /// Ends the turn that owns the conversation with <paramref name="conversationStatus"/>. When the
+    /// application delivers conversations to its channels (EC-4), the same transaction writes what the turn
+    /// brings: its assistant message, the approval or question it waits for and its end with
+    /// <paramref name="outcomeStatus"/> and <paramref name="errorCode"/>.
+    /// </summary>
+    private async Task<bool> EndTurnAsync(
+        NhAssistantTurnState state,
+        string conversationStatus,
+        string outcomeStatus,
+        string? errorCode)
+    {
+        NhAssistantTurnDeliveries? deliveries = null;
+        if (services.GetService<NhAssistantConversationDeliverySwitch>() is not null && state.Scope.Consultation is null)
+        {
+            var waiting = outcomeStatus == NhAssistantTurnStatuses.WaitingForApproval;
+            deliveries = new NhAssistantTurnDeliveries(
+                state.Scope.TurnId,
+                state.Conversation.AgentId,
+                state.AssistantMessageId == Guid.Empty ? null : state.AssistantMessageId,
+                waiting ? state.PendingApproval?.ApprovalId : null,
+                waiting ? state.PendingQuestion?.QuestionId : null,
+                outcomeStatus,
+                errorCode);
+        }
+
+        return await store.TryEndTurnAsync(state.Conversation.Id, state.Scope.TurnId, conversationStatus, deliveries, CancellationToken.None);
+    }
+
+    /// <summary>
     /// Announces the new conversation state and notifies people who are away. Runs after the final
     /// event was written, so the user never waits for it; neither step can fail the turn.
     /// </summary>
@@ -3016,6 +3045,32 @@ internal sealed partial class NhAssistantTurnRunner(
                     : null
             },
             CancellationToken.None);
+        await QueueDeliveriesAsync(state.Conversation.Id);
+    }
+
+    /// <summary>
+    /// Queues the deliveries the turn's end wrote to the conversation's outbox (EC-4). A failure is logged
+    /// and left to the maintenance, which queues what stayed; it never fails the turn.
+    /// </summary>
+    private async Task QueueDeliveriesAsync(Guid conversationId)
+    {
+        if (services.GetService<NhAssistantConversationDeliverySwitch>() is null
+            || services.GetService<INhAssistantConversationDeliveryQueue>() is not { } queue)
+        {
+            return;
+        }
+
+        try
+        {
+            await queue.QueueAsync(conversationId, CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            logger.LogWarning(
+                "The deliveries of conversation {ConversationId} were not queued yet ({ExceptionType}); the maintenance queues them.",
+                conversationId,
+                exception.GetType().Name);
+        }
     }
 
     /// <summary>
@@ -4060,7 +4115,7 @@ internal sealed partial class NhAssistantTurnRunner(
     {
         await ReleaseMcpToolsAsync(state);
         await CreateInterceptor(state).FlushAsync(CancellationToken.None);
-        await store.TryEndTurnAsync(state.Conversation.Id, state.Scope.TurnId, conversationStatus, CancellationToken.None);
+        await EndTurnAsync(state, conversationStatus, NhAssistantTurnStatuses.Failed, code);
         state.OutcomeStatus = NhAssistantTurnStatuses.Failed;
         state.ErrorCode = code;
         logger.LogInformation(
@@ -4124,7 +4179,7 @@ internal sealed partial class NhAssistantTurnRunner(
 
         await ReleaseMcpToolsAsync(state);
         await CreateInterceptor(state).FlushAsync(CancellationToken.None);
-        await store.TryEndTurnAsync(state.Conversation.Id, state.Scope.TurnId, NhAssistantConversationStatuses.Idle, CancellationToken.None);
+        await EndTurnAsync(state, NhAssistantConversationStatuses.Idle, NhAssistantTurnStatuses.Cancelled, null);
         state.OutcomeStatus = NhAssistantTurnStatuses.Cancelled;
         logger.LogInformation(
             "Assistant turn {TurnId} of agent {AgentId} was cancelled while it opened its files.",

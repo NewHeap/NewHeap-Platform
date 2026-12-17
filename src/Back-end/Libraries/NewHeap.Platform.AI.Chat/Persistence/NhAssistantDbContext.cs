@@ -69,6 +69,10 @@ public sealed class NhAssistantDbContext : DbContext
 
     public DbSet<AssistantConversationParticipant> Participants => Set<AssistantConversationParticipant>();
 
+    public DbSet<AssistantConversationChannel> ConversationChannels => Set<AssistantConversationChannel>();
+
+    public DbSet<AssistantConversationDelivery> ConversationDeliveries => Set<AssistantConversationDelivery>();
+
     public DbSet<AssistantPushSubscription> PushSubscriptions => Set<AssistantPushSubscription>();
 
     public DbSet<AssistantNotificationSetting> NotificationSettings => Set<AssistantNotificationSetting>();
@@ -230,6 +234,43 @@ public sealed class NhAssistantDbContext : DbContext
             participant.Property(item => item.JoinedVia).HasMaxLength(16).IsRequired();
             participant.Property(item => item.InvitedByActorId).HasMaxLength(256);
             participant.HasIndex(item => item.ActorId);
+        });
+
+        // EC-4: the channels and people a conversation's deliveries go to, and its outbox.
+        modelBuilder.Entity<AssistantConversationChannel>(channel =>
+        {
+            channel.ToTable("AssistantConversationChannel");
+            channel.HasKey(item => new { item.ConversationId, item.Channel, item.ActorId });
+            channel.Property(item => item.Channel).HasMaxLength(AssistantConversationChannel.MaxChannelLength);
+            channel.Property(item => item.ActorId).HasMaxLength(256);
+            channel.Property(item => item.TenantId).HasMaxLength(256);
+            channel.Property(item => item.Language).HasMaxLength(8).IsRequired();
+            // The deliveries leave with their conversation.
+            channel.HasOne<AssistantConversation>()
+                .WithMany()
+                .HasForeignKey(item => item.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AssistantConversationDelivery>(delivery =>
+        {
+            delivery.ToTable("AssistantConversationDelivery");
+            delivery.HasKey(item => item.Id);
+            delivery.Property(item => item.Id).ValueGeneratedNever();
+            delivery.Property(item => item.Channel).HasMaxLength(AssistantConversationChannel.MaxChannelLength).IsRequired();
+            delivery.Property(item => item.ActorId).HasMaxLength(256).IsRequired();
+            delivery.Property(item => item.Kind).HasMaxLength(32).IsRequired();
+            delivery.Property(item => item.TurnStatus).HasMaxLength(32);
+            delivery.Property(item => item.ErrorCode).HasMaxLength(128);
+            // One number per delivery to a channel and person; the operation reads them in that order.
+            delivery.HasIndex(item => new { item.ConversationId, item.Channel, item.ActorId, item.Sequence }).IsUnique();
+            // The maintenance queues what was not queued, and removes what is old.
+            delivery.HasIndex(item => new { item.QueuedAt, item.CreatedAt });
+            delivery.HasIndex(item => item.CreatedAt);
+            delivery.HasOne<AssistantConversationChannel>()
+                .WithMany()
+                .HasForeignKey(item => new { item.ConversationId, item.Channel, item.ActorId })
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AssistantPushSubscription>(subscription =>

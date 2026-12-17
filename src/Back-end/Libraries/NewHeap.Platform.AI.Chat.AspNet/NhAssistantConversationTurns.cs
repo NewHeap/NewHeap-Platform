@@ -38,6 +38,12 @@ namespace NewHeap.Platform.AI.Chat.AspNet;
 /// kept out of the chat reads as unknown. The audit records the channel on the turn's events.
 /// </para>
 /// <para>
+/// When the application registers an <see cref="INhAssistantConversationDeliveryHandler"/> that wants the
+/// channel (EC-4), a turn through it records that the conversation reached the channel for the person: from
+/// then on, what every turn in the conversation brings is delivered there after the turn ended, at least once
+/// and numbered per conversation. <see cref="WaitAsync"/> and reading the conversation stay as they are.
+/// </para>
+/// <para>
 /// The interface grows with the endpoints, so implement or mock it only in the application's own tests.
 /// </para>
 /// </summary>
@@ -521,6 +527,14 @@ internal sealed class NhAssistantConversationTurns(
         }
 
         var (personInvocation, access) = prepared.Data;
+        // EC-4: from this turn on, what the conversation gets is delivered to the channel, when the
+        // application wants it. Recorded before the turn starts, so its own end is delivered too.
+        await services.GetRequiredService<NhAssistantConversationDeliveries>().ReachAsync(
+            access.Conversation,
+            turnOptions.Channel,
+            personInvocation.Context,
+            language,
+            cancellationToken);
         var started = await start(
             new PreparedTurn(services, personInvocation, access, language, keep ? CancellationToken.None : cancellationToken),
             cancellationToken);

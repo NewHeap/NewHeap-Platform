@@ -84,7 +84,9 @@ internal sealed class NhAssistantBackgroundOperationAccess(
 /// are no longer registered, and the sets of bulk decisions a day after their lifetime. In a host with
 /// alert kinds it closes the alerts whose expiry passed and purges closed alerts after
 /// <see cref="NhAssistantLimits.AlertRetention"/>, on the application's clock (FB87), and then sends the
-/// deliveries of alerts that are due while the assistant is enabled. Every change is a compare-and-set update or a conditional delete, so
+/// deliveries of alerts that are due while the assistant is enabled. In a host with a conversation delivery
+/// handler it queues the deliveries to the application's channels whose queuing was lost and removes those
+/// older than a week (EC-4). Every change is a compare-and-set update or a conditional delete, so
 /// several instances can run it at the same time. A proposal's expiry, escalation, reminders and decision
 /// follow the application's clock (a registered <see cref="TimeProvider"/>, otherwise the system
 /// clock); runs, background-operation liveness and board visits keep the system clock. One instance
@@ -188,6 +190,10 @@ internal sealed class NhAssistantRunMaintenance(
             await DispatchAlertsAsync(alertScope.ServiceProvider, cancellationToken);
         }
 
+        // EC-4: deliveries to the application's channels, whose queuing after the turn was lost, are queued
+        // with or without agent runs, since a person's chat delivers too.
+        await QueuePendingDeliveriesAsync(cancellationToken);
+
         // Chat-only agents never run, so they leave nothing to maintain (FB8).
         if (registration.AgentRuns.Values.All(options => options.ChatOnly))
         {
@@ -267,6 +273,23 @@ internal sealed class NhAssistantRunMaintenance(
         }
 
         await CloseProposalsOfGoneSubjectsAsync(services.GetRequiredService<NhAssistantProposalRevalidation>(), now, cancellationToken);
+    }
+
+    /// <summary>
+    /// Queues the conversation deliveries whose queuing was lost (EC-4) and removes those past their retention,
+    /// in a host whose application registers a conversation delivery handler.
+    /// </summary>
+    private async Task QueuePendingDeliveriesAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        if (scope.ServiceProvider.GetService<Runtime.NhAssistantConversationDeliverySwitch>() is null)
+        {
+            return;
+        }
+
+        await scope.ServiceProvider
+            .GetRequiredService<NhAssistantConversationDeliveries>()
+            .QueuePendingAsync(BatchSize, cancellationToken);
     }
 
     /// <summary>
