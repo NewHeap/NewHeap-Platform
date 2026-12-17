@@ -496,6 +496,10 @@ internal sealed class NhAssistantStartupValidator(
             provider.GetServices<INhAiSubjectAccessResolver>().ToArray(),
             state);
         await ValidateWorksOnAsync(provider);
+        // UseChannelThreads: agents that keep threads and never lend the sender's rights (EC-2).
+        state.ChannelThreads?.Validate(
+            state.CodeAgentRuns,
+            provider.GetRequiredService<NewHeap.Platform.AI.Chat.Runs.NhAssistantSubjectAccessService>().IsKnownType);
         var sourceIds = provider.GetServices<INhAiContextSource>()
             .Select(source => source.Descriptor.Id)
             .ToHashSet(StringComparer.Ordinal);

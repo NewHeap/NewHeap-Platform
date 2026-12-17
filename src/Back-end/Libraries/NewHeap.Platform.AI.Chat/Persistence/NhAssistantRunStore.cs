@@ -114,6 +114,21 @@ internal sealed class NhAssistantRunStore(
     }
 
     /// <summary>
+    /// Whether a message with the channel's <paramref name="clientMessageId"/> waited, or waits, for a run of
+    /// the thread, so a delivery the channel repeats starts no second turn and waits no second time.
+    /// </summary>
+    public async Task<bool> QueuedMessageExistsAsync(
+        Guid conversationId,
+        string clientMessageId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(clientMessageId);
+        await using var context = contextFactory.CreateDbContext();
+        return await context.QueuedInputs
+            .AnyAsync(input => input.ConversationId == conversationId && input.ClientMessageId == clientMessageId, cancellationToken);
+    }
+
+    /// <summary>
     /// The threads among <paramref name="conversationIds"/>, by conversation id; unknown ids are left out.
     /// </summary>
     public async Task<IReadOnlyDictionary<Guid, AssistantThread>> FindThreadsByConversationsAsync(

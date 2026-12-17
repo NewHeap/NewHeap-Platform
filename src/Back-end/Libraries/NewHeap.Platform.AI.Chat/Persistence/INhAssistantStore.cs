@@ -325,6 +325,18 @@ internal interface INhAssistantStore
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// How many messages of channels the conversation took since <paramref name="since"/> that count
+    /// against its agent's channel limits: with <paramref name="context"/> the messages kept as context
+    /// (EC-7), otherwise the messages of external authors that started or wait for a turn (EC-6), including
+    /// those that still wait for a run.
+    /// </summary>
+    Task<int> CountChannelMessagesAsync(
+        Guid conversationId,
+        bool context,
+        DateTimeOffset since,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Raises the read position of the owner or a participant to <paramref name="sequence"/>, capped at
     /// the latest message. Never lowers it. Returns the new position, or <see langword="null"/> when
     /// nothing changed.

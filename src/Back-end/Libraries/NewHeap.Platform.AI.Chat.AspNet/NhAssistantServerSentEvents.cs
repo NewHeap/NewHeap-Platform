@@ -342,7 +342,11 @@ internal static class NhAssistantDtoMapper
                     application.LinkUrl is { } url ? new NhAssistantApplicationMessageLinkDto(url, application.LinkLabel) : null,
                     application.Trusted)
                 : null,
-            SkillId = message.SkillId
+            SkillId = message.SkillId,
+            Channel = message.Channel,
+            ChannelName = message.ChannelName,
+            ExternalAuthorName = message.ExternalAuthorName,
+            IsContext = message.IsContext ? true : null
         };
     }
 

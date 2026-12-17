@@ -522,6 +522,26 @@ public sealed class NhAssistantBuilder
     }
 
     /// <summary>
+    /// Lets the application's own channels reach agent threads through <c>INhAssistantConversationTurns</c>
+    /// (EC-1): a conversation in a channel that many people read, such as one reply chain of a team channel, is
+    /// the agent's thread on a subject the application defines. <paramref name="configure"/> names the agents
+    /// (<see cref="NhAssistantChannelThreadsBuilder.ForAgent"/>), the subject types of their threads and the
+    /// channels with the names people see. A person's turn there follows the thread rules: the sender is the
+    /// initiator, approvals are inline and decided by people the subject's resolver gives that role, and a
+    /// message while a run works waits for the next run. Reads and changes use the agent's run settings; a
+    /// channel turn never delegates the sender's rights. Without this call the service serves chats only and
+    /// answers <c>assistant-conversation-not-found</c> for a thread, as before. Calling it again adds to what
+    /// earlier calls named.
+    /// </summary>
+    public NhAssistantBuilder UseChannelThreads(Action<NhAssistantChannelThreadsBuilder> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        _state.ChannelThreads ??= new NhAssistantChannelThreadOptions();
+        configure(new NhAssistantChannelThreadsBuilder(_state.ChannelThreads));
+        return this;
+    }
+
+    /// <summary>
     /// Registers a group of agents, such as <c>project-management</c>, with its name per language and
     /// an optional description, for a page of the application that shows the group with the
     /// <c>nh-assistant-agent-board</c> component. Agents join it in code with
@@ -1669,6 +1689,12 @@ internal sealed class NhAssistantRegistrationState
     /// people take part in the work of the whole application; <see langword="null"/> without the mode.
     /// </summary>
     public string? SingleTenantId { get; set; }
+
+    /// <summary>
+    /// The agent threads the application's channels reach (<see cref="NhAssistantBuilder.UseChannelThreads"/>);
+    /// <see langword="null"/> without them, and channels reach chats only.
+    /// </summary>
+    public NhAssistantChannelThreadOptions? ChannelThreads { get; set; }
 
     public NhAiTextAsset? DefaultApplicationContext { get; set; }
 

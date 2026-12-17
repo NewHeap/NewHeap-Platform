@@ -479,6 +479,22 @@ public sealed class AssistantQueuedInput
 
     public string? AuthorActorId { get; set; }
 
+    /// <summary>
+    /// The application's channel a waiting message came through (EC-3), which the thread's message keeps.
+    /// </summary>
+    public string? Channel { get; set; }
+
+    /// <summary>
+    /// The channel's id of an author the application does not know whose message waits (EC-6);
+    /// <see cref="AuthorActorId"/> is then <see langword="null"/>.
+    /// </summary>
+    public string? ExternalAuthorId { get; set; }
+
+    /// <summary>
+    /// The normalized name of that author.
+    /// </summary>
+    public string? ExternalAuthorName { get; set; }
+
     public string? TriggerId { get; set; }
 
     public string Text { get; set; } = string.Empty;
