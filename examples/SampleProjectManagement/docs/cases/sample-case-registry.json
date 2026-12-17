@@ -8080,6 +8080,33 @@
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-package-files.spec.ts",
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-package-files-admin.spec.ts"
       ]
+    },
+    {
+      "id": "SPM-425",
+      "categoryId": "18",
+      "title": "The messaging channel receives every answer, approval and question of its chats after each turn, once and in order, also after the messaging app was down",
+      "surface": "Conversation delivery (EC-4): `INhAssistantConversationDeliveryHandler` with `NhAssistantConversationDeliveryHandlerExtensions.AddConversationDeliveryHandler` and its filter `NhAssistantConversationDeliveryFilterBuilder` (`ForChannels`, `ForAgents`); `NhAssistantConversationDelivery` (`DeliveryId`, `ConversationId`, `Channel`, `ReaderActorId`, `ReaderTenantId`, `Sequence`, `Kind`, `TurnId`, `ConversationKind`, `AgentId`, `Language`, `Message`, `Approval`, `Question`, `TurnStatus`, `ErrorCode`, `Withheld`, `Attempt`, `CreatedAt`) and `NhAssistantConversationDeliveryKinds` (`message`, `approval`, `question`, `turn-ended`); `NhAssistantConversationDeliveryRequest` and `NhAssistantAgentRunOperationTypes.ConversationDelivery` of `AddAssistantAgentRuns`; the entities `AssistantConversationChannel` and `AssistantConversationDelivery` and the `ConversationDeliveries` migrations for SQL Server and PostgreSQL; `INhAssistantConversationTurns`, whose turn through a channel a handler wants records that the conversation reached it",
+      "outcome": "`SampleAssistantChannelDeliveriesComposition` registers `SampleAssistantChannelDeliveries` with `AddConversationDeliveryHandler` and a filter on the `messaging-chat` channel. Once a person's message reached a chat through `SampleAssistantMessagingChannel`, the platform writes what every later turn in the chat brings to an outbox in the transaction that ends the turn, also a turn the person started in the portal: the assistant's answer, the approval or the question it waits for, and its end, numbered per chat and person. A background operation hands them to the handler after the commit, with the content as the person may read it then, in the language of their latest turn through the channel. The handler posts the answer, an approval card with the proposal hash the person's reply decides with, a question card or a notice of a failed turn to the messaging app (`SampleMessagingProvider`), so the person gets the answer without the webhook or `WaitAsync` holding it. It keeps the last number it posted per chat and person (`SampleMessagingChats`): a repeat is dropped and a delivery ahead of the one before it waits until that one came. The sample test sends three messages through the channel: the first answer reaches the app; while the app is down the second turn still completes, the handler throws, and the platform delivers the answer again from the delivery that failed once the application's clock moved on; the third turn's approval card reaches the app with the hash, and the person's `yes` continues the chat, whose answer follows. The app shows every answer once and in the order of its number, and a repeat and a delivery ahead of its turn handed to the handler change nothing. The library tests prove on SQL Server and PostgreSQL that a channel turn's message and end are delivered in order after the commit and later turns in the chat follow, also one that did not come through the channel; that a turn that waits delivers its approval with its hash and the decision continues the numbers; that a handler that throws never fails the turn, is retried from the delivery it threw on and is logged without its message; that a queuing that was lost is queued by the maintenance, which also removes deliveries after a week while the channel keeps its numbers; that a participant removed before the delivery gets it without content; and that an application without a handler for the channel records nothing.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantChannelDeliveriesComposition.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantChannelDeliveries.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantMessagingChannel.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Program.cs",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantMessagingChannelSamplesTests.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationDeliveries.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunOperations.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunMaintenance.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConversationDeliveryKinds.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantConversationDeliveryEntities.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantConversationDeliveryStore.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantConversationDeliveryOutbox.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnRunner.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217105721_ConversationDeliveries.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217105733_ConversationDeliveries.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantConversationDeliveryTests.cs"
+      ]
     }
   ]
 }

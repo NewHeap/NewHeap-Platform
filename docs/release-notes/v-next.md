@@ -22,6 +22,28 @@ framework-aligned packages they reference (`Microsoft.Extensions.*` and
 The package now requires `Microsoft.Data.Sqlite` 10.0.16 (11.0.1 on .NET 11). No API or schema
 changes.
 
+## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: what a conversation gets, delivered to the application's channel (EC-4)
+
+- `AddConversationDeliveryHandler<THandler>(filter)` registers an `INhAssistantConversationDeliveryHandler`. Once a
+  person's turn reached a chat or an agent's thread through `INhAssistantConversationTurns` with a channel the
+  filter wants (`ForChannels`, `ForAgents`), the end of every turn in that conversation writes, in its own
+  transaction, what the turn brought to an outbox: the assistant's message, the approval or the question it waits
+  for, and its end (`NhAssistantConversationDeliveryKinds`), each with the next sequence number per conversation and
+  person.
+- After the commit a background operation of `AddAssistantAgentRuns` (`ConversationDelivery`) hands each
+  `NhAssistantConversationDelivery` to the handlers in sequence order, at least once, with the content as the person
+  may read it then (`Message`, `Approval` with its proposal hash, `Question`, `TurnStatus`, `ErrorCode`), or
+  `Withheld` without content for a person who may no longer read the conversation. A handler that throws never
+  fails the turn and is retried from the delivery it threw on; the maintenance queues deliveries whose queuing was
+  lost and removes them after a week.
+- Without a handler nothing changes. `WaitAsync` and reading the conversation stay.
+
+| Breaking change | Required action |
+| --- | --- |
+| The `ConversationDeliveries` migrations add the tables `AssistantConversationChannel` and `AssistantConversationDelivery` on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
+| `AddAssistantAgentRuns` registers one more background operation, `nh-ai-conversation-delivery`, on the queue of the assistant's operations. | Nothing, unless a test or a health check counts the assistant's operation types; it only runs for an application with a delivery handler. |
+| A host with a conversation delivery handler fails at start without `AddAssistantAgentRuns`. | Call `AddAssistantAgentRuns` inside `WithBackgroundOperations` when you register a handler. |
+
 ## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: a typed result the model can correct (AO-16)
 
 - A run turn in a skill with a result schema offers the platform tool `submit_result`, whose parameters are the

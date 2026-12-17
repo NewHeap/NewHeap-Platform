@@ -1528,6 +1528,69 @@ would not keep whole answers `400 assistant-message-invalid`. SPM-381 answers ev
 channel with `SampleAssistantMessagingChannel.StatusOf`: the channel's own codes first, then
 `NhAssistantHttpStatuses.Of`, so the messaging app keeps no table of its own.
 
+### What a conversation gets, delivered to the channel
+
+A channel that should push the assistant's answers, approval cards and questions to the person, such as
+a messaging app, registers a conversation delivery handler instead of holding its webhook open, waiting
+with `WaitAsync` or polling (EC-4):
+
+```csharp
+services.AddNewHeapAssistant(assistant => assistant
+    .AddConversationDeliveryHandler<MessagingDeliveries>(filter => filter.ForChannels("messaging-chat")));
+
+public sealed class MessagingDeliveries(MessagingChats chats, MessagingApi api) : INhAssistantConversationDeliveryHandler
+{
+    public async Task HandleAsync(NhAssistantConversationDelivery delivery, CancellationToken cancellationToken)
+    {
+        // Numbered per conversation and person: drop a repeat, hold one ahead of the one before it.
+        if (!await chats.TakeInOrderAsync(delivery, cancellationToken))
+        {
+            return;
+        }
+
+        // Throwing (the messaging app is down) never fails the turn: the delivery comes again.
+        await api.PostAsync(delivery, cancellationToken);
+    }
+}
+```
+
+- A conversation, a chat or an agent's thread, is delivered to a channel once a person's turn reached
+  it through `INhAssistantConversationTurns` with that channel and a handler's filter wants the channel
+  (`ForChannels`) and the conversation's agent (`ForAgents`); without a filter a handler wants every
+  channel and agent. The platform records it per conversation, channel and person, with the tenant and
+  language of their latest turn there. From then on every turn in the conversation is delivered to them,
+  also one started in the client, by another participant or by an agent's run.
+- The end of every such turn writes, in the transaction that ends it, what it brings to an outbox, in
+  order: the assistant's message (`message`, when it holds anything), the approval (`approval`) or the
+  question (`question`) it waits for, and its end (`turn-ended`, with `TurnStatus` and `ErrorCode`), from
+  `NhAssistantConversationDeliveryKinds`. Each delivery gets the next `Sequence` for its conversation and
+  person: 1, 2, 3 and on, without gaps.
+- After the commit a background operation of `AddAssistantAgentRuns`
+  (`NhAssistantAgentRunOperationTypes.ConversationDelivery`) calls the handlers that want it, in sequence
+  order, in a scope of their own and without a person. Host start requires `AddAssistantAgentRuns` once a
+  handler is registered. A handler that throws stops the operation at that delivery; it is retried, about
+  eight minutes long with a growing delay, from that delivery, and the next turn's operation takes along
+  what is still to be delivered. Deliveries before it stay delivered. The handler's exception is logged by
+  type only, and the turn never sees it. A queuing that was lost is done by the maintenance after a
+  minute; the outbox removes deliveries after a week, and the numbers go on.
+- Delivery is at least once: keep the last sequence you delivered per conversation and person, drop a
+  delivery at or below it and hold one further ahead until the gap is filled. `DeliveryId` stays the
+  same in every attempt, and `Attempt` counts them.
+- The content is read when the delivery runs, as the person reads the conversation then, in the language
+  of their latest turn through the channel: `Message` as the conversation shows it to them, `Approval`
+  with the `ProposalHash` that `DecideAsync` expects and its current status, and `Question` with its id and
+  choices for `AnswerAsync`. The read rule of live updates and notifications applies, and for a chat the
+  person's own access in their tenant: a person who may no longer read the conversation, or a message that
+  is gone, gets the delivery with `Withheld` and no content, so the numbers stay without gaps.
+- Without a handler nothing changes: no conversation is recorded and no delivery is written. `WaitAsync`,
+  the turn's own result and reading the conversation stay as they are. Apply the `ConversationDeliveries`
+  migrations, which add the tables `AssistantConversationChannel` and `AssistantConversationDelivery`.
+
+SampleProjectManagement's messaging channel (SPM-425, `SampleAssistantChannelDeliveries`) posts every
+answer, approval card, question card and failed turn to the messaging app once and in order, keeps the
+last number it posted per chat and person, and gets the answer again from the delivery that failed after
+the messaging app was down, while the turn itself completed.
+
 ## A chat about a subject
 
 A person may start a chat about one subject, such as the project whose page they have open. Name it
@@ -2261,7 +2324,11 @@ checks the protocol on both providers; `nh-assistant-screenshot.spec.ts` checks 
   channel's turn and a turn that outlived its request have no request of the person. Inject
   `INhAiTurnPerson`.
 - Polling `INhAssistantConversations.GetAsync` for the end of a turn; use
-  `INhAssistantConversationTurns.WaitAsync`.
+  `INhAssistantConversationTurns.WaitAsync`, or a conversation delivery handler to push what the
+  conversation gets to the channel.
+- Treating a conversation delivery as exactly once or assuming the handler is called in order across
+  retries; keep the last `Sequence` per conversation and person and drop or hold by it. Throwing from the
+  handler to stop a turn: the turn has ended before its deliveries run.
 - Assuming a server's tools wait for the slowest server: an agent's MCP servers connect at the same
   time and their tools keep one order, so the list the model reads stays the same from turn to turn.
 - Calling the endpoints to create, list, read, stop or answer a person's chat, list their agents or
@@ -2393,7 +2460,13 @@ person and not by the request around the call (SPM-332). Through `INhAssistantCo
 the channel in the audit, the answer's refusals in their order and its expiry on a test clock, and the
 refusals of another person, another tenant and an agent thread. Assert that a test turn context
 provider, a tool policy and a tool see `ConversationId`, `Channel` and `INhAiTurnPerson` in a turn of
-the endpoints and in a channel's turn (SPM-341, SPM-342). Assert on both providers that
+the endpoints and in a channel's turn (SPM-341, SPM-342). For a conversation delivery handler, assert on
+both providers that a channel turn's message and end are delivered in order after the commit and later turns
+follow, that a turn that waits delivers its approval with its hash, that a handler that throws fails no turn
+and is retried from the delivery it threw on, that a lost queuing is queued by the maintenance, that a person
+who may no longer read gets the delivery without content, and that nothing is recorded without a handler for
+the channel. Let the host's background operations deliver and move the application's clock for a retry
+instead of waiting for it (SPM-425). Assert on both providers that
 `ListAsync`, `ListAgentsAsync` and `UploadAsync` give the endpoints' lists and refusals (size, type,
 content, name, agent, profile chain, scanner, file source, someone outside the chat, a participant
 without the agent's policy, the access policy, another person's principal), that the stream is read
