@@ -21,3 +21,39 @@ framework-aligned packages they reference (`Microsoft.Extensions.*` and
 
 The package now requires `Microsoft.Data.Sqlite` 10.0.16 (11.0.1 on .NET 11). No API or schema
 changes.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: private networks blocked for HTTP connections (AO-17)
+
+- HTTP connections block private networks (10/8, 172.16/12, 192.168/16, 100.64/10 and IPv6 unique local addresses)
+  by a switch of their own, `NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks`
+  (`NhAssistantHttpConnectionOptions.BlockPrivateNetworks`), `true` unless configured otherwise. It is checked when the
+  connection is made, on every address the DNS lookup returned, so a public name that resolves inward, or later
+  changes its answer, is refused too. `NewHeap:AI:Assistant:Mcp:BlockPrivateNetworks` now governs MCP servers only.
+- Code names the few private hosts an application really needs, exactly (a host name or IP address, never a
+  pattern): `AddHttpConnections(http => http.AllowPrivateHosts("billing.internal"))`. That list is the ceiling:
+  `NewHeap:AI:Assistant:HttpConnections:AllowedPrivateHosts` can only shorten it, the host must still be an allowed
+  host, and the allowed hosts never lift the block. Loopback stays under the loopback rule, and link-local addresses
+  and cloud metadata hosts stay refused under every setting.
+- A request refused for a private network fails with the new code `assistant-http-private-network-blocked` (400 in
+  the status table), for the tools and a connection's test, which records it as its last test and audits it as
+  `AdminHttpConnectionTested`. `NhAssistantHttpConnectionSettingsDto.PrivateNetworksBlocked` and
+  `AllowedPrivateHosts` (also on `GET admin/http-connections/settings`) say what applies.
+
+| Breaking change | Required action |
+|---|---|
+| HTTP connections (since 41.3.0) refuse a host that resolves into a private network by default, whatever `Mcp:BlockPrivateNetworks` says. | Name each private host an HTTP connection must reach with `AddHttpConnections(http => http.AllowPrivateHosts("billing.internal"))`, or set `NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks` to `false` explicitly. |
+| A request refused for its private network fails with `assistant-http-private-network-blocked` instead of `assistant-http-host-blocked`. | Handle the new code where you matched `assistant-http-host-blocked` for a private address. |
+
+## @newheap/platform-ai-chat: private networks of HTTP connections (AO-17)
+
+- `HttpConnectionSettings.privateNetworksBlocked` and `allowedPrivateHosts` say whether a host in a private network
+  is refused and which private hosts the application's code still allows; the HTTP connection editor shows it under
+  the base address. An older server leaves both out, and the editor then says nothing.
+- `assistant-http-private-network-blocked` is in `NH_ASSISTANT_SERVER_ERROR_CODES` with English and Dutch texts, so a
+  test the server refused for a private network shows why.
+- The mock API's `admin.httpConnections` blocks private networks by default: a test of a connection on a private
+  IPv4 address the scenario's `allowedPrivateHosts` does not name answers `assistant-http-private-network-blocked`.
+
+| Breaking change | Required action |
+|---|---|
+| The mock API's test of a connection on a private IPv4 address answers `assistant-http-private-network-blocked` unless the scenario allows it. | Set `privateNetworksBlocked: false` or `allowedPrivateHosts` in the scenario's `admin.httpConnections.settings`, or give the connection a `testOutcomes` entry. |

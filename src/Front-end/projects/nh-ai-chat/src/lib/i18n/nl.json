@@ -783,6 +783,7 @@
       "assistant-http-connection-disabled": "Deze HTTP-verbinding staat uit. Een beheerder zet haar aan in het beheer van de assistent.",
       "assistant-http-auth-mode-not-allowed": "De applicatie staat de authenticatie van deze verbinding niet meer toe. Een beheerder kiest een andere.",
       "assistant-http-host-blocked": "Dit adres is niet toegestaan. Gebruik een host die de applicatie voor HTTP-verbindingen toestaat, via https.",
+      "assistant-http-private-network-blocked": "Deze host ligt in een privénetwerk, dat HTTP-verbindingen niet mogen bereiken. Alleen de code van de applicatie kan zo'n host toestaan.",
       "assistant-http-path-invalid": "Geef een pad onder het adres van de verbinding, zoals /orders/42, nooit een volledig adres.",
       "assistant-http-query-invalid": "De query noemt hoogstens 32 parameters, elk met een tekst, getal of ja/nee-waarde.",
       "assistant-http-method-invalid": "Kies POST, PUT, PATCH of DELETE om een wijziging te versturen.",

@@ -10,7 +10,7 @@ Human-readable reference generated from the same rules as the NewHeap consumer s
 
 ## Reach an ordinary API through a named HTTP connection with the governed HTTP tools
 
-Opt in with AddHttpConnections, let administrators set up named connections with the organization's credential on hosts the configuration lists, and give agents http.get and http.send by tool selector and grant; a model or script names a connection and a relative path, never an address, and http.send always waits for a person. Where the code allows it, a connection gets a send tool of its own, http.send.{id}, whose requests an administrator may let be decided together.
+Opt in with AddHttpConnections, let administrators set up named connections with the organization's credential on hosts the configuration lists, and give agents http.get and http.send by tool selector and grant; a model or script names a connection and a relative path, never an address, and http.send always waits for a person. Private networks are refused by a switch of their own unless the code names the host with AllowPrivateHosts. Where the code allows it, a connection gets a send tool of its own, http.send.{id}, whose requests an administrator may let be decided together.
 
 ## Preferred approach
 
@@ -31,11 +31,24 @@ assistant's access policy by default), `UseApprovalPolicy` the policy approvers 
 
 The configuration chooses the hosts per installation: `NewHeap:AI:Assistant:HttpConnections:AllowedHosts`
 (names or `*.` patterns) must name the host of every connection, and an empty list allows none. It replaces
-the allowed hosts of MCP servers for connections; every other network rule of `NewHeap:AI:Assistant:Mcp`
-applies unchanged: https unless loopback where loopback is allowed, link-local addresses and cloud metadata
-hosts never, private networks never while `BlockPrivateNetworks` is on (the list does not lift that for a
-connection), and `ConnectTimeout`. `RequestTimeout` (30 seconds), `MaxResponseBytes` (256 KiB) and
-`MaxRequestBytes` (64 KiB) bound one request, each within a hard range checked at startup.
+the allowed hosts of MCP servers for connections; the other network rules of `NewHeap:AI:Assistant:Mcp`
+apply unchanged: https unless loopback where loopback is allowed (Development, or `AllowLoopback` outside
+Production), link-local addresses and cloud metadata hosts never, and `ConnectTimeout`. `RequestTimeout` (30
+seconds), `MaxResponseBytes` (256 KiB) and `MaxRequestBytes` (64 KiB) bound one request, each within a hard
+range checked at startup.
+
+Private networks (10/8, 172.16/12, 192.168/16, 100.64/10 and IPv6 unique local addresses) are refused for
+connections by a switch of their own, `NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks`, on unless
+configured otherwise and independent of the MCP servers' `Mcp:BlockPrivateNetworks`, which governs MCP servers
+only. It is checked when the connection is made, on every address the DNS lookup returned, so a public name
+that resolves inward, or later changes its answer, is refused too, with `assistant-http-private-network-blocked`
+for the tools and a connection's test; saving reads no DNS. Name the few internal systems the application really
+needs in code, exactly (a host name or IP address, never a pattern):
+`AddHttpConnections(http => http.AllowPrivateHosts("billing.internal"))`. That list is the ceiling:
+`NewHeap:AI:Assistant:HttpConnections:AllowedPrivateHosts` can only shorten it (empty takes it as it is), the host
+must still be an allowed host, and neither the allowed hosts nor an application's host source lift the block. An
+installation that must reach private hosts the code does not name turns the switch off explicitly. Loopback is
+no private network: a stub on `127.0.0.1` in a development or test host needs no entry.
 
 Administrators keep the connections in the administration's Tools & connections tab, behind the
 administration policy, or the application calls `INhAssistantHttpConnections`: a dash-case name of at most
@@ -99,8 +112,8 @@ code; a version still opts in to each tool by its id. The generic `http.send` st
 In `@newheap/platform-ai-chat/admin` the Tools & connections tab shows "HTTP connections" below the MCP servers
 when `GET admin/http-connections/settings` answers; a server without them answers `404` and the section stays
 out. It lists the connections with their mode, stored secret or reference and last test, creates and edits them
-with a write-only secret, tests and removes them, and shows the allowed hosts and the server's refusals at their
-field. Within the code's ceiling the editor shows "Send tool of its own" with the tool's id and, where the code
+with a write-only secret, tests and removes them, and shows the allowed hosts, whether hosts in a private network
+are refused (`privateNetworksBlocked`, `allowedPrivateHosts`) and the server's refusals at their field. Within the code's ceiling the editor shows "Send tool of its own" with the tool's id and, where the code
 allows dropping it, "Decide each request on its own"; the list shows the tool's id and when its requests are
 decided together. The calls are `NhAssistantAdminApiService.getHttpConnectionSettings` to `testHttpConnection` with
 the `HttpConnection*` models (`sendToolPerConnectionAllowed`, `ownSendTool`, `ownSendToolId`); the mock API of
@@ -109,8 +122,10 @@ the `HttpConnection*` models (`sendToolPerConnectionAllowed`, `ownSendTool`, `ow
 ## Avoid
 
 - Using the HTTP tools for a system the application depends on; write a typed tool in code for it.
-- An empty or wildcard-everything `AllowedHosts`, or turning `BlockPrivateNetworks` off to reach an internal
-  API that a tool in code should reach.
+- An empty or wildcard-everything `AllowedHosts`, or turning `HttpConnections:BlockPrivateNetworks` off to reach
+  an internal API that a tool in code should reach, or that `AllowPrivateHosts` can name.
+- Relying on `Mcp:BlockPrivateNetworks` for HTTP connections, or on refusing IP literals and internal suffixes at
+  save time: a public name can resolve inward later; the connect-time check of the connections' own switch stops it.
 - Putting a full address, credentials or a host in a prompt, script or argument; name the connection.
 - Opting a rule script in to `http.send` where a person should not decide every request, or treating its
   proposal as sent; give that connection a send tool of its own instead.
@@ -132,8 +147,11 @@ address with a query, a host outside the list and every host while the list is e
 model turn and assert the stub received the path, query and credential, and that the result is JSON or CSV
 marked untrusted. Assert each refusal with its code and that the stub received nothing for it: a full address,
 `//`, dot segments, an own query, a `url` argument, a nested query, a redirect, a too-large answer, an HTML
-page, an error status with its data, an unknown and a switched-off connection, a host no longer on the list and
-a listed private address while private networks are blocked. Assert that `http.send` becomes a proposal that
+page, an error status with its data, an unknown and a switched-off connection and a host no longer on the list.
+With a stand-in resolver, assert that a listed name whose DNS answer is private is refused with
+`assistant-http-private-network-blocked` by default whatever the MCP servers' switch says, that only a host the
+code names passes, that configuration shortens but never extends that list, that the switch off lets private
+hosts through, and that link-local and metadata addresses stay refused under every setting. Assert that `http.send` becomes a proposal that
 sends only after approval, records without sending in a shadow run, and that its descriptor never allows running
 without approval. Assert that a person without the tools' policy is refused, that only an administrator reaches
 `admin/http-connections`, and that without `AddHttpConnections` no tool, service or endpoint exists. For a send tool
@@ -152,7 +170,7 @@ the executable references.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantHttpConnectionSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantHttpConnectionSamplesTests.cs)
-- SPM-415 — The outbound rules of HTTP connections refuse a host outside the list, an address in a private network, a redirect to another host, a full address in a path, a too-large answer and an HTML page, and send nothing they refuse
+- SPM-415 — The outbound rules of HTTP connections refuse a host outside the list, an address in a private network the code does not name, a redirect to another host, a full address in a path, a too-large answer and an HTML page, and send nothing they refuse
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantHttpConnectionSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantHttpConnectionSamplesTests.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleHttpConnectionsComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleHttpConnectionsComposition.cs)
   - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs)

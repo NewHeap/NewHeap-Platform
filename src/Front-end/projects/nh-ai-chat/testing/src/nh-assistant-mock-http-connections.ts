@@ -35,7 +35,10 @@ export interface NhAssistantMockHttpConnectionHost {
  * without them. Secrets are write-only, a base address must be on an allowed host, the modes are those of the
  * settings, and a test reports the scenario's outcome (`ok` with status 200 by default) as the connection's last
  * test. A send tool of its own and a dropped individual decision (AO-15) are refused with `not-allowed` unless the
- * scenario's settings allow them, as the code's ceiling does; a setting left out keeps what is stored.
+ * scenario's settings allow them, as the code's ceiling does; a setting left out keeps what is stored. While the
+ * settings block private networks (AO-17, the default), a test of a connection whose address is an IPv4 address in a
+ * private network the settings do not allow reports `assistant-http-private-network-blocked`, as the server does when
+ * the connection is made; the mock resolves no names.
  */
 export class NhAssistantMockHttpConnections {
   private readonly connections = new Map<string, StoredConnection>();
@@ -56,6 +59,8 @@ export class NhAssistantMockHttpConnections {
           requestTimeoutSeconds: 30,
           sendToolPerConnectionAllowed: false,
           sendToolWithoutIndividualDecisionAllowed: false,
+          privateNetworksBlocked: true,
+          allowedPrivateHosts: [],
           ...structuredClone(scenario.settings ?? {})
         }
       : null;
@@ -222,16 +227,36 @@ export class NhAssistantMockHttpConnections {
     return this.connections.delete(id) ? { status: 204 } : failure('assistant-http-connection-not-found');
   }
 
+  /** Whether the settings refuse the connection's address for its private network when the connection is made. */
+  private refusesPrivateNetwork(url: string): boolean {
+    const settings = this.settings!;
+    const host = parse(url)?.hostname.toLowerCase() ?? '';
+    return settings.privateNetworksBlocked !== false && isPrivateAddress(host) && !(settings.allowedPrivateHosts ?? []).includes(host);
+  }
+
   private test(id: string): NhAssistantMockResult {
     const connection = this.connections.get(id);
     if (!connection) {
       return failure('assistant-http-connection-not-found');
     }
 
-    const outcome: HttpConnectionTestResult = this.scenario?.testOutcomes?.[id] ?? { ok: true, code: null, status: 200 };
+    const outcome: HttpConnectionTestResult = this.scenario?.testOutcomes?.[id]
+      ?? (this.refusesPrivateNetwork(connection.url)
+        ? { ok: false, code: 'assistant-http-private-network-blocked', status: null }
+        : { ok: true, code: null, status: 200 });
     this.connections.set(id, { ...connection, lastTestAt: this.now(), lastTestCode: outcome.code });
     return { status: 200, body: outcome };
   }
+}
+
+/** Whether a request to the address is refused for its private network: an IPv4 address of 10/8, 172.16/12, 192.168/16 or 100.64/10. */
+function isPrivateAddress(host: string): boolean {
+  const parts = host.split('.');
+  if (parts.length !== 4 || parts.some(part => !/^\d{1,3}$/.test(part))) {
+    return false;
+  }
+  const [first, second] = parts.map(Number);
+  return first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168) || (first === 100 && second >= 64 && second <= 127);
 }
 
 function booleanOf(value: unknown): boolean | null {

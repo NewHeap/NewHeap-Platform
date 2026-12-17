@@ -452,6 +452,7 @@ internal static class NhAssistantHttpErrors
             Http.NhAssistantHttpCodes.SendToolUnavailable);
         Add(statuses, StatusCodes.Status400BadRequest,
             Http.NhAssistantHttpCodes.HostBlocked,
+            Http.NhAssistantHttpCodes.PrivateNetworkBlocked,
             Http.NhAssistantHttpCodes.PathInvalid,
             Http.NhAssistantHttpCodes.QueryInvalid,
             Http.NhAssistantHttpCodes.MethodInvalid);

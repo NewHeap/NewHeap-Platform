@@ -101,6 +101,21 @@ export class NhAssistantAdminHttpConnectionEditorComponent {
   readonly togetherAllowed = computed(() => this.sendToolAllowed() && this.settings().sendToolWithoutIndividualDecisionAllowed === true);
   /** The id the connection's own send tool gets, or would get with a valid name. */
   readonly sendToolId = computed(() => NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX + (this.connectionId() || '…'));
+  /**
+   * What the server says about hosts in a private network (AO-17): refused, refused except the hosts the code allows,
+   * or reachable; `null` for an older server that does not say.
+   */
+  readonly privateNetworks = computed((): { kind: 'blocked' | 'except' | 'allowed'; hosts: string } | null => {
+    const settings = this.settings();
+    if (settings.privateNetworksBlocked === undefined) {
+      return null;
+    }
+    if (!settings.privateNetworksBlocked) {
+      return { kind: 'allowed', hosts: '' };
+    }
+    const hosts = settings.allowedPrivateHosts ?? [];
+    return hosts.length > 0 ? { kind: 'except', hosts: hosts.join(', ') } : { kind: 'blocked', hosts: '' };
+  });
   readonly usesSecret = computed(() => secretModes.has(this.authMode()));
   /** Whether the connection keeps a stored secret when the secret field stays empty. */
   readonly keepsSecret = computed(() => {

@@ -38,7 +38,9 @@ internal sealed class NhAssistantHttpConnectionService(
             (int)limits.BoundedRequestTimeout().TotalSeconds)
         {
             SendToolPerConnectionAllowed = registration.SendToolPerConnection,
-            SendToolWithoutIndividualDecisionAllowed = registration.SendToolWithoutIndividualDecision
+            SendToolWithoutIndividualDecisionAllowed = registration.SendToolWithoutIndividualDecision,
+            PrivateNetworksBlocked = limits.BlockPrivateNetworks,
+            AllowedPrivateHosts = limits.BlockPrivateNetworks ? registration.PrivateHostsInEffect(limits).ToArray() : []
         };
     }
 

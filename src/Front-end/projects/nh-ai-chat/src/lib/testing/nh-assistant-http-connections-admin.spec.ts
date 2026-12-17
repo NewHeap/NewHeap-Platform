@@ -13,8 +13,9 @@ import { settleAdmin as settle } from './nh-assistant-admin-navigation';
  * and edits them with a write-only secret that the page never shows, shows the server's refusals at their field
  * or with their code, removes one after a confirmation, and stays out entirely on a server without HTTP
  * connections. AO-15: within the code's ceiling an administrator gives a connection a send tool of its own and may
- * let its requests be decided together; outside it the editor shows neither and keeps what is stored. The mock API
- * keeps connections as the server does.
+ * let its requests be decided together; outside it the editor shows neither and keeps what is stored. AO-17: the
+ * editor says whether hosts in a private network are refused and which the code still allows, and a test the server
+ * refused for a private network shows its code. The mock API keeps connections as the server does.
  */
 
 /** A form flow of several requests; generous, so it only matters when the spec fails. */
@@ -286,12 +287,55 @@ describe('HTTP connections in the administration', () => {
     expect([refused.status, refused.body.errors]).toEqual([400, { ownSendTool: ['not-allowed'] }]);
   });
 
+  it('says whether hosts in a private network are refused and shows a refused test with its code', async () => {
+    const privateHosts = { allowedHosts: ['api.example.org', '10.20.30.40', '10.20.30.41'], allowedPrivateHosts: ['10.20.30.41'] };
+    await configure(true, 'en', privateHosts);
+    const { fixture, element } = await render();
+    await call('POST', 'admin/http-connections', { id: 'warehouse', displayName: 'Warehouse', url: 'https://10.20.30.40/api', authMode: 'none', isEnabled: true });
+    await call('POST', 'admin/http-connections', { id: 'stock', displayName: 'Stock', url: 'https://10.20.30.41/api', authMode: 'none', isEnabled: true });
+    fixture.componentInstance.load();
+    await settle(fixture);
+
+    // AO-17: the server refuses a private address the code does not allow when the connection is made.
+    const cards = Array.from(element.querySelectorAll<HTMLElement>('[data-http-connection]'));
+    const warehouse = cards.find(card => text(card).includes('Warehouse'))!;
+    warehouse.querySelector<HTMLButtonElement>('[data-http-test]')!.click();
+    await settle(fixture);
+    expect(text(warehouse.querySelector('[data-http-test-failed]'))).toContain('This host is in a private network');
+    const stock = cards.find(card => text(card).includes('Stock'))!;
+    stock.querySelector<HTMLButtonElement>('[data-http-test]')!.click();
+    await settle(fixture);
+    expect(text(stock.querySelector('[data-http-test-ok]'))).toContain('The server answered (status 200).');
+
+    click(element, '[data-http-new]');
+    await settle(fixture);
+    const hint = element.querySelector('[data-http-private-networks]');
+    expect(hint?.getAttribute('data-http-private-networks')).toBe('except');
+    expect(text(hint)).toBe('A host in a private network is refused when a request is sent, except 10.20.30.41, which the application allows.');
+    const settings = (await call('GET', 'admin/http-connections/settings')).body;
+    expect([settings.privateNetworksBlocked, settings.allowedPrivateHosts]).toEqual([true, ['10.20.30.41']]);
+  }, formFlowTimeout);
+
+  it('says so when the installation lets HTTP connections reach private networks', async () => {
+    await configure(true, 'en', { privateNetworksBlocked: false });
+    const { fixture, element } = await render();
+
+    click(element, '[data-http-new]');
+    await settle(fixture);
+    const hint = element.querySelector('[data-http-private-networks]');
+    expect(hint?.getAttribute('data-http-private-networks')).toBe('allowed');
+    expect(text(hint)).toBe('Hosts in a private network can be reached on this installation.');
+  });
+
   it('speaks Dutch', async () => {
     await configure(true, 'nl');
-    const { element } = await render();
+    const { fixture, element } = await render();
 
     expect(text(element.querySelector('h3'))).toBe('HTTP-verbindingen');
     expect(text(element.querySelector('[data-http-new]'))).toBe('Nieuwe verbinding');
+    click(element, '[data-http-new]');
+    await settle(fixture);
+    expect(text(element.querySelector('[data-http-private-networks="blocked"]'))).toBe('Een host in een privénetwerk wordt geweigerd wanneer een verzoek wordt verstuurd.');
   });
 
   it('speaks Dutch about a send tool of its own', async () => {

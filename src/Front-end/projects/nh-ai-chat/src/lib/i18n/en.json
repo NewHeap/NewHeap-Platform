@@ -783,6 +783,7 @@
       "assistant-http-connection-disabled": "This HTTP connection is switched off. An administrator switches it on in the assistant administration.",
       "assistant-http-auth-mode-not-allowed": "The application no longer allows this connection's authentication. An administrator chooses another one.",
       "assistant-http-host-blocked": "This address is not allowed. Use a host the application allows for HTTP connections, over https.",
+      "assistant-http-private-network-blocked": "This host is in a private network, which HTTP connections may not reach. Only the application's code can allow such a host.",
       "assistant-http-path-invalid": "Give a path below the connection's address, such as /orders/42, never a full address.",
       "assistant-http-query-invalid": "The query must name at most 32 parameters, each with a text, number or yes/no value.",
       "assistant-http-method-invalid": "Choose POST, PUT, PATCH or DELETE to send a change.",

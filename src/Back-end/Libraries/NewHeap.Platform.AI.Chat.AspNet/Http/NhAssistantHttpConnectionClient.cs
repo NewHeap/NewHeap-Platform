@@ -131,18 +131,19 @@ internal sealed record NhAssistantHttpAnswer(int Status, string? MediaType, stri
 /// <summary>
 /// Sends the requests of HTTP connections with the outbound rules of MCP servers, without the MCP protocol: the
 /// connection's own allowed hosts instead of those of MCP servers, https unless loopback where loopback is
-/// allowed, the address checked again after DNS resolution at every connection (private networks when
-/// <c>BlockPrivateNetworks</c> is on, link-local addresses and cloud metadata hosts always), never a redirect,
-/// the credential of the connection's authentication mode for every request (the stored secret or its reference,
-/// or an application's credential provider), the connect timeout of MCP servers, the request timeout and the
-/// response limit of HTTP connections. Only text, JSON and CSV are read. Secrets never reach a log, a result or
-/// an error.
+/// allowed, the address checked again after DNS resolution at every connection (link-local addresses and cloud
+/// metadata hosts always, and private networks by the connections' own switch, AO-17, for every host the code did
+/// not name with <c>AllowPrivateHosts</c>), never a redirect, the credential of the connection's authentication mode
+/// for every request (the stored secret or its reference, or an application's credential provider), the connect
+/// timeout of MCP servers, the request timeout and the response limit of HTTP connections. Only text, JSON and CSV
+/// are read. Secrets never reach a log, a result or an error.
 /// </summary>
 internal sealed class NhAssistantHttpConnectionClient(
     NhAssistantMcpHostGuard guard,
     NhAssistantMcpClientCertificates certificates,
     NhAssistantMcpAuthModeCatalog modes,
     IEnumerable<INhAssistantMcpCredentialProvider> providers,
+    NhAssistantHttpConnectionRegistration registration,
     IOptionsMonitor<NhAssistantOptions> options)
 {
     private readonly INhAssistantMcpCredentialProvider[] _providers = providers.ToArray();
@@ -195,7 +196,7 @@ internal sealed class NhAssistantHttpConnectionClient(
         using var client = new HttpClient(
             new NhAssistantMcpCredentialHandler(credentials, baseAddress, guard, allowedHosts)
             {
-                InnerHandler = CreateSocketsHandler(certificate, settings.Mcp.ConnectTimeout)
+                InnerHandler = CreateSocketsHandler(certificate, settings)
             },
             disposeHandler: true)
         {
@@ -224,11 +225,11 @@ internal sealed class NhAssistantHttpConnectionClient(
         }
         catch (NhAssistantMcpException exception)
         {
-            return Failed(CodeOf(exception.Code), "The request could not be sent.");
+            return Refused(exception.Code);
         }
         catch (HttpRequestException exception) when (Find<NhAssistantMcpException>(exception) is { } inner)
         {
-            return Failed(CodeOf(inner.Code), "The request could not be sent.");
+            return Refused(inner.Code);
         }
         catch (HttpRequestException)
         {
@@ -332,28 +333,62 @@ internal sealed class NhAssistantHttpConnectionClient(
     }
 
     /// <summary>
-    /// The socket handler of one request: no redirects and no cookies, the connect timeout of MCP servers, the
-    /// address checked again after DNS resolution, private networks included when they are blocked, and the client
-    /// certificate.
+    /// The addresses a request to <paramref name="host"/> may connect to, checked when the connection is made on
+    /// every address the DNS lookup returned (AO-17): link-local addresses, cloud metadata hosts and loopback where it
+    /// is not allowed refuse the host under every setting (<c>assistant-mcp-host-blocked</c>, which the client
+    /// reports as <see cref="NhAssistantHttpCodes.HostBlocked"/>), and an address in a private network refuses it
+    /// with <see cref="NhAssistantHttpCodes.PrivateNetworkBlocked"/> while the connections' own switch blocks private
+    /// networks and the code did not name the host. One refused answer refuses the host, so a DNS answer cannot mix
+    /// in an internal target.
     /// </summary>
-    private SocketsHttpHandler CreateSocketsHandler(X509Certificate2? certificate, TimeSpan connectTimeout)
+    /// <exception cref="NhAssistantMcpException">The host is refused; nothing may be sent.</exception>
+    internal static async Task<IReadOnlyList<IPAddress>> ResolveTargetAsync(
+        NhAssistantMcpHostGuard guard,
+        NhAssistantHttpConnectionRegistration registration,
+        string host,
+        string scheme,
+        NhAssistantHttpConnectionOptions settings,
+        CancellationToken cancellationToken)
+    {
+        var addresses = await guard.ResolveUnlessBlockedAsync(host, scheme, cancellationToken);
+        if (addresses.Count == 0)
+        {
+            throw new NhAssistantMcpHostBlockedException();
+        }
+        if (registration.BlocksPrivateNetworkOf(host, settings) && addresses.Any(NhAssistantMcpHostGuard.IsPrivate))
+        {
+            throw new NhAssistantMcpException(
+                NhAssistantHttpCodes.PrivateNetworkBlocked,
+                "The connection's host is in a private network that the application does not allow.")
+            {
+                ToolNotRun = true
+            };
+        }
+
+        return addresses;
+    }
+
+    /// <summary>
+    /// The socket handler of one request: no redirects and no cookies, the connect timeout of MCP servers, the
+    /// address checked again after DNS resolution by <see cref="ResolveTargetAsync"/>, and the client certificate.
+    /// </summary>
+    private SocketsHttpHandler CreateSocketsHandler(X509Certificate2? certificate, NhAssistantOptions settings)
     {
         var handler = new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
             UseCookies = false,
             UseProxy = false,
-            ConnectTimeout = connectTimeout,
+            ConnectTimeout = settings.Mcp.ConnectTimeout,
             ConnectCallback = async (context, token) =>
             {
-                var addresses = await guard.ResolveAllowedStrictAsync(
+                var addresses = await ResolveTargetAsync(
+                    guard,
+                    registration,
                     context.DnsEndPoint.Host,
                     context.InitialRequestMessage.RequestUri?.Scheme ?? Uri.UriSchemeHttp,
+                    settings.HttpConnections,
                     token);
-                if (addresses.Count == 0)
-                {
-                    throw new NhAssistantMcpHostBlockedException();
-                }
                 var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
                 try
                 {
@@ -374,10 +409,18 @@ internal sealed class NhAssistantHttpConnectionClient(
         return handler;
     }
 
-    /// <summary>The code of an outbound failure: a refused host is the HTTP connections' own code.</summary>
-    private static string CodeOf(string code)
+    /// <summary>
+    /// The failure of a request the outbound rules or the credential refused: a refused host is the HTTP connections'
+    /// own code, and a private network says so.
+    /// </summary>
+    private static TaskResult<NhAssistantHttpAnswer> Refused(string code)
     {
-        return code == NhAssistantAdminErrorCodes.McpHostBlocked ? NhAssistantHttpCodes.HostBlocked : code;
+        if (code == NhAssistantHttpCodes.PrivateNetworkBlocked)
+        {
+            return Failed(code, "The connection's host is in a private network that the application does not allow.");
+        }
+
+        return Failed(code == NhAssistantAdminErrorCodes.McpHostBlocked ? NhAssistantHttpCodes.HostBlocked : code, "The request could not be sent.");
     }
 
     private static T? Find<T>(Exception exception)

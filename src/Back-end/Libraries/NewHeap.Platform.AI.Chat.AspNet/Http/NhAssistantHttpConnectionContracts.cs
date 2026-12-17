@@ -18,7 +18,8 @@ public interface INhAssistantHttpConnections
     /// <summary>
     /// What the code and the configuration allow: the authentication modes administrators may choose, the
     /// hosts a connection may use, whether <c>http.send</c> is registered, whether a connection may have a send
-    /// tool of its own and drop its individual decision (AO-15), and the bounds of one request.
+    /// tool of its own and drop its individual decision (AO-15), whether private networks are blocked and which
+    /// private hosts the code allows (AO-17), and the bounds of one request.
     /// </summary>
     NhAssistantHttpConnectionSettingsDto GetSettings();
 
@@ -215,6 +216,19 @@ public sealed record NhAssistantHttpConnectionSettingsDto(
     /// (AO-15): the code called <c>AllowWithoutIndividualDecision</c>.
     /// </summary>
     public bool SendToolWithoutIndividualDecisionAllowed { get; init; }
+
+    /// <summary>
+    /// Whether a host that resolves into a private network is refused when a request is sent (AO-17):
+    /// <c>NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks</c>, on unless configured otherwise.
+    /// </summary>
+    public bool PrivateNetworksBlocked { get; init; } = true;
+
+    /// <summary>
+    /// The hosts reached in a private network although <see cref="PrivateNetworksBlocked"/>: those the code names
+    /// with <c>AllowPrivateHosts</c>, as <c>AllowedPrivateHosts</c> of the configuration shortens them. Empty while
+    /// private networks are not blocked.
+    /// </summary>
+    public IReadOnlyList<string> AllowedPrivateHosts { get; init; } = [];
 }
 
 /// <summary>
@@ -265,10 +279,18 @@ public static class NhAssistantHttpCodes
     public const string AuthModeNotAllowed = "assistant-http-auth-mode-not-allowed";
 
     /// <summary>
-    /// The address is not on a host the configuration allows, or the host rules refuse it (https, a private or
-    /// link-local network, a cloud metadata host, loopback outside development); nothing was sent.
+    /// The address is not on a host the configuration (or the application's host source) allows, or the host rules
+    /// refuse it (https, a link-local network, a cloud metadata host, loopback outside development); nothing was
+    /// sent.
     /// </summary>
     public const string HostBlocked = "assistant-http-host-blocked";
+
+    /// <summary>
+    /// The host resolved into a private network when the connection was to be made, while
+    /// <c>NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks</c> is on and the code does not name the host with
+    /// <c>AllowPrivateHosts</c> (AO-17); nothing was sent.
+    /// </summary>
+    public const string PrivateNetworkBlocked = "assistant-http-private-network-blocked";
 
     /// <summary>
     /// The path is no relative path below the base address: a full address, <c>//</c>, <c>..</c>, a backslash,

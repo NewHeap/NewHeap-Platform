@@ -80,6 +80,15 @@
         } @else {
           <span class="error-text">{{ 'nh-assistant.admin.http.no-allowed-hosts' | translate }}</span>
         }
+        @if (privateNetworks(); as network) {
+          <span [attr.data-http-private-networks]="network.kind">{{
+            (network.kind === 'allowed'
+              ? 'nh-assistant.admin.http.private-networks-allowed'
+              : network.kind === 'except'
+                ? 'nh-assistant.admin.http.private-networks-blocked-except'
+                : 'nh-assistant.admin.http.private-networks-blocked') | translate: { hosts: network.hosts }
+          }}</span>
+        }
       </p>
       @if (serverInvalid('url')) {
         <p class="field-error" [id]="errorId('url')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('url') | nhAssistantTranslate }}</p>

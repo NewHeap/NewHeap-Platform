@@ -5032,7 +5032,14 @@
       "../../src/Front-end/projects/nh-ai-chat/src/lib/i18n/nh-assistant-error-codes.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/i18n/en.json",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/i18n/nl.json",
-      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-status.ts"
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-status.ts",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/http/nh-assistant-admin-http-connection-editor.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/http/nh-assistant-admin-http-connection-editor.component.html",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/i18n/en.json",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/i18n/nl.json",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/models/assistant-http-connection.models.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-http-connections-admin.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-http-connections.ts"
     ],
     "SPM-416": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWebhookTriggersComposition.cs",

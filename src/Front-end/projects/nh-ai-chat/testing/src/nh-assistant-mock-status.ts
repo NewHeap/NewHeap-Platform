@@ -61,6 +61,7 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-alert-kind-delivery-invalid',
     'assistant-rule-script-write-not-allowed',
     'assistant-http-host-blocked',
+    'assistant-http-private-network-blocked',
     'assistant-http-path-invalid',
     'assistant-http-query-invalid',
     'assistant-http-method-invalid',

@@ -96,10 +96,12 @@ public sealed class NhAssistantOptions
     public NhAssistantMcpOptions Mcp { get; set; } = new();
 
     /// <summary>
-    /// The hosts and bounds of the named HTTP connections of the governed HTTP tools
+    /// The hosts, network rules and bounds of the named HTTP connections of the governed HTTP tools
     /// (<c>NewHeap:AI:Assistant:HttpConnections</c>), read only when the application registered them with
-    /// <c>AddHttpConnections</c>. The network rules of <see cref="Mcp"/> other than its allowed hosts
-    /// apply to them as well.
+    /// <c>AddHttpConnections</c>. Private networks are blocked by their own switch,
+    /// <see cref="NhAssistantHttpConnectionOptions.BlockPrivateNetworks"/>; the network rules of <see cref="Mcp"/>
+    /// other than its allowed hosts and its <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/> apply to them
+    /// as well.
     /// </summary>
     public NhAssistantHttpConnectionOptions HttpConnections { get; set; } = new();
 
@@ -310,7 +312,8 @@ public sealed class NhAssistantMcpOptions
     /// <summary>
     /// Whether MCP endpoints in private networks (10/8, 172.16/12, 192.168/16, 100.64/10 and IPv6
     /// unique local addresses) are blocked too. OAuth URLs, which come from remote documents, always
-    /// block them. Hosts in <see cref="AllowedHosts"/> stay reachable.
+    /// block them. Hosts in <see cref="AllowedHosts"/> stay reachable. It governs MCP servers only: HTTP
+    /// connections have a switch of their own, <see cref="NhAssistantHttpConnectionOptions.BlockPrivateNetworks"/>.
     /// </summary>
     public bool BlockPrivateNetworks { get; set; }
 
@@ -479,13 +482,14 @@ public sealed class NhAssistantMcpOptions
 }
 
 /// <summary>
-/// The hosts and bounds of the named HTTP connections of the governed HTTP tools
+/// The hosts, network rules and bounds of the named HTTP connections of the governed HTTP tools
 /// (<c>NewHeap:AI:Assistant:HttpConnections</c>, AO-8). A connection's address must use a host of
-/// <see cref="AllowedHosts"/>, which replaces the allowed hosts of MCP servers for HTTP connections;
-/// every other network rule of <see cref="NhAssistantMcpOptions"/> applies unchanged: https unless
-/// loopback where loopback is allowed, private networks when <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/>
-/// is on (also for a host of this list, which every connection needs), link-local addresses and cloud metadata hosts never, and
-/// <see cref="NhAssistantMcpOptions.ConnectTimeout"/>. A request never follows a redirect.
+/// <see cref="AllowedHosts"/>, which replaces the allowed hosts of MCP servers for HTTP connections. Private
+/// networks are refused by a switch of their own, <see cref="BlockPrivateNetworks"/>, on by default (AO-17), for
+/// every host but those the code names with <c>AllowPrivateHosts</c>. The other network rules of
+/// <see cref="NhAssistantMcpOptions"/> apply unchanged: https unless loopback where loopback is allowed,
+/// link-local addresses and cloud metadata hosts never, and <see cref="NhAssistantMcpOptions.ConnectTimeout"/>.
+/// A request never follows a redirect.
 /// </summary>
 public sealed class NhAssistantHttpConnectionOptions
 {
@@ -510,10 +514,36 @@ public sealed class NhAssistantHttpConnectionOptions
     /// <summary>
     /// Host names or <c>*.</c> suffix patterns the base address of an HTTP connection may use. Empty, the
     /// default, allows none: an installation names the hosts its agents may reach. Unlike the MCP list it lifts
-    /// no block of private networks: with <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/> on, a host that
-    /// resolves into one is refused.
+    /// no block of private networks: while <see cref="BlockPrivateNetworks"/> is on, a host that resolves into one
+    /// is refused unless the code names it with <c>AllowPrivateHosts</c>. An application's host source
+    /// (<c>INhAssistantHttpConnectionHostSource</c>) may add hosts its own data names, read per call.
     /// </summary>
     public IList<string> AllowedHosts { get; set; } = [];
+
+    /// <summary>
+    /// Whether a request of an HTTP connection is refused when its host resolves into a private network (10/8,
+    /// 172.16/12, 192.168/16, 100.64/10 and IPv6 unique local addresses), with
+    /// <c>assistant-http-private-network-blocked</c>: on unless configured otherwise
+    /// (<c>NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks</c>, AO-17). It is checked when the connection is
+    /// made, on every address the DNS lookup returned, so a public name that points inward later is refused too.
+    /// Only the hosts the code names with <c>AllowPrivateHosts</c>, as <see cref="AllowedPrivateHosts"/> shortens
+    /// that list, are reached in a private network; <see cref="AllowedHosts"/> and an application's host source
+    /// never lift it. It is independent of <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/>, which governs
+    /// MCP servers only. Loopback stays under the loopback rule of MCP servers (Development, or
+    /// <see cref="NhAssistantMcpOptions.AllowLoopback"/> outside Production), and link-local addresses and cloud
+    /// metadata hosts stay refused under every setting.
+    /// </summary>
+    public bool BlockPrivateNetworks { get; set; } = true;
+
+    /// <summary>
+    /// The hosts of the code's <c>AllowPrivateHosts</c> this installation lets HTTP connections reach in a private
+    /// network while <see cref="BlockPrivateNetworks"/> is on: exact host names or IP addresses
+    /// (<c>NewHeap:AI:Assistant:HttpConnections:AllowedPrivateHosts</c>). Empty, the default, takes the code's list as
+    /// it is; a list keeps only those of the code's hosts it names too, so configuration can shorten the code's
+    /// list but never add to it. A host must still be on <see cref="AllowedHosts"/> (or come from the
+    /// application's host source) to be used at all.
+    /// </summary>
+    public IList<string> AllowedPrivateHosts { get; set; } = [];
 
     /// <summary>
     /// The longest one request may take, from sending it to the last byte of its answer: 30 seconds by
@@ -560,6 +590,11 @@ public sealed class NhAssistantHttpConnectionOptions
         {
             throw new InvalidOperationException(
                 "NewHeap:AI:Assistant:HttpConnections:AllowedHosts may not contain an empty host.");
+        }
+        if (AllowedPrivateHosts.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new InvalidOperationException(
+                "NewHeap:AI:Assistant:HttpConnections:AllowedPrivateHosts may not contain an empty host.");
         }
     }
 

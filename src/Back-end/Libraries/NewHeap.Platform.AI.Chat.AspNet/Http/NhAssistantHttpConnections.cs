@@ -134,7 +134,10 @@ public static class NhAssistantHttpConnections
     /// the admin policy and <see cref="INhAssistantHttpConnections"/>. Agents use the tools only through their tool
     /// selectors (<c>http.*</c>) and, for work on their own, a grant (<c>Grant("http.get")</c>); a rule script needs
     /// <c>http.send</c> in <c>AllowWrites</c>, and its write becomes a proposal. The hosts come from
-    /// <c>NewHeap:AI:Assistant:HttpConnections:AllowedHosts</c>, which allows none until it names them. With
+    /// <c>NewHeap:AI:Assistant:HttpConnections:AllowedHosts</c>, which allows none until it names them. A host that
+    /// resolves into a private network is refused when the connection is made unless the code names it with
+    /// <see cref="NhAssistantHttpConnectionsBuilder.AllowPrivateHosts"/> or the configuration turns
+    /// <c>NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks</c> off (AO-17). With
     /// <see cref="NhAssistantHttpConnectionsBuilder.AllowSendToolPerConnection"/> an administrator may also give a
     /// connection a send tool of its own, <c>http.send.{id}</c> (AO-15). Call it once.
     /// </summary>
@@ -181,6 +184,7 @@ public static class NhAssistantHttpConnections
 public sealed class NhAssistantHttpConnectionsBuilder
 {
     private readonly List<string> _authModes = [.. NhAssistantHttpConnections.DefaultAuthModes];
+    private readonly List<string> _privateHosts = [];
     private string? _policy;
     private string? _approvalPolicy;
     private bool _readOnly;
@@ -270,6 +274,47 @@ public sealed class NhAssistantHttpConnectionsBuilder
     }
 
     /// <summary>
+    /// Names the hosts in a private network that HTTP connections may reach although private networks are blocked
+    /// (AO-17, <c>NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks</c>, on by default): exact host names or
+    /// IP addresses, such as <c>billing.internal</c>, never a pattern. A request to any other host that resolves into
+    /// a private network is refused with <c>assistant-http-private-network-blocked</c> when the connection is made.
+    /// This list is the ceiling: configuration can only shorten it
+    /// (<c>NewHeap:AI:Assistant:HttpConnections:AllowedPrivateHosts</c>), a host still needs to be an allowed host to
+    /// be used at all, and neither the allowed hosts nor a host source lift the block. Name only the few internal
+    /// systems the application really needs; a second call adds hosts. Loopback, link-local addresses and cloud
+    /// metadata hosts keep their own rules.
+    /// </summary>
+    /// <exception cref="ArgumentException">No host, or a host that is no exact host name or IP address, such as a
+    /// pattern, an address with a scheme, a port or a path.</exception>
+    public NhAssistantHttpConnectionsBuilder AllowPrivateHosts(params string[] hosts)
+    {
+        ArgumentNullException.ThrowIfNull(hosts);
+        if (hosts.Length == 0)
+        {
+            throw new ArgumentException("Name at least one private host.", nameof(hosts));
+        }
+
+        var normalized = new List<string>(hosts.Length);
+        foreach (var host in hosts)
+        {
+            var name = NhAssistantHttpHostNames.Normalize(host);
+            if (name is null)
+            {
+                throw new ArgumentException(
+                    $"'{host}' is no exact host name or IP address; a private host is named exactly, never by a pattern, scheme, port or path.",
+                    nameof(hosts));
+            }
+            normalized.Add(name);
+        }
+
+        foreach (var name in normalized.Where(name => !_privateHosts.Contains(name, StringComparer.Ordinal)))
+        {
+            _privateHosts.Add(name);
+        }
+        return this;
+    }
+
+    /// <summary>
     /// The classification of what the tools return, which the model profiles of the agents that use them must
     /// permit; <see cref="NhAiDataClassification.Internal"/> by default.
     /// </summary>
@@ -294,7 +339,8 @@ public sealed class NhAssistantHttpConnectionsBuilder
         return new NhAssistantHttpConnectionRegistration(_authModes.ToArray(), _policy, _approvalPolicy, !_readOnly, _classification)
         {
             SendToolPerConnection = _sendToolPerConnection,
-            SendToolWithoutIndividualDecision = _sendToolWithoutIndividualDecision
+            SendToolWithoutIndividualDecision = _sendToolWithoutIndividualDecision,
+            PrivateHosts = _privateHosts.ToArray()
         };
     }
 }
@@ -339,9 +385,52 @@ internal sealed record NhAssistantHttpConnectionRegistration(
     /// <summary>Whether a connection's own send tool may drop the individual decision (AO-15).</summary>
     public bool SendToolWithoutIndividualDecision { get; init; }
 
+    /// <summary>
+    /// The hosts the code lets connections reach in a private network (AO-17, <c>AllowPrivateHosts</c>), in the form
+    /// <see cref="NhAssistantHttpHostNames.Normalize"/> gives.
+    /// </summary>
+    public IReadOnlyList<string> PrivateHosts { get; init; } = [];
+
     public bool AllowsAuthMode(string? mode)
     {
         return mode is not null && AuthModes.Contains(mode, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The private hosts in effect while private networks are blocked: the code's list, as the configuration's
+    /// <see cref="NhAssistantHttpConnectionOptions.AllowedPrivateHosts"/> shortens it; the configuration never adds a
+    /// host.
+    /// </summary>
+    public IReadOnlyList<string> PrivateHostsInEffect(NhAssistantHttpConnectionOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (PrivateHosts.Count == 0 || options.AllowedPrivateHosts.Count == 0)
+        {
+            return PrivateHosts;
+        }
+
+        var configured = options.AllowedPrivateHosts
+            .Select(NhAssistantHttpHostNames.Normalize)
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+        return PrivateHosts.Where(configured.Contains).ToArray();
+    }
+
+    /// <summary>
+    /// Whether a request to <paramref name="host"/> is refused when the host resolves into a private network: while
+    /// <see cref="NhAssistantHttpConnectionOptions.BlockPrivateNetworks"/> is on, for every host but the private hosts
+    /// in effect. The allowed hosts and a host source never lift it.
+    /// </summary>
+    public bool BlocksPrivateNetworkOf(string host, NhAssistantHttpConnectionOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (!options.BlockPrivateNetworks)
+        {
+            return false;
+        }
+
+        var normalized = NhAssistantHttpHostNames.Normalize(host);
+        return normalized is null || !PrivateHostsInEffect(options).Contains(normalized, StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -359,6 +448,54 @@ internal sealed record NhAssistantHttpConnectionRegistration(
     public bool RequiresIndividualDecision(AssistantMcpServer connection)
     {
         return !(SendToolWithoutIndividualDecision && connection.OwnSendToolWithoutIndividualDecision);
+    }
+}
+
+/// <summary>
+/// The exact host names of the private hosts of HTTP connections (AO-17), compared in the form a connection reaches
+/// them: an IP address in its canonical text, a DNS name in its ASCII form, both in lowercase and without a trailing
+/// dot. A pattern, a scheme, a port or a path is no host name.
+/// </summary>
+internal static class NhAssistantHttpHostNames
+{
+    private static readonly System.Globalization.IdnMapping Idn = new();
+
+    /// <summary>The normalized name of <paramref name="host"/>, or <see langword="null"/> when it is no host name.</summary>
+    public static string? Normalize(string? host)
+    {
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return null;
+        }
+
+        var trimmed = host.Trim().TrimEnd('.');
+        if (trimmed.Length > 2 && trimmed[0] == '[' && trimmed[^1] == ']')
+        {
+            trimmed = trimmed[1..^1];
+        }
+        if (trimmed.Length == 0)
+        {
+            return null;
+        }
+
+        var hostType = Uri.CheckHostName(trimmed);
+        if (hostType is UriHostNameType.IPv4 or UriHostNameType.IPv6 && System.Net.IPAddress.TryParse(trimmed, out var address))
+        {
+            return address.ToString().ToLowerInvariant();
+        }
+        if (hostType != UriHostNameType.Dns)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Idn.GetAscii(trimmed).ToLowerInvariant();
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 }
 
