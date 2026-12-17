@@ -1546,7 +1546,7 @@ internal sealed partial class NhAssistantTurnRunner(
             RuleResultJson = state.RuleResultJson,
             SubmittedResultJson = state.SubmittedResultJson,
             ResultSubmissions = state.ResultSubmissions,
-            ResultMisfit = state.SubmittedResultJson is null ? state.ResultMisfit : null,
+            ResultMisfit = state.ResultMisfit,
             MissingMcpConnections = state.McpTools?.MissingConnections is { Count: > 0 } loaded ? loaded : state.MissingMcpConnections
         };
     }
@@ -3253,7 +3253,7 @@ internal sealed partial class NhAssistantTurnRunner(
     {
         return state.ExtraFunctions
             .OfType<NhAssistantMemoryFunction>()
-            .FirstOrDefault(function => function.Descriptor == NhAssistantMemoryFunction.SubmitResultDescriptor);
+            .FirstOrDefault(function => ReferenceEquals(function.Descriptor, NhAssistantMemoryFunction.SubmitResultDescriptor));
     }
 
     /// <summary>
