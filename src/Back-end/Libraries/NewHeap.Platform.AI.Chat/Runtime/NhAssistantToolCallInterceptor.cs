@@ -405,6 +405,46 @@ internal sealed class NhAssistantTurnState
     public string? RuleResultJson { get; set; }
 
     /// <summary>
+    /// Whether the turn's model is offered <c>submit_result</c> (AO-16): a run's model in a skill with a result
+    /// schema. It follows the skill the turn is in.
+    /// </summary>
+    public bool OffersResultTool { get; set; }
+
+    /// <summary>
+    /// The typed result the model gave with <c>submit_result</c> in the turn's skill, which fit its schema
+    /// (AO-16); the run checks it again when it completes. <see langword="null"/> while none fit.
+    /// </summary>
+    public string? SubmittedResultJson { get; set; }
+
+    /// <summary>
+    /// How often the model called <c>submit_result</c> in the turn's skill (AO-16), at most
+    /// <see cref="Runs.NhAssistantRunTypedResults.MaxSubmissionsPerTurn"/>.
+    /// </summary>
+    public int ResultSubmissions { get; set; }
+
+    /// <summary>
+    /// Why the last result the model gave with <c>submit_result</c> did not fit (AO-16); cleared by one that fits.
+    /// </summary>
+    public Runs.NhAssistantTypedResultCheck? ResultMisfit { get; set; }
+
+    /// <summary>
+    /// Set by <c>submit_result</c> when its result fit or its last attempt did not: the model loop ends after
+    /// the call, as it does after <c>use_skill</c>.
+    /// </summary>
+    public bool ResultEndsTurn { get; set; }
+
+    /// <summary>
+    /// Whether the turn still owes its typed result through <c>submit_result</c>: one of its tool calls stays
+    /// free for it, and a closing call after a limit offers only that tool (AO-16).
+    /// </summary>
+    public bool AwaitsResult => OffersResultTool && !RuleTurn && SubmittedResultJson is null;
+
+    /// <summary>
+    /// Whether the model may still call <c>submit_result</c> in this turn: it owes its result and has attempts left.
+    /// </summary>
+    public bool MaySubmitResult => AwaitsResult && ResultSubmissions < Runs.NhAssistantRunTypedResults.MaxSubmissionsPerTurn;
+
+    /// <summary>
     /// How the turn worked: one of the values in <see cref="NhAssistantRunKinds"/>.
     /// </summary>
     public string Kind => HandedOver
@@ -765,10 +805,12 @@ internal sealed class NhAssistantToolCallInterceptor(
     {
         var descriptor = request.Descriptor;
         var step = request.Step;
-        if (state.ToolsDisabled || state.PendingClientTool is not null)
+        var resultCall = step is null && IsResultSubmission(descriptor, request.Function);
+        if (state.PendingClientTool is not null || (state.ToolsDisabled && !resultCall))
         {
             // Once the turn waits for its person's browser, no further call of the same answer runs: the
-            // turn continues with the browser's report.
+            // turn continues with the browser's report. A turn whose tools are disabled, after a refused
+            // decision or for the closing answer after a limit, still gives its typed result (AO-16).
             return NhAssistantCallOutcome.Refused(Refusal(ToolsDisabledCode), ToolsDisabledCode, terminate: true);
         }
         if (state.TokenAllowanceUsed)
@@ -801,9 +843,11 @@ internal sealed class NhAssistantToolCallInterceptor(
             return NhAssistantCallOutcome.Refused(Refusal(NhAssistantErrorCodes.ConsultToolNotSelected), NhAssistantErrorCodes.ConsultToolNotSelected);
         }
         // The call of a composition or script counted once already; its first step uses that count,
-        // and every further step counts as a call of its own.
+        // and every further step counts as a call of its own. submit_result counts too, but no limit
+        // refuses it: its attempts have a bound of their own (AO-16).
         if ((step is null || !step.UsesCallerCount)
-            && state.Scope.IncrementToolCalls() > state.Scope.Limits.MaxToolCallsPerTurn)
+            && state.Scope.IncrementToolCalls() > MaxOtherToolCalls()
+            && !resultCall)
         {
             state.ToolCallLimitReached = true;
             return NhAssistantCallOutcome.Refused(Refusal(NhAssistantErrorCodes.ToolCallLimitReached), NhAssistantErrorCodes.ToolCallLimitReached, terminate: true);
@@ -1078,6 +1122,11 @@ internal sealed class NhAssistantToolCallInterceptor(
         if (state.RequestedSkill is not null)
         {
             // use_skill: the loop ends here and the turn continues in the chosen skill.
+            terminate = true;
+        }
+        if (state.ResultEndsTurn)
+        {
+            // submit_result kept the typed result or used its last attempt: the turn ends here (AO-16).
             terminate = true;
         }
         if (state.Scope.BudgetExhausted)
@@ -3112,6 +3161,26 @@ internal sealed class NhAssistantToolCallInterceptor(
                 }
             },
             NhAssistantContent.JsonOptions);
+    }
+
+    /// <summary>
+    /// Whether the call is the turn's own <c>submit_result</c> (AO-16), not a tool of the application with
+    /// the same name.
+    /// </summary>
+    private bool IsResultSubmission(NhAiToolDescriptor descriptor, AIFunction function)
+    {
+        return string.Equals(descriptor.Id, NhAssistantMemoryFunction.SubmitResultDescriptor.Id, StringComparison.Ordinal)
+            && FindMemory(function) is not null;
+    }
+
+    /// <summary>
+    /// The calls of the turn other than <c>submit_result</c> may use: the turn's limit, one less while the turn
+    /// owes its typed result, so one call stays free for it (AO-16), but never less than one.
+    /// </summary>
+    private int MaxOtherToolCalls()
+    {
+        var max = state.Scope.Limits.MaxToolCallsPerTurn;
+        return state.AwaitsResult && max > 1 ? max - 1 : max;
     }
 
     /// <summary>
