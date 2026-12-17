@@ -959,8 +959,9 @@ internal sealed partial class NhAssistantAgentPackageService
 
     /// <summary>
     /// The live rule scripts of the agent (RB-2): each within the importing host's ceiling, for its own
-    /// rules or a skill it has or the package brings, at most once; the next version, live or under four
-    /// eyes as the candidate.
+    /// rules or a skill it has or the package brings, at most once; the next version, live, or as the
+    /// candidate next to the live version when the ceiling imports rule scripts as candidates or requires
+    /// four eyes (AO-18). The part is changed when it differs from the live version, which keeps running.
     /// </summary>
     private async Task PlanRuleScriptsAsync(
         NhAssistantPackagePlan plan,
@@ -1016,7 +1017,13 @@ internal sealed partial class NhAssistantAgentPackageService
 
             var import = prepared.Data!;
             part.ExpectedVersion = import.ExpectedRevision;
-            part.AsCandidate = import.Row.Status == NhAssistantRuleScriptStatuses.Candidate;
+            // The link records the package's version; a candidate an import made of it is no local change, as
+            // for a skill or trigger, so a later import compares the link with the live version and the
+            // candidate (AO-18).
+            var hashes = new[] { import.Current, import.Candidate }
+                .OfType<AssistantRuleScriptVersion>()
+                .Select(version => NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.RuleScriptOf(version)))
+                .ToArray();
             Decide(
                 agent,
                 part,
@@ -1024,8 +1031,9 @@ internal sealed partial class NhAssistantAgentPackageService
                 import.Row,
                 import.Current is null ? null : NhAssistantPackageFields.Of(import.Current),
                 NhAssistantPackageFields.Of(import.Row),
-                import.Current is null ? [] : [NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.RuleScriptOf(import.Current))],
+                hashes,
                 options);
+            part.AsCandidate = part.Writes && import.Row.Status == NhAssistantRuleScriptStatuses.Candidate;
         }
     }
 

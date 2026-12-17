@@ -12,7 +12,8 @@ internal sealed class NhAssistantAgentPackageLinks(
     NhAssistantAgentPackageStore packages,
     NhAssistantAdminStore admin,
     NhAssistantRunConfigurationStore runConfiguration,
-    NhAssistantAgentMetadataStore metadata)
+    NhAssistantAgentMetadataStore metadata,
+    NhAssistantRuleScriptStore ruleScripts)
 {
     /// <summary>
     /// The package an agent belongs to with its linked parts; <see langword="null"/> for an agent no
@@ -121,8 +122,8 @@ internal sealed class NhAssistantAgentPackageLinks(
     }
 
     /// <summary>
-    /// The hashes of the linked parts as the host has them now, by part key: of a skill or trigger its
-    /// live version and its candidate.
+    /// The hashes of the linked parts as the host has them now, by part key: of a skill, trigger or rule
+    /// script its live version and its candidate.
     /// </summary>
     private async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> CurrentHashesAsync(
         string agentId,
@@ -191,6 +192,17 @@ internal sealed class NhAssistantAgentPackageLinks(
             {
                 hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.SubjectSet, item.Name)] =
                     [NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.SubjectSetOf(item))];
+            }
+        }
+        if (kinds.Contains(NhAssistantPackagePartKinds.RuleScript))
+        {
+            // A rule script an import made a candidate of is the package's version, not a local change (AO-18).
+            foreach (var group in (await ruleScripts.GetLiveAndCandidatesOfAgentAsync(agentId, cancellationToken))
+                         .GroupBy(item => item.SkillId, StringComparer.Ordinal))
+            {
+                hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.RuleScript, group.Key)] = group
+                    .Select(item => NhAssistantAgentPackageFormat.HashOf(NhAssistantAgentPackageParts.RuleScriptOf(item)))
+                    .ToArray();
             }
         }
         if (kinds.Contains(NhAssistantPackagePartKinds.Metadata))

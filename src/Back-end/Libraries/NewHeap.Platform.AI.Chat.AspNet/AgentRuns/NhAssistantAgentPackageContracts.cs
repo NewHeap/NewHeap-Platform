@@ -68,8 +68,10 @@ public sealed record NhAssistantPackageAgent(
     /// <summary>
     /// The live versions of its rule scripts (RB-2): of its own rules and of its skills, each at most
     /// once, part <c>ruleScript</c> or <c>ruleScript:{skillId}</c>. The import adds each as the next version
-    /// within the importing host's <c>UseRuleScriptsAsData</c>, live, or as the candidate when the host
-    /// requires four eyes. Left out when the agent has none, so older hosts still read the package.
+    /// within the importing host's <c>UseRuleScriptsAsData</c>, live, or as the candidate in the importing
+    /// administrator's name when the host imports rule scripts as candidates (<c>ImportAsCandidate</c>, AO-18)
+    /// or requires four eyes; the live version then keeps running. Left out when the agent has none, so older
+    /// hosts still read the package.
     /// </summary>
     public IReadOnlyList<NhAssistantPackageRuleScript>? RuleScripts { get; init; }
 
@@ -437,10 +439,21 @@ public sealed record NhAssistantAgentPackagePartDto(
     IReadOnlyList<string> LockedFields)
 {
     /// <summary>
-    /// For a skill or trigger an import makes a candidate of (<c>apply: shadow</c>): the candidate's
-    /// version; otherwise <see langword="null"/>.
+    /// For a part an import made a candidate of (<see cref="AsCandidate"/>): the candidate's version;
+    /// otherwise <see langword="null"/>, also in a preview.
     /// </summary>
     public int? CandidateVersion { get; init; }
+
+    /// <summary>
+    /// <see langword="true"/> for a part the import saves, or saved, as the candidate next to its live version
+    /// instead of live: a changed skill or trigger under <c>apply: shadow</c>, and a new or changed rule script on
+    /// a host whose ceiling imports rule scripts as candidates (<c>UseRuleScriptsAsData(scripts =&gt;
+    /// scripts.ImportAsCandidate())</c>, AO-18) or requires four eyes. The live version keeps running until an
+    /// administrator sets the candidate live; a rule script's candidate is saved in the importing administrator's
+    /// name. <see langword="null"/> otherwise, also for a part the import does not write.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AsCandidate { get; init; }
 
     /// <summary>
     /// What the part changes of whose rights the agent uses, who reaches it, who decides its proposals and what

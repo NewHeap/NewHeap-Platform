@@ -850,8 +850,10 @@ internal sealed class NhAssistantRuleScriptService(
 
     /// <summary>
     /// Prepares the live version of a rule script an agent package carries (PK8), within the importing
-    /// host's ceiling: the version to add, live or, under four eyes, as the candidate another administrator
-    /// sets live; the live version it replaces; and the revision the import expects.
+    /// host's ceiling: the version to add, live or, when the ceiling imports rule scripts as candidates
+    /// (<see cref="NhAssistantRuleScriptCeiling.ImportAsCandidate"/>, AO-18) or requires four eyes, as the
+    /// candidate in the importing administrator's name that an administrator sets live; the live version and
+    /// the candidate that waits; and the revision the import expects.
     /// </summary>
     internal async Task<TaskResult<NhAssistantRuleScriptImport>> PrepareImportAsync(
         string agentId,
@@ -885,7 +887,9 @@ internal sealed class NhAssistantRuleScriptService(
 
         var ruleScript = await store.FindAsync(agentId, KeyOf(skillId), cancellationToken);
         var current = ruleScript?.Versions.FirstOrDefault(item => item.Status == NhAssistantRuleScriptStatuses.Live);
-        var live = !registration.RuleScriptsAsData!.RequireFourEyes;
+        var waiting = ruleScript?.Versions.FirstOrDefault(item => item.Status == NhAssistantRuleScriptStatuses.Candidate);
+        // The live version keeps running while the package's version waits as the candidate (AO-18).
+        var live = !registration.RuleScriptsAsData!.ImportsAsCandidate;
         var now = _applicationClock.GetUtcNow();
         var row = new AssistantRuleScriptVersion
         {
@@ -902,7 +906,10 @@ internal sealed class NhAssistantRuleScriptService(
             LiveAt = live ? now : null,
             LiveBy = live ? actorId : null
         };
-        return TaskResult<NhAssistantRuleScriptImport>.Succeeded(new NhAssistantRuleScriptImport(row, current, ruleScript?.Revision ?? 0));
+        return TaskResult<NhAssistantRuleScriptImport>.Succeeded(new NhAssistantRuleScriptImport(row, current, ruleScript?.Revision ?? 0)
+        {
+            Candidate = waiting
+        });
     }
 
     /// <summary>
@@ -1082,7 +1089,10 @@ internal sealed class NhAssistantRuleScriptService(
             ceiling?.Writes.Order(StringComparer.Ordinal).ToArray() ?? [],
             ceiling is null ? 0 : NhAssistantRuleScriptRuntime.WritesPerRunOf(ceiling, limits),
             ceiling?.Destructive.Order(StringComparer.Ordinal).ToArray() ?? [],
-            registration.RuleScriptsAsData?.RequireFourEyes ?? false);
+            registration.RuleScriptsAsData?.RequireFourEyes ?? false)
+        {
+            ImportAsCandidate = registration.RuleScriptsAsData?.ImportAsCandidate ?? false
+        };
     }
 
     private static string? CodeRuleOf(NhAssistantAgentRunOptions options, string? skillId)
@@ -1194,10 +1204,16 @@ internal static class NhAssistantRuleScriptLines
 }
 
 /// <summary>
-/// The live version of a rule script an agent package's import adds: the version, the live version it
-/// replaces and the rule script's revision the import expects.
+/// The version of a rule script an agent package's import adds, live or as the candidate: the version, the
+/// live version it replaces or runs next to and the rule script's revision the import expects.
 /// </summary>
 internal sealed record NhAssistantRuleScriptImport(
     AssistantRuleScriptVersion Row,
     AssistantRuleScriptVersion? Current,
-    int ExpectedRevision);
+    int ExpectedRevision)
+{
+    /// <summary>
+    /// The candidate that waits, which the version replaces; <see langword="null"/> without one.
+    /// </summary>
+    public AssistantRuleScriptVersion? Candidate { get; init; }
+}
