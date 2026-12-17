@@ -32,7 +32,8 @@ let nextId = 0;
 /**
  * The named HTTP connections of the governed tools `http.get` and `http.send` (AO-8), next to the MCP servers
  * under "Tools & connections": list, create, edit, test with the harmless request `GET` of the base address, and
- * remove. Shown only when the server has them (`AddHttpConnections`); a server without them answers `404`, and
+ * remove. A connection with a send tool of its own (AO-15) shows the tool's id, and whether its requests are decided
+ * together. Shown only when the server has them (`AddHttpConnections`); a server without them answers `404`, and
  * the section stays out. Secrets are entered only in the editor and never shown again. A connection decides what
  * agents with the HTTP tools can reach, so a person without the agent rights policy adds none and changes none.
  */
@@ -142,6 +143,11 @@ export class NhAssistantAdminHttpConnectionsComponent {
   /** The label of an authentication mode: the MCP servers' label of a built-in mode, the mode's name otherwise. */
   modeKeys(mode: string): string[] {
     return [`nh-assistant.admin.mcp.auth.${mode}`];
+  }
+
+  /** Whether the requests of the connection's own send tool are decided together: stored so and within the code's ceiling. */
+  decidedTogether(connection: HttpConnection): boolean {
+    return connection.ownSendToolRequiresIndividualDecision === false && this.settings()?.sendToolWithoutIndividualDecisionAllowed === true;
   }
 
   usesSecret(connection: HttpConnection): boolean {

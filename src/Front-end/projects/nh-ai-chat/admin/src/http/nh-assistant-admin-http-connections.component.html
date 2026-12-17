@@ -67,6 +67,12 @@
                 @if (connection.authModeAllowed === false) {
                   <span class="badge danger" data-http-mode-refused>{{ 'nh-assistant.admin.http.mode-not-allowed' | translate }}</span>
                 }
+                @if (connection.ownSendToolId; as toolId) {
+                  <span class="badge" data-http-own-send-tool-id>{{ 'nh-assistant.admin.http.own-send-tool-id' | translate: { tool: toolId } }}</span>
+                  @if (decidedTogether(connection)) {
+                    <span class="badge warning" data-http-decided-together>{{ 'nh-assistant.admin.http.decided-together' | translate }}</span>
+                  }
+                }
                 @if (connection.lastTestAt; as testedAt) {
                   @if (connection.lastTestCode; as code) {
                     <span class="badge danger">{{ 'nh-assistant.admin.http.test-failed-at' | translate: { date: (testedAt | date: 'medium') } }}</span>

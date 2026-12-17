@@ -6,6 +6,7 @@ import {
   HttpConnectionInput,
   HttpConnectionSettings,
   NH_ASSISTANT_HTTP_CONNECTION_MAX_ID,
+  NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX,
   NhAssistantAdminApiService,
   NhAssistantError,
   ɵnhAssistantErrorKeys as nhAssistantErrorKeys,
@@ -19,7 +20,19 @@ import { NhAssistantAgentRightsHintComponent } from '../agents/nh-assistant-agen
 import { startNhAssistantAdminTranslations } from '../i18n/nh-assistant-admin-translations';
 
 /** The fields of a connection the server reports errors for, as the editor shows them. */
-const connectionFields = ['id', 'displayName', 'url', 'authMode', 'headerName', 'secret', 'secretReference', 'userName', 'clientCertificateReference'] as const;
+const connectionFields = [
+  'id',
+  'displayName',
+  'url',
+  'authMode',
+  'headerName',
+  'secret',
+  'secretReference',
+  'userName',
+  'clientCertificateReference',
+  'ownSendTool',
+  'ownSendToolRequiresIndividualDecision'
+] as const;
 
 /** The modes that send a stored secret or its reference. */
 const secretModes = new Set(['bearer', 'api-key', 'basic']);
@@ -31,9 +44,12 @@ let nextId = 0;
 /**
  * The editor of one HTTP connection (AO-8): its name, display name, base address on an allowed host,
  * authentication within the modes the code allows, and the secret, which is write-only: a stored secret is never
- * shown again, an empty field keeps it and "Remove secret" clears it. A refused save shows each of the server's
- * field errors at its field. A connection decides what agents with the HTTP tools can reach, so a person without
- * the agent rights policy sees its settings without changing them.
+ * shown again, an empty field keeps it and "Remove secret" clears it. Where the code allows it, the connection gets a
+ * send tool of its own, `http.send.{id}` (AO-15), whose requests are decided on their own unless the code lets the
+ * administrator drop that; the editor shows those settings only within the code's ceiling and otherwise leaves the
+ * stored ones alone. A refused save shows each of the server's field errors at its field. A connection decides what
+ * agents with the HTTP tools can reach, so a person without the agent rights policy sees its settings without
+ * changing them.
  */
 @Component({
   selector: 'nh-assistant-admin-http-connection-editor',
@@ -68,6 +84,10 @@ export class NhAssistantAdminHttpConnectionEditorComponent {
   readonly secretReference = signal('');
   readonly clearSecret = signal(false);
   readonly isEnabled = signal(true);
+  /** A send tool of its own (AO-15). */
+  readonly ownSendTool = signal(false);
+  /** Whether every request of the connection's own send tool is decided on its own (AO-15). */
+  readonly ownSendToolIndividual = signal(true);
   readonly submitted = signal(false);
   readonly saving = signal(false);
   readonly error = signal<NhAssistantError | null>(null);
@@ -75,6 +95,12 @@ export class NhAssistantAdminHttpConnectionEditorComponent {
   readonly touched = signal<ReadonlySet<string>>(new Set());
 
   readonly isNew = computed(() => this.connection() === null);
+  /** Whether the code lets a connection have a send tool of its own. */
+  readonly sendToolAllowed = computed(() => this.settings().sendEnabled && this.settings().sendToolPerConnectionAllowed === true);
+  /** Whether the code lets a connection's own send tool drop the individual decision. */
+  readonly togetherAllowed = computed(() => this.sendToolAllowed() && this.settings().sendToolWithoutIndividualDecisionAllowed === true);
+  /** The id the connection's own send tool gets, or would get with a valid name. */
+  readonly sendToolId = computed(() => NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX + (this.connectionId() || '…'));
   readonly usesSecret = computed(() => secretModes.has(this.authMode()));
   /** Whether the connection keeps a stored secret when the secret field stays empty. */
   readonly keepsSecret = computed(() => {
@@ -170,7 +196,10 @@ export class NhAssistantAdminHttpConnectionEditorComponent {
       // An empty field keeps the stored secret; removing it sends an empty one.
       secret: this.secret().length > 0 ? this.secret() : (current !== null && this.clearSecret() ? '' : null),
       secretReference: this.secretReference().trim().length > 0 ? this.secretReference().trim() : (current?.secretReference ? '' : null),
-      isEnabled: this.isEnabled()
+      isEnabled: this.isEnabled(),
+      // Outside the code's ceiling the stored settings stay as they are.
+      ownSendTool: this.sendToolAllowed() ? this.ownSendTool() : null,
+      ownSendToolRequiresIndividualDecision: this.togetherAllowed() ? this.ownSendToolIndividual() : null
     };
     this.saving.set(true);
     this.error.set(null);
@@ -204,6 +233,8 @@ export class NhAssistantAdminHttpConnectionEditorComponent {
     this.secretReference.set(connection?.secretReference ?? '');
     this.clearSecret.set(false);
     this.isEnabled.set(connection?.isEnabled ?? true);
+    this.ownSendTool.set(connection?.ownSendTool ?? false);
+    this.ownSendToolIndividual.set(connection?.ownSendToolRequiresIndividualDecision ?? true);
     this.submitted.set(false);
     this.error.set(null);
     this.touched.set(new Set());

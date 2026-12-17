@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { NhAssistantMockBackend, NhAssistantMockScenario, provideNhAssistantMockApi } from '@newheap/platform-ai-chat/testing';
+import { HttpConnectionSettings } from '@newheap/platform-ai-chat';
 import { firstValueFrom } from 'rxjs';
 import { NhAssistantAdminHttpConnectionsComponent } from '../../../admin/src/public-api';
 import { provideNhAssistant } from '../provide-nh-assistant';
@@ -11,7 +12,9 @@ import { settleAdmin as settle } from './nh-assistant-admin-navigation';
  * with their address, authentication and last test, tests one with the harmless request of the server, creates
  * and edits them with a write-only secret that the page never shows, shows the server's refusals at their field
  * or with their code, removes one after a confirmation, and stays out entirely on a server without HTTP
- * connections. The mock API keeps connections as the server does.
+ * connections. AO-15: within the code's ceiling an administrator gives a connection a send tool of its own and may
+ * let its requests be decided together; outside it the editor shows neither and keeps what is stored. The mock API
+ * keeps connections as the server does.
  */
 
 /** A form flow of several requests; generous, so it only matters when the spec fails. */
@@ -19,7 +22,7 @@ const formFlowTimeout = 20_000;
 
 const secret = 'SECRET-ORDERS-TOKEN-4711';
 
-function scenario(withConnections = true): NhAssistantMockScenario {
+function scenario(withConnections = true, settings: Partial<HttpConnectionSettings> = {}): NhAssistantMockScenario {
   return {
     agents: [{ id: 'chat-helper', version: 1, displayNameKey: 'Chat helper', descriptionKey: 'Helps in the chat.', canMutate: false }],
     turns: [],
@@ -27,7 +30,7 @@ function scenario(withConnections = true): NhAssistantMockScenario {
       mcpServers: [{ id: 'planning', displayName: 'Planning', url: 'https://planning.example.org/mcp', authMode: 'none', headerName: null, secret: null, requiredPolicy: null, isEnabled: true }],
       httpConnections: withConnections
         ? {
-            settings: { allowedHosts: ['api.example.org', '*.partner.example.org'] },
+            settings: { allowedHosts: ['api.example.org', '*.partner.example.org'], ...settings },
             connections: [{ id: 'orders', displayName: 'Order desk', url: 'https://api.example.org/v1', authMode: 'bearer', hasSecret: true }],
             testOutcomes: { refused: { ok: false, code: 'assistant-http-error-status', status: 401 } }
           }
@@ -36,12 +39,12 @@ function scenario(withConnections = true): NhAssistantMockScenario {
   };
 }
 
-async function configure(withConnections = true, language = 'en'): Promise<void> {
+async function configure(withConnections = true, language = 'en', settings: Partial<HttpConnectionSettings> = {}): Promise<void> {
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService({ fallbackLang: 'en' }),
       provideNhAssistant({ apiBaseUrl: '/api/assistant', getAccessToken: () => 'token' }),
-      provideNhAssistantMockApi(scenario(withConnections))
+      provideNhAssistantMockApi(scenario(withConnections, settings))
     ]
   });
   await firstValueFrom(TestBed.inject(TranslateService).use(language));
@@ -65,6 +68,12 @@ function input(element: HTMLElement, selector: string, value: string): void {
 
 function click(element: HTMLElement, selector: string): void {
   element.querySelector<HTMLButtonElement>(selector)!.click();
+}
+
+function check(element: HTMLElement, selector: string, checked: boolean): void {
+  const box = element.querySelector<HTMLInputElement>(selector)!;
+  box.checked = checked;
+  box.dispatchEvent(new Event('change'));
 }
 
 async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
@@ -207,11 +216,93 @@ describe('HTTP connections in the administration', () => {
     expect([missing.status, missing.body.code]).toEqual([404, 'assistant-http-connection-not-found']);
   });
 
+  it('gives a connection a send tool of its own and lets its requests be decided together within the code\'s ceiling', async () => {
+    await configure(true, 'en', { sendToolPerConnectionAllowed: true, sendToolWithoutIndividualDecisionAllowed: true });
+    const { fixture, element } = await render();
+    expect(element.querySelector('[data-http-own-send-tool-id]')).toBeNull();
+
+    click(element, '[data-http-edit]');
+    await settle(fixture);
+    expect(text(element.querySelector('[data-http-send-tool]'))).toContain('http.send.orders');
+    // Each request is decided on its own until the administrator says otherwise.
+    expect(element.querySelector('[data-http-individual-decision]')).toBeNull();
+    check(element, '[data-http-own-send-tool]', true);
+    await settle(fixture);
+    expect(element.querySelector<HTMLInputElement>('[data-http-individual-decision]')!.checked).toBeTrue();
+    check(element, '[data-http-individual-decision]', false);
+    await settle(fixture);
+    expect(text(element.querySelector('[data-http-send-tool]'))).toContain('Decide all');
+    click(element, '[data-http-save]');
+    await settle(fixture);
+
+    const card = element.querySelector('[data-http-connection]');
+    expect(text(card?.querySelector('[data-http-own-send-tool-id]'))).toBe('Own send tool http.send.orders');
+    expect(text(card?.querySelector('[data-http-decided-together]'))).toBe('Decided together');
+    const saved = (await call('GET', 'admin/http-connections')).body[0];
+    expect([saved.ownSendTool, saved.ownSendToolRequiresIndividualDecision, saved.ownSendToolId, saved.hasSecret]).toEqual([true, false, 'http.send.orders', true]);
+
+    // Switched off, the tool is gone and the stored choice of the decision stays.
+    click(element, '[data-http-edit]');
+    await settle(fixture);
+    check(element, '[data-http-own-send-tool]', false);
+    await settle(fixture);
+    click(element, '[data-http-save]');
+    await settle(fixture);
+    expect(element.querySelector('[data-http-own-send-tool-id]')).toBeNull();
+    const off = (await call('GET', 'admin/http-connections')).body[0];
+    expect([off.ownSendTool, off.ownSendToolRequiresIndividualDecision, off.ownSendToolId]).toEqual([false, false, null]);
+  }, formFlowTimeout);
+
+  it('shows no send tool settings beyond the code\'s ceiling and keeps what is stored', async () => {
+    await configure(true, 'en', { sendToolPerConnectionAllowed: true });
+    const { fixture, element } = await render();
+
+    // Send tools are allowed, dropping the individual decision is not.
+    click(element, '[data-http-edit]');
+    await settle(fixture);
+    check(element, '[data-http-own-send-tool]', true);
+    await settle(fixture);
+    expect(element.querySelector('[data-http-individual-decision]')).toBeNull();
+    expect(text(element.querySelector('[data-http-individual-fixed]'))).toContain('Every request is decided on its own');
+    click(element, '[data-http-save]');
+    await settle(fixture);
+    expect(element.querySelector('[data-http-decided-together]')).toBeNull();
+    const saved = (await call('GET', 'admin/http-connections')).body[0];
+    expect([saved.ownSendTool, saved.ownSendToolRequiresIndividualDecision]).toEqual([true, true]);
+    const together = await call('PUT', 'admin/http-connections/orders', { id: 'orders', displayName: 'Order desk', url: 'https://api.example.org/v1', authMode: 'bearer', isEnabled: true, ownSendToolRequiresIndividualDecision: false });
+    expect([together.status, together.body.errors]).toEqual([400, { ownSendToolRequiresIndividualDecision: ['not-allowed'] }]);
+  }, formFlowTimeout);
+
+  it('leaves the send tool settings out where the code allows no send tool per connection', async () => {
+    await configure();
+    const { fixture, element } = await render();
+
+    click(element, '[data-http-edit]');
+    await settle(fixture);
+    expect(element.querySelector('[data-http-send-tool]')).toBeNull();
+    const settings = (await call('GET', 'admin/http-connections/settings')).body;
+    expect([settings.sendToolPerConnectionAllowed, settings.sendToolWithoutIndividualDecisionAllowed]).toEqual([false, false]);
+    const refused = await call('PUT', 'admin/http-connections/orders', { id: 'orders', displayName: 'Order desk', url: 'https://api.example.org/v1', authMode: 'bearer', isEnabled: true, ownSendTool: true });
+    expect([refused.status, refused.body.errors]).toEqual([400, { ownSendTool: ['not-allowed'] }]);
+  });
+
   it('speaks Dutch', async () => {
     await configure(true, 'nl');
     const { element } = await render();
 
     expect(text(element.querySelector('h3'))).toBe('HTTP-verbindingen');
     expect(text(element.querySelector('[data-http-new]'))).toBe('Nieuwe verbinding');
+  });
+
+  it('speaks Dutch about a send tool of its own', async () => {
+    await configure(true, 'nl', { sendToolPerConnectionAllowed: true, sendToolWithoutIndividualDecisionAllowed: true });
+    const { fixture, element } = await render();
+
+    click(element, '[data-http-edit]');
+    await settle(fixture);
+    check(element, '[data-http-own-send-tool]', true);
+    await settle(fixture);
+    expect(text(element.querySelector('[data-http-send-tool] legend'))).toBe('Eigen verzendtool');
+    expect(text(element.querySelector('[data-http-send-tool]'))).toContain('Elk verzoek afzonderlijk beslissen');
   });
 });
