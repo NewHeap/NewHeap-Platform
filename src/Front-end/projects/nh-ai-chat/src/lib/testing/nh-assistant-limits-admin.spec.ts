@@ -18,6 +18,8 @@ import { openAdminAgent, settleAdmin as settle } from './nh-assistant-admin-navi
  * counts against the script length in effect and the dry run takes as many subjects as it allows; the trigger
  * form says how large the event's payload may be when it reaches the rules. An older server without limits
  * reads as today's values. The mock API returns the scenario's limits and refuses what is beyond them.
+ * AO-14: the limits carry their floor, today's values, and a section whose limits are raised says what every
+ * installation allows, since a longer script may not work where they are not raised.
  */
 
 /** A form flow of several requests; generous, so it only matters when the spec fails. */
@@ -119,7 +121,9 @@ describe('Limits of agent work in the administration', () => {
     const section = await openRuleScripts(fixture, element);
 
     expect(text(section.querySelector('[data-rule-script-limits-in-effect]')))
-      .toBe('Scripts of at most 20000 characters, at most 32 write(s) per run, dry runs on at most 30 subjects');
+      .toMatch(/^Scripts of at most 20000 characters, at most 32 write\(s\) per run, dry runs on at most 30 subjects /);
+    expect(text(section.querySelector('[data-rule-script-limits-floor]')))
+      .toBe('Raised on this installation. Every installation allows 10000 characters, 16 write(s) and 20 subjects.');
     // The ceiling's 24 writes per run fit the raised limit.
     expect(text(section.querySelector('[data-rule-script-ceiling]'))).toContain('At most 24 write(s) per run');
 
@@ -136,7 +140,19 @@ describe('Limits of agent work in the administration', () => {
 
     expect(text(section.querySelector('[data-rule-script-limits-in-effect]')))
       .toBe('Scripts of at most 10000 characters, at most 16 write(s) per run, dry runs on at most 20 subjects');
+    // Nothing raised: no word about other installations.
+    expect(section.querySelector('[data-rule-script-limits-floor]')).toBeNull();
     expect(text(section.querySelector('[data-rule-script-ceiling]'))).toContain('At most 16 write(s) per run');
+  }, formFlowTimeout);
+
+  it('says nothing about other installations when only limits the section does not name are raised', async () => {
+    await configure({ maxInputPayloadCharacters: 16_000 });
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    const section = await openRuleScripts(fixture, element);
+
+    expect(text(section.querySelector('[data-rule-script-limits-in-effect]')))
+      .toBe('Scripts of at most 10000 characters, at most 16 write(s) per run, dry runs on at most 20 subjects');
+    expect(section.querySelector('[data-rule-script-limits-floor]')).toBeNull();
   }, formFlowTimeout);
 
   it('reads in Dutch', async () => {
@@ -145,7 +161,9 @@ describe('Limits of agent work in the administration', () => {
     const section = await openRuleScripts(fixture, element);
 
     expect(text(section.querySelector('[data-rule-script-limits-in-effect]')))
-      .toBe('Scripts van hoogstens 20000 tekens, hoogstens 32 wijziging(en) per run, proefruns op hoogstens 30 onderwerpen');
+      .toMatch(/^Scripts van hoogstens 20000 tekens, hoogstens 32 wijziging\(en\) per run, proefruns op hoogstens 30 onderwerpen /);
+    expect(text(section.querySelector('[data-rule-script-limits-floor]')))
+      .toBe('Verhoogd op deze installatie. Elke installatie staat 10000 tekens, 16 wijziging(en) en 20 onderwerpen toe.');
   }, formFlowTimeout);
 
   it('says in the trigger form how large the event\'s payload may be for the rules', async () => {
@@ -182,7 +200,8 @@ describe('Limits of agent work in the administration', () => {
     const thirtyOne = await call('POST', `${base}/versions/2/dry-run`, subjects(31));
     const runCatalog = await call('GET', 'admin/run-catalog');
 
-    expect((read.body as RuleScript).limits).toEqual({ ...NH_ASSISTANT_DEFAULT_LIMITS, ...raised });
+    // The floor is today's values, as the server returns it (AO-14).
+    expect((read.body as RuleScript).limits).toEqual({ ...NH_ASSISTANT_DEFAULT_LIMITS, floor: { ...NH_ASSISTANT_DEFAULT_LIMITS }, ...raised });
     expect((read.body as RuleScript).ceiling.maxWritesPerRun).toBe(24);
     expect([catalog.body.maxScriptLength, catalog.body.maxWritesPerRun]).toEqual([20_000, 24]);
     expect(longer.status).toBe(200);
@@ -190,5 +209,6 @@ describe('Limits of agent work in the administration', () => {
     expect([thirty.status, thirty.body.subjectCount]).toEqual([200, 30]);
     expect([thirtyOne.status, thirtyOne.body.code]).toEqual([400, 'assistant-rule-script-subjects-invalid']);
     expect(runCatalog.body.limits.maxInputPayloadCharacters).toBe(16_000);
+    expect(runCatalog.body.limits.floor.maxInputPayloadCharacters).toBe(4_000);
   });
 });

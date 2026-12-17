@@ -1618,7 +1618,8 @@
           "writes-per-run": "Hoogstens {{count}} wijziging(en) per run",
           "no-writes": "Geen wijzigingen: een script leest, geeft attenties en stelt voor",
           "limits": "Geldende grenzen",
-          "limits-value": "Scripts van hoogstens {{length}} tekens, hoogstens {{writes}} wijziging(en) per run, proefruns op hoogstens {{subjects}} onderwerpen"
+          "limits-value": "Scripts van hoogstens {{length}} tekens, hoogstens {{writes}} wijziging(en) per run, proefruns op hoogstens {{subjects}} onderwerpen",
+          "limits-floor": "Verhoogd op deze installatie. Elke installatie staat {{length}} tekens, {{writes}} wijziging(en) en {{subjects}} onderwerpen toe."
         },
         "notice": {
           "saved-candidate": "Versie {{version}} is opgeslagen als kandidaat.",

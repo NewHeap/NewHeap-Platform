@@ -230,7 +230,9 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-package-too-large',
     'assistant-file-too-large',
     'assistant-http-body-too-large',
-    'assistant-agent-start-payload-too-large'
+    'assistant-agent-start-payload-too-large',
+    'assistant-trigger-payload-too-large',
+    'assistant-handoff-payload-too-large'
   ],
   415: [
     'assistant-file-type-not-supported',
