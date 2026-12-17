@@ -49,7 +49,7 @@ internal sealed partial class NhAssistantConversationTurns
 
         return RunOpenAsync(
             options.Language,
-            (services, token) => OpenThreadForExternalAsync(services, author, agentId, subject, token),
+            (services, token) => OpenThreadForExternalAsync(services, author, agentId, subject, options.Language, token),
             cancellationToken);
     }
 
@@ -429,6 +429,13 @@ internal sealed partial class NhAssistantConversationTurns
         var displayName = await services.GetRequiredService<INhAssistantDisplayNameResolver>()
             .GetDisplayNameAsync(person.User, context, cancellationToken);
         await threads.ResolveAccessAsync(thread.ConversationId, context.ActorId, displayName, cancellationToken);
+        // EC-4: the channel shows the thread from now on, also what the agent's own runs bring.
+        await services.GetRequiredService<NhAssistantConversationDeliveries>().ReachChannelAsync(
+            thread,
+            turnOptions.Channel,
+            context.TenantId,
+            turnOptions.Language,
+            cancellationToken);
         return TaskResult<NhAssistantChannelThread>.Succeeded(
             new NhAssistantChannelThread(thread.ConversationId, agentId, subject)
             {
@@ -447,6 +454,7 @@ internal sealed partial class NhAssistantConversationTurns
         NhAssistantExternalAuthor author,
         string agentId,
         NhAiSubjectRef subject,
+        string language,
         CancellationToken cancellationToken)
     {
         var registration = services.GetRequiredService<NhAssistantRegistrationState>();
@@ -500,6 +508,13 @@ internal sealed partial class NhAssistantConversationTurns
             return OpenFailed(NhAssistantErrorCodes.SubjectNotFound, "The subject was not found.");
         }
 
+        // EC-4: the channel shows the thread from now on, also what the agent's own runs bring.
+        await services.GetRequiredService<NhAssistantConversationDeliveries>().ReachChannelAsync(
+            thread,
+            author.Channel,
+            author.TenantId,
+            language,
+            cancellationToken);
         return TaskResult<NhAssistantChannelThread>.Succeeded(
             new NhAssistantChannelThread(thread.ConversationId, agentId, subject) { Created = created });
     }
@@ -627,6 +642,16 @@ internal sealed partial class NhAssistantConversationTurns
         {
             return ContextFailed(NhAssistantErrorCodes.MessageDuplicate, "The message was already received.");
         }
+
+        // EC-4: a context message starts no turn and delivers nothing, but the channel shows the thread from
+        // now on, so a run that answers in it after this message is delivered.
+        await services.GetRequiredService<NhAssistantConversationDeliveries>().ReachAsync(
+            turn.Access.Conversation,
+            turnOptions.Channel,
+            turn.Context,
+            NhAssistantPersonCalls.LanguageOf(turnOptions.Language),
+            channelAudience: true,
+            cancellationToken);
 
         // The thread's people see the message as it is kept, as they see a person's message.
         var view = new NhAssistantMessageView(kept.Id, kept.Role, kept.CreatedAt, [new NhAssistantTextPartView(text)])

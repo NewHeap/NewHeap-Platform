@@ -8072,5 +8072,36 @@ export const SAMPLE_CASES: readonly SampleCase[] = [
       "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnRunner.cs",
       "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantChannelThreadTests.cs"
     ]
+  },
+  {
+    "id": "SPM-425",
+    "title": "The messaging channel and the team channel receive every answer, approval and question after each turn, once and in order, also after the messaging app was down",
+    "category": "AI tools and generated catalogs",
+    "surface": "Conversation delivery (EC-4): INhAssistantConversationDeliveryHandler with NhAssistantConversationDeliveryHandlerExtensions.AddConversationDeliveryHandler and its filter NhAssistantConversationDeliveryFilterBuilder (ForChannels, ForAgents); NhAssistantConversationDelivery (DeliveryId, ConversationId, Channel, ReaderActorId, Audience, ReaderTenantId, Sequence, Kind, TurnId, ConversationKind, AgentId, Language, Message, Approval, Question, TurnStatus, ErrorCode, Withheld, Attempt, CreatedAt) NhAssistantConversationDeliveryKinds (message, approval, question, turn-ended) and NhAssistantConversationDeliveryAudiences (person, channel); NhAssistantConversationDeliveryRequest and NhAssistantAgentRunOperationTypes.ConversationDelivery of AddAssistantAgentRuns; the entities AssistantConversationChannel (with ChannelAudience) and AssistantConversationDelivery and the ConversationDeliveries migrations for SQL Server and PostgreSQL; INhAssistantConversationTurns, whose turn through a channel a handler wants records that the conversation reached it, and for a channel thread (UseChannelThreads) also OpenThreadAsync and PostContextAsync, for the channel's audience",
+    "outcome": "`SampleAssistantChannelDeliveriesComposition` registers `SampleAssistantChannelDeliveries` with `AddConversationDeliveryHandler` and a filter on the `messaging-chat` and `team-channel` channels. Once a person's message reached a chat through `SampleAssistantMessagingChannel`, the platform writes what every later turn in the chat brings to an outbox in the transaction that ends the turn, also a turn the person started in the portal: the assistant's answer, the approval or the question it waits for, and its end, numbered per chat and person. A background operation hands them to the handler after the commit, with the content as the person may read it then, in the language of their latest turn through the channel. The handler posts the answer, an approval card with the proposal hash the person's reply decides with, a question card or a notice of a failed turn to the messaging app (`SampleMessagingProvider`), so the person gets the answer without the webhook or `WaitAsync` holding it. It keeps the last number it posted per chat and person (`SampleMessagingChats`): a repeat is dropped and a delivery ahead of the one before it waits until that one came. The sample test sends three messages through the channel: the first answer reaches the app; while the app is down the second turn still completes, the handler throws, and the platform delivers the answer again from the delivery that failed once the application's clock moved on; the third turn's approval card reaches the app with the hash, and the person's `yes` continues the chat, whose answer follows. The app shows every answer once and in the order of its number, and a repeat and a delivery ahead of its turn handed to the handler change nothing. A project's team channel thread is delivered once to everyone in the channel (`Audience` `channel`, no reader), whoever wrote: the sample test lets a guest the application does not know and a project member ask, and both answers reach the channel's chat with one sequence; small talk the assistant keeps posts nothing, since the handler leaves the note of its rules in the thread, and when the assistant joins in on a question it kept, its answer reaches the channel too. The library tests prove on SQL Server and PostgreSQL that a channel turn's message and end are delivered in order after the commit and later turns in the chat follow, also one that did not come through the channel; that a turn that waits delivers its approval with its hash and the decision continues the numbers; that a handler that throws never fails the turn, is retried from the delivery it threw on and is logged without its message; that a queuing that was lost is queued by the maintenance, which also removes deliveries after a week while the channel keeps its numbers; that a participant removed before the delivery gets it without content; that an application without a handler for the channel records nothing; and for a channel thread that an external author's turn, a person's turn and the agent's run after a context message reach the channel's audience once with one sequence, without what a call returned with the agent's own rights, while the context message itself delivers nothing.",
+    "implementation": "implemented",
+    "evidence": [
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantChannelDeliveriesComposition.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantChannelDeliveries.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantMessagingChannel.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Program.cs",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantMessagingChannelSamplesTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationDeliveries.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentRunOperations.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantRunMaintenance.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConversationDeliveryKinds.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantConversationDeliveryEntities.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantConversationDeliveryStore.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantConversationDeliveryOutbox.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runtime/NhAssistantTurnRunner.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217115208_ConversationDeliveries.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217115215_ConversationDeliveries.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantConversationDeliveryTests.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantTeamChannelSamplesTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantChannelThreadDeliveryTests.cs"
+    ]
   }
 ] as const;

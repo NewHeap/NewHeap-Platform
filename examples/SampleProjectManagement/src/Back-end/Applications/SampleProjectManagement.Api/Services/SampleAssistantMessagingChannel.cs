@@ -60,6 +60,11 @@ namespace SampleProjectManagement.Api.Services;
 /// and how long it took (<see cref="NhAssistantConversationTurnResult.Timings"/>), and when the provider's
 /// webhook gave up, <see cref="WaitAsync"/> waits for the same turn instead of polling the chat.
 /// </para>
+/// <para>
+/// SPM-425: once a person's message reached a chat through this channel, what every later turn in it brings
+/// is pushed to the messaging app by <see cref="SampleAssistantChannelDeliveries"/>, the channel's conversation
+/// delivery handler, so the answer arrives without the webhook or a wait holding it.
+/// </para>
 /// </summary>
 public sealed class SampleAssistantMessagingChannel(
     INhAssistantConversationTurns turns,

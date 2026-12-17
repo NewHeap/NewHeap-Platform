@@ -647,7 +647,7 @@ internal sealed partial class NhAssistantTurnRunner
         }
 
         await interceptor.FlushAsync(CancellationToken.None);
-        await store.TryEndTurnAsync(state.Conversation.Id, state.Scope.TurnId, NhAssistantConversationStatuses.Idle, CancellationToken.None);
+        await EndTurnAsync(state, NhAssistantConversationStatuses.Idle, status, code);
         state.OutcomeStatus = status;
         state.ErrorCode = code;
         logger.LogInformation(

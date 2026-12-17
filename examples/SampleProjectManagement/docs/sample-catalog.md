@@ -913,6 +913,16 @@ channel reports the tools it uses and how long it took, and when the provider's 
 same time and an unreachable one costs one turn its timeout (SPM-384), which the library's
 `AssistantMcpConnectionSpeedTests` prove.
 
+The messaging channel also receives what its chats get without waiting for a turn (SPM-425).
+`SampleAssistantChannelDeliveries`, registered with `AddConversationDeliveryHandler` for the
+`messaging-chat` channel, gets every answer, approval card, question card and turn end of a chat that a
+person's message reached through the channel, after the turn ended and numbered per chat and person. It
+posts them to the messaging app once and in order, drops a repeat and holds a delivery ahead of the one
+before it. While the messaging app is down the turn still completes, and the platform delivers the answer
+again from the delivery that failed. The same handler serves the team channel: a project's thread is delivered
+once to everyone in the channel, whoever wrote, a guest the application does not know included, and the
+assistant's answer when it joins in after a message it kept; the note of its rules stays in the thread.
+
 A project's team channel, a chat tool many people read, reaches the team channel assistant (SPM-421). A
 project approver binds the channel through `POST assistant-team-channel/bindings`, which opens the
 assistant's thread on the project with `INhAssistantConversationTurns.OpenThreadAsync` and issues a binding

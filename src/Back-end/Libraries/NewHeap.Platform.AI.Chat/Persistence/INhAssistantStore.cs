@@ -99,6 +99,18 @@ internal interface INhAssistantStore
         string status,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Ends the turn that owns the conversation and, in the same transaction, writes what it brings the
+    /// conversation to the outbox of its conversation deliveries (EC-4), when an application handler wants
+    /// them. Returns false when another turn took ownership; nothing is written then.
+    /// </summary>
+    Task<bool> TryEndTurnAsync(
+        Guid conversationId,
+        Guid turnId,
+        string status,
+        Runtime.NhAssistantTurnDeliveries? deliveries,
+        CancellationToken cancellationToken);
+
     Task SetTitleIfEmptyAsync(
         Guid conversationId,
         string title,

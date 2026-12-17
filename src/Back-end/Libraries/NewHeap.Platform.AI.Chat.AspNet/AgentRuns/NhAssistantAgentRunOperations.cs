@@ -85,6 +85,12 @@ public static class NhAssistantAgentRunOperationTypes
     /// </summary>
     public const string RunEnded = "nh-ai-agent-run-ended";
 
+    /// <summary>
+    /// Hands what a conversation got to the application's <see cref="INhAssistantConversationDeliveryHandler"/>s
+    /// (EC-4).
+    /// </summary>
+    public const string ConversationDelivery = "nh-ai-conversation-delivery";
+
     public static bool IsAgentOperation(string operationType)
     {
         return operationType is Run or ExecuteProposal or ExecuteProposalOnce;
@@ -186,6 +192,15 @@ public static class NhAssistantBackgroundOperationBuilderExtensions
                 .WithRetry(5)
                 .WithSoftTimeout(TimeSpan.FromMinutes(5))
                 .RequireIdempotency(NhBackgroundOperationIdempotency.IdempotentWithKey));
+        // EC-4: what a conversation got, queued only for an application that registers a delivery handler.
+        // A channel that is down gets its deliveries again for about eight minutes; the next turn's
+        // deliveries take along what is still to be delivered.
+        operations.Add<NhAssistantConversationDeliveryRequest, NhAssistantConversationDeliveryOperation>(
+            NhAssistantAgentRunOperationTypes.ConversationDelivery,
+            operation => Place(operation, queue)
+                .WithRetry(8)
+                .WithSoftTimeout(TimeSpan.FromMinutes(5))
+                .RequireIdempotency(NhBackgroundOperationIdempotency.IdempotentWithKey));
         return operations;
     }
 
@@ -214,7 +229,8 @@ public sealed class NhAssistantAgentRunOperationsBuilder
 
     /// <summary>
     /// Places every operation of the assistant on <paramref name="queue"/>: agent runs, proposal
-    /// executions, proposal revalidations, deferred trigger fires, replays and the signals of runs that ended
+    /// executions, proposal revalidations, deferred trigger fires, replays, the signals of runs that ended
+    /// and the deliveries of conversations to the application's channels
     /// (<see cref="NhAssistantAgentRunOperationTypes"/>). The process's Hangfire server serves the queue
     /// on its own. Operations queued before keep the queue they were queued on, so keep serving it until
     /// they ended.

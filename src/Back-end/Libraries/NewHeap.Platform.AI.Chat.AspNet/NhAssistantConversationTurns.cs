@@ -47,6 +47,14 @@ namespace NewHeap.Platform.AI.Chat.AspNet;
 /// EC-7). The audit records the channel on the turn's events, and the turn's message keeps it (EC-3).
 /// </para>
 /// <para>
+/// When the application registers an <see cref="INhAssistantConversationDeliveryHandler"/> that wants the
+/// channel (EC-4), a turn through it records that the conversation reached the channel: a chat for the person,
+/// a channel thread for the channel's audience, which opening it and a context message record too. From then
+/// on, what every turn in the conversation brings is delivered there after the turn ended, at least once and
+/// numbered per conversation: for a channel thread once, whoever wrote, as the thread shows itself to the
+/// channel. <see cref="WaitAsync"/> and reading the conversation stay as they are.
+/// </para>
+/// <para>
 /// The interface grows with the endpoints, so implement or mock it only in the application's own tests.
 /// </para>
 /// </summary>
@@ -716,6 +724,17 @@ internal sealed partial class NhAssistantConversationTurns(
             Language = language,
             TurnCancellation = keep ? CancellationToken.None : cancellationToken
         };
+        // EC-4: from this turn on, what the conversation gets is delivered to the channel, when the application
+        // wants it: a channel thread to the channel's audience, whoever writes, another conversation to the
+        // person. Recorded before the turn starts, so its own end is delivered too.
+        await services.GetRequiredService<NhAssistantConversationDeliveries>().ReachAsync(
+            turn.Access.Conversation,
+            turnOptions.Channel,
+            turn.Context,
+            language,
+            channelAudience: turn.Thread is not null,
+            cancellationToken);
+
         var started = await start(turn, cancellationToken);
         if (!started.Success)
         {
@@ -916,7 +935,7 @@ internal sealed partial class NhAssistantConversationTurns(
     /// answers to or a delegated read: the call shows, restricted, as it does to a reader of the thread who
     /// may not see its result.
     /// </summary>
-    private static NhAssistantConversationView ShieldForChannel(NhAssistantConversationView view)
+    internal static NhAssistantConversationView ShieldForChannel(NhAssistantConversationView view)
     {
         var messages = view.Messages
             .Select(message => message with

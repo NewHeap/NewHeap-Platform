@@ -27,7 +27,8 @@ namespace SampleProjectManagement.Core.Tests;
 /// run works waits for the next run. Every message keeps the channel, which the portal shows. SPM-422: with
 /// joining in on, messages without a mention are kept as context, and the assistant's rules answer a question
 /// about the project and stay out of small talk. The library tests prove the same on SQL Server and
-/// PostgreSQL (<c>AssistantChannelThreadTests</c>).
+/// PostgreSQL (<c>AssistantChannelThreadTests</c>). SPM-425: everyone in the channel gets every answer of the
+/// thread once, whoever wrote, also the assistant's answer when it joins in.
 /// </summary>
 public sealed class AssistantTeamChannelSamplesTests(AssistantTeamChannelSampleHost host)
     : IClassFixture<AssistantTeamChannelSampleHost>, IAsyncLifetime
@@ -242,6 +243,63 @@ public sealed class AssistantTeamChannelSamplesTests(AssistantTeamChannelSampleH
         Assert.Equal(messages.Length, after.GetProperty("messages").GetArrayLength());
     }
 
+    [Fact]
+    public async Task SPM_425_the_team_channel_gets_every_answer_of_its_thread_once_whoever_wrote_and_a_join_in_too()
+    {
+        var model = new NhAiScriptedChatClient()
+            .RespondWithText("The project is still a draft.")
+            .RespondWithText("Its owner decides about the status.")
+            .RespondWithText("The deadline is set in the project's plan.");
+        host.Model.Use(model);
+        var member = await host.CreatePersonAsync();
+        var projectId = await host.CreateProjectAsync("POST", host.OwnerId);
+        await host.AddMemberAsync(projectId, member, ProjectMemberRole.Participant);
+        using var owner = host.CreateClient(host.OwnerId.ToString());
+        using var provider = host.CreateAnonymousClient();
+        var binding = await BindAsync(owner, projectId, allowGuests: true, joinIn: true);
+        var app = host.Services.GetRequiredService<SampleMessagingProvider>();
+
+        // A guest, whom the application does not know, asks; then a project member. Everyone in the channel gets
+        // both answers, in one chat with one sequence.
+        Assert.Equal("completed", (await ReplyOfAsync(await DeliverAsync(provider, binding.Token, "post-1", "guest-5", "@assistant What is the status of the project?", "Kim Guest"))).Status);
+        Assert.Equal("completed", (await ReplyOfAsync(await DeliverAsync(provider, binding.Token, "post-2", Sender(member), "@assistant Who decides about it?"))).Status);
+        var posts = await ChannelPostsAsync(app, binding.ThreadId, 2);
+        Assert.Equal(["The project is still a draft.", "Its owner decides about the status."], posts.Select(post => post.Text));
+        Assert.All(posts, post => Assert.Null(post.ActorId));
+
+        // Small talk is kept and posts nothing: the rules' note that the assistant stays out stays in the thread.
+        Assert.Equal(SampleTeamChannelReplyStatuses.Kept, (await ReplyOfAsync(await DeliverAsync(provider, binding.Token, "post-3", Sender(member), "Lunch at noon?"))).Status);
+        await WaitForRunCountAsync(owner, binding.ThreadId, SampleTeamChannelComposition.TriggerId, 1);
+
+        // A question about the project that addresses nobody is kept too; the assistant joins in, and its answer
+        // reaches the channel after the others.
+        Assert.Equal(SampleTeamChannelReplyStatuses.Kept, (await ReplyOfAsync(await DeliverAsync(provider, binding.Token, "post-4", "guest-5", "What is the deadline of the project?", "Kim Guest"))).Status);
+        posts = await ChannelPostsAsync(app, binding.ThreadId, 3);
+        Assert.Equal("The deadline is set in the project's plan.", posts[^1].Text);
+        Assert.Equal(posts.Select(post => post.Sequence).Order(), posts.Select(post => post.Sequence));
+        Assert.Equal(3, posts.Count);
+    }
+
+    /// <summary>
+    /// SPM-425: the posts in the team channel's chat of the thread once there are <paramref name="count"/>, in order.
+    /// </summary>
+    private static async Task<IReadOnlyList<SampleMessagingPost>> ChannelPostsAsync(SampleMessagingProvider app, Guid threadId, int count)
+    {
+        // Generous: the bound only matters when the delivery never comes.
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(90);
+        while (true)
+        {
+            var posts = app.Posts.Where(post => post.ConversationId == threadId).ToArray();
+            if (posts.Length >= count)
+            {
+                return posts;
+            }
+
+            Assert.True(DateTimeOffset.UtcNow < deadline, $"The team channel got {posts.Length} posts of the thread, not {count}.");
+            await Task.Delay(AssistantAgentRunSampleHost.PollInterval, TestContext.Current.CancellationToken);
+        }
+    }
+
     private static string Sender(Guid userId)
     {
         return SampleTeamChannel.UserSenderPrefix + userId.ToString("D");
@@ -354,6 +412,8 @@ public sealed class AssistantTeamChannelSampleHost(SamplePostgreSqlServer postgr
     {
         base.ConfigureAssistant(services);
         services.AddSampleTeamChannel();
+        // SPM-425: the channels' delivery handler, as in Program.cs.
+        services.AddSampleAssistantChannelDeliveries();
     }
 
     private sealed class TeamChannelController : ControllerFeatureProvider

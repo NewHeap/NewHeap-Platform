@@ -1542,6 +1542,82 @@ would not keep whole answers `400 assistant-message-invalid`. SPM-381 answers ev
 channel with `SampleAssistantMessagingChannel.StatusOf`: the channel's own codes first, then
 `NhAssistantHttpStatuses.Of`, so the messaging app keeps no table of its own.
 
+### What a conversation gets, delivered to the channel
+
+A channel that should push the assistant's answers, approval cards and questions to the person, such as
+a messaging app, registers a conversation delivery handler instead of holding its webhook open, waiting
+with `WaitAsync` or polling (EC-4):
+
+```csharp
+services.AddNewHeapAssistant(assistant => assistant
+    .AddConversationDeliveryHandler<MessagingDeliveries>(filter => filter.ForChannels("messaging-chat")));
+
+public sealed class MessagingDeliveries(MessagingChats chats, MessagingApi api) : INhAssistantConversationDeliveryHandler
+{
+    public async Task HandleAsync(NhAssistantConversationDelivery delivery, CancellationToken cancellationToken)
+    {
+        // Numbered per conversation and person: drop a repeat, hold one ahead of the one before it.
+        if (!await chats.TakeInOrderAsync(delivery, cancellationToken))
+        {
+            return;
+        }
+
+        // Throwing (the messaging app is down) never fails the turn: the delivery comes again.
+        await api.PostAsync(delivery, cancellationToken);
+    }
+}
+```
+
+- A conversation is delivered to a channel once the channel reached it through
+  `INhAssistantConversationTurns` and a handler's filter wants the channel (`ForChannels`) and the
+  conversation's agent (`ForAgents`); without a filter a handler wants every channel and agent. Whom it is
+  for, `NhAssistantConversationDelivery.Audience` from `NhAssistantConversationDeliveryAudiences`, depends on
+  the conversation:
+  - A channel thread (`UseChannelThreads`) is delivered once to the channel's audience (`channel`,
+    `ReaderActorId` is `null`), whoever wrote: a person, an author the application does not know
+    (`NhAssistantExternalAuthor`), or the agent's own run, such as one the application's event starts after a
+    context message. Opening the thread, a turn and a context message through the channel record it; a context
+    message itself delivers nothing. A thread's people are never recorded one by one.
+  - Any other conversation, such as a person's chat, is delivered to the person whose turn reached it through
+    the channel (`person`, `ReaderActorId` names them). Every later turn in it is delivered to them, also one
+    started in the client, by another participant or by an agent's run.
+  The platform keeps the tenant and language of the latest turn through the channel.
+- The end of every such turn writes, in the transaction that ends it, what it brings to an outbox, in
+  order: the assistant's message (`message`, when it holds anything), the approval (`approval`) or the
+  question (`question`) it waits for, and its end (`turn-ended`, with `TurnStatus` and `ErrorCode`), from
+  `NhAssistantConversationDeliveryKinds`. Each delivery gets the next `Sequence` for its conversation and
+  person, or for the channel thread: 1, 2, 3 and on, without gaps.
+- After the commit a background operation of `AddAssistantAgentRuns`
+  (`NhAssistantAgentRunOperationTypes.ConversationDelivery`) calls the handlers that want it, in sequence
+  order, in a scope of their own and without a person. Host start requires `AddAssistantAgentRuns` once a
+  handler is registered. A handler that throws stops the operation at that delivery; it is retried, about
+  eight minutes long with a growing delay, from that delivery, and the next turn's operation takes along
+  what is still to be delivered. Deliveries before it stay delivered. The handler's exception is logged by
+  type only, and the turn never sees it. A queuing that was lost is done by the maintenance after a
+  minute; the outbox removes deliveries after a week, and the numbers go on.
+- Delivery is at least once: keep the last sequence you delivered per conversation and person, or per
+  channel thread, drop a delivery at or below it and hold one further ahead until the gap is filled. `DeliveryId` stays the
+  same in every attempt, and `Attempt` counts them.
+- The content is read when the delivery runs, in the language of the latest turn through the channel:
+  `Message`, `Approval` with the `ProposalHash` that `DecideAsync` expects and its current status, and
+  `Question` with its id and choices for `AnswerAsync`. A channel thread shows what it shows the channel: the
+  agent's view, without what a call returned with the agent's own rights, the accountable account's or a
+  delegated read, which shows as restricted, as a channel turn's own result leaves it out; no person's read
+  rule applies. A person's delivery shows the conversation as that person reads it then, with the read rule
+  of live updates and notifications and, for a chat, the person's own access in their tenant. A delivery
+  whose content may no longer be read (a person without access, a channel that no longer reaches the
+  thread, a message that is gone) comes with `Withheld` and no content, so the numbers stay without gaps.
+- Without a handler nothing changes: no conversation is recorded and no delivery is written. `WaitAsync`,
+  the turn's own result and reading the conversation stay as they are. Apply the `ConversationDeliveries`
+  migrations, which add the tables `AssistantConversationChannel` and `AssistantConversationDelivery`.
+
+SampleProjectManagement's messaging channel and team channel (SPM-425, `SampleAssistantChannelDeliveries`)
+post every answer, approval card, question card and failed turn to the messaging app once and in order, keep
+the last number they posted per chat, and get the answer again from the delivery that failed after the
+messaging app was down, while the turn itself completed. The team channel gets every answer of a project's
+thread once, whoever wrote, a guest included, and the assistant's answer when it joins in after a message it
+kept; the note of the assistant's rules stays in the thread.
+
 ## A chat about a subject
 
 A person may start a chat about one subject, such as the project whose page they have open. Name it
@@ -2362,7 +2438,11 @@ checks the protocol on both providers; `nh-assistant-screenshot.spec.ts` checks 
   channel's turn and a turn that outlived its request have no request of the person. Inject
   `INhAiTurnPerson`.
 - Polling `INhAssistantConversations.GetAsync` for the end of a turn; use
-  `INhAssistantConversationTurns.WaitAsync`.
+  `INhAssistantConversationTurns.WaitAsync`, or a conversation delivery handler to push what the
+  conversation gets to the channel.
+- Treating a conversation delivery as exactly once or assuming the handler is called in order across
+  retries; keep the last `Sequence` per conversation and person and drop or hold by it. Throwing from the
+  handler to stop a turn: the turn has ended before its deliveries run.
 - Assuming a server's tools wait for the slowest server: an agent's MCP servers connect at the same
   time and their tools keep one order, so the list the model reads stays the same from turn to turn.
 - Calling the endpoints to create, list, read, stop or answer a person's chat, list their agents or
@@ -2501,7 +2581,15 @@ person and not by the request around the call (SPM-332). Through `INhAssistantCo
 the channel in the audit, the answer's refusals in their order and its expiry on a test clock, and the
 refusals of another person, another tenant and an agent thread. Assert that a test turn context
 provider, a tool policy and a tool see `ConversationId`, `Channel` and `INhAiTurnPerson` in a turn of
-the endpoints and in a channel's turn (SPM-341, SPM-342). Assert on both providers that
+the endpoints and in a channel's turn (SPM-341, SPM-342). For a conversation delivery handler, assert on
+both providers that a channel turn's message and end are delivered in order after the commit and later turns
+follow, that a turn that waits delivers its approval with its hash, that a handler that throws fails no turn
+and is retried from the delivery it threw on, that a lost queuing is queued by the maintenance, that a person
+who may no longer read gets the delivery without content, and that nothing is recorded without a handler for
+the channel; for a channel thread, that an external author's turn, a person's turn and the agent's run after a
+context message reach the channel's audience once with one sequence and without what a call returned with the
+agent's own rights, and that the context message itself delivers nothing. Let the host's background operations deliver and move the application's clock for a retry
+instead of waiting for it (SPM-425). Assert on both providers that
 `ListAsync`, `ListAgentsAsync` and `UploadAsync` give the endpoints' lists and refusals (size, type,
 content, name, agent, profile chain, scanner, file source, someone outside the chat, a participant
 without the agent's policy, the access policy, another person's principal), that the stream is read
@@ -2922,3 +3010,8 @@ opt-in no imported tool is listed (SPM-399).
   - [src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleTeamChannel.cs)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantTeamChannelSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantTeamChannelSamplesTests.cs)
   - [../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs](../../examples/SampleProjectManagement/../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs)
+- SPM-425 — The messaging channel and the team channel receive every answer, approval and question after each turn, once and in order, also after the messaging app was down
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantChannelDeliveriesComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantChannelDeliveriesComposition.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantChannelDeliveries.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantChannelDeliveries.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantMessagingChannel.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantMessagingChannel.cs)
+  - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)

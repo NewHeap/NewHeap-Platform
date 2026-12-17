@@ -9,11 +9,16 @@ namespace NewHeap.Platform.AI.Chat.Persistence;
 /// The registration, for the single-tenant mode's access to the whole application's threads; a store
 /// made without it applies the tenant rule alone.
 /// </param>
+/// <param name="deliverySwitch">
+/// The conversation delivery handlers' wishes (EC-4), registered only by an application with such a
+/// handler; without it a turn's end writes no deliveries.
+/// </param>
 internal sealed class NhAssistantStore(
     NhAssistantDbContextFactory contextFactory,
     ILogger<NhAssistantStore> logger,
     NhAssistantRegistrationState? registration = null,
-    IOptionsMonitor<NhAssistantOptions>? options = null) : INhAssistantStore
+    IOptionsMonitor<NhAssistantOptions>? options = null,
+    Runtime.NhAssistantConversationDeliverySwitch? deliverySwitch = null) : INhAssistantStore
 {
     private bool SharingEnabled => options?.CurrentValue.SharingEnabled ?? true;
     /// <summary>
@@ -296,14 +301,48 @@ internal sealed class NhAssistantStore(
         return affected == 1;
     }
 
-    public async Task<bool> TryEndTurnAsync(
+    public Task<bool> TryEndTurnAsync(
         Guid conversationId,
         Guid turnId,
         string status,
         CancellationToken cancellationToken)
     {
+        return TryEndTurnAsync(conversationId, turnId, status, null, cancellationToken);
+    }
+
+    public async Task<bool> TryEndTurnAsync(
+        Guid conversationId,
+        Guid turnId,
+        string status,
+        Runtime.NhAssistantTurnDeliveries? deliveries,
+        CancellationToken cancellationToken)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(status);
         await using var context = contextFactory.CreateDbContext();
+        if (deliveries is null || deliverySwitch is null)
+        {
+            return await EndTurnAsync(context, conversationId, turnId, status, cancellationToken);
+        }
+
+        // EC-4: the turn's deliveries are written with its end, so a turn that ended always has them.
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (!await EndTurnAsync(context, conversationId, turnId, status, cancellationToken))
+        {
+            return false;
+        }
+
+        await NhAssistantConversationDeliveryStore.RecordAsync(context, conversationId, deliveries, deliverySwitch, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    private static async Task<bool> EndTurnAsync(
+        NhAssistantDbContext context,
+        Guid conversationId,
+        Guid turnId,
+        string status,
+        CancellationToken cancellationToken)
+    {
         var now = DateTimeOffset.UtcNow;
         var waiting = status == NhAssistantConversationStatuses.WaitingForApproval;
         Guid? activeTurnId = waiting ? turnId : null;
