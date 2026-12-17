@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NewHeap.Platform.AI;
 using NewHeap.Platform.AI.Chat;
 using NewHeap.Platform.AI.Chat.AspNet;
@@ -18,7 +19,10 @@ namespace SampleProjectManagement.Core.Tests;
 /// longer than today's 10,000 characters, and an import of documents reaches its rules with a payload larger
 /// than today's 4,000 characters. Configuration chooses within the ceiling of code: the host's
 /// <c>NewHeap:AI:Assistant:Limits:MaxDryRunSubjects</c> lowers the 50 subjects code allows to 30. The
-/// administration reads the limits in effect from the run catalog and the rule script.
+/// administration reads the limits in effect from the run catalog and the rule script, each next to its floor.
+/// AO-14: a value configured below today's value counts as today's value and the host says so once when it
+/// starts, and an import whose payload is larger than the limit in effect is rejected with a code that the
+/// application reads from the receipt, without an exception in its own code.
 /// </summary>
 public sealed class AssistantWorkLimitsSamplesTests(AssistantWorkLimitsSampleHost host) : IClassFixture<AssistantWorkLimitsSampleHost>, IAsyncLifetime
 {
@@ -53,6 +57,11 @@ public sealed class AssistantWorkLimitsSamplesTests(AssistantWorkLimitsSampleHos
             (limits.MaxScriptLength, limits.MaxInputPayloadCharacters, limits.MaxDryRunSubjects));
         var catalog = (await administrator.GetFromJsonAsync<NhAssistantRunCatalogDto>("/api/assistant/admin/run-catalog", Json))!;
         Assert.Equal(SampleWorkLimitsComposition.MaxInputPayloadCharacters, catalog.Limits!.MaxInputPayloadCharacters);
+        // Next to each limit its floor, today's value: what every installation allows (AO-14).
+        Assert.Equal(
+            (NhAssistantLimitOptions.DefaultMaxScriptLength, NhAssistantLimitOptions.DefaultMaxInputPayloadCharacters, NhAssistantLimitOptions.DefaultMaxDryRunSubjects),
+            (catalog.Limits.Floor.MaxScriptLength, catalog.Limits.Floor.MaxInputPayloadCharacters, catalog.Limits.Floor.MaxDryRunSubjects));
+        Assert.Equal(catalog.Limits.Floor, limits.Floor);
 
         // A rule script longer than today's limit is saved and set live by another administrator.
         Assert.InRange(SampleWorkLimitsComposition.ImportAwareScript.Length, NhAssistantRuleScriptLimits.MaxScriptLength + 1, SampleWorkLimitsComposition.MaxScriptLength);
@@ -79,6 +88,50 @@ public sealed class AssistantWorkLimitsSamplesTests(AssistantWorkLimitsSampleHos
         var run = Assert.Single(await WaitForRunsAsync(owner, receipt.ConversationId!.Value, 1));
         Assert.Equal((NhAssistantRunStatuses.Completed, NhAssistantRunKinds.Rule), (run.Status, run.Kind));
         Assert.Contains("The import brought 300 document(s)", run.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SPM_408_a_value_configured_below_todays_value_counts_as_todays_value_and_the_host_says_so()
+    {
+        using var administrator = host.CreateClient(host.OwnerId.ToString(), admin: true);
+
+        var catalog = (await administrator.GetFromJsonAsync<NhAssistantRunCatalogDto>("/api/assistant/admin/run-catalog", Json))!;
+
+        // The installation asked for 5 shadow runs; today's 20 hold, because stored work was validated
+        // against them, and the run catalog shows the floor next to the value in effect.
+        Assert.Equal(
+            (NhAssistantLimitOptions.DefaultMaxShadowRunsKept, NhAssistantLimitOptions.DefaultMaxShadowRunsKept),
+            (catalog.Limits!.MaxShadowRunsKept, catalog.Limits.Floor.MaxShadowRunsKept));
+        // The host said so once when it started, with the key, the configured value and the value in effect.
+        var warning = Assert.Single(host.Warnings, message => message.Contains("Limits:MaxShadowRunsKept", StringComparison.Ordinal));
+        Assert.StartsWith("NewHeap:AI:Assistant:Limits:MaxShadowRunsKept is 5, below today's value 20", warning, StringComparison.Ordinal);
+        Assert.Contains(": 20 is in effect.", warning, StringComparison.Ordinal);
+        // The value configuration chose within the ceiling of code takes effect without a word.
+        Assert.DoesNotContain(host.Warnings, message => message.Contains("Limits:MaxDryRunSubjects", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SPM_408_an_import_larger_than_the_payload_limit_is_rejected_with_a_code_the_application_reads()
+    {
+        var project = await host.CreateProjectAsync("BULK", host.OwnerId, ProjectStatus.Active, host.Clock.GetUtcNow().AddDays(10));
+        await using var scope = host.Services.CreateAsyncScope();
+        // An import of 800 documents: larger than the 16,000 characters this installation allows.
+        var names = Enumerable.Range(1, 800).Select(index => $"Import {index:D3} - delivery note.pdf").ToArray();
+        var payloadLength = JsonSerializer.Serialize(new { documentNames = names }, JsonSerializerOptions.Web).Length;
+        Assert.True(payloadLength > SampleWorkLimitsComposition.MaxInputPayloadCharacters);
+
+        // AO-14: the payload's size depends on the application's data, so PublishAsync answers with a receipt
+        // instead of throwing into the application's own code; the application splits the import or raises
+        // the limit.
+        var receipts = await scope.ServiceProvider.GetRequiredService<INhAssistantAgentTriggers>()
+            .PublishAsync(new ProjectDocumentsImported(project, names), TestContext.Current.CancellationToken);
+
+        var receipt = Assert.Single(receipts, item => item.TriggerId == SampleWorkLimitsComposition.ImportTriggerId);
+        Assert.Equal(
+            (NhAssistantTriggerOutcomes.Rejected, NhAssistantErrorCodes.TriggerPayloadTooLarge, (Guid?)null),
+            (receipt.Outcome, receipt.ReasonCode, receipt.RunId));
+        Assert.Contains(host.Warnings, message => message.Contains(SampleWorkLimitsComposition.ImportTriggerId, StringComparison.Ordinal)
+            && message.Contains(payloadLength.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
     }
 
     private static async Task<NhAssistantRunDto[]> WaitForRunsAsync(HttpClient client, Guid conversationId, int count)
@@ -126,11 +179,26 @@ public sealed class AssistantWorkLimitsSetupSamplesTests
 /// </summary>
 public class AssistantWorkLimitsSampleHost(SamplePostgreSqlServer postgreSql) : AssistantAgentRunSampleHost(postgreSql)
 {
+    private readonly CapturingSampleLoggerProvider _logs = new();
+
+    /// <summary>The warnings the host logged, among them those of its start.</summary>
+    public IReadOnlyCollection<string> Warnings => _logs.Messages;
+
     protected override void ConfigureSettings(IDictionary<string, string?> settings)
     {
         base.ConfigureSettings(settings);
         // As appsettings.Development.json sets it: 30 of the 50 subjects code allows.
         settings["NewHeap:AI:Assistant:Limits:MaxDryRunSubjects"] = "30";
+        // AO-14: an operator of a small installation who tries to keep fewer shadow runs than today's 20. It
+        // counts as 20 and the host warns once when it starts; less load comes from the agents' script
+        // limits, budgets, schedules and the daily maximum instead.
+        settings["NewHeap:AI:Assistant:Limits:MaxShadowRunsKept"] = "5";
+    }
+
+    protected override void ConfigureLogging(ILoggingBuilder logging)
+    {
+        logging.SetMinimumLevel(LogLevel.Warning);
+        logging.AddProvider(_logs);
     }
 
     protected override void ConfigureAssistant(IServiceCollection services)

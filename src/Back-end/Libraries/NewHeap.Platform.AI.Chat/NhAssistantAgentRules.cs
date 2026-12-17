@@ -536,9 +536,14 @@ public sealed class NhAssistantRuleContext
     /// agent (<c>AcceptHandOffs</c>). The target works in its own thread, under its own grants and
     /// approval policies, with <paramref name="message"/> as data from this agent and
     /// <paramref name="payload"/> for its rule handler. The subject must belong to the same scope
-    /// key as this run's subject. A paused target lets the work wait; a refusal carries its code.
-    /// The same run hands the same subject to the same agent once.
+    /// key as this run's subject. A paused target lets the work wait; a refusal carries its code, also
+    /// a payload longer as JSON than the payload limit in effect
+    /// (<see cref="NhAssistantLimitOptions.MaxInputPayloadCharacters"/>), which is refused with
+    /// <see cref="NhAssistantErrorCodes.HandOffPayloadTooLarge"/>. The same run hands the same subject to
+    /// the same agent once.
     /// </summary>
+    /// <exception cref="ArgumentException">The target is no agent id, or the message is empty or longer
+    /// than <see cref="NhAssistantHandOffTools.MaxMessageChars"/>.</exception>
     public Task<NhAssistantHandOffReceipt> HandOffAsync(
         string targetAgentId,
         NhAiSubjectRef subject,

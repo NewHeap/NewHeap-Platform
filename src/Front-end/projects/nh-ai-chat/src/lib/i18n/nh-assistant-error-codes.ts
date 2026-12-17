@@ -119,6 +119,7 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   'assistant-handoff-shadow-to-live',
   'assistant-handoff-chain-limit',
   'assistant-handoff-limit-reached',
+  'assistant-handoff-payload-too-large',
   'assistant-replay-not-shadow',
   'assistant-replay-active',
   'assistant-evaluation-not-variant',
@@ -185,6 +186,8 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   'assistant-run-result-missing',
   'assistant-run-result-invalid',
   'assistant-agent-start-payload-too-large',
+  // A published event's payload over the limit in effect (AO-14)
+  'assistant-trigger-payload-too-large',
   'assistant-artifact-invalid',
   'assistant-artifact-outside-turn',
   'assistant-artifact-not-found',

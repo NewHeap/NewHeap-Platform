@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.6",
   "backEnd": {
-    "hash": "6d0d2362a384a4f0a47d372e3af9365ba76fd3bb3cd332ee9b99cb070184a197",
-    "declarationCount": 15320,
+    "hash": "209005ac090f1736d36a60a0bc7727f1c29ea9134ddae00804cc34cca6c3b6a5",
+    "declarationCount": 15273,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -7515,10 +7515,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantProposalDecisions.cs",
-        "declaration": "public async ValueTask PrepareAsync(CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantProposalDecisions.cs",
         "declaration": "public Task<TaskResult> CheckAsync( AssistantApproval approval, AssistantThread thread, string actorId, ClaimsPrincipal user, CancellationToken cancellationToken) {"
       },
       {
@@ -7536,10 +7532,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantProposalDecisions.cs",
         "declaration": "public NhAiToolDescriptor? FindDescriptor(string toolId) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantProposalDecisions.cs",
-        "declaration": "public async Task<IReadOnlyList<string>> IndividualDecisionToolIdsAsync(CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantProposalDecisions.cs",
@@ -8635,14 +8627,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
-        "declaration": "public bool? OwnSendTool { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
-        "declaration": "public bool? OwnSendToolRequiresIndividualDecision { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
         "declaration": "public sealed record NhAssistantHttpConnectionDto( string Id, string DisplayName, string Url, string AuthMode, string? HeaderName, bool HasSecret, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt) {"
       },
       {
@@ -8671,31 +8655,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
-        "declaration": "public bool OwnSendTool { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
-        "declaration": "public bool OwnSendToolRequiresIndividualDecision { get; init; } = true;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
-        "declaration": "public string? OwnSendToolId { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
         "declaration": "public sealed record NhAssistantHttpConnectionTestResultDto(bool Ok, string? Code, int? Status);"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
-        "declaration": "public sealed record NhAssistantHttpConnectionSettingsDto( IReadOnlyList<string> AuthModes, IReadOnlyList<string> AllowedHosts, bool SendEnabled, int MaxResponseBytes, int MaxRequestBytes, int RequestTimeoutSeconds) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
-        "declaration": "public bool SendToolPerConnectionAllowed { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
-        "declaration": "public bool SendToolWithoutIndividualDecisionAllowed { get; init; }"
+        "declaration": "public sealed record NhAssistantHttpConnectionSettingsDto( IReadOnlyList<string> AuthModes, IReadOnlyList<string> AllowedHosts, bool SendEnabled, int MaxResponseBytes, int MaxRequestBytes, int RequestTimeoutSeconds);"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
@@ -8766,10 +8730,6 @@
         "declaration": "public const string ErrorStatus = \"assistant-http-error-status\";"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
-        "declaration": "public const string SendToolUnavailable = \"assistant-http-send-tool-unavailable\";"
-      },
-      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionEndpoints.cs",
         "declaration": "public static void MapAdmin(RouteGroupBuilder admin) {"
       },
@@ -8835,14 +8795,6 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public const string SendToolPrefix = \"http.send.\";"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public const string SendToolCatalogId = \"assistant-http-connection-send-tools\";"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
         "declaration": "public const int MaxPathLength = 2_048;"
       },
       {
@@ -8860,18 +8812,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
         "declaration": "public static IReadOnlyList<string> DefaultAuthModes { get; } ="
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public static string SendToolIdOf(string connectionId) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public static string SendExportNameOf(string connectionId) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public static string? ConnectionOfSendTool(string toolId) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
@@ -8899,39 +8839,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public NhAssistantHttpConnectionsBuilder AllowSendToolPerConnection(Action<NhAssistantHttpSendToolCeilingBuilder>? configure = null)"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
         "declaration": "public NhAssistantHttpConnectionsBuilder WithDataClassification(NhAiDataClassification classification) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public sealed class NhAssistantHttpSendToolCeilingBuilder {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public NhAssistantHttpSendToolCeilingBuilder AllowWithoutIndividualDecision() {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public bool SendToolPerConnection { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public bool SendToolWithoutIndividualDecision { get; init; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
         "declaration": "public bool AllowsAuthMode(string? mode) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public bool OffersOwnSendTool(AssistantMcpServer connection) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
-        "declaration": "public bool RequiresIndividualDecision(AssistantMcpServer connection) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
@@ -8940,94 +8852,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
         "declaration": "public Task StopAsync(CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public NhAssistantHttpSendToolCatalog( NhAssistantHttpConnectionRegistration registration, NhAssistantRegistrationState state, IOptions<NhAssistantOptions> options, IServiceScopeFactory scopes, IServiceProvider services, ILogger<NhAssistantHttpSendToolCatalog> logger) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public event EventHandler? Changed;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public INhAiAttestedToolCatalog Current => Volatile.Read(ref _view);"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public bool MayExportToMcp => false;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public NhAiToolCatalogGovernance Governance => NhAiToolCatalogGovernance.SharedInvoker;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public IReadOnlyList<NhAiToolDescriptor> Descriptors => Volatile.Read(ref _view).Descriptors;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public NhAiToolCatalogManifest Manifest => Volatile.Read(ref _view).Manifest;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public string AttestationHash => Volatile.Read(ref _view).AttestationHash;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public IReadOnlyList<AIFunction> CreateFunctions(IServiceProvider services) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public async ValueTask RefreshAsync(CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public async Task ReloadAsync(CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public ValueTask PrepareDecisionAsync(CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public NhAiToolDescriptor? DecisionDescriptorOf(string toolId) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public static NhAssistantHttpSendToolView Empty { get; } = Create([]);"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public NhAiToolCatalogGovernance Governance => NhAiToolCatalogGovernance.SharedInvoker;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public IReadOnlyList<NhAiToolDescriptor> Descriptors { get; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public NhAiToolCatalogManifest Manifest { get; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public string AttestationHash => Manifest.SchemaHash;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public string ListingHash => NhAssistantHttpToolCatalog.Hash(string.Join( \"\\n\", Descriptors.Select(descriptor => string.Join( \"|\", descriptor.Id, descriptor.ContractHash, descriptor.RequireIndividualDecision ? \"individual\" : \"together\", descriptor.Description))));"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public static NhAssistantHttpSendToolView Create(IReadOnlyList<(NhAiToolDescriptor Descriptor, NhAssistantHttpSendToolBinding Binding)> tools) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public NhAssistantHttpSendToolBinding? BindingOf(string toolId) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
-        "declaration": "public IReadOnlyList<AIFunction> CreateFunctions(IServiceProvider services) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
@@ -9088,10 +8912,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
         "declaration": "public Task<TaskResult<NhAssistantHttpResponse>> SendAsync(JsonElement input, NhAiInvocationContext context, CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpTools.cs",
-        "declaration": "public Task<TaskResult<NhAssistantHttpResponse>> SendToAsync( NhAssistantHttpSendToolBinding binding, JsonElement input, NhAiInvocationContext context, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Live/NhAssistantHub.cs",
@@ -14118,22 +13938,6 @@
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217104922_SendToolPerConnection.Designer.cs",
-        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217104922_SendToolPerConnection.cs",
-        "declaration": "public partial class SendToolPerConnection : Migration {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217104922_SendToolPerConnection.cs",
-        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217104922_SendToolPerConnection.cs",
-        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
-      },
-      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/NhAssistantDbContextModelSnapshot.cs",
         "declaration": "protected override void BuildModel(ModelBuilder modelBuilder) {"
       },
@@ -15434,22 +15238,6 @@
         "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
       },
       {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217104852_SendToolPerConnection.Designer.cs",
-        "declaration": "protected override void BuildTargetModel(ModelBuilder modelBuilder) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217104852_SendToolPerConnection.cs",
-        "declaration": "public partial class SendToolPerConnection : Migration {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217104852_SendToolPerConnection.cs",
-        "declaration": "protected override void Up(MigrationBuilder migrationBuilder) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217104852_SendToolPerConnection.cs",
-        "declaration": "protected override void Down(MigrationBuilder migrationBuilder) {"
-      },
-      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/NhAssistantDbContextModelSnapshot.cs",
         "declaration": "protected override void BuildModel(ModelBuilder modelBuilder) {"
       },
@@ -16287,7 +16075,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentHandOffs.cs",
-        "declaration": "public static string? Serialize(object? payload, int maxCharacters) {"
+        "declaration": "public static string? Serialize(object? payload) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentHandOffs.cs",
+        "declaration": "public static bool Fits(string? payloadJson, int maxCharacters) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMemory.cs",
@@ -21592,14 +21384,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
         "declaration": "public string? ClientCertificateReference { get; set; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
-        "declaration": "public bool OwnSendTool { get; set; }"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
-        "declaration": "public bool OwnSendToolWithoutIndividualDecision { get; set; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Entities/AssistantAdminEntities.cs",
@@ -28007,6 +27791,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string TriggerPayloadTooLarge = \"assistant-trigger-payload-too-large\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string ArtifactInvalid = \"assistant-artifact-invalid\";"
       },
       {
@@ -28148,6 +27936,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string HandOffLimitReached = \"assistant-handoff-limit-reached\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string HandOffPayloadTooLarge = \"assistant-handoff-payload-too-large\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
@@ -29600,6 +29392,26 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
         "declaration": "public static void Validate(NhAssistantRegistrationState state, IEnumerable<INhAssistantLimitCheck> checks) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public static IReadOnlyList<NhAssistantLimitWarning> ConfigurationWarningsOf( NhAssistantLimitOptions ceiling, NhAssistantLimitOptions configured) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public static void LogConfigurationWarnings( NhAssistantLimitOptions ceiling, NhAssistantLimitOptions? configured, ILogger logger) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const string BelowFloor = \"below-floor\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const string AboveCeiling = \"above-ceiling\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimitOptions.cs",
+        "declaration": "public const string StoredArgumentsTooSmall = \"stored-arguments-too-small\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantLimits.cs",
@@ -31344,10 +31156,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAdminStore.cs",
         "declaration": "public async Task<IReadOnlyList<AssistantMcpServer>> ListHttpConnectionsAsync(CancellationToken cancellationToken) {"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAdminStore.cs",
-        "declaration": "public async Task<IReadOnlyList<AssistantMcpServer>> ListHttpSendToolConnectionsAsync(CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantAdminStore.cs",
@@ -34007,6 +33815,14 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
+        "declaration": "public NhAssistantLimitFloorDto Floor { get; init; } = NhAssistantLimitFloorDto.Today;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
+        "declaration": "public sealed record NhAssistantLimitFloorDto( int MaxToolSteps, int MaxScriptLength, int MaxRuleScriptWritesPerRun, int MaxDryRunSubjects, int MaxShadowRunsKept, int MaxInputPayloadCharacters, int MaxStoredJsonCharacters, int MaxRunResultCharacters) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
         "declaration": "public sealed record NhAssistantRuleScriptCeilingDto( IReadOnlyList<string> Writes, int MaxWritesPerRun, IReadOnlyList<string> Destructive, bool RequireFourEyes);"
       },
       {
@@ -34588,10 +34404,6 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
         "declaration": "public IReadOnlySet<string> Writes => _writes;"
-      },
-      {
-        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
-        "declaration": "public bool AllowsWrite(string toolId) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
@@ -65966,6 +65778,7 @@
       "ConfigureLimits",
       "NhAssistantLimitOptions",
       "NhAssistantLimitsInEffectDto",
+      "NhAssistantLimitFloorDto",
       "ConfigureWithoutApproval",
       "NhAssistantWithoutApprovalOptions",
       "NhAssistantWithoutApprovalSetting",
@@ -66687,14 +66500,6 @@
       "HttpConnectionSettings",
       "NH_ASSISTANT_HTTP_CONNECTION_MAX_ID",
       "NH_ASSISTANT_HTTP_TOOL_IDS",
-      "NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX",
-      "AllowSendToolPerConnection",
-      "NhAssistantHttpSendToolCeilingBuilder",
-      "AllowWithoutIndividualDecision",
-      "SendToolIdOf",
-      "SendExportNameOf",
-      "ConnectionOfSendTool",
-      "AllowsWrite",
       "getHttpConnectionSettings",
       "getHttpConnections",
       "createHttpConnection",
@@ -66967,7 +66772,9 @@
       "NhAssistantMockRuleScriptVersion",
       "NhAssistantLimitsInEffectDto",
       "AssistantLimitsInEffect",
-      "NH_ASSISTANT_DEFAULT_LIMITS"
+      "NH_ASSISTANT_DEFAULT_LIMITS",
+      "NhAssistantLimitFloorDto",
+      "AssistantLimitFloor"
     ],
     "nh-ai-scripting": [
       "AddNewHeapPlatformAIScripting",

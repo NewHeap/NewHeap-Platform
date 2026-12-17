@@ -1915,7 +1915,7 @@ internal sealed partial class NhAssistantTurnRunner(
                 target,
                 subject,
                 message,
-                NhAssistantHandOffPayloads.Serialize(payload, NhAssistantLimitResolver.CurrentOf(services).MaxInputPayloadCharacters),
+                NhAssistantHandOffPayloads.Serialize(payload),
                 token));
     }
 
