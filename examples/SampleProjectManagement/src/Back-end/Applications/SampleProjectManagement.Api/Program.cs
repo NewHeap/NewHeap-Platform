@@ -501,6 +501,9 @@ builder.Services.AddScoped<SampleProjectStatusRequests>();
 // that person through the platform's INhAssistantConversationTurns. SPM-358: the messaging app also
 // lists the person's chats and agents and uploads their attachments through INhAssistantConversations.
 builder.Services.AddScoped<SampleAssistantMessagingChannel>();
+// SPM-425: the messaging channel receives what its chats get after every turn, at least once and numbered per
+// chat and person, and posts it to the messaging app in order, without waiting for the turn.
+builder.Services.AddSampleAssistantChannelDeliveries();
 builder.Services.AddScoped<ObservabilitySampleService>();
 builder.Services.AddSingleton<NewHeap.Platform.AspNet.Common.Utilities.IStartupConfiguration, SampleStartupConfiguration>();
 builder.Services.AddScoped<ProjectMaintenanceJob>();

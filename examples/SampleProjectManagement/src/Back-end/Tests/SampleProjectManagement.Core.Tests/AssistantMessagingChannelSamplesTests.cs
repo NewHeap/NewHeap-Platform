@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using NewHeap.Platform.AI.Chat;
+using NewHeap.Platform.AI.Chat.AspNet;
 using NewHeap.Platform.AI.Test;
 using NewHeap.Platform.AspNet.Common.DAL.Entities;
 using SampleProjectManagement.Api.Composition;
@@ -31,7 +32,9 @@ namespace SampleProjectManagement.Core.Tests;
 /// reads the channel of the call that proposes and keeps the messaging app from proposing to archive a
 /// project before any card. SPM-380: the provider's web widget sends the page the person has open, which
 /// the turn shows as the person's screen. SPM-383: a turn reports the tools it uses and how long it took,
-/// and a turn the provider's webhook gave up on is waited for without polling.
+/// and a turn the provider's webhook gave up on is waited for without polling. SPM-425: the channel receives
+/// what the chat gets after every turn and posts it to the messaging app once and in order, also after the app
+/// was down.
 /// </summary>
 public sealed class AssistantMessagingChannelSamplesTests(AssistantMessagingChannelSampleHost host)
     : IClassFixture<AssistantMessagingChannelSampleHost>
@@ -97,6 +100,63 @@ public sealed class AssistantMessagingChannelSamplesTests(AssistantMessagingChan
         var conversation = await host.GetJsonAsync(owner, $"/api/assistant/conversations/{conversationId}");
         Assert.Equal("idle", conversation.GetProperty("status").GetString());
         Assert.Contains("The project is active now.", conversation.GetProperty("messages").ToString());
+    }
+
+    [Fact]
+    public async Task SPM_425_the_messaging_app_receives_every_answer_once_and_in_order_also_after_the_provider_was_down()
+    {
+        var projectId = Guid.NewGuid();
+        host.Model.Use(new NhAiScriptedChatClient()
+            .RespondWithText("One roadmap project is visible in your division.")
+            .RespondWithText("The launch project is on hold.")
+            .RespondWithFunctionCall("projects_change_status_v1", new { input = new { projectId, status = (int)ProjectStatus.Active } })
+            .RespondWithText("The project is active now."));
+        using var owner = host.CreateClient(host.OwnerId.ToString());
+        using var messaging = host.CreateAnonymousClient();
+        var conversationId = await host.CreateConversationAsync(owner);
+        var token = await LinkAsync(owner, conversationId);
+        var provider = host.Services.GetRequiredService<SampleMessagingProvider>();
+
+        // The answer reaches the messaging app after the turn, without the webhook or a wait holding it.
+        Assert.Equal("completed", (await AnswerOfAsync(await SendAsync(messaging, "delivery-425-1", token, "Which roadmap projects exist?"))).Status);
+        var first = Assert.Single(await PostsAsync(provider, conversationId, 1));
+        Assert.Equal((1L, NhAssistantConversationDeliveryKinds.Message, "One roadmap project is visible in your division."), (first.Sequence, first.Kind, first.Text));
+
+        // The messaging app is down when the next answer is ready: the turn is not affected, and the platform
+        // delivers the answer again once the app is back.
+        provider.FailNextPosts(conversationId, 1);
+        var second = await AnswerOfAsync(await SendAsync(messaging, "delivery-425-2", token, "And the launch project?"));
+        Assert.Equal(("completed", "The launch project is on hold."), (second.Status, second.Text));
+        await WaitForAsync(() => provider.FailuresLeft(conversationId) == 0);
+        var retried = await PostsAsync(provider, conversationId, 2, retry: true);
+        Assert.Equal(
+            ["One roadmap project is visible in your division.", "The launch project is on hold."],
+            retried.Select(post => post.Text));
+
+        // The approval card the turn waits for reaches the app with the hash the person's reply decides.
+        var waiting = await AnswerOfAsync(await SendAsync(messaging, "delivery-425-3", token, "Activate the roadmap project."));
+        Assert.Equal("waiting-for-approval", waiting.Status);
+        var card = (await PostsAsync(provider, conversationId, 3)).Single(post => post.Kind == NhAssistantConversationDeliveryKinds.Approval);
+        Assert.Equal((waiting.Approval!.ApprovalId, waiting.Approval.ProposalHash), (card.ApprovalId!.Value, card.ProposalHash));
+        Assert.Equal("completed", (await AnswerOfAsync(await DecideAsync(messaging, token, waiting.Approval, "yes"))).Status);
+        var posts = await PostsAsync(provider, conversationId, 4);
+
+        // Every answer once, in the order of its number.
+        Assert.Equal("The project is active now.", posts[^1].Text);
+        Assert.Equal(posts.Select(post => post.Sequence).Order(), posts.Select(post => post.Sequence));
+        Assert.Equal(posts.Count, posts.Select(post => post.Sequence).Distinct().Count());
+        Assert.Single(posts.Select(post => post.ActorId).Distinct());
+        Assert.Equal(posts[^1].Sequence + 1, (await WaitForChatAsync(conversationId, posts[^1].ActorId, posts[^1].Sequence + 1)).Posted);
+
+        // A repeat is dropped, and a delivery ahead of the one before it waits until that one came.
+        var deliveries = new SampleAssistantChannelDeliveries(host.Services.GetRequiredService<SampleMessagingChats>(), provider);
+        var chat = Guid.NewGuid();
+        await deliveries.HandleAsync(Delivery(chat, 2, "Second."), TestContext.Current.CancellationToken);
+        Assert.Empty(provider.Posts.Where(post => post.ConversationId == chat));
+        await deliveries.HandleAsync(Delivery(chat, 1, "First."), TestContext.Current.CancellationToken);
+        await deliveries.HandleAsync(Delivery(chat, 1, "First."), TestContext.Current.CancellationToken);
+        Assert.Equal(["First.", "Second."], provider.Posts.Where(post => post.ConversationId == chat).Select(post => post.Text));
+        Assert.Equal(1, host.Services.GetRequiredService<SampleMessagingChats>().Of(chat, "person").Repeats);
     }
 
     [Fact]
@@ -439,6 +499,68 @@ public sealed class AssistantMessagingChannelSamplesTests(AssistantMessagingChan
         return (await response.Content.ReadFromJsonAsync<AssistantChannelLinkViewModel>(Json, TestContext.Current.CancellationToken))!;
     }
 
+    /// <summary>
+    /// SPM-425: the posts of the chat in the messaging app once there are <paramref name="count"/>, in order. With
+    /// <paramref name="retry"/> the clock moves on while it waits, so a delivery the provider refused is tried again.
+    /// </summary>
+    private async Task<IReadOnlyList<SampleMessagingPost>> PostsAsync(
+        SampleMessagingProvider provider,
+        Guid conversationId,
+        int count,
+        bool retry = false)
+    {
+        IReadOnlyList<SampleMessagingPost> posts = [];
+        await WaitForAsync(() =>
+        {
+            posts = provider.Posts.Where(post => post.ConversationId == conversationId).ToArray();
+            if (posts.Count < count && retry)
+            {
+                // The platform tries a delivery again a few seconds later on the application's clock.
+                host.Clock.Advance(TimeSpan.FromSeconds(5));
+            }
+
+            return posts.Count >= count;
+        });
+        return posts;
+    }
+
+    /// <summary>
+    /// SPM-425: the chat in the messaging app once the channel passed over <paramref name="sequence"/>, such as
+    /// the end of a turn that completed, which it does not post.
+    /// </summary>
+    private async Task<SampleMessagingChat> WaitForChatAsync(Guid conversationId, string actorId, long sequence)
+    {
+        var chat = host.Services.GetRequiredService<SampleMessagingChats>().Of(conversationId, actorId);
+        await WaitForAsync(() => chat.Posted >= sequence);
+        return chat;
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        // Generous: the bound only matters when the delivery never comes.
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The messaging app did not receive the delivery.");
+            await Task.Delay(AssistantAgentRunSampleHost.PollInterval, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private static NhAssistantConversationDelivery Delivery(Guid conversationId, long sequence, string text)
+    {
+        return new NhAssistantConversationDelivery(
+            Guid.NewGuid(),
+            conversationId,
+            SampleAssistantMessagingChannel.Channel,
+            "person",
+            sequence,
+            NhAssistantConversationDeliveryKinds.Message,
+            Guid.NewGuid())
+        {
+            Message = new NhAssistantMessageDto(Guid.NewGuid(), NhAssistantMessageRoles.Assistant, DateTimeOffset.UtcNow, [new NhAssistantTextPartDto(text)])
+        };
+    }
+
     private static Task<HttpResponseMessage> SendAsync(HttpClient client, string deliveryId, string token, string text)
     {
         return client.PostAsync(
@@ -578,6 +700,8 @@ public sealed class AssistantMessagingChannelSampleHost(SamplePostgreSqlServer p
     {
         base.ConfigureAssistant(services);
         services.AddScoped<SampleAssistantMessagingChannel>();
+        // SPM-425: the channel's delivery handler, as in Program.cs.
+        services.AddSampleAssistantChannelDeliveries();
     }
 
     private sealed class ChannelController : ControllerFeatureProvider
