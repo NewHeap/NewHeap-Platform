@@ -544,7 +544,16 @@
         "test-status": "Status {{status}}.",
         "tested-at": "Getest {{date}}",
         "test-failed-at": "Test mislukt {{date}}",
-        "never-tested": "Nog niet getest"
+        "never-tested": "Nog niet getest",
+        "send-tool": "Eigen verzendtool",
+        "send-tool-hint": "Met een eigen verzendtool zijn verzoeken aan deze verbinding een eigen soort actie, http.send.<naam>, die agents via hun toolselectors en toekenningen krijgen. Elk verzoek wacht nog steeds op goedkeuring door iemand.",
+        "own-send-tool": "Via deze verbinding verzenden met een eigen tool ({{tool}})",
+        "individual-decision": "Elk verzoek afzonderlijk beslissen",
+        "individual-decision-hint": "Elk verzoek is een eigen kaart in de inbox en wordt nooit samen met andere beslist.",
+        "decided-together-hint": "Over verzoeken van deze tool kan samen met andere worden beslist met \"Over alle beslissen\" in de inbox. Elk verzoek blijft goedkeuring door iemand nodig hebben.",
+        "individual-decision-fixed": "Elk verzoek wordt afzonderlijk beslist: de applicatie staat niet toe dat een verbinding dat loslaat.",
+        "own-send-tool-id": "Eigen verzendtool {{tool}}",
+        "decided-together": "Samen beslist"
       },
       "server-editor": {
         "new-title": "Nieuwe MCP-server",

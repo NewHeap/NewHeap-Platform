@@ -445,8 +445,12 @@ naming the connection and a path, never an address; when the supplier reports th
 date with `http.send`, which leaves the application and so becomes a proposal for the project's approvers. A dry
 run reads the supplier for real and records the send without sending it. A host outside the list, an address in a
 private network, a redirect to another host, a full address in a path, a too-large answer and an HTML page are
-refused with their codes, and nothing refused reaches a server. `AssistantHttpConnectionSamplesTests` runs it
-against a stub API on loopback.
+refused with their codes, and nothing refused reaches a server. Asking for a new date is routine, so the code also
+lets the administrator give the supplier's connection a send tool of its own, `http.send.supplier`, whose requests
+are decided together (AO-15): the rule script calls `tools.http_send_supplier_v1` without naming the connection, the
+ceiling allows it by the prefix `http.send.*`, and the project's approver decides its proposal with "Decide all"
+before the request reaches the supplier. `AssistantHttpConnectionSamplesTests` runs it against a stub API on
+loopback.
 The review board's verdict can also arrive through a webhook an administrator defines (SPM-416):
 `SampleWebhookTriggersComposition` lets administrators give the intake reviewer webhook triggers within limits
 code sets (16 KiB bodies, 30 calls per minute, five minutes of clock skew, a day for the previous secret after

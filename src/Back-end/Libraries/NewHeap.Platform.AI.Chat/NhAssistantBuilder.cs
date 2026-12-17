@@ -705,7 +705,7 @@ public sealed class NhAssistantBuilder
 
         foreach (var agent in ceiling.Agents.Values.Append(ceiling.AgentsCreatedInAdministration).OfType<NhAssistantRuleScriptAgentCeiling>())
         {
-            if (agent.Destructive.FirstOrDefault(toolId => !agent.Writes.Contains(toolId)) is { } destructive)
+            if (agent.Destructive.FirstOrDefault(toolId => !agent.AllowsWrite(toolId)) is { } destructive)
             {
                 throw new InvalidOperationException(
                     $"UseRuleScriptsAsData lets destructive tool '{destructive}' run without allowing it as a write; name it with AllowWrites too.");

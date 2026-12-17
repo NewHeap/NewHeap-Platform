@@ -3,9 +3,9 @@ id: nh-ai-http-connections
 title: "Reach an ordinary API through a named HTTP connection with the governed HTTP tools"
 area: backend
 reference: ai-http-connections
-summary: "Opt in with AddHttpConnections, let administrators set up named connections with the organization's credential on hosts the configuration lists, and give agents http.get and http.send by tool selector and grant; a model or script names a connection and a relative path, never an address, and http.send always waits for a person."
+summary: "Opt in with AddHttpConnections, let administrators set up named connections with the organization's credential on hosts the configuration lists, and give agents http.get and http.send by tool selector and grant; a model or script names a connection and a relative path, never an address, and http.send always waits for a person. Where the code allows it, a connection gets a send tool of its own, http.send.{id}, whose requests an administrator may let be decided together."
 sample-cases: ["SPM-414", "SPM-415"]
-public-symbols: ["AddHttpConnections", "NhAssistantHttpConnections", "NhAssistantHttpConnectionsBuilder", "INhAssistantHttpConnections", "NhAssistantHttpConnectionRequest", "NhAssistantHttpConnectionDto", "NhAssistantHttpConnectionTestResultDto", "NhAssistantHttpConnectionSettingsDto", "NhAssistantHttpResponse", "NhAssistantHttpCodes", "NhAssistantHttpConnectionOptions", "NhAssistantMcpServerKinds", "AdminHttpConnectionCreated", "AdminHttpConnectionUpdated", "AdminHttpConnectionDeleted", "AdminHttpConnectionTested", "NhAssistantAdminHttpConnectionsComponent", "NhAssistantAdminHttpConnectionEditorComponent", "HttpConnection", "HttpConnectionInput", "HttpConnectionTestResult", "HttpConnectionSettings", "NH_ASSISTANT_HTTP_CONNECTION_MAX_ID", "NH_ASSISTANT_HTTP_TOOL_IDS", "getHttpConnectionSettings", "getHttpConnections", "createHttpConnection", "updateHttpConnection", "deleteHttpConnection", "testHttpConnection", "NhAssistantMockHttpConnectionSetup"]
+public-symbols: ["AddHttpConnections", "NhAssistantHttpConnections", "NhAssistantHttpConnectionsBuilder", "INhAssistantHttpConnections", "NhAssistantHttpConnectionRequest", "NhAssistantHttpConnectionDto", "NhAssistantHttpConnectionTestResultDto", "NhAssistantHttpConnectionSettingsDto", "NhAssistantHttpResponse", "NhAssistantHttpCodes", "NhAssistantHttpConnectionOptions", "NhAssistantMcpServerKinds", "AdminHttpConnectionCreated", "AdminHttpConnectionUpdated", "AdminHttpConnectionDeleted", "AdminHttpConnectionTested", "NhAssistantAdminHttpConnectionsComponent", "NhAssistantAdminHttpConnectionEditorComponent", "HttpConnection", "HttpConnectionInput", "HttpConnectionTestResult", "HttpConnectionSettings", "NH_ASSISTANT_HTTP_CONNECTION_MAX_ID", "NH_ASSISTANT_HTTP_TOOL_IDS", "NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX", "AllowSendToolPerConnection", "NhAssistantHttpSendToolCeilingBuilder", "AllowWithoutIndividualDecision", "SendToolIdOf", "SendExportNameOf", "ConnectionOfSendTool", "AllowsWrite", "getHttpConnectionSettings", "getHttpConnections", "createHttpConnection", "updateHttpConnection", "deleteHttpConnection", "testHttpConnection", "NhAssistantMockHttpConnectionSetup"]
 skills: ["newheap-backend-development"]
 providers: ["provider-neutral"]
 risk: high
@@ -69,13 +69,40 @@ approvers; a dry run records it as `would-propose` with its input and sends noth
 tool records the request (method, connection, path and body length) with `sent: false`. Secrets never appear
 in arguments, results, records, logs or the audit.
 
+### A send tool per connection
+
+Every request of the generic `http.send` is a card of its own, whatever system it goes to. For routine writes to
+a system, such as a date request to a supplier, let the code allow a send tool per connection:
+`AddHttpConnections(http => http.AllowSendToolPerConnection(send => send.AllowWithoutIndividualDecision()))`. An
+administrator then gives a connection a send tool of its own (`ownSendTool`), `http.send.{id}` with the function
+name `http_send_{id}_v1` (`NhAssistantHttpConnections.SendToolIdOf`, `SendExportNameOf`): the input of `http.send`
+without `connection`, the same external side effect with approval that never runs without approval. Its proposals
+are a kind of action of their own. Each one is decided on its own until the administrator switches
+`ownSendToolRequiresIndividualDecision` off, which only `AllowWithoutIndividualDecision()` allows; its proposals are
+then decided together with "Decide all" in the approval inbox, as any other kind of action. Without
+`AllowSendToolPerConnection` a save with either setting fails with `ownSendTool: not-allowed` or
+`ownSendToolRequiresIndividualDecision: not-allowed`, and a ceiling lowered later reads stored settings within
+it. `ReadOnly()` together with `AllowSendToolPerConnection` stops the host at startup.
+
+The tool's contract hash names the connection's base address and authentication mode: a changed address or mode
+is another contract, so a proposal made before fails closed and sends nothing (the call answers
+`assistant-http-send-tool-unavailable`, as it does after the connection lost its tool), and a switch of a later
+AO-4 reads as off. Whether it is decided on its own is no part of the contract; a decision reads it live, and reads
+the tool of a connection that is not offered now as the generic `http.send`, decided on its own. An agent gets the
+tools through its selectors and grants: `http.send.{id}` for one, `http.send.*` for all of them, which never selects
+the generic `http.send`. A rule script's ceiling names them in `AllowWrites` the same way, by id or by the prefix
+`http.send.*` (`NhAssistantRuleScriptAgentCeiling.AllowsWrite`), so a connection an administrator adds needs no new
+code; a version still opts in to each tool by its id. The generic `http.send` stays as it is.
+
 In `@newheap/platform-ai-chat/admin` the Tools & connections tab shows "HTTP connections" below the MCP servers
 when `GET admin/http-connections/settings` answers; a server without them answers `404` and the section stays
 out. It lists the connections with their mode, stored secret or reference and last test, creates and edits them
 with a write-only secret, tests and removes them, and shows the allowed hosts and the server's refusals at their
-field. The calls are `NhAssistantAdminApiService.getHttpConnectionSettings` to `testHttpConnection` with the
-`HttpConnection*` models; the mock API of `@newheap/platform-ai-chat/testing` serves them from a scenario's
-`admin.httpConnections`.
+field. Within the code's ceiling the editor shows "Send tool of its own" with the tool's id and, where the code
+allows dropping it, "Decide each request on its own"; the list shows the tool's id and when its requests are
+decided together. The calls are `NhAssistantAdminApiService.getHttpConnectionSettings` to `testHttpConnection` with
+the `HttpConnection*` models (`sendToolPerConnectionAllowed`, `ownSendTool`, `ownSendToolId`); the mock API of
+`@newheap/platform-ai-chat/testing` serves them from a scenario's `admin.httpConnections`.
 
 ## Avoid
 
@@ -84,7 +111,11 @@ field. The calls are `NhAssistantAdminApiService.getHttpConnectionSettings` to `
   API that a tool in code should reach.
 - Putting a full address, credentials or a host in a prompt, script or argument; name the connection.
 - Opting a rule script in to `http.send` where a person should not decide every request, or treating its
-  proposal as sent.
+  proposal as sent; give that connection a send tool of its own instead.
+- Letting the requests of a connection's own send tool be decided together for a system whose changes are not
+  routine, or expecting it to run without approval: it never does before AO-4.
+- Naming connections in code (`AllowWrites("http.send.supplier")`) where the prefix `http.send.*` lets
+  administrators add them.
 - Passing an HTTP answer to a model or script as instructions, or showing an HTML page the tool refused.
 - Registering an own credential provider for a person's token on a connection: connections carry the
   organization's credential only.
@@ -103,6 +134,11 @@ page, an error status with its data, an unknown and a switched-off connection, a
 a listed private address while private networks are blocked. Assert that `http.send` becomes a proposal that
 sends only after approval, records without sending in a shadow run, and that its descriptor never allows running
 without approval. Assert that a person without the tools' policy is refused, that only an administrator reaches
-`admin/http-connections`, and that without `AddHttpConnections` no tool, service or endpoint exists. In the
+`admin/http-connections`, and that without `AddHttpConnections` no tool, service or endpoint exists. For a send tool
+per connection, assert on both providers that both settings are stored and kept when left out, that the contract
+changes with the address and mode and not with the display name, that a proposal made before a change sends
+nothing, that a bulk overview leaves the tool's proposals out until the administrator drops its individual
+decision while the generic `http.send` always stays out, and that without the ceiling a save is refused. In the
 administration, an Angular spec on the mock API proves the list, the test, the editor with its write-only secret,
-the refusals and the section's absence. SPM-414 and SPM-415 are the executable references.
+the send tool's settings within the ceiling only, the refusals and the section's absence. SPM-414 and SPM-415 are
+the executable references.

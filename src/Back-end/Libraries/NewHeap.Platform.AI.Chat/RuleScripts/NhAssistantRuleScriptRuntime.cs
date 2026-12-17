@@ -56,7 +56,7 @@ internal static class NhAssistantRuleScriptRuntime
     /// </summary>
     public static IReadOnlySet<string> WritesInEffect(AssistantRuleScriptVersion version, NhAssistantRuleScriptAgentCeiling ceiling)
     {
-        return WritesOf(version).Where(ceiling.Writes.Contains).ToHashSet(StringComparer.Ordinal);
+        return WritesOf(version).Where(ceiling.AllowsWrite).ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>

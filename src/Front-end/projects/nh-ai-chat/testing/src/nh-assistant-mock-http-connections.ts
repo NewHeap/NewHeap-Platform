@@ -1,4 +1,10 @@
-import { HttpConnection, HttpConnectionSettings, HttpConnectionTestResult, NH_ASSISTANT_HTTP_CONNECTION_MAX_ID } from '@newheap/platform-ai-chat';
+import {
+  HttpConnection,
+  HttpConnectionSettings,
+  HttpConnectionTestResult,
+  NH_ASSISTANT_HTTP_CONNECTION_MAX_ID,
+  NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX
+} from '@newheap/platform-ai-chat';
 import { NhAssistantMockResult, mockDashCase, mockFailure as failure } from './nh-assistant-mock-admin-shared';
 import { NhAssistantMockHttpConnectionSetup } from './nh-assistant-mock.models';
 
@@ -28,7 +34,8 @@ export interface NhAssistantMockHttpConnectionHost {
  * `AddHttpConnections`. A scenario without `admin.httpConnections` answers `404` on every route, as a server
  * without them. Secrets are write-only, a base address must be on an allowed host, the modes are those of the
  * settings, and a test reports the scenario's outcome (`ok` with status 200 by default) as the connection's last
- * test.
+ * test. A send tool of its own and a dropped individual decision (AO-15) are refused with `not-allowed` unless the
+ * scenario's settings allow them, as the code's ceiling does; a setting left out keeps what is stored.
  */
 export class NhAssistantMockHttpConnections {
   private readonly connections = new Map<string, StoredConnection>();
@@ -47,6 +54,8 @@ export class NhAssistantMockHttpConnections {
           maxResponseBytes: 256 * 1024,
           maxRequestBytes: 64 * 1024,
           requestTimeoutSeconds: 30,
+          sendToolPerConnectionAllowed: false,
+          sendToolWithoutIndividualDecisionAllowed: false,
           ...structuredClone(scenario.settings ?? {})
         }
       : null;
@@ -63,7 +72,10 @@ export class NhAssistantMockHttpConnections {
         lastTestAt: null,
         lastTestCode: null,
         authModeAllowed: true,
-        ...structuredClone(connection)
+        ownSendTool: false,
+        ownSendToolRequiresIndividualDecision: true,
+        ...structuredClone(connection),
+        ownSendToolId: null
       });
     }
   }
@@ -85,7 +97,10 @@ export class NhAssistantMockHttpConnections {
     }
     if (segments.length === 1) {
       if (method === 'GET') {
-        return { status: 200, body: [...this.connections.values()].sort((left, right) => left.id.localeCompare(right.id)).map(view) };
+        return {
+          status: 200,
+          body: [...this.connections.values()].sort((left, right) => left.id.localeCompare(right.id)).map(connection => this.view(connection))
+        };
       }
       return method === 'POST' ? this.save(null, body) : { status: 405 };
     }
@@ -120,6 +135,8 @@ export class NhAssistantMockHttpConnections {
     const secret = stringOf(request['secret']);
     const secretReference = stringOf(request['secretReference']);
     const userName = stringOf(request['userName']) ?? (existing?.userName ?? null);
+    const ownSendTool = booleanOf(request['ownSendTool']);
+    const ownSendToolRequiresIndividualDecision = booleanOf(request['ownSendToolRequiresIndividualDecision']);
     const errors: Record<string, string[]> = {};
     const add = (field: string, error: string) => (errors[field] ??= []).push(error);
     if (!mockDashCase.test(id)) {
@@ -140,6 +157,12 @@ export class NhAssistantMockHttpConnections {
     }
     if (!settings.authModes.includes(authMode)) {
       add('authMode', knownModes.has(authMode) ? 'not-allowed' : 'invalid');
+    }
+    if (ownSendTool === true && !settings.sendToolPerConnectionAllowed) {
+      add('ownSendTool', 'not-allowed');
+    }
+    if (ownSendToolRequiresIndividualDecision === false && !settings.sendToolWithoutIndividualDecisionAllowed) {
+      add('ownSendToolRequiresIndividualDecision', 'not-allowed');
     }
     const keepsSecret = existing !== undefined && existing.authMode === authMode && sameOrigin(existing.url, url);
     const willHaveReference = referenceOf(secretReference, secret, keepsSecret ? existing!.secretReference ?? null : null) !== null;
@@ -180,10 +203,19 @@ export class NhAssistantMockHttpConnections {
       clientCertificateReference: stringOf(request['clientCertificateReference']) ?? existing?.clientCertificateReference ?? null,
       lastTestAt: existing?.lastTestAt ?? null,
       lastTestCode: existing?.lastTestCode ?? null,
-      authModeAllowed: true
+      authModeAllowed: true,
+      ownSendTool: ownSendTool ?? existing?.ownSendTool ?? false,
+      ownSendToolRequiresIndividualDecision: ownSendToolRequiresIndividualDecision ?? existing?.ownSendToolRequiresIndividualDecision ?? true,
+      ownSendToolId: null
     };
     this.connections.set(id, saved);
-    return { status: existingId === null ? 201 : 200, body: view(saved) };
+    return { status: existingId === null ? 201 : 200, body: this.view(saved) };
+  }
+
+  /** The connection as the server returns it, without anything secret, with the id of its own send tool while it is offered. */
+  private view(connection: StoredConnection): HttpConnection {
+    const offered = connection.ownSendTool === true && this.settings!.sendEnabled && this.settings!.sendToolPerConnectionAllowed === true;
+    return { ...structuredClone(connection), ownSendToolId: offered ? NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX + connection.id : null };
   }
 
   private remove(id: string): NhAssistantMockResult {
@@ -202,9 +234,8 @@ export class NhAssistantMockHttpConnections {
   }
 }
 
-/** The connection as the server returns it, without anything secret. */
-function view(connection: StoredConnection): HttpConnection {
-  return structuredClone(connection);
+function booleanOf(value: unknown): boolean | null {
+  return typeof value === 'boolean' ? value : null;
 }
 
 /** Whether a secret stays stored: a new one replaces it, an empty one clears it, none keeps what is kept. */
