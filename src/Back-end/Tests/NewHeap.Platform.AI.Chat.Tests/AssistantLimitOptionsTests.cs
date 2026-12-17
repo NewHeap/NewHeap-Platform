@@ -1,11 +1,14 @@
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NewHeap.Platform.AI.Chat.AspNet;
 using NewHeap.Platform.AI.Chat.Entities;
 using NewHeap.Platform.AI.Chat.RuleScripts;
 using NewHeap.Platform.AI.Chat.Runs;
 using NewHeap.Platform.AI.Chat.Runtime;
+using NewHeap.Platform.AI.Chat.Tests.Infrastructure;
 using Xunit;
 
 namespace NewHeap.Platform.AI.Chat.Tests;
@@ -15,7 +18,8 @@ namespace NewHeap.Platform.AI.Chat.Tests;
 /// <c>ConfigureLimits</c>, a value set in code outside its range stops the host with a message that names
 /// the limit, configuration chooses within the ceiling of code and counts as its nearest bound outside it, a
 /// script always fits the stored arguments when every character is escaped, and what code declared
-/// elsewhere must fit the ceiling when the host starts.
+/// elsewhere must fit the ceiling when the host starts. A configured value that does not take effect as it
+/// reads is logged with its key and the value in effect, and the limits in effect carry their floor (AO-14).
 /// </summary>
 public sealed class AssistantLimitOptionsTests
 {
@@ -144,6 +148,89 @@ public sealed class AssistantLimitOptionsTests
     }
 
     [Fact]
+    public void A_configured_value_that_does_not_take_effect_is_logged_with_its_key_its_value_and_the_value_in_effect()
+    {
+        using var provider = Services(Raised, new Dictionary<string, string?>
+        {
+            // Within the ceiling: no warning.
+            ["NewHeap:AI:Assistant:Limits:MaxInputPayloadCharacters"] = "16000",
+            // Below today's value, the floor.
+            ["NewHeap:AI:Assistant:Limits:MaxShadowRunsKept"] = "5",
+            // Above the ceiling of code.
+            ["NewHeap:AI:Assistant:Limits:MaxDryRunSubjects"] = "500",
+            // A script length the stored arguments do not hold when every character is escaped.
+            ["NewHeap:AI:Assistant:Limits:MaxStoredJsonCharacters"] = "100000",
+            ["NewHeap:AI:Assistant:Limits:MaxScriptLength"] = "30000"
+        }).BuildServiceProvider();
+        var ceiling = provider.GetRequiredService<NhAssistantRegistrationState>().LimitOptions;
+        var configured = provider.GetRequiredService<IOptions<NhAssistantOptions>>().Value.Limits;
+        var logs = new CapturingLoggerProvider();
+        using var factory = LoggerFactory.Create(builder => builder.AddProvider(logs));
+
+        var warnings = NhAssistantLimitChecks.ConfigurationWarningsOf(ceiling, configured);
+        NhAssistantLimitChecks.LogConfigurationWarnings(ceiling, configured, factory.CreateLogger("startup"));
+
+        Assert.Equal(
+            [
+                new NhAssistantLimitWarning("MaxScriptLength", 30_000, (100_000 - 13) / 6, NhAssistantLimitWarningReasons.StoredArgumentsTooSmall, 100_000),
+                new NhAssistantLimitWarning("MaxDryRunSubjects", 500, NhAssistantLimitOptions.HardMaxDryRunSubjects, NhAssistantLimitWarningReasons.AboveCeiling, NhAssistantLimitOptions.HardMaxDryRunSubjects),
+                new NhAssistantLimitWarning("MaxShadowRunsKept", 5, NhAssistantLimitOptions.DefaultMaxShadowRunsKept, NhAssistantLimitWarningReasons.BelowFloor, NhAssistantLimitOptions.DefaultMaxShadowRunsKept)
+            ],
+            warnings);
+        // The value in effect each warning names is the one the limits read.
+        var inEffect = provider.GetRequiredService<NhAssistantLimitResolver>().Current;
+        Assert.Equal((inEffect.MaxScriptLength, inEffect.MaxDryRunSubjects, inEffect.MaxShadowRunsKept), (warnings[0].InEffect, warnings[1].InEffect, warnings[2].InEffect));
+        var logged = logs.Entries.Where(entry => entry.Level == LogLevel.Warning).Select(entry => entry.Message).ToArray();
+        Assert.Equal(3, logged.Length);
+        Assert.Contains(logged, message => message.StartsWith("NewHeap:AI:Assistant:Limits:MaxShadowRunsKept is 5, below today's value 20", StringComparison.Ordinal)
+            && message.Contains(": 20 is in effect.", StringComparison.Ordinal)
+            && message.Contains("script limits, budgets, schedules and the daily maximum", StringComparison.Ordinal));
+        Assert.Contains(logged, message => message.StartsWith("NewHeap:AI:Assistant:Limits:MaxDryRunSubjects is 500, above the 100", StringComparison.Ordinal)
+            && message.Contains(": 100 is in effect.", StringComparison.Ordinal));
+        Assert.Contains(logged, message => message.StartsWith("NewHeap:AI:Assistant:Limits:MaxScriptLength is 30000, but MaxStoredJsonCharacters of 100000", StringComparison.Ordinal)
+            && message.Contains("at most 16664 characters", StringComparison.Ordinal));
+        Assert.DoesNotContain(logged, message => message.Contains("MaxInputPayloadCharacters", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Without_ConfigureLimits_a_raised_value_is_logged_above_the_ceiling_and_todays_values_log_nothing()
+    {
+        using var raisedInConfiguration = Services(configure: null, new Dictionary<string, string?>
+        {
+            ["NewHeap:AI:Assistant:Limits:MaxInputPayloadCharacters"] = "16000"
+        }).BuildServiceProvider();
+        using var untouched = Services(configure: null).BuildServiceProvider();
+
+        var raised = NhAssistantLimitChecks.ConfigurationWarningsOf(
+            raisedInConfiguration.GetRequiredService<NhAssistantRegistrationState>().LimitOptions,
+            raisedInConfiguration.GetRequiredService<IOptions<NhAssistantOptions>>().Value.Limits);
+        var none = NhAssistantLimitChecks.ConfigurationWarningsOf(
+            untouched.GetRequiredService<NhAssistantRegistrationState>().LimitOptions,
+            untouched.GetRequiredService<IOptions<NhAssistantOptions>>().Value.Limits);
+
+        Assert.Equal(
+            new NhAssistantLimitWarning("MaxInputPayloadCharacters", 16_000, 4_000, NhAssistantLimitWarningReasons.AboveCeiling, 4_000),
+            Assert.Single(raised));
+        Assert.Empty(none);
+    }
+
+    [Fact]
+    public void The_limits_in_effect_carry_their_floor_todays_values()
+    {
+        var raised = NhAssistantLimitsInEffectDto.Of(NhAssistantLimitValues.Resolve(Ceiling(), null));
+
+        var json = JsonSerializer.SerializeToElement(raised, JsonSerializerOptions.Web);
+
+        Assert.Equal(
+            new NhAssistantLimitFloorDto(64, 10_000, 16, 20, 20, 4_000, 65_536, 20_000),
+            raised.Floor);
+        Assert.Equal(NhAssistantLimitsInEffectDto.Of(NhAssistantLimitValues.Defaults).Floor, raised.Floor);
+        Assert.Equal(NhAssistantLimitOptions.HardMaxShadowRunsKept, json.GetProperty("maxShadowRunsKept").GetInt32());
+        Assert.Equal(NhAssistantLimitOptions.DefaultMaxShadowRunsKept, json.GetProperty("floor").GetProperty("maxShadowRunsKept").GetInt32());
+        Assert.Equal(NhAssistantLimitOptions.DefaultMaxInputPayloadCharacters, json.GetProperty("floor").GetProperty("maxInputPayloadCharacters").GetInt32());
+    }
+
+    [Fact]
     public void A_composition_or_a_rule_script_ceiling_beyond_the_limits_stops_the_host_until_they_are_raised()
     {
         var composition = Services(configure: null, assistant: assistant => assistant.AddComposition<CompositionInput>("projects.many-steps", Steps(65)));
@@ -202,8 +289,11 @@ public sealed class AssistantLimitOptionsTests
         var answer = new string('r', 30_000);
         var result = new { items = new string('x', 70_000) };
 
-        Assert.Throws<ArgumentException>(() => NhAssistantHandOffPayloads.Serialize(payload, NhAssistantLimits.MaxInputPayloadCharacters));
-        Assert.NotNull(NhAssistantHandOffPayloads.Serialize(payload, NhAssistantLimitOptions.HardMaxInputPayloadCharacters));
+        // AO-14: a hand-off payload over the limit is a refusal of the hand-off, not an argument error.
+        var handOffPayload = NhAssistantHandOffPayloads.Serialize(payload);
+        Assert.False(NhAssistantHandOffPayloads.Fits(handOffPayload, NhAssistantLimits.MaxInputPayloadCharacters));
+        Assert.True(NhAssistantHandOffPayloads.Fits(handOffPayload, NhAssistantLimitOptions.HardMaxInputPayloadCharacters));
+        Assert.True(NhAssistantHandOffPayloads.Fits(NhAssistantHandOffPayloads.Serialize(null), NhAssistantLimits.MaxInputPayloadCharacters));
         var cut = NhAssistantRunResults.Append(null, false, answer, NhAssistantLimits.MaxRunResultCharacters);
         Assert.Equal((NhAssistantLimits.MaxRunResultCharacters, true), (cut.Result!.Length, cut.Truncated));
         Assert.Equal((answer, false), NhAssistantRunResults.Append(null, false, answer, NhAssistantLimitOptions.HardMaxRunResultCharacters));

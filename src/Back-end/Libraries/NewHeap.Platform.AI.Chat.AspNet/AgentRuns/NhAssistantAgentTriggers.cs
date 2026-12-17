@@ -45,6 +45,14 @@ public interface INhAssistantAgentTriggers
     /// Every trigger also fires for the shadow variants of its agent (<c>ShadowOf</c>), with their
     /// own state; the receipts are those of the live agents.
     /// </para>
+    /// <para>
+    /// A trigger whose <c>Payload</c> is longer as JSON than the payload limit in effect
+    /// (<see cref="NhAssistantLimitOptions.MaxInputPayloadCharacters"/>) is rejected with
+    /// <see cref="NhAssistantErrorCodes.TriggerPayloadTooLarge"/> before anything is queued, audited and
+    /// logged as a warning, also inside the application's transaction; the event's other triggers still
+    /// fire. A payload's size depends on the application's data, so read the receipt: split the work, or
+    /// raise the limit (AO-14).
+    /// </para>
     /// </summary>
     Task<IReadOnlyList<NhAssistantTriggerReceipt>> PublishAsync<TEvent>(
         TEvent evt,
@@ -442,9 +450,22 @@ internal sealed class NhAssistantAgentTriggers(
                 trigger.Conflict,
                 trigger.Debounce)
             {
-                PayloadJson = PayloadOf(trigger, evt),
                 SkillId = trigger.SkillId
             };
+            if (PayloadRefusal(trigger, evt, out var payloadJson) is { } tooLarge)
+            {
+                // AO-14: the payload's size depends on the application's data, so the publisher reads the
+                // refusal from the receipt; the event's other triggers still fire.
+                receipts.Add(live ?? await RefuseFireAsync(fire, tooLarge, cancellationToken));
+                foreach (var variant in variants)
+                {
+                    await RefuseFireAsync(fire with { AgentId = variant, SkillId = SkillFor(trigger, variant) }, tooLarge, cancellationToken);
+                }
+
+                continue;
+            }
+
+            fire = fire with { PayloadJson = payloadJson };
             receipts.Add(live ?? await FireOrRefuseAsync(fire, cancellationToken));
             foreach (var variant in variants)
             {
@@ -492,10 +513,15 @@ internal sealed class NhAssistantAgentTriggers(
                     candidate.Conflict,
                     candidate.Debounce)
                 {
-                    PayloadJson = PayloadOf(candidate, evt),
                     SkillId = candidate.SkillId
                 });
-            await FireOrRefuseAsync(fire, cancellationToken);
+            if (PayloadRefusal(candidate, evt, out var payloadJson) is { } tooLarge)
+            {
+                await RefuseFireAsync(fire, tooLarge, cancellationToken);
+                continue;
+            }
+
+            await FireOrRefuseAsync(fire with { PayloadJson = payloadJson }, cancellationToken);
         }
     }
 
@@ -2234,10 +2260,14 @@ internal sealed class NhAssistantAgentTriggers(
     }
 
     /// <summary>
-    /// The event's payload for rule handlers, as JSON within the payload limit in effect (AO-6).
+    /// The event's payload for rule handlers as JSON in <paramref name="payloadJson"/>, and why the trigger
+    /// cannot fire with it: <see cref="NhAssistantErrorCodes.TriggerPayloadTooLarge"/> when it is longer
+    /// than the payload limit in effect (AO-6), which is logged as a warning with the payload's length and
+    /// the limit, never its content (AO-14). <see langword="null"/> when the payload fits or there is none.
     /// </summary>
-    private string? PayloadOf(NhAssistantTriggerDefinition trigger, object evt)
+    private string? PayloadRefusal(NhAssistantTriggerDefinition trigger, object evt, out string? payloadJson)
     {
+        payloadJson = null;
         if (trigger.Payload?.Invoke(evt) is not { } payload)
         {
             return null;
@@ -2247,11 +2277,31 @@ internal sealed class NhAssistantAgentTriggers(
         var maxCharacters = NhAssistantLimitResolver.CurrentOf(services).MaxInputPayloadCharacters;
         if (json.Length > maxCharacters)
         {
-            throw new InvalidOperationException(
-                $"The payload of trigger '{trigger.Id}' exceeds {maxCharacters} characters of JSON.");
+            logger.LogWarning(
+                "The payload of trigger {TriggerId} for agent {AgentId} has {PayloadCharacters} characters of JSON, more than the {MaxCharacters} of the limits in effect (MaxInputPayloadCharacters); the trigger is rejected ({Reason}).",
+                trigger.Id,
+                trigger.AgentId,
+                json.Length,
+                maxCharacters,
+                NhAssistantErrorCodes.TriggerPayloadTooLarge);
+            return NhAssistantErrorCodes.TriggerPayloadTooLarge;
         }
 
-        return json;
+        payloadJson = json;
+        return null;
+    }
+
+    /// <summary>
+    /// Rejects a fire before anything is queued, audited like every fire.
+    /// </summary>
+    private async Task<NhAssistantTriggerReceipt> RefuseFireAsync(
+        NhAssistantTriggerFire fire,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        var receipt = Rejected(fire, null, reason);
+        await AuditFireAsync(fire, receipt, cancellationToken);
+        return receipt;
     }
 
     private NhAssistantTriggerReceipt Rejected(NhAssistantTriggerFire fire, Guid? conversationId, string reason)
