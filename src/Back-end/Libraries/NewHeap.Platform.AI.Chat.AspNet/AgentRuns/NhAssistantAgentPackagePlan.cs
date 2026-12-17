@@ -175,7 +175,8 @@ internal sealed class NhAssistantPlannedPart(string agentId, string kind, string
     /// <summary>
     /// The import saves the part as the candidate next to its live version: a changed skill or trigger under
     /// <c>apply: shadow</c>, a new or changed rule script on a host whose ceiling imports rule scripts as
-    /// candidates or requires four eyes (AO-18).
+    /// candidates or requires four eyes (AO-18), or such a rule script that already waits as the candidate and
+    /// stays one.
     /// </summary>
     public bool AsCandidate { get; set; }
 
@@ -273,7 +274,7 @@ internal sealed class NhAssistantPlannedPart(string agentId, string kind, string
             LockedFields)
         {
             CandidateVersion = AsCandidate && SavedVersion is { } version ? version : null,
-            AsCandidate = AsCandidate && Writes ? true : null,
+            AsCandidate = AsCandidate && !Refused ? true : null,
             RightsChanges = RightsChanges.Count == 0 ? null : RightsChanges,
             // A new webhook trigger gets a secret of its own on this host, which an administrator fetches
             // (AO-10): the package never carries one.

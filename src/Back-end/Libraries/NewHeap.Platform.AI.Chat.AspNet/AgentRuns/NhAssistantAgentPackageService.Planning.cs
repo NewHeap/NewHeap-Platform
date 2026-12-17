@@ -961,7 +961,8 @@ internal sealed partial class NhAssistantAgentPackageService
     /// The live rule scripts of the agent (RB-2): each within the importing host's ceiling, for its own
     /// rules or a skill it has or the package brings, at most once; the next version, live, or as the
     /// candidate next to the live version when the ceiling imports rule scripts as candidates or requires
-    /// four eyes (AO-18). The part is changed when it differs from the live version, which keeps running.
+    /// four eyes (AO-18). The part is changed when it differs from the live version, which keeps running, and
+    /// unchanged when the package's version already waits as the candidate.
     /// </summary>
     private async Task PlanRuleScriptsAsync(
         NhAssistantPackagePlan plan,
@@ -1033,7 +1034,21 @@ internal sealed partial class NhAssistantAgentPackageService
                 NhAssistantPackageFields.Of(import.Row),
                 hashes,
                 options);
-            part.AsCandidate = part.Writes && import.Row.Status == NhAssistantRuleScriptStatuses.Candidate;
+            if (import.Row.Status != NhAssistantRuleScriptStatuses.Candidate || part.Refused)
+            {
+                continue;
+            }
+
+            // The package's version may already wait as the candidate, from an earlier import of it: nothing is
+            // written then, so the candidate keeps its author, its shadow and its dry runs (AO-18).
+            if (part.Writes && import.Candidate is { } waiting && SameFields(NhAssistantPackageFields.Of(waiting), NhAssistantPackageFields.Of(import.Row)))
+            {
+                part.Outcome = NhAssistantPackagePartOutcomes.Unchanged;
+                part.AsCandidate = true;
+                continue;
+            }
+
+            part.AsCandidate = part.Writes;
         }
     }
 

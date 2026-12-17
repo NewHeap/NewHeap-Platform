@@ -68,6 +68,9 @@
           @if (current.ceiling.requireFourEyes) {
             <span class="muted block" data-rule-script-four-eyes>{{ 'nh-assistant.admin.rule-scripts.four-eyes-hint' | translate }}</span>
           }
+          @if (current.ceiling.importAsCandidate) {
+            <span class="muted block" data-rule-script-import-as-candidate>{{ 'nh-assistant.admin.rule-scripts.import-as-candidate-hint' | translate }}</span>
+          }
         </dd>
         <dt>{{ 'nh-assistant.admin.rule-scripts.summary.limits' | translate }}</dt>
         <dd data-rule-script-limits-in-effect>

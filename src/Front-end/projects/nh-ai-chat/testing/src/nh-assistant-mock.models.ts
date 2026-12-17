@@ -749,6 +749,11 @@ export type NhAssistantMockAlertModelKind = Pick<AlertModelSwitch, 'kindId' | 'd
 export interface NhAssistantMockRuleScriptCeiling {
   /** Another administrator than a version's author sets it live (`RequireFourEyes`); nobody saves straight live. */
   requireFourEyes?: boolean;
+  /**
+   * A rule script an agent package brings arrives as the candidate instead of going live (`ImportAsCandidate`,
+   * AO-18); under `requireFourEyes` it does so too.
+   */
+  importAsCandidate?: boolean;
   /** The agents that may have rule scripts, by id (`ForAgent`). */
   agents: Record<string, NhAssistantMockRuleScriptAgent>;
 }

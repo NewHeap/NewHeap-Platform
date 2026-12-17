@@ -450,7 +450,8 @@ public sealed record NhAssistantAgentPackagePartDto(
     /// a host whose ceiling imports rule scripts as candidates (<c>UseRuleScriptsAsData(scripts =&gt;
     /// scripts.ImportAsCandidate())</c>, AO-18) or requires four eyes. The live version keeps running until an
     /// administrator sets the candidate live; a rule script's candidate is saved in the importing administrator's
-    /// name. <see langword="null"/> otherwise, also for a part the import does not write.
+    /// name. Also <see langword="true"/> for a rule script part that is <c>unchanged</c> because the package's
+    /// version already waits as the candidate, which the import leaves as it is. <see langword="null"/> otherwise.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AsCandidate { get; init; }

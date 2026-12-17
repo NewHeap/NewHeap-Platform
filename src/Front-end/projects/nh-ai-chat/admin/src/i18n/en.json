@@ -1612,6 +1612,7 @@
         "version-status": "Version {{version}} · {{status}}",
         "position": "Line {{line}}, column {{column}}",
         "four-eyes-hint": "The application requires four eyes: another administrator than its author sets a version live, so nobody saves straight live.",
+        "import-as-candidate-hint": "A rule script an agent package brings arrives as the candidate in the name of the administrator who imports it; the live version keeps running until an administrator sets it live.",
         "new": "Write a rule script",
         "new-from-live": "New version from the live one",
         "summary": {
@@ -2072,7 +2073,9 @@
           "consultation": "Consultation about {{name}}",
           "hand-off": "Hand-off about {{name}}",
           "metadata": "Field {{name}}",
-          "subject-set": "Subject set {{name}}"
+          "subject-set": "Subject set {{name}}",
+          "rule-script": "Rule script",
+          "skill-rule-script": "Rule script of skill {{name}}"
         },
         "outcomes": {
           "created": "New",
@@ -2093,6 +2096,10 @@
         "changed-locally": "Changed locally",
         "changed-locally-hint": "Someone changed it here since it was imported; the import overwrites that change.",
         "webhook-secret-to-fetch": "This webhook gets a new secret here: a package never carries one. Fetch it with the trigger and give it to the calling system.",
+        "as-candidate": "Will be saved as a candidate",
+        "saved-as-candidate": "Saved as a candidate",
+        "waits-as-candidate": "Waits as a candidate",
+        "as-candidate-hint": "The live version keeps running until an administrator sets the candidate live.",
         "export-dialog": {
           "title": "Export agents as a package",
           "close": "Close",
@@ -2245,7 +2252,9 @@
           "view-policy": "Who may see its results",
           "subject-source": "Source of its objects",
           "order-by": "Order",
-          "max-subjects-per-tick": "Objects per tick"
+          "max-subjects-per-tick": "Objects per tick",
+          "script": "Script",
+          "writes": "Writes it may call"
         },
         "reset-locked": "Package {{package}} locks fields of the definition. Unlink them first to reset the agent."
       },
