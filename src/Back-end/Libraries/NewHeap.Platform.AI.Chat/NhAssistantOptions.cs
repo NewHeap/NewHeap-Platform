@@ -135,7 +135,8 @@ public sealed class NhAssistantOptions
     /// runs kept, the payload of a trigger for rules, the stored arguments and results of a tool call and
     /// the result of a run. It starts as the ceiling <c>NhAssistantBuilder.ConfigureLimits</c> set, today's
     /// values without it; a configured value counts from today's value up to that ceiling, and a value
-    /// outside that range as its nearest bound. Read for every piece of work these limits bound.
+    /// outside that range as its nearest bound, which the host logs once as a warning when it starts
+    /// (AO-14). Read for every piece of work these limits bound.
     /// </summary>
     public NhAssistantLimitOptions Limits { get; set; } = new();
 

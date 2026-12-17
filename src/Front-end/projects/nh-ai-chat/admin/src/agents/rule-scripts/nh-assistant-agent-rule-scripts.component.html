@@ -72,6 +72,9 @@
         <dt>{{ 'nh-assistant.admin.rule-scripts.summary.limits' | translate }}</dt>
         <dd data-rule-script-limits-in-effect>
           {{ 'nh-assistant.admin.rule-scripts.summary.limits-value' | translate: { length: limits().maxScriptLength, writes: limits().maxRuleScriptWritesPerRun, subjects: limits().maxDryRunSubjects } }}
+          @if (raisedFrom(); as floor) {
+            <span class="muted block" data-rule-script-limits-floor>{{ 'nh-assistant.admin.rule-scripts.summary.limits-floor' | translate: { length: floor.maxScriptLength, writes: floor.maxRuleScriptWritesPerRun, subjects: floor.maxDryRunSubjects } }}</span>
+          }
         </dd>
       </dl>
 

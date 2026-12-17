@@ -16,6 +16,26 @@ using NewHeap.Platform.Common.Models;
 namespace NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 
 /// <summary>
+/// Tools that change while the application runs and whose proposals a decision must read correctly, such as the
+/// send tools of single HTTP connections (AO-15): whether a proposal is decided on its own and by whom.
+/// </summary>
+internal interface INhAssistantDecisionToolSource
+{
+    /// <summary>
+    /// Brings the source's tools up to date before a decision of several proposals reads which of them are decided
+    /// on their own.
+    /// </summary>
+    ValueTask PrepareDecisionAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What a decision reads for a tool of the source that is not offered now, because it is gone or not read yet:
+    /// a descriptor that is decided on its own and names the approvers the tool would have;
+    /// <see langword="null"/> for a tool that is not the source's.
+    /// </summary>
+    NhAiToolDescriptor? DecisionDescriptorOf(string toolId);
+}
+
+/// <summary>
 /// Decides whether a person may decide a proposal of an agent thread: the person may see the thread
 /// (for the whole application: passes the agent's view policy), the approval policy's approvers,
 /// four-eyes, the tool's approve policy, and never the agent itself. Every check is live.
@@ -23,9 +43,24 @@ namespace NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 internal sealed class NhAssistantApproverCheck(
     NhAssistantSubjectAccessService subjects,
     IAuthorizationService authorization,
-    IEnumerable<INhAiToolCatalog> catalogs)
+    IEnumerable<INhAiToolCatalog> catalogs,
+    IEnumerable<INhAssistantDecisionToolSource> sources)
 {
     private readonly IReadOnlyList<INhAiToolCatalog> _catalogs = catalogs.ToArray();
+
+    private readonly IReadOnlyList<INhAssistantDecisionToolSource> _sources = sources.ToArray();
+
+    /// <summary>
+    /// Brings the tools that change while the application runs up to date, before a decision of several
+    /// proposals reads which tools are decided one by one.
+    /// </summary>
+    public async ValueTask PrepareAsync(CancellationToken cancellationToken)
+    {
+        foreach (var source in _sources)
+        {
+            await source.PrepareDecisionAsync(cancellationToken);
+        }
+    }
 
     public Task<TaskResult> CheckAsync(
         AssistantApproval approval,
@@ -189,13 +224,30 @@ internal sealed class NhAssistantApproverCheck(
         return TaskResult.Failed(NhAssistantErrorCodes.ApprovalNotFound, "The proposal was not found.");
     }
 
+    /// <summary>
+    /// The newest descriptor of the tool; for a tool that changes while the application runs and is not offered
+    /// now, what its source says a decision reads (<see cref="INhAssistantDecisionToolSource.DecisionDescriptorOf"/>).
+    /// </summary>
     public NhAiToolDescriptor? FindDescriptor(string toolId)
     {
         return _catalogs
-            .SelectMany(catalog => catalog.Descriptors)
-            .Where(descriptor => string.Equals(descriptor.Id, toolId, StringComparison.Ordinal))
-            .OrderByDescending(descriptor => descriptor.Version)
-            .FirstOrDefault();
+                   .SelectMany(catalog => catalog.Descriptors)
+                   .Where(descriptor => string.Equals(descriptor.Id, toolId, StringComparison.Ordinal))
+                   .OrderByDescending(descriptor => descriptor.Version)
+                   .FirstOrDefault()
+               ?? _sources
+                   .Select(source => source.DecisionDescriptorOf(toolId))
+                   .FirstOrDefault(descriptor => descriptor is not null);
+    }
+
+    /// <summary>
+    /// The tools whose newest version requires that each proposal is decided on its own, after the tools that
+    /// change while the application runs were brought up to date.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> IndividualDecisionToolIdsAsync(CancellationToken cancellationToken)
+    {
+        await PrepareAsync(cancellationToken);
+        return IndividualDecisionToolIds();
     }
 
     /// <summary>
@@ -326,6 +378,10 @@ internal sealed class NhAssistantProposalDecisions(
             return TaskResult<AssistantApproval>.Failed(NhAssistantErrorCodes.ApprovalNotPending, "The proposal is no longer pending.");
         }
         // A decision of several proposals at once leaves a tool's proposals that are decided one by one.
+        if (origin.BatchId is not null)
+        {
+            await approvers.PrepareAsync(cancellationToken);
+        }
         if (origin.BatchId is not null && approvers.FindDescriptor(approval.ToolId)?.RequireIndividualDecision == true)
         {
             return TaskResult<AssistantApproval>.Failed(

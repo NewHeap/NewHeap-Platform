@@ -1683,6 +1683,15 @@ public static class NhAssistantErrorCodes
     /// the start is rejected and nothing is queued.
     /// </summary>
     public const string AgentStartPayloadTooLarge = "assistant-agent-start-payload-too-large";
+
+    /// <summary>
+    /// The payload a trigger's <c>Payload</c> function made of a published event is longer as JSON than the
+    /// payload of a trigger may be (<see cref="NhAssistantLimitOptions.MaxInputPayloadCharacters"/>, AO-14):
+    /// the trigger is rejected with this code, audited and logged as a warning, and nothing is queued for it;
+    /// the event's other triggers still fire. Its size depends on the application's data, so the publisher
+    /// reads it from the receipt instead of catching an exception.
+    /// </summary>
+    public const string TriggerPayloadTooLarge = "assistant-trigger-payload-too-large";
     public const string ArtifactInvalid = "assistant-artifact-invalid";
     public const string ArtifactOutsideTurn = "assistant-artifact-outside-turn";
     public const string ArtifactNotFound = "assistant-artifact-not-found";
@@ -1860,6 +1869,13 @@ public static class NhAssistantErrorCodes
     /// The source reached the target's daily limit of hand-offs about the subject.
     /// </summary>
     public const string HandOffLimitReached = "assistant-handoff-limit-reached";
+
+    /// <summary>
+    /// The payload of a rule's hand-off is longer as JSON than the payload limit in effect
+    /// (<see cref="NhAssistantLimitOptions.MaxInputPayloadCharacters"/>, AO-14). The hand-off is refused with
+    /// this code and audited; the rule reads it from the receipt.
+    /// </summary>
+    public const string HandOffPayloadTooLarge = "assistant-handoff-payload-too-large";
 
     /// <summary>
     /// The feedback has an unknown category or a text longer than

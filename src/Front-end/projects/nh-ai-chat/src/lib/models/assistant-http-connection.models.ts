@@ -30,6 +30,18 @@ export interface HttpConnection {
   lastTestCode?: string | null;
   /** Whether the code still allows the connection's mode; the tools refuse it otherwise. */
   authModeAllowed?: boolean;
+  /**
+   * Whether an administrator gave the connection a send tool of its own, `http.send.{id}` (AO-15), next to the
+   * generic `http.send`.
+   */
+  ownSendTool?: boolean;
+  /**
+   * Whether every proposal of the connection's own send tool is decided on its own; while the code does not let a
+   * connection drop that, each one is, whatever is stored.
+   */
+  ownSendToolRequiresIndividualDecision?: boolean;
+  /** The id of the connection's own send tool while it is offered; `null` otherwise. */
+  ownSendToolId?: string | null;
 }
 
 /**
@@ -47,6 +59,17 @@ export interface HttpConnectionInput {
   userName?: string | null;
   clientCertificateReference?: string | null;
   isEnabled: boolean;
+  /**
+   * A send tool of its own, `http.send.{id}` (AO-15), only where `HttpConnectionSettings.sendToolPerConnectionAllowed`;
+   * omitted or `null` keeps the stored setting, off for a new connection.
+   */
+  ownSendTool?: boolean | null;
+  /**
+   * Whether every proposal of the connection's own send tool is decided on its own; `false` only where
+   * `HttpConnectionSettings.sendToolWithoutIndividualDecisionAllowed`. Omitted or `null` keeps the stored setting,
+   * `true` for a new connection.
+   */
+  ownSendToolRequiresIndividualDecision?: boolean | null;
 }
 
 /**
@@ -70,6 +93,10 @@ export interface HttpConnectionSettings {
   maxResponseBytes: number;
   maxRequestBytes: number;
   requestTimeoutSeconds: number;
+  /** Whether a connection may have a send tool of its own, `http.send.{id}` (AO-15). */
+  sendToolPerConnectionAllowed?: boolean;
+  /** Whether the proposals of a connection's own send tool may be decided together (AO-15). */
+  sendToolWithoutIndividualDecisionAllowed?: boolean;
 }
 
 /** The longest id of a connection, shared with the MCP servers. */
@@ -77,3 +104,9 @@ export const NH_ASSISTANT_HTTP_CONNECTION_MAX_ID = 40;
 
 /** The tool ids of HTTP connections, for an agent's tool selectors and grants. */
 export const NH_ASSISTANT_HTTP_TOOL_IDS = ['http.get', 'http.send'] as const;
+
+/**
+ * The prefix of the send tools of single connections (AO-15), `http.send.{id}`; `http.send.*` selects all of them in
+ * an agent's tool selectors and grants, never the generic `http.send`.
+ */
+export const NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX = 'http.send.';

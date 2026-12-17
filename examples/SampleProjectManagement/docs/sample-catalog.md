@@ -416,7 +416,12 @@ is the ceiling: `NewHeap:AI:Assistant:Limits` chooses within it per installation
 lower the dry run to 30 subjects. An import of documents (`ProjectDocumentsImported`) starts the document check
 with the names of the imported documents as payload, and its reviewed script, longer than today's limit, ends the
 run with their number. The rule script section, its editor and dry run and the trigger form show the limits in
-effect. A value beyond the hard maximum set in code stops the host. `AssistantWorkLimitsSamplesTests` runs it.
+effect. A value beyond the hard maximum set in code stops the host. Today's values are the floor: an
+installation that asks for fewer shadow runs keeps today's 20, and the host says so once when it starts; the
+run catalog shows each limit next to its floor, and the rule script section says that its limits are raised
+here. An import too large for the payload limit gets a rejected receipt with
+`assistant-trigger-payload-too-large` instead of an exception in the application's code.
+`AssistantWorkLimitsSamplesTests` runs it.
 Routine work runs without approval within bounds (SPM-409 to SPM-411). The task keeper's rules are a rule
 script that ticks off a project's routine task and asks the planning desk for its next occurrence; its ceiling
 lets the administrator's switches apply to the script's writes. In shadow its completion still waits for an
@@ -440,8 +445,12 @@ naming the connection and a path, never an address; when the supplier reports th
 date with `http.send`, which leaves the application and so becomes a proposal for the project's approvers. A dry
 run reads the supplier for real and records the send without sending it. A host outside the list, an address in a
 private network, a redirect to another host, a full address in a path, a too-large answer and an HTML page are
-refused with their codes, and nothing refused reaches a server. `AssistantHttpConnectionSamplesTests` runs it
-against a stub API on loopback.
+refused with their codes, and nothing refused reaches a server. Asking for a new date is routine, so the code also
+lets the administrator give the supplier's connection a send tool of its own, `http.send.supplier`, whose requests
+are decided together (AO-15): the rule script calls `tools.http_send_supplier_v1` without naming the connection, the
+ceiling allows it by the prefix `http.send.*`, and the project's approver decides its proposal with "Decide all"
+before the request reaches the supplier. `AssistantHttpConnectionSamplesTests` runs it against a stub API on
+loopback.
 The review board's verdict can also arrive through a webhook an administrator defines (SPM-416):
 `SampleWebhookTriggersComposition` lets administrators give the intake reviewer webhook triggers within limits
 code sets (16 KiB bodies, 30 calls per minute, five minutes of clock skew, a day for the previous secret after

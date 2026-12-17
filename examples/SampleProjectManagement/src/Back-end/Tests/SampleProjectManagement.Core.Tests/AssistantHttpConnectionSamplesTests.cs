@@ -28,13 +28,16 @@ namespace SampleProjectManagement.Core.Tests;
 /// run records without sending and a live run leaves waiting (SPM-414). A host outside the configuration's list, an
 /// address in a private network, a redirect to another host, a full address in a path, a too-large answer and an
 /// HTML page are refused with their codes, and nothing refused reaches a server (SPM-415). The supplier is a stub
-/// API on loopback, never the internet.
+/// API on loopback, never the internet. Where the code allows it, the administrator gives the supplier's connection a
+/// send tool of its own, <c>http.send.supplier</c>, whose requests the project's approver decides with "Decide all"
+/// (SPM-414, AO-15).
 /// </summary>
 public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionSampleHost host) : IClassFixture<AssistantHttpConnectionSampleHost>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private const string AgentId = SampleHttpConnectionsComposition.AgentId;
     private const string Send = NhAssistantHttpConnections.SendToolId;
+    private const string OwnTool = NhAssistantHttpConnections.SendToolPrefix + SampleHttpConnectionsComposition.ConnectionId;
     private const string Secret = "sample-supplier-token-for-tests-only";
 
     [Fact]
@@ -157,6 +160,64 @@ public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionS
         Assert.Equal(["/api/redirect", "/api/large", "/api/page"], supplier.Requests.Select(request => request.PathAndQuery));
     }
 
+    [Fact]
+    public async Task SPM_414_the_supplier_connection_gets_a_send_tool_of_its_own_whose_requests_are_decided_together()
+    {
+        await using var supplier = await SupplierApi.StartAsync();
+        var project = await host.CreateProjectAsync("OWN-TOOL", host.OwnerId, ProjectStatus.Active);
+        await host.AddMemberAsync(project, host.ColleagueId, ProjectMemberRole.Approver);
+        using var admin = host.CreateClient(host.OwnerId.ToString(), admin: true);
+
+        // The code lets an administrator give a connection a send tool of its own and let its requests be decided together.
+        var settings = (await admin.GetFromJsonAsync<NhAssistantHttpConnectionSettingsDto>("/api/assistant/admin/http-connections/settings", Json))!;
+        Assert.Equal((true, true), (settings.SendToolPerConnectionAllowed, settings.SendToolWithoutIndividualDecisionAllowed));
+        using (var created = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", Connection(SampleHttpConnectionsComposition.ConnectionId, supplier.BaseUrl), Json))
+        {
+            Assert.True(created.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict);
+        }
+        using var own = await admin.PutAsJsonAsync(
+            $"/api/assistant/admin/http-connections/{SampleHttpConnectionsComposition.ConnectionId}",
+            OwnSendTool(SampleHttpConnectionsComposition.ConnectionId, supplier.BaseUrl),
+            Json);
+        var connection = (await own.Content.ReadFromJsonAsync<NhAssistantHttpConnectionDto>(Json))!;
+        Assert.Equal((OwnTool, true, false), (connection.OwnSendToolId, connection.OwnSendTool, connection.OwnSendToolRequiresIndividualDecision));
+
+        // The ceiling allows the send tools of single connections by their prefix, so the version opts in to the
+        // supplier's own tool, which takes the request without the connection.
+        await using var scope = host.Services.CreateAsyncScope();
+        var ruleScripts = scope.ServiceProvider.GetRequiredService<INhAssistantRuleScripts>();
+        var catalog = (await ruleScripts.GetCatalogAsync(AgentId, null)).Data!;
+        Assert.Contains(catalog.Tools, tool => tool.ToolId == OwnTool && tool.Name == "http_send_supplier_v1" && tool.Write && tool.InCeiling);
+        var version = await SaveAsync(ruleScripts, SampleHttpConnectionsComposition.DeliveryCheckOwnToolScript, "spm-414-author", OwnTool);
+        var live = await ruleScripts.SetLiveAsync(AgentId, null, version, new NhAssistantRuleScriptChangeRequest((await ruleScripts.GetAsync(AgentId, null))!.Revision, "The supplier's own tool."), new NhAssistantRuleScriptAuthor("spm-414-reviewer"));
+        Assert.True(live.Success, string.Join(",", live.GetResultItems().Select(item => item.Name)));
+
+        // A run asks the supplier with its own tool, which still needs approval: nothing is sent yet.
+        var run = await RunAsync(project);
+        Assert.Equal((NhAssistantRunStatuses.Completed, 1), (run.Status, run.ProposalCount));
+        Assert.Single(await ProposalsAsync(run), item => item.ToolId == OwnTool);
+        Assert.DoesNotContain(supplier.Requests, request => request.Method == "POST");
+
+        // The project's approver decides it with "Decide all": a kind of action of its own, decided together.
+        using var approver = host.CreateClient(host.ColleagueId.ToString());
+        using var overviewResponse = await approver.PostAsJsonAsync(
+            "/api/assistant/approvals/bulk-decisions/overview",
+            new NhAssistantBulkDecisionOverviewRequest(null, AgentId, null, run.Id, null, null, null),
+            Json);
+        var overview = (await overviewResponse.Content.ReadFromJsonAsync<NhAssistantBulkDecisionOverviewDto>(Json))!;
+        Assert.Equal((1, 0), (overview.Count, overview.Individual.Count));
+        Assert.Equal(OwnTool, Assert.Single(overview.Kinds).ToolId);
+        var decided = (await (await approver.PostAsJsonAsync(
+            "/api/assistant/approvals/bulk-decisions",
+            new NhAssistantBulkDecisionSetRequest(overview.Token, "approve", "Routine date request."),
+            Json)).Content.ReadFromJsonAsync<NhAssistantBulkDecisionResultDto>(Json))!;
+        Assert.Equal((1, 0, 0), (decided.Succeeded, decided.Refused, decided.Stale));
+
+        // Only after that approval the request reaches the supplier, with the connection's credential.
+        var posted = await WaitForPostAsync(supplier);
+        Assert.Equal(($"/api/orders/{ProjectSubjects.IdOf(project)}/date-requests", "Bearer " + Secret), (posted.PathAndQuery, posted.Authorization));
+    }
+
     private static object Connection(string id, string url)
     {
         return new
@@ -171,6 +232,41 @@ public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionS
     }
 
     /// <summary>
+    /// The supplier's connection with a send tool of its own whose requests are decided together (AO-15).
+    /// </summary>
+    private static object OwnSendTool(string id, string url)
+    {
+        return new
+        {
+            id,
+            displayName = "Supplier orders",
+            url,
+            authMode = "bearer",
+            secret = Secret,
+            isEnabled = true,
+            ownSendTool = true,
+            ownSendToolRequiresIndividualDecision = false
+        };
+    }
+
+    /// <summary>Waits until the supplier received a POST, which only an approved request sends.</summary>
+    private static async Task<(string Method, string PathAndQuery, string Authorization)> WaitForPostAsync(SupplierApi supplier)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(90);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            if (supplier.Requests.FirstOrDefault(request => request.Method == "POST") is { Method: not null } posted)
+            {
+                return posted;
+            }
+
+            await Task.Delay(AssistantAgentRunSampleHost.PollInterval);
+        }
+
+        throw new TimeoutException("The approved request did not reach the supplier within 90 s.");
+    }
+
+    /// <summary>
     /// Points a connection an earlier test of the class may have made at this test's stub, with the secret again.
     /// </summary>
     private static async Task ReplaceAddressAsync(HttpClient admin, string id, string url)
@@ -179,13 +275,13 @@ public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionS
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
     }
 
-    private static async Task<int> SaveAsync(INhAssistantRuleScripts ruleScripts, string script, string author)
+    private static async Task<int> SaveAsync(INhAssistantRuleScripts ruleScripts, string script, string author, string write = Send)
     {
         var current = (await ruleScripts.GetAsync(AgentId, null))!;
         var saved = await ruleScripts.SaveAsync(
             AgentId,
             null,
-            new NhAssistantRuleScriptSaveRequest(script, [Send], current.Revision, "Ask the supplier about delayed orders."),
+            new NhAssistantRuleScriptSaveRequest(script, [write], current.Revision, "Ask the supplier about delayed orders."),
             new NhAssistantRuleScriptAuthor(author));
         Assert.True(saved.Success, string.Join(",", saved.GetResultItems().Select(item => item.Name)));
         return saved.Data!.Version;

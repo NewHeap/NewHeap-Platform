@@ -140,6 +140,10 @@ a scenario's `admin.ruleScripts`. The section names the limits in effect (`RuleS
 `AssistantLimitsInEffect`): the longest script, the writes of one run and the subjects of a dry run; the
 editor counts against that script length and the dry run takes that many subjects. A server without
 limits reads as today's values (`NH_ASSISTANT_DEFAULT_LIMITS`), and the mock takes them from `admin.limits`.
+The limits carry their floor, today's values (`floor`, `AssistantLimitFloor`; `NhAssistantLimitFloorDto` on
+the server, AO-14), and when the server raised one of the three the section names, it says what every
+installation allows, since a script beyond that may not work where an agent package goes. A server without
+a floor reads it as `NH_ASSISTANT_DEFAULT_LIMITS`.
 
 ## Avoid
 

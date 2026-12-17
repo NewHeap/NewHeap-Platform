@@ -41,6 +41,8 @@ public sealed class AssistantHttpErrorTests
     [InlineData(NhAssistantErrorCodes.NoAccountableOwner, StatusCodes.Status409Conflict)]
     [InlineData(NhAssistantErrorCodes.AgentStopped, StatusCodes.Status409Conflict)]
     [InlineData(NhAssistantErrorCodes.WebhookPayloadTooLarge, StatusCodes.Status413PayloadTooLarge)]
+    [InlineData(NhAssistantErrorCodes.TriggerPayloadTooLarge, StatusCodes.Status413PayloadTooLarge)]
+    [InlineData(NhAssistantErrorCodes.HandOffPayloadTooLarge, StatusCodes.Status413PayloadTooLarge)]
     [InlineData(NhAssistantErrorCodes.FileUploadInvalid, StatusCodes.Status400BadRequest)]
     [InlineData(NhAssistantErrorCodes.FileTypeNotAccepted, StatusCodes.Status415UnsupportedMediaType)]
     [InlineData(NhAssistantErrorCodes.FileUploadRefused, StatusCodes.Status422UnprocessableEntity)]

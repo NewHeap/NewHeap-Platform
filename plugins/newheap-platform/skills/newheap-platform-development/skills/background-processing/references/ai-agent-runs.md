@@ -2561,7 +2561,8 @@ handler instead of the model, spend no tokens and read `kind: "rule"` (`NhAssist
 The handler reads the application's own data and evaluates the subject as it is now, because
 runs keep no typed event, a coalesced run receives several inputs and retries repeat them; a
 trigger may store a small `Payload(...)` per input (at most the payload of the limits in effect,
-`NhAssistantLimitOptions.MaxInputPayloadCharacters`, 4,000 characters of JSON by default)
+`NhAssistantLimitOptions.MaxInputPayloadCharacters`, 4,000 characters of JSON by default; a longer
+one rejects the trigger with `assistant-trigger-payload-too-large` in its receipt)
 that the handler reads with `GetPayload<T>()`. It proposes with
 `NhAssistantRuleContext.ProposeAsync(toolId, arguments, rationale)` through the same governed flow
 as a model's tool call: the agent's selectors and grants, its approval policy (always deferred for
@@ -2655,6 +2656,30 @@ it instead of failing. The columns that hold such values (`AssistantRuleScriptVe
 effect as `NhAssistantLimitsInEffectDto` in the run catalog (`Limits`) and in every rule script. Raise
 only what an application needs: every raised limit costs storage, and a longer script or result costs
 the model and the people who review it.
+
+Today's value is the floor of every limit (AO-14, SPM-408): running and stored work was validated
+against it, so no layer goes below it. A configured value below the floor counts as the floor, a value
+above the ceiling of code as the ceiling, and a script length the stored arguments cannot hold as the
+length they hold; the host logs each such key once as a warning when it starts, with the configured
+value and the value in effect, and goes on. A reloaded configuration is not checked again. The limits in
+effect carry their floor (`NhAssistantLimitsInEffectDto.Floor`, `NhAssistantLimitFloorDto`), and the rule
+script section says when a limit it names is raised above it: a script, payload or result beyond the
+floor may not work on an installation that did not raise it, such as one an agent package goes to. A
+payload is application data, so its size is an expected outcome, not an error: `PublishAsync` rejects a
+trigger whose `Payload` is longer as JSON than `MaxInputPayloadCharacters` with
+`assistant-trigger-payload-too-large` in its receipt, before anything is queued, audits and logs it as a
+warning and fires the event's other triggers; a rule's `HandOffAsync` refuses such a payload with
+`assistant-handoff-payload-too-large`. Read the receipt and split the work, or raise the limit.
+
+For a small installation that wants less load, keep the limits of agent work at today's values and
+bound the work where it is chosen instead: the script limits of `NewHeap.Platform.AI.Scripting`
+(`NhAiScriptLimits`: `Timeout`, `MaxStatements`, `MaxMemoryBytes`, `MaxToolCalls` and `MaxResultBytes`,
+with `ConfigureDefaults`, per agent with `ConfigureAgent` or for rule scripts with `ConfigureRuleScripts`,
+which may go below their defaults), the agent's `Budget` (tool calls and tokens per day, concurrent runs
+and runs per subject per day), fewer or less frequent schedules and triggers, and for running without
+approval the daily maximum and the fallback to shadow after failures (`ConfigureWithoutApproval` and
+`NewHeap:AI:Assistant:WithoutApproval`, AO-5). These bound how often and how long agents work; the limits
+of agent work bound only how large one piece of work may be.
 
 ## Avoid
 - Polling `FindRunAsync` in a loop to learn that a step of the application's flow ended, a trigger event per
@@ -2978,6 +3003,12 @@ the model and the people who review it.
 - Raising every limit of agent work to its hard maximum by default, raising `MaxScriptLength` without
   `MaxStoredJsonCharacters`, or expecting configuration to raise a limit beyond what `ConfigureLimits`
   set; configuration only chooses within the ceiling of code.
+- Configuring a limit of agent work below today's value to lower the load of a small installation, or
+  ignoring the startup warning that it counts as today's value; bound the work with the agents' script
+  limits, budgets, schedules and the daily maximum and fallback of running without approval (AO-14).
+- Catching an exception around `PublishAsync` for a payload that is too large, or building a payload
+  from an unbounded list without reading the receipt; a trigger over the limit is rejected with
+  `assistant-trigger-payload-too-large` and the publisher splits the work or raises the limit.
 
 ## Verification
 
@@ -2985,7 +3016,13 @@ For the limits of agent work (AO-6), assert that a value set in code outside its
 would not fit the stored arguments stop the host with the limit's name, that configuration counts within
 the ceiling of code and as its nearest bound outside it, and on both providers that a host with raised
 limits keeps a rule script, a payload and a run result of the hard maximum
-(`AssistantLimitOptionsTests`, `AssistantLimitTests`, SPM-408).
+(`AssistantLimitOptionsTests`, `AssistantLimitTests`, SPM-408). For the floor (AO-14), assert that a value
+configured below today's value, above the ceiling or cut by the stored arguments is logged with its key
+and the value in effect, that the limits in effect carry their floor, that a published event whose
+payload is over the limit answers a rejected receipt with `assistant-trigger-payload-too-large` and an
+audit while its other triggers fire, and that a hand-off with such a payload is refused with
+`assistant-handoff-payload-too-large` (`AssistantLimitOptionsTests`, `AssistantAgentRuleRunTests`,
+`AssistantAgentHandOffTests`, SPM-408).
 
 For running a kind of action without approval, on both providers, assert that a tool without the code
 key, a tool outside the agent's tools, an agent without work of its own and a live switch from off are

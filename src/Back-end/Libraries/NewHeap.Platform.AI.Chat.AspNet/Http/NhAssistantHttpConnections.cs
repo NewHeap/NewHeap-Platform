@@ -3,7 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 using NewHeap.Platform.AI.Chat.AspNet.Mcp;
+using NewHeap.Platform.AI.Chat.Entities;
 
 namespace NewHeap.Platform.AI.Chat.AspNet.Http;
 
@@ -32,6 +34,16 @@ public static class NhAssistantHttpConnections
     /// <summary>The id of the tools' catalog.</summary>
     public const string CatalogId = "assistant-http-connections";
 
+    /// <summary>
+    /// The prefix of the send tools of single connections (AO-15): <c>http.send.{connectionId}</c>. As a tool
+    /// selector, a grant or a write of a rule script's ceiling, <c>http.send.*</c> names all of them and never the
+    /// generic <see cref="SendToolId"/>.
+    /// </summary>
+    public const string SendToolPrefix = "http.send.";
+
+    /// <summary>The id of the catalog of the send tools of single connections.</summary>
+    public const string SendToolCatalogId = "assistant-http-connection-send-tools";
+
     /// <summary>The longest relative path a tool takes.</summary>
     public const int MaxPathLength = 2_048;
 
@@ -57,15 +69,77 @@ public static class NhAssistantHttpConnections
     ];
 
     /// <summary>
+    /// The id of the send tool of the connection <paramref name="connectionId"/> (AO-15),
+    /// <c>http.send.{connectionId}</c>, which exists while an administrator gave the connection a send tool of its
+    /// own and the code allows it (<see cref="NhAssistantHttpConnectionsBuilder.AllowSendToolPerConnection"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">The id is no lowercase dash-case name of at most 40 characters.</exception>
+    public static string SendToolIdOf(string connectionId)
+    {
+        ValidateConnectionId(connectionId);
+        return SendToolPrefix + connectionId;
+    }
+
+    /// <summary>
+    /// The function name of the send tool of the connection <paramref name="connectionId"/> for a model and in a rule
+    /// script, <c>http_send_{connectionId}_v1</c>, such as <c>tools.http_send_supplier_v1</c>.
+    /// </summary>
+    /// <exception cref="ArgumentException">The id is no lowercase dash-case name of at most 40 characters.</exception>
+    public static string SendExportNameOf(string connectionId)
+    {
+        ValidateConnectionId(connectionId);
+        return "http_send_" + connectionId + "_v" + ContractVersion.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// The connection whose own send tool <paramref name="toolId"/> is, or <see langword="null"/> for the generic
+    /// <see cref="SendToolId"/> and every other tool.
+    /// </summary>
+    public static string? ConnectionOfSendTool(string toolId)
+    {
+        ArgumentNullException.ThrowIfNull(toolId);
+        if (!toolId.StartsWith(SendToolPrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var connectionId = toolId[SendToolPrefix.Length..];
+        return IsConnectionId(connectionId) ? connectionId : null;
+    }
+
+    /// <summary>Whether a text is a connection's id: lowercase dash-case, at most 40 characters.</summary>
+    internal static bool IsConnectionId(string? connectionId)
+    {
+        return !string.IsNullOrEmpty(connectionId)
+               && connectionId.Length <= MaxConnectionIdLength
+               && connectionId.Split('-').All(part => part.Length > 0 && part.All(character => character is (>= 'a' and <= 'z') or (>= '0' and <= '9')));
+    }
+
+    /// <summary>The longest id of a connection, shared with the MCP servers.</summary>
+    internal const int MaxConnectionIdLength = 40;
+
+    private static void ValidateConnectionId(string connectionId)
+    {
+        ArgumentNullException.ThrowIfNull(connectionId);
+        if (!IsConnectionId(connectionId))
+        {
+            throw new ArgumentException("A connection's id is a lowercase dash-case name of at most 40 characters.", nameof(connectionId));
+        }
+    }
+
+    /// <summary>
     /// Registers the HTTP connections: the tools <c>http.get</c> (a read) and, unless
     /// <see cref="NhAssistantHttpConnectionsBuilder.ReadOnly"/>, <c>http.send</c> (an external side effect that a
     /// person approves and decides on its own), the administration's <c>admin/http-connections</c> endpoints behind
     /// the admin policy and <see cref="INhAssistantHttpConnections"/>. Agents use the tools only through their tool
     /// selectors (<c>http.*</c>) and, for work on their own, a grant (<c>Grant("http.get")</c>); a rule script needs
     /// <c>http.send</c> in <c>AllowWrites</c>, and its write becomes a proposal. The hosts come from
-    /// <c>NewHeap:AI:Assistant:HttpConnections:AllowedHosts</c>, which allows none until it names them. Call it once.
+    /// <c>NewHeap:AI:Assistant:HttpConnections:AllowedHosts</c>, which allows none until it names them. With
+    /// <see cref="NhAssistantHttpConnectionsBuilder.AllowSendToolPerConnection"/> an administrator may also give a
+    /// connection a send tool of its own, <c>http.send.{id}</c> (AO-15). Call it once.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The HTTP connections are already registered.</exception>
+    /// <exception cref="InvalidOperationException">The HTTP connections are already registered, or the setup is
+    /// read only and allows send tools per connection.</exception>
     public static NhAssistantBuilder AddHttpConnections(
         this NhAssistantBuilder builder,
         Action<NhAssistantHttpConnectionsBuilder>? configure = null)
@@ -78,13 +152,25 @@ public static class NhAssistantHttpConnections
 
         var setup = new NhAssistantHttpConnectionsBuilder();
         configure?.Invoke(setup);
-        builder.Services.AddSingleton(setup.Build());
+        var registration = setup.Build();
+        builder.Services.AddSingleton(registration);
         builder.Services.TryAddScoped<NhAssistantHttpConnectionClient>();
         builder.Services.TryAddScoped<NhAssistantHttpToolHandler>();
         builder.Services.TryAddScoped<NhAssistantHttpConnectionService>();
         builder.Services.TryAddScoped<INhAssistantHttpConnections>(provider => provider.GetRequiredService<NhAssistantHttpConnectionService>());
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<INhAiToolCatalog, NhAssistantHttpToolCatalog>());
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, NhAssistantHttpConnectionStartupCheck>());
+        if (registration.SendToolPerConnection)
+        {
+            // The send tools of single connections follow the connections administrators store (AO-15).
+            builder.Services.TryAddSingleton<NhAssistantHttpSendToolCatalog>();
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<INhAiToolCatalog, NhAssistantHttpSendToolCatalog>(
+                provider => provider.GetRequiredService<NhAssistantHttpSendToolCatalog>()));
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<INhAiChangingToolCatalog, NhAssistantHttpSendToolCatalog>(
+                provider => provider.GetRequiredService<NhAssistantHttpSendToolCatalog>()));
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<INhAssistantDecisionToolSource, NhAssistantHttpSendToolCatalog>(
+                provider => provider.GetRequiredService<NhAssistantHttpSendToolCatalog>()));
+        }
         return builder;
     }
 }
@@ -98,6 +184,8 @@ public sealed class NhAssistantHttpConnectionsBuilder
     private string? _policy;
     private string? _approvalPolicy;
     private bool _readOnly;
+    private bool _sendToolPerConnection;
+    private bool _sendToolWithoutIndividualDecision;
     private NhAiDataClassification _classification = NhAiDataClassification.Internal;
 
     internal NhAssistantHttpConnectionsBuilder()
@@ -160,6 +248,28 @@ public sealed class NhAssistantHttpConnectionsBuilder
     }
 
     /// <summary>
+    /// Lets an administrator give a connection a send tool of its own (AO-15): <c>http.send.{connectionId}</c>, with
+    /// the input of <c>http.send</c> without <c>connection</c> and the function name
+    /// <c>http_send_{connectionId}_v1</c>. It is the same external side effect that a person approves first and that
+    /// never runs without approval, but it is a tool of its own: its proposals are a kind of action of their own,
+    /// and its contract names the connection's base address and authentication mode, so a changed address is a new
+    /// contract. Every proposal of it is decided on its own unless <paramref name="configure"/> lets administrators
+    /// drop that per connection (<see cref="NhAssistantHttpSendToolCeilingBuilder.AllowWithoutIndividualDecision"/>).
+    /// An agent gets these tools through its tool selectors and grants, <c>http.send.{connectionId}</c> or
+    /// <c>http.send.*</c> for all of them; a rule script's ceiling names them in <c>AllowWrites</c> the same way.
+    /// The generic <c>http.send</c> stays as it is. Without this call no connection has a send tool of its own and
+    /// nothing changes.
+    /// </summary>
+    public NhAssistantHttpConnectionsBuilder AllowSendToolPerConnection(Action<NhAssistantHttpSendToolCeilingBuilder>? configure = null)
+    {
+        var ceiling = new NhAssistantHttpSendToolCeilingBuilder();
+        configure?.Invoke(ceiling);
+        _sendToolPerConnection = true;
+        _sendToolWithoutIndividualDecision = ceiling.WithoutIndividualDecision;
+        return this;
+    }
+
+    /// <summary>
     /// The classification of what the tools return, which the model profiles of the agents that use them must
     /// permit; <see cref="NhAiDataClassification.Internal"/> by default.
     /// </summary>
@@ -175,7 +285,41 @@ public sealed class NhAssistantHttpConnectionsBuilder
 
     internal NhAssistantHttpConnectionRegistration Build()
     {
-        return new NhAssistantHttpConnectionRegistration(_authModes.ToArray(), _policy, _approvalPolicy, !_readOnly, _classification);
+        if (_readOnly && _sendToolPerConnection)
+        {
+            throw new InvalidOperationException(
+                "HTTP connections registered read only send nothing; leave out AllowSendToolPerConnection or ReadOnly.");
+        }
+
+        return new NhAssistantHttpConnectionRegistration(_authModes.ToArray(), _policy, _approvalPolicy, !_readOnly, _classification)
+        {
+            SendToolPerConnection = _sendToolPerConnection,
+            SendToolWithoutIndividualDecision = _sendToolWithoutIndividualDecision
+        };
+    }
+}
+
+/// <summary>
+/// What the code allows for the send tools of single connections (AO-15); see
+/// <see cref="NhAssistantHttpConnectionsBuilder.AllowSendToolPerConnection"/>.
+/// </summary>
+public sealed class NhAssistantHttpSendToolCeilingBuilder
+{
+    internal NhAssistantHttpSendToolCeilingBuilder()
+    {
+    }
+
+    internal bool WithoutIndividualDecision { get; private set; }
+
+    /// <summary>
+    /// Lets an administrator drop the individual decision of a connection's own send tool, so its proposals can be
+    /// decided together, a filter of the approval inbox at once. Each connection still requires it until an
+    /// administrator switches it off. It never lets the tool run without approval.
+    /// </summary>
+    public NhAssistantHttpSendToolCeilingBuilder AllowWithoutIndividualDecision()
+    {
+        WithoutIndividualDecision = true;
+        return this;
     }
 }
 
@@ -189,9 +333,32 @@ internal sealed record NhAssistantHttpConnectionRegistration(
     bool SendEnabled,
     NhAiDataClassification DataClassification)
 {
+    /// <summary>Whether a connection may have a send tool of its own (AO-15).</summary>
+    public bool SendToolPerConnection { get; init; }
+
+    /// <summary>Whether a connection's own send tool may drop the individual decision (AO-15).</summary>
+    public bool SendToolWithoutIndividualDecision { get; init; }
+
     public bool AllowsAuthMode(string? mode)
     {
         return mode is not null && AuthModes.Contains(mode, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Whether the connection's own send tool is offered: the administrator gave it one and the code allows it.
+    /// </summary>
+    public bool OffersOwnSendTool(AssistantMcpServer connection)
+    {
+        return SendToolPerConnection && connection.Kind == NhAssistantMcpServerKinds.Http && connection.OwnSendTool;
+    }
+
+    /// <summary>
+    /// Whether every proposal of the connection's own send tool is decided on its own: unless the administrator
+    /// dropped it and the code allows that.
+    /// </summary>
+    public bool RequiresIndividualDecision(AssistantMcpServer connection)
+    {
+        return !(SendToolWithoutIndividualDecision && connection.OwnSendToolWithoutIndividualDecision);
     }
 }
 

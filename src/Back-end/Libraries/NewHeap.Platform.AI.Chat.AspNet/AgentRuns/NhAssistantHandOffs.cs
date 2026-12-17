@@ -9,7 +9,7 @@ namespace NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 
 /// <summary>
 /// Hands work from a run of one agent to another agent and tells the source how it ended. The
-/// checks run in a fixed order: the target takes triggers, accepts the source for the subject type,
+/// checks run in a fixed order: the payload fits the limit in effect, the target takes triggers, accepts the source for the subject type,
 /// works on that type, the subject belongs to the source's scope key, a shadow run hands off only to a shadow agent, the
 /// same run handed the subject off once, the chain stays within its depth and never returns to an
 /// agent in it, and the daily limit per pair and subject holds. The target's run fires as trigger
@@ -29,7 +29,8 @@ internal sealed class NhAssistantHandOffService(
     NhAssistantWorksOnRule worksOn,
     NhAssistantAgentCatalog agents,
     NhAssistantThreadService threads,
-    INhAssistantStore store) : INhAssistantHandOffs
+    INhAssistantStore store,
+    NhAssistantLimitResolver limitResolver) : INhAssistantHandOffs
 {
     /// <summary>
     /// The longest run summary a follow-up carries to the source.
@@ -50,6 +51,13 @@ internal sealed class NhAssistantHandOffService(
         var sourceAgentId = source.Thread.AgentId;
         var targetAgentId = request.TargetAgentId;
         var subject = request.Subject;
+        // AO-14: a payload's size depends on the application's data and the limit on the installation, so
+        // a payload over the limit in effect is a refusal the rule reads, not an error of the rule.
+        if (!NhAssistantHandOffPayloads.Fits(request.PayloadJson, limitResolver.Current.MaxInputPayloadCharacters))
+        {
+            return await RefuseAsync(request, sourceRunId, NhAssistantErrorCodes.HandOffPayloadTooLarge);
+        }
+
         // An agent that is off takes no hand-offs; the source learns why.
         if (await triggers.RefusalOfAsync(targetAgentId, refusePaused: false, cancellationToken, refuseOff: true) is { } refusal)
         {
