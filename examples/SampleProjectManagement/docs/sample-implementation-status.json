@@ -4847,6 +4847,14 @@
       "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantLimitOptionsTests.cs",
       "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantLimitTests.cs",
       "../../src/Back-end/Tests/NewHeap.Platform.AI.Scripting.Tests/NhAiScriptToolTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantServiceCollectionExtensions.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantHandOffs.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentHandOffs.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantAgentRuleRunTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantAgentHandOffTests.cs",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-agent-rule-scripts.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-admin-shared.ts",
       "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-agent-rule-scripts.component.html",
       "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-rule-script-editor.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-rule-script-dry-run.component.ts",
@@ -4996,7 +5004,12 @@
       "../../src/Front-end/projects/nh-ai-chat/src/lib/models/assistant-http-connection.models.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-admin-api.service.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-http-connections-admin.spec.ts",
-      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-http-connections.ts"
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-http-connections.ts",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpSendTools.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantProposalDecisions.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217104852_SendToolPerConnection.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217104922_SendToolPerConnection.cs"
     ],
     "SPM-415": [
       "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantHttpConnectionSamplesTests.cs",

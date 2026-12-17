@@ -40,6 +40,28 @@ export interface AssistantLimitsInEffect {
   maxStoredJsonCharacters: number;
   /** The most characters of the answer a run keeps as its result; 20,000 by default. */
   maxRunResultCharacters: number;
+  /**
+   * The floor of each limit, today's values (AO-14): no layer goes below it, and a value configured below it
+   * counts as it. A limit above its floor was raised on this server, so a script or payload that needs more
+   * may not work on an installation that did not raise it. An older server leaves it out: read it as
+   * `NH_ASSISTANT_DEFAULT_LIMITS`.
+   */
+  floor?: AssistantLimitFloor | null;
+}
+
+/**
+ * The floor of the limits of agent work (AO-14): today's values, the same on every server
+ * (`NhAssistantLimitFloorDto`). Its fields name the limits of `AssistantLimitsInEffect`.
+ */
+export interface AssistantLimitFloor {
+  maxToolSteps: number;
+  maxScriptLength: number;
+  maxRuleScriptWritesPerRun: number;
+  maxDryRunSubjects: number;
+  maxShadowRunsKept: number;
+  maxInputPayloadCharacters: number;
+  maxStoredJsonCharacters: number;
+  maxRunResultCharacters: number;
 }
 
 /** The limits of agent work a server that raised nothing has: today's values. */

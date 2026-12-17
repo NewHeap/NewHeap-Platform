@@ -583,6 +583,7 @@
       "assistant-handoff-shadow-to-live": "Een agent in schaduwmodus kan geen werk overdragen aan een agent die echt werkt.",
       "assistant-handoff-chain-limit": "De keten van overdrachten is zo lang als toegestaan of zou terugkeren naar een agent erin.",
       "assistant-handoff-limit-reached": "Deze agent heeft dit onderwerp vandaag zo vaak als toegestaan aan die agent overgedragen.",
+      "assistant-handoff-payload-too-large": "De gegevens voor de andere agent zijn groter dan de applicatie toestaat.",
       "assistant-replay-not-shadow": "Alleen een agent in schaduwmodus kan een herhaling ontvangen, van een andere agent.",
       "assistant-replay-active": "Er loopt nog een herhaling naar deze variant.",
       "assistant-evaluation-not-variant": "Die agent is geen schaduwvariant om mee te vergelijken.",
@@ -629,6 +630,7 @@
       "assistant-run-result-missing": "De run eindigde zonder het getypeerde resultaat waar zijn vaardigheid om vraagt.",
       "assistant-run-result-invalid": "Het getypeerde resultaat van de run past niet bij het schema van zijn vaardigheid.",
       "assistant-agent-start-payload-too-large": "De invoer van de stap is groter dan de applicatie toestaat.",
+      "assistant-trigger-payload-too-large": "De gegevens van de gebeurtenis voor de regels van de agent zijn groter dan de applicatie toestaat.",
       "assistant-artifact-invalid": "Het bestand is ongeldig of te groot.",
       "assistant-artifact-outside-turn": "Bestanden kunnen alleen worden opgeslagen terwijl de agent werkt.",
       "assistant-artifact-not-found": "Het bestand is niet gevonden.",
@@ -783,7 +785,8 @@
       "assistant-http-content-type-refused": "Het andere systeem antwoordde niet met tekst, JSON of CSV, dus het antwoord is niet gelezen.",
       "assistant-http-unreachable": "Het andere systeem is niet bereikbaar. Controleer het adres en probeer het later opnieuw.",
       "assistant-http-timeout": "Het andere systeem deed er te lang over om te antwoorden. Probeer het later opnieuw.",
-      "assistant-http-error-status": "Het andere systeem antwoordde met een fout. Controleer het adres en de inloggegevens van de verbinding."
+      "assistant-http-error-status": "Het andere systeem antwoordde met een fout. Controleer het adres en de inloggegevens van de verbinding.",
+      "assistant-http-send-tool-unavailable": "Deze verbinding heeft deze verzendtool niet meer, of het adres of de authenticatie is gewijzigd. Er is niets verzonden; stel de wijziging opnieuw voor."
     },
     "notices": {
       "no-answer": "De assistent is klaar zonder antwoord. Probeer het opnieuw of stel je vraag anders.",

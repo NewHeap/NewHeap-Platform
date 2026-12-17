@@ -831,6 +831,36 @@ public sealed class AssistantAgentRuleRunTests(AssistantDatabaseFixture database
         Assert.Equal(new RuleNotice("intake-complete"), JsonSerializer.Deserialize<RuleNotice>(input.PayloadJson!, JsonSerializerOptions.Web));
     }
 
+    [Fact]
+    public async Task A_payload_over_the_limit_rejects_its_trigger_with_a_code_and_the_events_other_triggers_fire()
+    {
+        await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, new NhAiScriptedChatClient(), recordRuns: true);
+        var projectId = Guid.NewGuid();
+        // As JSON {"change":"..."}: longer than today's 4,000 characters.
+        var change = new string('c', NhAssistantLimitOptions.DefaultMaxInputPayloadCharacters);
+
+        IReadOnlyList<NhAssistantTriggerReceipt> receipts;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            // AO-14: a payload's size depends on the application's data, so the publisher reads a receipt
+            // instead of catching an exception in its own code.
+            receipts = await scope.ServiceProvider.GetRequiredService<INhAssistantAgentTriggers>()
+                .PublishAsync(new ProjectChanged(Guid.NewGuid(), projectId, change));
+        }
+
+        var refused = Assert.Single(receipts, receipt => receipt.TriggerId == PayloadTriggerId);
+        Assert.Equal(
+            (NhAssistantTriggerOutcomes.Rejected, NhAssistantErrorCodes.TriggerPayloadTooLarge, (Guid?)null, (Guid?)null),
+            (refused.Outcome, refused.ReasonCode, refused.RunId, refused.InputId));
+        Assert.NotEqual(NhAssistantTriggerOutcomes.Rejected, Assert.Single(receipts, receipt => receipt.TriggerId == ModelTriggerId).Outcome);
+        Assert.Contains(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentTriggerRejected
+            && evt.TriggerId == PayloadTriggerId
+            && evt.ResultCode == NhAssistantErrorCodes.TriggerPayloadTooLarge);
+        await using var context = host.Services.GetRequiredService<NhAssistantDbContextFactory>().CreateDbContext();
+        Assert.False(await context.QueuedInputs.AnyAsync(item => item.TriggerId == PayloadTriggerId));
+        Assert.True(await context.QueuedInputs.AnyAsync(item => item.TriggerId == ModelTriggerId));
+    }
+
     private const string ModelTriggerId = "model-trigger";
     private const string PayloadTriggerId = "payload-trigger";
 

@@ -544,7 +544,16 @@
         "test-status": "Status {{status}}.",
         "tested-at": "Tested {{date}}",
         "test-failed-at": "Test failed {{date}}",
-        "never-tested": "Not tested yet"
+        "never-tested": "Not tested yet",
+        "send-tool": "Send tool of its own",
+        "send-tool-hint": "With a send tool of its own, requests to this connection are a kind of action of their own, http.send.<name>, which agents get through their tool selectors and grants. Every request still waits for a person's approval.",
+        "own-send-tool": "Send through this connection with a tool of its own ({{tool}})",
+        "individual-decision": "Decide each request on its own",
+        "individual-decision-hint": "Every request is a card of its own in the approval inbox and is never decided together with others.",
+        "decided-together-hint": "Requests of this tool can be decided together with others with \"Decide all\" in the approval inbox. Each one still needs a person's approval.",
+        "individual-decision-fixed": "Every request is decided on its own: the application does not let a connection drop that.",
+        "own-send-tool-id": "Own send tool {{tool}}",
+        "decided-together": "Decided together"
       },
       "server-editor": {
         "new-title": "New MCP server",
@@ -1618,7 +1627,8 @@
           "writes-per-run": "At most {{count}} write(s) per run",
           "no-writes": "No writes: a script reads, raises alerts and proposes",
           "limits": "Limits in effect",
-          "limits-value": "Scripts of at most {{length}} characters, at most {{writes}} write(s) per run, dry runs on at most {{subjects}} subjects"
+          "limits-value": "Scripts of at most {{length}} characters, at most {{writes}} write(s) per run, dry runs on at most {{subjects}} subjects",
+          "limits-floor": "Raised on this installation. Every installation allows {{length}} characters, {{writes}} write(s) and {{subjects}} subjects."
         },
         "notice": {
           "saved-candidate": "Version {{version}} was saved as the candidate.",

@@ -200,6 +200,13 @@ public sealed class AssistantAgentHandOffTests(AssistantDatabaseFixture database
             await HandAsync("not-configured", "unknown-agent", context.Subject.Subject);
             await HandAsync("other-scope", Closer, new NhAiSubjectRef("order", "x" + Guid.NewGuid().ToString("N")[1..]));
             await HandAsync("missing", Closer, new NhAiSubjectRef("order", "missing"));
+            // AO-14: a payload over the limit in effect is a refusal the rule reads, not an exception.
+            receipts.Enqueue(("too-large", await context.HandOffAsync(
+                Closer,
+                context.Subject.Subject,
+                "Look at this.",
+                new { notes = new string('n', NhAssistantLimitOptions.DefaultMaxInputPayloadCharacters) },
+                cancellationToken)));
             await HandAsync("same-scope", Closer, new NhAiSubjectRef("order", "o" + Guid.NewGuid().ToString("N")[1..]));
             return NhAssistantRuleResult.Done("Tried.");
         };
@@ -220,8 +227,9 @@ public sealed class AssistantAgentHandOffTests(AssistantDatabaseFixture database
         Assert.Equal(NhAssistantHandOffOutcomes.Accepted, byCase["same-scope"].Outcome);
         Assert.Equal(NhAssistantErrorCodes.AgentStopped, byCase["stopped"].Code);
         Assert.Equal(NhAssistantErrorCodes.HandOffShadowToLive, byCase["shadow"].Code);
+        Assert.Equal(NhAssistantErrorCodes.HandOffPayloadTooLarge, byCase["too-large"].Code);
         Assert.All(byCase.Where(item => item.Key != "same-scope"), item => Assert.Equal(NhAssistantHandOffOutcomes.Refused, item.Value.Outcome));
-        Assert.Equal(6, host.Business.Events.Count(evt => evt.Kind == NhAssistantAuditEventKind.AgentHandedOff && evt.RunId is null));
+        Assert.Equal(7, host.Business.Events.Count(evt => evt.Kind == NhAssistantAuditEventKind.AgentHandedOff && evt.RunId is null));
     }
 
     [Theory]

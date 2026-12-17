@@ -44,6 +44,45 @@ changes.
 | `AddAssistantAgentRuns` registers one more background operation, `nh-ai-conversation-delivery`, on the queue of the assistant's operations. | Nothing, unless a test or a health check counts the assistant's operation types; it only runs for an application with a delivery handler. |
 | A host with a conversation delivery handler fails at start without `AddAssistantAgentRuns`. | Call `AddAssistantAgentRuns` inside `WithBackgroundOperations` when you register a handler. |
 
+## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: a send tool per HTTP connection (AO-15)
+
+- `AddHttpConnections(http => http.AllowSendToolPerConnection(...))` lets an administrator give a connection a send
+  tool of its own, `http.send.{id}` with the function name `http_send_{id}_v1` (`NhAssistantHttpConnections.SendToolPrefix`,
+  `SendToolIdOf`, `SendExportNameOf`, `ConnectionOfSendTool`): the input of `http.send` without `connection`, the same
+  external side effect with approval that never runs without approval. Its contract hash names the connection's base
+  address and authentication mode, so a proposal made before a change of either sends nothing
+  (`assistant-http-send-tool-unavailable`). Without the call nothing changes, and the generic `http.send` stays as it is.
+- Each request of such a tool is decided on its own until an administrator drops that per connection, which only
+  `NhAssistantHttpSendToolCeilingBuilder.AllowWithoutIndividualDecision()` allows; its proposals are then decided with a
+  filter of the approval inbox at once. A decision reads the tool of a connection that is not offered now as the
+  generic `http.send`, decided on its own. `ReadOnly()` with `AllowSendToolPerConnection` stops the host at startup.
+- `NhAssistantHttpConnectionRequest.OwnSendTool` and `OwnSendToolRequiresIndividualDecision` (`null` keeps what is
+  stored; a value beyond the code's ceiling is `not-allowed`), `NhAssistantHttpConnectionDto.OwnSendTool`,
+  `OwnSendToolRequiresIndividualDecision` and `OwnSendToolId`, and `NhAssistantHttpConnectionSettingsDto.SendToolPerConnectionAllowed`
+  and `SendToolWithoutIndividualDecisionAllowed`, also on `admin/http-connections`.
+- Agents get the tools by tool selector and grant, `http.send.{id}` or `http.send.*`, which never selects the generic
+  `http.send`. `AllowWrites` of a rule script's ceiling now takes a prefix ending in `.*` as tool selectors do
+  (`NhAssistantRuleScriptAgentCeiling.AllowsWrite`), so `AllowWrites("http.send.*")` allows the tools of connections
+  administrators add; a version still opts in to each tool by its id.
+
+| Breaking change | Required action |
+|---|---|
+| The `SendToolPerConnection` migrations add the columns `OwnSendTool` and `OwnSendToolWithoutIndividualDecision` (both `false`) to `AssistantMcpServer` on SQL Server and PostgreSQL. | Apply the assistant migrations for your provider, or keep `RunMigrations` on. |
+| A write in `AllowWrites` that ends in `.*` allows every tool with that prefix; it was an id that matched no tool, and `NhAssistantRuleScriptAgentCeiling.Writes` may now hold such prefixes. | Remove such a write unless it should allow those tools, and read the ceiling with `AllowsWrite(toolId)` instead of `Writes.Contains(toolId)`. |
+
+## @newheap/platform-ai-chat: a send tool per HTTP connection in the administration (AO-15)
+
+- Where `GET admin/http-connections/settings` says the code allows it (`sendToolPerConnectionAllowed`,
+  `sendToolWithoutIndividualDecisionAllowed`), the connection editor shows "Send tool of its own" with the tool's id and
+  "Decide each request on its own"; beyond the ceiling it shows neither and sends neither, so the stored settings stay.
+  The list shows the tool's id and when its requests are decided together.
+- `HttpConnection.ownSendTool`, `ownSendToolRequiresIndividualDecision` and `ownSendToolId`, `HttpConnectionInput.ownSendTool`
+  and `ownSendToolRequiresIndividualDecision`, `HttpConnectionSettings.sendToolPerConnectionAllowed` and
+  `sendToolWithoutIndividualDecisionAllowed`, the constant `NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX`, and the code
+  `assistant-http-send-tool-unavailable` in `NH_ASSISTANT_SERVER_ERROR_CODES`, with English and Dutch texts.
+- The mock API keeps both settings, refuses them beyond the scenario's settings with `not-allowed` and answers
+  `ownSendToolId` as the server does.
+
 ## NewHeap.Platform.AI.Chat, NewHeap.Platform.AI.Chat.AspNet, NewHeap.Platform.AI.Chat.SqlServer and NewHeap.Platform.AI.Chat.PostgreSql: a typed result the model can correct (AO-16)
 
 - A run turn in a skill with a result schema offers the platform tool `submit_result`, whose parameters are the
@@ -83,3 +122,45 @@ and Dutch. The mock API returns it for a seeded run (`NhAssistantMockRun.resultP
 | Breaking change | Required action |
 | --- | --- |
 | The mock API's `GET runs/{id}` answers with `resultProblem`. | Use `jasmine.objectContaining` or add the field in a spec that compares the whole answer. |
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: the floor of the limits of agent work (AO-14)
+
+Today's value is the floor of every limit of agent work (`NhAssistantLimitOptions`): running and stored
+work was validated against it, so no layer goes below it, as before. What is new is that the operator is
+told. When the host starts it logs a warning once for every key under `NewHeap:AI:Assistant:Limits` that
+does not take effect as it reads, with the configured value and the value in effect: a value below the
+floor, a value above the ceiling of code (`ConfigureLimits`, today's values without it), and a
+`MaxScriptLength` that `MaxStoredJsonCharacters` cannot hold when every character is escaped. The host goes
+on. `NhAssistantLimitsInEffectDto` in the run catalog and the rule script DTO carries the floor next to the
+values in effect (`Floor`, `NhAssistantLimitFloorDto`). A small installation lowers its load with the
+agents' script limits, budgets, schedules and the daily maximum and fallback of running without approval;
+the guidance says how.
+
+A payload's size depends on the application's data, so a payload over `MaxInputPayloadCharacters` is now
+an outcome with a code instead of an exception. `INhAssistantAgentTriggers.PublishAsync` rejects a trigger
+whose `Payload` is too large with `assistant-trigger-payload-too-large`
+(`NhAssistantErrorCodes.TriggerPayloadTooLarge`) in its receipt before anything is queued, also inside the
+application's transaction; it audits the rejection, logs the payload's length and the limit as a warning
+and fires the event's other triggers. A rule's `NhAssistantRuleContext.HandOffAsync` refuses such a payload
+with `assistant-handoff-payload-too-large` (`NhAssistantErrorCodes.HandOffPayloadTooLarge`) in its receipt,
+audited like the other refusals of a hand-off.
+
+| Breaking change | Required action |
+| --- | --- |
+| `PublishAsync` no longer throws `InvalidOperationException` for a trigger payload over `MaxInputPayloadCharacters`; that trigger's receipt is `rejected` with `assistant-trigger-payload-too-large`, and the event's other triggers fire. | Read the receipts instead of catching the exception, and split the work or raise the limit with `ConfigureLimits`. |
+| `NhAssistantRuleContext.HandOffAsync` no longer throws `ArgumentException` for a payload over `MaxInputPayloadCharacters`; it returns a refused receipt with `assistant-handoff-payload-too-large`. | Check the receipt's `Accepted` and `Code` instead of catching the exception. |
+| `GET admin/run-catalog` and the rule script endpoints answer `limits` with the extra field `floor`. | Ignore unknown fields in a client that validates the response strictly. |
+
+## @newheap/platform-ai-chat: the floor of the limits in the administration (AO-14)
+
+`AssistantLimitsInEffect` has the optional `floor` (`AssistantLimitFloor`), today's values as the server
+returns them; a server without it reads as `NH_ASSISTANT_DEFAULT_LIMITS`. When the server raised the
+longest script, the writes of one run or the dry run subjects, the rule script section of
+`nh-assistant-admin` says so and names what every installation allows, since a script beyond that may not
+work where an agent package goes. The codes `assistant-trigger-payload-too-large` and
+`assistant-handoff-payload-too-large` have texts in English and Dutch. The mock API returns the floor with
+the limits.
+
+| Breaking change | Required action |
+| --- | --- |
+| The mock API's run catalog and rule scripts answer `limits` with `floor`. | Use `jasmine.objectContaining` or add the field in a spec that compares the whole answer. |

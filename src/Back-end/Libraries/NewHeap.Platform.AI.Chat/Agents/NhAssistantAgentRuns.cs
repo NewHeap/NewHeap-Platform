@@ -2011,9 +2011,11 @@ public sealed class NhAssistantTriggerBuilder<TEvent>
     }
 
     /// <summary>
-    /// Stores a small typed payload with each event, at most 4,000 characters of JSON, for the agent's
-    /// rule handler (<c>NhAssistantRuleInput.GetPayload</c>). Rules should still read the subject's
-    /// current state: events coalesce, and retries and schedules carry no event.
+    /// Stores a small typed payload with each event, at most the payload characters of JSON of the limits
+    /// in effect (<see cref="NhAssistantLimitOptions.MaxInputPayloadCharacters"/>, 4,000 by default), for
+    /// the agent's rule handler (<c>NhAssistantRuleInput.GetPayload</c>). A longer payload rejects the
+    /// trigger with <see cref="NhAssistantErrorCodes.TriggerPayloadTooLarge"/> in its receipt. Rules should
+    /// still read the subject's current state: events coalesce, and retries and schedules carry no event.
     /// </summary>
     public NhAssistantTriggerBuilder<TEvent> Payload(Func<TEvent, object?> payload)
     {

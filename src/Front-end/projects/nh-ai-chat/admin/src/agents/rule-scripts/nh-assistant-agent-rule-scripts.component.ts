@@ -147,6 +147,19 @@ export class NhAssistantAgentRuleScriptsComponent implements OnInit {
   });
   /** The limits of agent work in effect on the server; today's values on an older server. */
   readonly limits = computed(() => this.ruleScript()?.limits ?? NH_ASSISTANT_DEFAULT_LIMITS);
+  /**
+   * The floor of the limits the section names, when this server raised one of them above it (AO-14): a
+   * script, writes or dry run subjects beyond the floor may not work on an installation that did not raise
+   * them, such as one an agent package goes to. `null` when none is raised.
+   */
+  readonly raisedFrom = computed(() => {
+    const limits = this.limits();
+    const floor = limits.floor ?? NH_ASSISTANT_DEFAULT_LIMITS;
+    const raised = limits.maxScriptLength > floor.maxScriptLength
+      || limits.maxRuleScriptWritesPerRun > floor.maxRuleScriptWritesPerRun
+      || limits.maxDryRunSubjects > floor.maxDryRunSubjects;
+    return raised ? floor : null;
+  });
 
   constructor() {
     startNhAssistantAdminTranslations();

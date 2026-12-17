@@ -1915,7 +1915,7 @@ internal sealed partial class NhAssistantTurnRunner(
                 target,
                 subject,
                 message,
-                NhAssistantHandOffPayloads.Serialize(payload, NhAssistantLimitResolver.CurrentOf(services).MaxInputPayloadCharacters),
+                NhAssistantHandOffPayloads.Serialize(payload),
                 token));
     }
 
@@ -2502,6 +2502,13 @@ internal sealed partial class NhAssistantTurnRunner(
         AssistantToolInvocation invocation,
         CancellationToken cancellationToken)
     {
+        // A tool of a catalog that changes while the application runs is found in the view in effect now, also on a
+        // host that has listed no tools since it started.
+        foreach (var changing in _catalogs.OfType<INhAiChangingToolCatalog>())
+        {
+            await changing.RefreshAsync(cancellationToken);
+        }
+
         var function = FindGovernedFunction(invocation)
             ?? await FindMcpFunctionAsync(state, invocation, cancellationToken);
         if (function is null)

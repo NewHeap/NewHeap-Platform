@@ -206,6 +206,47 @@
       <input type="checkbox" data-http-enabled [checked]="isEnabled()" (change)="isEnabled.set(checked($event))" />
       {{ 'nh-assistant.admin.http.enabled' | translate }}
     </label>
+
+    @if (sendToolAllowed()) {
+      <fieldset class="section" data-http-send-tool [attr.aria-describedby]="id + '-send-tool-hint'">
+        <legend>{{ 'nh-assistant.admin.http.send-tool' | translate }}</legend>
+        <p class="hint" [id]="id + '-send-tool-hint'">{{ 'nh-assistant.admin.http.send-tool-hint' | translate }}</p>
+        <label class="checkbox">
+          <input
+            type="checkbox"
+            data-http-own-send-tool
+            [checked]="ownSendTool()"
+            [attr.aria-invalid]="serverInvalid('ownSendTool') ? true : null"
+            (change)="ownSendTool.set(checked($event)); touch('ownSendTool')" />
+          {{ 'nh-assistant.admin.http.own-send-tool' | translate: { tool: sendToolId() } }}
+        </label>
+        @if (serverInvalid('ownSendTool')) {
+          <p class="field-error" [id]="errorId('ownSendTool')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('ownSendTool') | nhAssistantTranslate }}</p>
+        }
+        @if (ownSendTool()) {
+          @if (togetherAllowed()) {
+            <label class="checkbox">
+              <input
+                type="checkbox"
+                data-http-individual-decision
+                [checked]="ownSendToolIndividual()"
+                [attr.aria-describedby]="id + '-individual-hint'"
+                [attr.aria-invalid]="serverInvalid('ownSendToolRequiresIndividualDecision') ? true : null"
+                (change)="ownSendToolIndividual.set(checked($event)); touch('ownSendToolRequiresIndividualDecision')" />
+              {{ 'nh-assistant.admin.http.individual-decision' | translate }}
+            </label>
+            <p class="hint" [id]="id + '-individual-hint'">
+              {{ (ownSendToolIndividual() ? 'nh-assistant.admin.http.individual-decision-hint' : 'nh-assistant.admin.http.decided-together-hint') | translate }}
+            </p>
+            @if (serverInvalid('ownSendToolRequiresIndividualDecision')) {
+              <p class="field-error" [id]="errorId('ownSendToolRequiresIndividualDecision')"><nh-assistant-icon name="warning" />{{ serverErrorKeys('ownSendToolRequiresIndividualDecision') | nhAssistantTranslate }}</p>
+            }
+          } @else {
+            <p class="hint" data-http-individual-fixed>{{ 'nh-assistant.admin.http.individual-decision-fixed' | translate }}</p>
+          }
+        }
+      </fieldset>
+    }
   </fieldset>
 
   @if (error(); as failure) {

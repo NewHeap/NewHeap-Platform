@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NewHeap.Platform.AI.Chat.AspNet.Mcp;
 using NewHeap.Platform.AI.Chat.Entities;
@@ -15,7 +16,8 @@ internal sealed class NhAssistantHttpConnectionService(
     NhAssistantHttpConnectionRegistration registration,
     NhAssistantMcpAuthModeCatalog modes,
     IOptionsMonitor<NhAssistantOptions> options,
-    IEnumerable<INhAssistantBusinessAuditSink> auditSinks) : INhAssistantHttpConnections
+    IEnumerable<INhAssistantBusinessAuditSink> auditSinks,
+    IServiceProvider services) : INhAssistantHttpConnections
 {
     /// <summary>The result code of a test the server answered.</summary>
     public const string TestOk = "ok";
@@ -33,7 +35,11 @@ internal sealed class NhAssistantHttpConnectionService(
             registration.SendEnabled,
             limits.BoundedMaxResponseBytes(),
             limits.BoundedMaxRequestBytes(),
-            (int)limits.BoundedRequestTimeout().TotalSeconds);
+            (int)limits.BoundedRequestTimeout().TotalSeconds)
+        {
+            SendToolPerConnectionAllowed = registration.SendToolPerConnection,
+            SendToolWithoutIndividualDecisionAllowed = registration.SendToolWithoutIndividualDecision
+        };
     }
 
     public async Task<IReadOnlyList<NhAssistantHttpConnectionDto>> ListAsync(CancellationToken cancellationToken = default)
@@ -49,7 +55,7 @@ internal sealed class NhAssistantHttpConnectionService(
         ArgumentNullException.ThrowIfNull(request);
         ValidateActor(actorId);
         var input = InputOf(request);
-        var validation = await ValidateAsync(input, existing: null, cancellationToken);
+        var validation = await ValidateAsync(input, request, existing: null, cancellationToken);
         if (!validation.Success)
         {
             return TaskResult<NhAssistantHttpConnectionDto>.Failed(validation);
@@ -68,6 +74,7 @@ internal sealed class NhAssistantHttpConnectionService(
             UpdatedAt = now
         };
         administration.ApplyConnection(connection, input, actorId, now);
+        ApplySendTool(connection, request);
         if (!await store.AddMcpServerAsync(connection, cancellationToken))
         {
             // The id is taken by an HTTP connection or an MCP server: they share one namespace.
@@ -75,6 +82,7 @@ internal sealed class NhAssistantHttpConnectionService(
         }
 
         await AuditAsync(NhAssistantAuditEventKind.AdminHttpConnectionCreated, connection.Id, actorId, connection.AuthMode, cancellationToken);
+        await ReloadSendToolsAsync();
         return TaskResult<NhAssistantHttpConnectionDto>.Succeeded(ToDto(connection));
     }
 
@@ -92,7 +100,7 @@ internal sealed class NhAssistantHttpConnectionService(
         }
 
         var input = InputOf(request);
-        var validation = await ValidateAsync(input, existing, cancellationToken);
+        var validation = await ValidateAsync(input, request, existing, cancellationToken);
         if (!validation.Success)
         {
             return TaskResult<NhAssistantHttpConnectionDto>.Failed(validation);
@@ -105,7 +113,11 @@ internal sealed class NhAssistantHttpConnectionService(
         var now = DateTimeOffset.UtcNow;
         var updated = await store.UpdateMcpServerAsync(
             existing.Id,
-            connection => administration.ApplyConnection(connection, input, actorId, now),
+            connection =>
+            {
+                administration.ApplyConnection(connection, input, actorId, now);
+                ApplySendTool(connection, request);
+            },
             cancellationToken);
         if (updated is null)
         {
@@ -114,6 +126,7 @@ internal sealed class NhAssistantHttpConnectionService(
         }
 
         await AuditAsync(NhAssistantAuditEventKind.AdminHttpConnectionUpdated, updated.Id, actorId, updated.AuthMode, cancellationToken);
+        await ReloadSendToolsAsync();
         return TaskResult<NhAssistantHttpConnectionDto>.Succeeded(ToDto(updated));
     }
 
@@ -129,6 +142,7 @@ internal sealed class NhAssistantHttpConnectionService(
         }
 
         await AuditAsync(NhAssistantAuditEventKind.AdminHttpConnectionDeleted, connectionId, actorId, null, cancellationToken);
+        await ReloadSendToolsAsync();
         return TaskResult.Succeeded();
     }
 
@@ -181,16 +195,29 @@ internal sealed class NhAssistantHttpConnectionService(
     }
 
     /// <summary>
-    /// The checks of a connection: a mode the code allows, a base address without a query, fragment or user
-    /// information, and the field rules of an MCP server's settings under the connections' own allowed hosts.
+    /// The checks of a connection: a mode the code allows, a send tool of its own and a dropped individual decision
+    /// only where the code allows them (AO-15), a base address without a query, fragment or user information, and
+    /// the field rules of an MCP server's settings under the connections' own allowed hosts.
     /// </summary>
-    private async Task<TaskResult> ValidateAsync(NhAssistantMcpServerInput input, AssistantMcpServer? existing, CancellationToken cancellationToken)
+    private async Task<TaskResult> ValidateAsync(
+        NhAssistantMcpServerInput input,
+        NhAssistantHttpConnectionRequest request,
+        AssistantMcpServer? existing,
+        CancellationToken cancellationToken)
     {
         var errors = new NhAssistantValidationErrors()
             .Require(
                 // An unknown mode is the administration's authMode: invalid; a known one the code leaves out is not allowed.
                 registration.AllowsAuthMode(input.AuthMode) || !modes.IsValid(input.AuthMode),
                 "authMode",
+                NhAssistantFieldErrors.NotAllowed)
+            .Require(
+                request.OwnSendTool != true || registration.SendToolPerConnection,
+                "ownSendTool",
+                NhAssistantFieldErrors.NotAllowed)
+            .Require(
+                request.OwnSendToolRequiresIndividualDecision != false || registration.SendToolWithoutIndividualDecision,
+                "ownSendToolRequiresIndividualDecision",
                 NhAssistantFieldErrors.NotAllowed)
             .Require(
                 !Uri.TryCreate(input.Url?.Trim(), UriKind.Absolute, out var address)
@@ -236,6 +263,35 @@ internal sealed class NhAssistantHttpConnectionService(
         };
     }
 
+    /// <summary>
+    /// The settings of a send tool of its own (AO-15): a value the request leaves out keeps the stored one, which is
+    /// off with each proposal decided on its own for a new connection.
+    /// </summary>
+    private static void ApplySendTool(AssistantMcpServer connection, NhAssistantHttpConnectionRequest request)
+    {
+        if (request.OwnSendTool is { } ownSendTool)
+        {
+            connection.OwnSendTool = ownSendTool;
+        }
+        if (request.OwnSendToolRequiresIndividualDecision is { } requiresIndividualDecision)
+        {
+            connection.OwnSendToolWithoutIndividualDecision = !requiresIndividualDecision;
+        }
+    }
+
+    /// <summary>
+    /// Lets this host's catalog of send tools read the connections at once after a change, so the next turn and
+    /// decision here see it; other hosts read it within their check interval.
+    /// </summary>
+    private async Task ReloadSendToolsAsync()
+    {
+        if (services.GetService<NhAssistantHttpSendToolCatalog>() is { } catalog)
+        {
+            // The change is stored: a request that ends now does not stop this host from seeing it.
+            await catalog.ReloadAsync(CancellationToken.None);
+        }
+    }
+
     private NhAssistantHttpConnectionDto ToDto(AssistantMcpServer connection)
     {
         return new NhAssistantHttpConnectionDto(
@@ -254,7 +310,10 @@ internal sealed class NhAssistantHttpConnectionService(
             ClientCertificateReference = connection.ClientCertificateReference,
             LastTestAt = connection.LastConnectAt,
             LastTestCode = connection.LastConnectCode,
-            AuthModeAllowed = registration.AllowsAuthMode(connection.AuthMode)
+            AuthModeAllowed = registration.AllowsAuthMode(connection.AuthMode),
+            OwnSendTool = connection.OwnSendTool,
+            OwnSendToolRequiresIndividualDecision = !connection.OwnSendToolWithoutIndividualDecision,
+            OwnSendToolId = registration.OffersOwnSendTool(connection) ? NhAssistantHttpConnections.SendToolPrefix + connection.Id : null
         };
     }
 

@@ -356,8 +356,9 @@ internal sealed class NhAssistantAgentAccess(
 /// Fails host start when the assistant registration is incomplete: missing ASP.NET AI integration,
 /// managers replaced after the assistant, unknown policies or profiles, a profile in use that permits
 /// the execution region neither itself nor through a fallback, or invalid agents. It logs a warning for
-/// an agent or skill in code whose data classification no profile of its chain permits, and for one
-/// whose instructions leave no room for its retrieval budget.
+/// an agent or skill in code whose data classification no profile of its chain permits, for one
+/// whose instructions leave no room for its retrieval budget, and for a configured limit of agent work
+/// that does not take effect as it reads (AO-14).
 /// </summary>
 internal sealed class NhAssistantStartupValidator(
     IServiceScopeFactory scopeFactory,
@@ -436,6 +437,9 @@ internal sealed class NhAssistantStartupValidator(
         options.Value.Mcp.Validate();
         // AO-6: compositions, rule script ceilings and the packages' own limits must fit ConfigureLimits.
         NhAssistantLimitChecks.Validate(state, provider.GetServices<INhAssistantLimitCheck>());
+        // AO-14: a configured limit below today's value, above the ceiling of code or cut by the stored
+        // arguments is no reason to stop the host, but the operator who set it is told what is in effect.
+        NhAssistantLimitChecks.LogConfigurationWarnings(state.LimitOptions, options.Value.Limits, logger);
         // The consultation chain across applications names this application (FB28).
         provider.GetRequiredService<NhAssistantMcpChains>().Validate(
             provider.GetRequiredService<NhAssistantMcpContextBindings>().IncludeChain);

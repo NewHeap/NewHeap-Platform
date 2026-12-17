@@ -1,4 +1,4 @@
-import { AssistantLimitsInEffect, NH_ASSISTANT_DEFAULT_LIMITS } from '@newheap/platform-ai-chat';
+import { AssistantLimitFloor, AssistantLimitsInEffect, NH_ASSISTANT_DEFAULT_LIMITS } from '@newheap/platform-ai-chat';
 import { mockStatusOf } from './nh-assistant-mock-status';
 
 /** A mock response: status plus optional JSON body. */
@@ -28,10 +28,11 @@ export const mockMaxStateReason = 500;
  */
 /**
  * The limits of agent work in effect of a scenario (`admin.limits`, AO-6): what it sets, today's values for
- * the rest.
+ * the rest, and the floor of each limit, today's values, as the server returns it (AO-14).
  */
 export function mockLimitsOf(scenario: { limits?: Partial<AssistantLimitsInEffect> } | undefined): AssistantLimitsInEffect {
-  return { ...NH_ASSISTANT_DEFAULT_LIMITS, ...(scenario?.limits ?? {}) };
+  const floor: AssistantLimitFloor = { ...NH_ASSISTANT_DEFAULT_LIMITS };
+  return { ...NH_ASSISTANT_DEFAULT_LIMITS, floor, ...(scenario?.limits ?? {}) };
 }
 
 export function mockFailure(code: string, errors?: Record<string, string[]>): NhAssistantMockResult {
