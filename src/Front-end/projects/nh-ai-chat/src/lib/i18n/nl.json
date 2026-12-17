@@ -113,7 +113,10 @@
       "application": "Applicatie",
       "application-label": "Bericht van de applicatie",
       "application-link": "Openen",
-      "application-trusted": "Instructie voor de assistent"
+      "application-trusted": "Instructie voor de assistent",
+      "external": "Gast",
+      "via-channel": "via {{channel}}",
+      "context": "Niet aan de assistent gericht"
     },
     "composer": {
       "label": "Bericht",
@@ -515,6 +518,10 @@
       "assistant-conversation-not-found": "Dit gesprek bestaat niet meer. Begin een nieuw gesprek.",
       "assistant-disabled": "De assistent staat uit.",
       "assistant-message-duplicate": "Dit bericht is al verstuurd. Wacht op het antwoord.",
+      "assistant-channel-thread-unavailable": "Dit gesprek is vanuit dit kanaal niet bereikbaar.",
+      "assistant-external-authors-not-allowed": "De assistent neemt alleen berichten aan van mensen die de applicatie kent.",
+      "assistant-context-messages-not-allowed": "De assistent bewaart geen berichten die niet aan hem gericht zijn.",
+      "assistant-channel-limit-reached": "Dit gesprek heeft vandaag het maximum aantal berichten bereikt. Probeer het morgen opnieuw.",
       "assistant-message-invalid": "Het bericht is leeg of ongeldig. Schrijf een vraag en verstuur hem opnieuw.",
       "assistant-message-too-long": "Het bericht is te lang. Maak het korter en verstuur het opnieuw.",
       "assistant-model-unavailable": "Het taalmodel is tijdelijk niet beschikbaar. Probeer het zo opnieuw.",

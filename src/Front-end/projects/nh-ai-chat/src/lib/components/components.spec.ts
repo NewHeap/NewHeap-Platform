@@ -922,6 +922,55 @@ describe('NhAssistantThreadComponent', () => {
     expect(messages[1].querySelector('.author')?.textContent?.trim()).not.toBe('Automatic rule');
   });
 
+  it('names an external author and shows the channel a message came through and whether it addressed the agent', () => {
+    const fixture = TestBed.createComponent(NhAssistantThreadComponent);
+    fixture.componentRef.setInput('currentActorId', 'lead');
+    fixture.componentRef.setInput('messages', [
+      {
+        id: 'u1',
+        role: 'user',
+        createdAt: '',
+        authorKind: 'external',
+        externalAuthorName: 'Pat Guest',
+        channel: 'team-channel',
+        channelName: 'Team channel',
+        parts: [{ type: 'text', text: 'Is the roadmap project open?' }]
+      },
+      {
+        id: 'u2',
+        role: 'user',
+        createdAt: '',
+        authorActorId: 'lead',
+        authorKind: 'person',
+        channel: 'team-channel',
+        channelName: 'Team channel',
+        isContext: true,
+        parts: [{ type: 'text', text: 'Lunch at noon?' }]
+      },
+      {
+        id: 'u3',
+        role: 'user',
+        createdAt: '',
+        authorActorId: 'lead',
+        authorKind: 'person',
+        channel: 'messaging-chat',
+        parts: [{ type: 'text', text: 'From a channel the application did not name.' }]
+      }
+    ] satisfies Message[]);
+    fixture.detectChanges();
+
+    const messages = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.message'));
+    expect(messages[0].getAttribute('data-author')).toBe('external');
+    expect(messages[0].getAttribute('data-others')).toBeNull();
+    expect(messages[0].querySelector('.author')?.textContent).toContain('Pat Guest');
+    expect(messages[0].querySelector('.author .tag')?.textContent?.trim()).toBe('Guest');
+    expect(messages[0].querySelector('.channel')?.textContent?.trim()).toBe('via Team channel');
+    expect(messages[1].getAttribute('data-context')).toBe('true');
+    expect(messages[1].querySelector('.channel .tag')?.textContent?.trim()).toBe('Not addressed to the assistant');
+    // A channel without a name shows no label.
+    expect(messages[2].querySelector('.channel')).toBeNull();
+  });
+
   it('switches to CDK virtual scrolling above 200 messages', () => {
     const fixture = TestBed.createComponent(NhAssistantThreadComponent);
     const messages: Message[] = Array.from({ length: 201 }, (_, index) => ({

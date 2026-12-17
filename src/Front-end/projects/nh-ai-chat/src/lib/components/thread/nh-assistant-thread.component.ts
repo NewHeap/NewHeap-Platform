@@ -514,10 +514,16 @@ export class NhAssistantThreadComponent {
     return message.role === 'assistant' && message.authorKind === 'rule';
   }
 
+  /** True for a user message of an author the application does not know, which its channel delivered. */
+  isExternal(message: Message): boolean {
+    return message.role === 'user' && message.authorKind === 'external' && !!message.externalAuthorName;
+  }
+
   /** True for a user message written by another person in a shared conversation. */
   isOthers(message: Message): boolean {
     return message.role === 'user'
       && !this.isTrigger(message)
+      && !this.isExternal(message)
       && !!message.authorActorId
       && !!this.currentActorId()
       && message.authorActorId !== this.currentActorId();

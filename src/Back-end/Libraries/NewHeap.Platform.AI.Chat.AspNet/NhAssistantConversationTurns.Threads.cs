@@ -265,7 +265,7 @@ internal sealed partial class NhAssistantConversationTurns
             return Failed(NhAssistantErrorCodes.ConversationNotFound, "The assistant conversation was not found.");
         }
 
-        var tenantId = personInvocation?.Context.TenantId ?? caller.External!.TenantId;
+        var tenantId = personInvocation is null ? caller.External!.TenantId : personInvocation.Context.TenantId;
         if (!services.GetRequiredService<NhAssistantTenancy>().Reaches(thread, tenantId))
         {
             return Failed(NhAssistantErrorCodes.ConversationNotFound, "The assistant conversation was not found.");

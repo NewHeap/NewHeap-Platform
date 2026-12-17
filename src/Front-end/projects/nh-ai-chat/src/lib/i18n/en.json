@@ -113,7 +113,10 @@
       "application": "Application",
       "application-label": "Message from the application",
       "application-link": "Open",
-      "application-trusted": "Instruction for the assistant"
+      "application-trusted": "Instruction for the assistant",
+      "external": "Guest",
+      "via-channel": "via {{channel}}",
+      "context": "Not addressed to the assistant"
     },
     "composer": {
       "label": "Message",
@@ -515,6 +518,10 @@
       "assistant-conversation-not-found": "This conversation no longer exists. Start a new conversation.",
       "assistant-disabled": "The assistant is switched off.",
       "assistant-message-duplicate": "This message was already sent. Wait for the answer.",
+      "assistant-channel-thread-unavailable": "This conversation can't be reached from this channel.",
+      "assistant-external-authors-not-allowed": "The assistant only takes messages of people the application knows.",
+      "assistant-context-messages-not-allowed": "The assistant does not keep messages that are not addressed to it.",
+      "assistant-channel-limit-reached": "This conversation took the most messages of today. Try again tomorrow.",
       "assistant-message-invalid": "The message is empty or not valid. Write a question and send it again.",
       "assistant-message-too-long": "The message is too long. Shorten it and send it again.",
       "assistant-model-unavailable": "The language model is temporarily unavailable. Try again in a moment.",

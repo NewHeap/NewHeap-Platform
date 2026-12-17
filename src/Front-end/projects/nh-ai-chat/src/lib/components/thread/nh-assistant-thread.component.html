@@ -51,7 +51,8 @@
     [attr.data-message-id]="message.id"
     [attr.data-role]="message.role"
     [attr.data-others]="isOthers(message) ? 'true' : null"
-    [attr.data-author]="isTrigger(message) ? 'trigger' : isRule(message) ? 'rule' : isApplication(message) ? 'application' : null"
+    [attr.data-author]="isTrigger(message) ? 'trigger' : isRule(message) ? 'rule' : isApplication(message) ? 'application' : isExternal(message) ? 'external' : null"
+    [attr.data-context]="message.isContext ? 'true' : null"
     [attr.aria-label]="isApplication(message) ? ('nh-assistant.thread.application-label' | translate) : null">
     @if (isTrigger(message)) {
       <p class="author">{{ 'nh-assistant.thread.trigger' | translate }}</p>
@@ -75,10 +76,26 @@
       @if (message.application?.title; as title) {
         <p class="application-title">{{ title }}</p>
       }
+    } @else if (isExternal(message)) {
+      <!-- Someone the application does not know wrote in its channel; the name is the channel's. -->
+      <p class="author">
+        <span>{{ message.externalAuthorName }}</span>{{ ' ' }}<span class="tag">{{ 'nh-assistant.thread.external' | translate }}</span>
+      </p>
     } @else if (isOthers(message)) {
       <p class="author">{{ authorName(message) ?? ('nh-assistant.thread.participant' | translate) }}</p>
     } @else {
       <p class="author">{{ 'nh-assistant.thread.' + (message.role === 'user' ? 'you' : message.role) | translate }}</p>
+    }
+    @if (message.role === 'user' && (message.channelName || message.isContext)) {
+      <!-- Where a message came from, as the application named its channel, and whether it addressed the agent. -->
+      <p class="channel">
+        @if (message.channelName; as channelName) {
+          <span>{{ 'nh-assistant.thread.via-channel' | translate: { channel: channelName } }}</span>
+        }
+        @if (message.isContext) {
+          <span class="tag">{{ 'nh-assistant.thread.context' | translate }}</span>
+        }
+      </p>
     }
     @for (group of message.parts | nhAssistantPartGroups; track group.key) {
       @switch (group.kind) {
