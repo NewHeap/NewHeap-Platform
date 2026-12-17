@@ -416,7 +416,12 @@ is the ceiling: `NewHeap:AI:Assistant:Limits` chooses within it per installation
 lower the dry run to 30 subjects. An import of documents (`ProjectDocumentsImported`) starts the document check
 with the names of the imported documents as payload, and its reviewed script, longer than today's limit, ends the
 run with their number. The rule script section, its editor and dry run and the trigger form show the limits in
-effect. A value beyond the hard maximum set in code stops the host. `AssistantWorkLimitsSamplesTests` runs it.
+effect. A value beyond the hard maximum set in code stops the host. Today's values are the floor: an
+installation that asks for fewer shadow runs keeps today's 20, and the host says so once when it starts; the
+run catalog shows each limit next to its floor, and the rule script section says that its limits are raised
+here. An import too large for the payload limit gets a rejected receipt with
+`assistant-trigger-payload-too-large` instead of an exception in the application's code.
+`AssistantWorkLimitsSamplesTests` runs it.
 Routine work runs without approval within bounds (SPM-409 to SPM-411). The task keeper's rules are a rule
 script that ticks off a project's routine task and asks the planning desk for its next occurrence; its ceiling
 lets the administrator's switches apply to the script's writes. In shadow its completion still waits for an
