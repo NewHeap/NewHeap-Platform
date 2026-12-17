@@ -453,6 +453,10 @@ pre {
   overflow: auto;
 }
 
+.result-problem {
+  overflow-wrap: anywhere;
+}
+
 .result-body,
 .result-section {
   min-width: 0;

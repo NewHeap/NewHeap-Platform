@@ -1196,6 +1196,7 @@
         "truncated": "Het antwoord was langer; dit is het begin.",
         "no-answer": "Deze run heeft geen antwoord bewaard.",
         "typed": "Getypeerd resultaat",
+        "result-problem": "Waar het resultaat niet paste",
         "typed-hint": "Het resultaat waar het schema van de vaardigheid om vraagt, waarmee de eigen flow van de applicatie verdergaat.",
         "proposals": "Voorstellen",
         "no-proposals": "Deze run heeft niets voorgesteld.",

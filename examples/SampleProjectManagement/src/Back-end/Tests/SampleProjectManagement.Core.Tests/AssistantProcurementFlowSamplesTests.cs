@@ -1,7 +1,10 @@
+using System.Globalization;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NewHeap.Platform.AI.Chat;
 using NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
+using NewHeap.Platform.AI.Test;
 using SampleProjectManagement.Api.Composition;
 using SampleProjectManagement.Core.Services;
 using SampleProjectManagement.DAL.Entities;
@@ -14,7 +17,10 @@ namespace SampleProjectManagement.Core.Tests;
 /// planner's delivery estimate with typed input (<see cref="SampleProcurementFlow"/>), the platform signals the
 /// run's end to the flow (<see cref="SampleProcurementFlowContinuation"/>), and the flow continues on the typed
 /// result: an item in time is ordered, a late one goes to the project's owner. A retried start runs once, and a
-/// repeated signal changes nothing. The library tests prove the persistence on SQL Server and PostgreSQL.
+/// repeated signal changes nothing. The planner's model reads a supplier's confirmation as the next step and
+/// corrects a typed result that does not fit through <c>submit_result</c> (AO-16); a step whose result never fits
+/// waits for a person with the place it did not fit. The library tests prove the persistence on SQL Server and
+/// PostgreSQL.
 /// </summary>
 public sealed class AssistantProcurementFlowSamplesTests(AssistantProcurementFlowSampleHost host) : IClassFixture<AssistantProcurementFlowSampleHost>, IAsyncLifetime
 {
@@ -75,21 +81,91 @@ public sealed class AssistantProcurementFlowSamplesTests(AssistantProcurementFlo
         Assert.NotEqual(lateEnd.EstimateRunId, inTimeEnd.EstimateRunId);
     }
 
+    [Fact]
+    public async Task SPM_418_the_planners_model_reads_a_suppliers_confirmation_and_corrects_a_typed_result_that_does_not_fit()
+    {
+        // AO-16: the planner's model gives its typed result with submit_result, which checks it against the type
+        // at once and names the place of a mistake, so the model corrects it in the same turn.
+        var project = await host.CreateProjectAsync("CONFIRM", host.OwnerId, ProjectStatus.Active, host.Clock.GetUtcNow().AddDays(30));
+        var today = DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime);
+        var confirmedOn = today.AddDays(6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var flows = host.Services.GetRequiredService<SampleProcurementFlows>();
+        var desks = await StartAsync(project, new SampleDeliveryRequest("Desk", 6, today.AddDays(10), SupplierLeadDays: 5));
+        Assert.Equal(SampleProcurementSteps.Ordering, (await WaitAsync(flows, desks.Id)).Step);
+
+        // The model first gives the days late as words, then corrects them after submit_result named the place.
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall(
+                "submit_result",
+                new { expectedOn = confirmedOn, inTime = true, daysLate = "none" },
+                "call-confirm-1",
+                "The supplier confirms the six desks for " + confirmedOn + ".")
+            .RespondWithFunctionCall("submit_result", new { expectedOn = confirmedOn, inTime = true, daysLate = 0 }, "call-confirm-2");
+        host.Model.Use(model);
+        try
+        {
+            var confirming = await ConfirmAsync(desks.Id, "Dear customer, we deliver your six desks on " + confirmedOn + ".");
+            Assert.Equal(SampleProcurementSteps.Confirming, confirming.Step);
+            var confirmed = await WaitAsync(flows, desks.Id, SampleProcurementSteps.Confirming);
+            Assert.Equal(SampleProcurementSteps.Confirmed, confirmed.Step);
+            Assert.Equal(new SampleDeliveryEstimate(today.AddDays(6), InTime: true, DaysLate: 0), confirmed.Confirmation);
+
+            // The misfit reached the model with its code and place; the run kept the corrected result.
+            var misfit = JsonSerializer.SerializeToElement(Assert.Single(model.FunctionResults).Result);
+            Assert.Equal((NhAssistantErrorCodes.RunResultInvalid, "result.daysLate"), (misfit.GetProperty("code").GetString(), misfit.GetProperty("place").GetString()));
+            Assert.Contains("result.daysLate: expected integer, got string.", misfit.GetProperty("message").GetString(), StringComparison.Ordinal);
+            var facts = await FindRunAsync(confirmed.ConfirmationRunId!.Value);
+            Assert.Equal((NhAssistantRunStatuses.Completed, NhAssistantRunKinds.Model, SampleProcurementFlowComposition.ConfirmSkillId), (facts.Status, facts.Kind, facts.SkillId));
+            Assert.Equal((confirmed.ConfirmationKey, (string?)null), (facts.TriggerEventKey, facts.ResultProblem));
+            Assert.Equal(confirmed.Confirmation, facts.GetResult<SampleDeliveryEstimate>());
+
+            // A model whose result never fits ends the step without one: the flow waits for a person and shows where.
+            host.Model.Use(new NhAiScriptedChatClient()
+                .RespondWithFunctionCall("submit_result", new { expectedOn = confirmedOn, inTime = true }, "call-chairs-1")
+                .RespondWithFunctionCall("submit_result", new { expectedOn = confirmedOn, inTime = true }, "call-chairs-2")
+                .RespondWithFunctionCall("submit_result", new { expectedOn = confirmedOn, inTime = true }, "call-chairs-3"));
+            var chairs = await StartAsync(project, new SampleDeliveryRequest("Chair", 12, today.AddDays(10), SupplierLeadDays: 5));
+            Assert.Equal(SampleProcurementSteps.Ordering, (await WaitAsync(flows, chairs.Id)).Step);
+            await ConfirmAsync(chairs.Id, "The chairs are on their way.");
+            var unclear = await WaitAsync(flows, chairs.Id, SampleProcurementSteps.Confirming);
+            Assert.Equal(
+                (SampleProcurementSteps.NeedsAPerson, NhAssistantErrorCodes.RunResultInvalid, "result.daysLate: required."),
+                (unclear.Step, unclear.FailureCode, unclear.ResultProblem));
+            Assert.Null(unclear.Confirmation);
+        }
+        finally
+        {
+            host.Model.Use(new SampleAssistantChatClient());
+        }
+    }
+
     private async Task<SampleProcurementFlowState> StartAsync(Guid projectId, SampleDeliveryRequest request)
     {
         await using var scope = host.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<SampleProcurementFlow>().StartAsync(projectId, request, TestContext.Current.CancellationToken);
     }
 
+    private async Task<SampleProcurementFlowState> ConfirmAsync(Guid flowId, string supplierMessage)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<SampleProcurementFlow>().ConfirmAsync(flowId, supplierMessage, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<NhAssistantAgentRunFacts> FindRunAsync(Guid runId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<INhAssistantAgentRunLookup>().FindRunAsync(runId, cancellationToken: TestContext.Current.CancellationToken))!;
+    }
+
     /// <summary>
-    /// Waits until the flow left its estimate step: the platform signalled the run's end to the flow.
+    /// Waits until the flow left <paramref name="step"/>: the platform signalled the run's end to the flow.
     /// </summary>
-    private static async Task<SampleProcurementFlowState> WaitAsync(SampleProcurementFlows flows, Guid flowId)
+    private static async Task<SampleProcurementFlowState> WaitAsync(SampleProcurementFlows flows, Guid flowId, string step = SampleProcurementSteps.Estimating)
     {
         var deadline = DateTimeOffset.UtcNow.AddSeconds(90);
         while (DateTimeOffset.UtcNow < deadline)
         {
-            if (flows.Find(flowId) is { Step: not SampleProcurementSteps.Estimating } continued)
+            if (flows.Find(flowId) is { } continued && continued.Step != step)
             {
                 return continued;
             }
@@ -97,7 +173,7 @@ public sealed class AssistantProcurementFlowSamplesTests(AssistantProcurementFlo
             await Task.Delay(AssistantAgentRunSampleHost.PollInterval, TestContext.Current.CancellationToken);
         }
 
-        throw new TimeoutException($"Procurement flow {flowId} did not continue within 90 s; it is at {flows.Find(flowId)?.Step}.");
+        throw new TimeoutException($"Procurement flow {flowId} did not leave {step} within 90 s; it is at {flows.Find(flowId)?.Step}.");
     }
 }
 

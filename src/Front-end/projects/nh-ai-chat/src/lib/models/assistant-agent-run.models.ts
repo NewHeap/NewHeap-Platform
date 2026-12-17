@@ -427,6 +427,13 @@ export interface AgentRunResult {
    * schema, model or rule output shown as data. `null` without one; missing on older servers.
    */
   resultJson?: string | null;
+  /**
+   * Why the typed result did not fit the result schema of the skill the run ended in (AO-16): the place in the
+   * schema first and what fits there, such as `result.daysLate: expected integer, got string.`, never the
+   * result's values. Set when the run failed with `assistant-run-result-invalid` or
+   * `assistant-run-result-missing`; `null` otherwise, missing on older servers.
+   */
+  resultProblem?: string | null;
 }
 
 export interface StartAgentRequest {

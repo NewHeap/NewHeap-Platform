@@ -1196,6 +1196,7 @@
         "truncated": "The answer was longer; this is its beginning.",
         "no-answer": "This run kept no answer.",
         "typed": "Typed result",
+        "result-problem": "Where the result did not fit",
         "typed-hint": "The result the skill's schema asks for, which the application's own flow continues on.",
         "proposals": "Proposals",
         "no-proposals": "This run proposed nothing.",

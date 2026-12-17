@@ -407,6 +407,23 @@ internal sealed record NhAssistantAgentTurnResult(
     public string? RuleResultJson { get; init; }
 
     /// <summary>
+    /// The typed result the model gave with <c>submit_result</c> that fit the schema of the skill the turn ended
+    /// in (AO-16); <see langword="null"/> when none fit.
+    /// </summary>
+    public string? SubmittedResultJson { get; init; }
+
+    /// <summary>
+    /// How often the model called <c>submit_result</c> in the skill the turn ended in (AO-16): a run whose
+    /// model called it reads no result from the answer's fenced block.
+    /// </summary>
+    public int ResultSubmissions { get; init; }
+
+    /// <summary>
+    /// Why the last result the model gave with <c>submit_result</c> did not fit, when none fit after it (AO-16).
+    /// </summary>
+    public Runs.NhAssistantTypedResultCheck? ResultMisfit { get; init; }
+
+    /// <summary>
     /// The text of the turn's answer as the run kept it, for the typed result of a model's turn (AO-11);
     /// set by the run, <see langword="null"/> for a turn that kept none.
     /// </summary>
