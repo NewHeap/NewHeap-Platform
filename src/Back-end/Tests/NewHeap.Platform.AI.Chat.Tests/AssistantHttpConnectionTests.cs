@@ -6,6 +6,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NewHeap.Platform.AI.Chat.AspNet;
+using NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 using NewHeap.Platform.AI.Chat.AspNet.Http;
 using NewHeap.Platform.AI.Chat.AspNet.Mcp;
 using NewHeap.Platform.AI.Chat.Entities;
@@ -25,6 +26,9 @@ namespace NewHeap.Platform.AI.Chat.Tests;
 /// proposal that sends only after a person's approval and records without sending in a shadow run, and the
 /// outbound rules refuse a host outside the list, a private address, a redirect, a full address, a too-large
 /// answer and a refused content type while sending nothing. Without <c>AddHttpConnections</c> nothing appears.
+/// AO-15: where the code allows it, an administrator gives a connection a send tool of its own,
+/// <c>http.send.{id}</c>, whose contract names the connection's address and mode, and may let its proposals be
+/// decided together.
 /// </summary>
 public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture database) : IClassFixture<AssistantDatabaseFixture>
 {
@@ -34,6 +38,12 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
     private const string Secret = "SECRET-ORDERS-TOKEN-4711";
     private const string GetFunction = NhAssistantHttpConnections.GetExportName;
     private const string SendFunction = NhAssistantHttpConnections.SendExportName;
+    private const string OwnSendToolId = "http.send.orders";
+    private const string OwnSendFunction = "http_send_orders_v1";
+
+    /// <summary>The code's ceiling of AO-15: send tools per connection, which may drop the individual decision.</summary>
+    private static readonly Action<NhAssistantHttpConnectionsBuilder> OwnSendTools =
+        http => http.AllowSendToolPerConnection(send => send.AllowWithoutIndividualDecision());
 
     [Theory]
     [InlineData(AssistantTestProvider.SqlServer)]
@@ -454,6 +464,219 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
     }
 
     [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task An_administrator_gives_a_connection_a_send_tool_of_its_own_whose_contract_names_its_address_and_mode(AssistantTestProvider provider)
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        await using var host = await CreateHostAsync(provider, new NhAiScriptedChatClient(), http: OwnSendTools);
+
+        var settings = await HttpAsync(host, http => Task.FromResult(http.GetSettings()));
+        Assert.Equal((true, true), (settings.SendToolPerConnectionAllowed, settings.SendToolWithoutIndividualDecisionAllowed));
+
+        // Without the setting a connection has only the generic tools.
+        var plain = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin));
+        Assert.True(plain.Success, string.Join(", ", plain.AllErrorMessages));
+        Assert.Equal((false, true, (string?)null), (plain.Data!.OwnSendTool, plain.Data.OwnSendToolRequiresIndividualDecision, plain.Data.OwnSendToolId));
+        Assert.Null(await SendToolAsync(host, OwnSendToolId));
+
+        // Switched on, http.send.orders takes the input of http.send without the connection and is decided on its own.
+        var on = await HttpAsync(host, http => http.UpdateAsync(Connection(api) with { OwnSendTool = true }, Admin));
+        Assert.Equal((true, true, (string?)OwnSendToolId), (on.Data!.OwnSendTool, on.Data.OwnSendToolRequiresIndividualDecision, on.Data.OwnSendToolId));
+        var tool = (await SendToolAsync(host, OwnSendToolId))!;
+        Assert.Equal(
+            (OwnSendFunction, NhAiToolEffect.ExternalSideEffect, NhAiApprovalRequirement.Required, NhAiIdempotencySupport.Required, true, false, true),
+            (tool.ExportName, tool.Effect, tool.Approval, tool.Idempotency, tool.RequireIndividualDecision, NhAiWithoutApproval.IsAllowedBy(tool), tool.AllowAgentGrant));
+        Assert.Equal(["method", "path", "query", "body"], InputProperties(tool));
+        Assert.Equal(["connection", "method", "path", "query", "body"], InputProperties(Descriptor(host, NhAssistantHttpConnections.SendToolId)));
+        Assert.Equal((OwnSendToolId, OwnSendFunction), (NhAssistantHttpConnections.SendToolIdOf(ConnectionId), NhAssistantHttpConnections.SendExportNameOf(ConnectionId)));
+        Assert.Contains(OwnSendToolId, await IndividualAsync(host));
+
+        // A new display name keeps the contract; a new address or mode is another contract.
+        await HttpAsync(host, http => http.UpdateAsync(Connection(api) with { DisplayName = "Order desk" }, Admin));
+        var renamed = (await SendToolAsync(host, OwnSendToolId))!;
+        Assert.Equal(tool.ContractHash, renamed.ContractHash);
+        Assert.Contains("Order desk", renamed.Description, StringComparison.Ordinal);
+        await HttpAsync(host, http => http.UpdateAsync(Connection(api) with { Url = api.BaseUrl + "/v2" }, Admin));
+        var moved = (await SendToolAsync(host, OwnSendToolId))!;
+        Assert.NotEqual(tool.ContractHash, moved.ContractHash);
+        await HttpAsync(host, http => http.UpdateAsync(Connection(api) with { Url = api.BaseUrl + "/v2", AuthMode = NhAssistantMcpAuthModes.Basic, UserName = "orders", Secret = Secret }, Admin));
+        var basic = (await SendToolAsync(host, OwnSendToolId))!;
+        Assert.NotEqual(moved.ContractHash, basic.ContractHash);
+
+        // Without the individual decision its proposals may be decided together; the contract stays.
+        var together = await HttpAsync(host, http => http.UpdateAsync(
+            Connection(api) with { Url = api.BaseUrl + "/v2", AuthMode = NhAssistantMcpAuthModes.Basic, UserName = "orders", OwnSendToolRequiresIndividualDecision = false },
+            Admin));
+        Assert.True(together.Success, string.Join(", ", together.AllErrorMessages));
+        var decidedTogether = (await SendToolAsync(host, OwnSendToolId))!;
+        Assert.Equal((false, basic.ContractHash), (decidedTogether.RequireIndividualDecision, decidedTogether.ContractHash));
+        Assert.DoesNotContain(OwnSendToolId, await IndividualAsync(host));
+        Assert.Contains(NhAssistantHttpConnections.SendToolId, await IndividualAsync(host));
+
+        // Both settings are stored, and a change that leaves them out keeps them.
+        await HttpAsync(host, http => http.UpdateAsync(Connection(api) with { Url = api.BaseUrl + "/v2", AuthMode = NhAssistantMcpAuthModes.Basic, UserName = "orders", DisplayName = "Orders" }, Admin));
+        var row = await FindRowAsync(host, ConnectionId);
+        Assert.Equal((true, true), (row.OwnSendTool, row.OwnSendToolWithoutIndividualDecision));
+        var listed = Assert.Single(await HttpAsync(host, http => http.ListAsync()));
+        Assert.Equal((true, false, (string?)OwnSendToolId), (listed.OwnSendTool, listed.OwnSendToolRequiresIndividualDecision, listed.OwnSendToolId));
+
+        // Switched off, the tool is gone; a decision reads a proposal of it as one of http.send, decided on its own.
+        await HttpAsync(host, http => http.UpdateAsync(Connection(api) with { Url = api.BaseUrl + "/v2", AuthMode = NhAssistantMcpAuthModes.Basic, UserName = "orders", OwnSendTool = false }, Admin));
+        Assert.Null(await SendToolAsync(host, OwnSendToolId));
+        await using var scope = host.Services.CreateAsyncScope();
+        var gone = scope.ServiceProvider.GetRequiredService<NhAssistantApproverCheck>().FindDescriptor(OwnSendToolId)!;
+        Assert.Equal((NhAssistantHttpConnections.SendToolId, true), (gone.Id, gone.RequireIndividualDecision));
+        Assert.Empty(api.Requests);
+    }
+
+    [Fact]
+    public async Task Without_the_codes_ceiling_no_connection_gets_a_send_tool_of_its_own_or_drops_its_individual_decision()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        await using (var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, new NhAiScriptedChatClient()))
+        {
+            var ownTool = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret, OwnSendTool = true }, Admin));
+            var together = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret, OwnSendToolRequiresIndividualDecision = false }, Admin));
+
+            Assert.Equal(["ownSendTool:not-allowed"], Fields(ownTool));
+            Assert.Equal(["ownSendToolRequiresIndividualDecision:not-allowed"], Fields(together));
+            var settings = await HttpAsync(host, http => Task.FromResult(http.GetSettings()));
+            Assert.Equal((false, false), (settings.SendToolPerConnectionAllowed, settings.SendToolWithoutIndividualDecisionAllowed));
+            Assert.Empty(host.Services.GetServices<INhAiToolCatalog>().OfType<NhAssistantHttpSendToolCatalog>());
+        }
+
+        // A ceiling of send tools that keeps the individual decision refuses dropping it, and reads a dropped one stored
+        // before the ceiling was lowered as kept.
+        await using (var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, new NhAiScriptedChatClient(), http: http => http.AllowSendToolPerConnection()))
+        {
+            var together = await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret, OwnSendTool = true, OwnSendToolRequiresIndividualDecision = false }, Admin));
+            Assert.Equal(["ownSendToolRequiresIndividualDecision:not-allowed"], Fields(together));
+
+            await AddRowAsync(host, ConnectionId, api.BaseUrl, ownSendTool: true, withoutIndividualDecision: true);
+            var tool = (await SendToolAsync(host, OwnSendToolId, reload: true))!;
+            Assert.True(tool.RequireIndividualDecision);
+        }
+
+        // A read-only setup sends nothing, so it can have no send tool per connection.
+        Assert.Throws<InvalidOperationException>(() =>
+            new NhAssistantBuilder(new ServiceCollection(), new NhAssistantRegistrationState()).AddHttpConnections(http => http.ReadOnly().AllowSendToolPerConnection()));
+        Assert.Throws<ArgumentException>(() => NhAssistantHttpConnections.SendToolIdOf("Not A Name"));
+        Assert.Equal(ConnectionId, NhAssistantHttpConnections.ConnectionOfSendTool(OwnSendToolId));
+        Assert.Null(NhAssistantHttpConnections.ConnectionOfSendTool(NhAssistantHttpConnections.SendToolId));
+    }
+
+    [Fact]
+    public async Task A_connections_own_send_tool_sends_there_after_approval_and_nothing_once_its_address_changed()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall(OwnSendFunction, new { input = new { method = "POST", path = "/orders", body = new { customer = "Fabrikam" } } }, "call-1")
+            .RespondWithText("The order was created.")
+            .RespondWithFunctionCall(OwnSendFunction, new { input = new { method = "PATCH", path = "/orders/o-1", body = new { status = "shipped" } } }, "call-2")
+            .RespondWithText("The change was not sent.");
+        await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, model, http: OwnSendTools);
+        Assert.True((await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret, OwnSendTool = true }, Admin))).Success);
+        var conversation = await host.CreateConversationAsync(agentId: AgentId);
+
+        var proposed = await host.SendAsync(conversation.Id, "Create an order for Fabrikam.");
+
+        Assert.Contains(model.Requests[0].Options!.Tools!, item => item.Name == OwnSendFunction);
+        var approval = proposed.Single<NhAssistantApprovalRequiredEvent>().Approval;
+        Assert.Equal(OwnSendToolId, approval.ToolId);
+        Assert.Empty(api.Requests);
+        await host.DecideAsync(conversation.Id, approval, approve: true);
+        var sent = Assert.Single(api.Requests);
+        Assert.Equal(("POST", "/api/orders", "Bearer " + Secret), (sent.Method, sent.PathAndQuery, sent.Authorization));
+
+        // An administrator moves the connection while the next proposal waits: its contract is gone, nothing is sent.
+        var waiting = (await host.SendAsync(conversation.Id, "Mark o-1 shipped.")).Single<NhAssistantApprovalRequiredEvent>().Approval;
+        Assert.True((await HttpAsync(host, http => http.UpdateAsync(Connection(api) with { Url = api.BaseUrl + "/v2" }, Admin))).Success);
+        await host.DecideAsync(conversation.Id, waiting, approve: true);
+        Assert.Single(api.Requests);
+
+        // A call that names a connection, or that comes after its address changed, fails before anything is sent.
+        var catalog = host.Services.GetServices<INhAiChangingToolCatalog>().OfType<NhAssistantHttpSendToolCatalog>().Single();
+        var binding = catalog.BindingOf(OwnSendToolId)!;
+        await using var scope = host.Services.CreateAsyncScope();
+        var handler = scope.ServiceProvider.GetRequiredService<NhAssistantHttpToolHandler>();
+        var context = new NhAiInvocationContext(AssistantTestHost.UserId, "test", new Dictionary<string, string>());
+        var named = await handler.SendToAsync(binding, JsonSerializer.SerializeToElement(new { connection = "elsewhere", method = "POST", path = "/orders" }), context, CancellationToken.None);
+        Assert.Equal(NhAiToolFailureCodes.InputInvalid, Code(named));
+        Assert.True((await HttpAsync(host, http => http.UpdateAsync(Connection(api), Admin))).Success);
+        var stale = await handler.SendToAsync(binding, JsonSerializer.SerializeToElement(new { method = "POST", path = "/orders" }), context, CancellationToken.None);
+        Assert.Equal(NhAssistantHttpCodes.SendToolUnavailable, Code(stale));
+        Assert.Single(api.Requests);
+    }
+
+    [Fact]
+    public async Task The_proposals_of_a_connections_own_send_tool_are_decided_together_only_once_the_administrator_drops_its_individual_decision()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        await using var app = await AssistantInboxOverviewTests.StartInboxAsync(database, AssistantTestProvider.PostgreSql, services =>
+        {
+            services.PostConfigure<NhAssistantOptions>(options =>
+            {
+                options.HttpConnections.AllowedHosts.Add("localhost");
+                // Approved proposals wait for agent work, which these seeded proposals have no execution for.
+                options.AgentWork = false;
+            });
+            services.AddNewHeapAssistant(assistant => assistant.AddHttpConnections(OwnSendTools));
+        });
+        using var admin = app.CreateClient(admin: true);
+        var body = new { id = ConnectionId, displayName = "Orders", url = api.BaseUrl, authMode = NhAssistantMcpAuthModes.Bearer, secret = Secret, isEnabled = true, ownSendTool = true };
+        using (var created = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", body))
+        {
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            Assert.Equal(OwnSendToolId, JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("ownSendToolId").GetString());
+        }
+        var expiresAt = DateTimeOffset.UtcNow.AddHours(1);
+        var run = Guid.NewGuid();
+        await AssistantInboxOverviewTests.ProposeAsync(app, AssistantInboxOverviewTests.ProjectRef("n1"), run, expiresAt, toolId: OwnSendToolId);
+        await AssistantInboxOverviewTests.ProposeAsync(app, AssistantInboxOverviewTests.ProjectRef("n2"), run, expiresAt, toolId: NhAssistantHttpConnections.SendToolId);
+        await AssistantInboxOverviewTests.ProposeAsync(app, AssistantInboxOverviewTests.TaskRef("n1-a"), run, expiresAt, toolId: "projects.add-task");
+        using var approver = app.CreateClient(AssistantInboxOverviewTests.Approver);
+
+        // Decided on its own by default, as the generic http.send always is.
+        var individual = await OverviewAsync(approver);
+        Assert.Equal(1, individual.GetProperty("count").GetInt32());
+        Assert.Equal(
+            [(NhAssistantHttpConnections.SendToolId, 1), (OwnSendToolId, 1)],
+            ExcludedTools(individual));
+
+        // The administrator lets the connection's proposals be decided together; the generic http.send stays out.
+        using (var changed = await admin.PutAsJsonAsync($"/api/assistant/admin/http-connections/{ConnectionId}", new { id = ConnectionId, displayName = "Orders", url = api.BaseUrl, authMode = NhAssistantMcpAuthModes.Bearer, isEnabled = true, ownSendToolRequiresIndividualDecision = false }))
+        {
+            Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        }
+        var together = await OverviewAsync(approver);
+        Assert.Equal(2, together.GetProperty("count").GetInt32());
+        Assert.Contains(together.GetProperty("tools").EnumerateArray(), tool => tool.GetProperty("toolId").GetString() == OwnSendToolId);
+        Assert.Equal([(NhAssistantHttpConnections.SendToolId, 1)], ExcludedTools(together));
+        var decided = await approver.PostAsJsonAsync(
+            "/api/assistant/approvals/bulk-decisions",
+            new { token = together.GetProperty("token").GetString(), decision = "approve" });
+        Assert.Equal(2, JsonDocument.Parse(await decided.Content.ReadAsStringAsync()).RootElement.GetProperty("succeeded").GetInt32());
+        Assert.Empty(api.Requests);
+    }
+
+    [Fact]
+    public void A_rule_scripts_ceiling_allows_the_send_tools_of_single_connections_by_their_prefix()
+    {
+        var state = new NhAssistantRegistrationState();
+        new NhAssistantBuilder(new ServiceCollection(), state).UseRuleScriptsAsData(scripts => scripts
+            .ForAgent(AgentId, ceiling => ceiling.AllowWrites(NhAssistantHttpConnections.SendToolPrefix + "*", "projects.add-task")));
+        var ceiling = state.RuleScriptsAsData!.Agents[AgentId];
+
+        Assert.True(ceiling.AllowsWrite(OwnSendToolId));
+        Assert.True(ceiling.AllowsWrite("projects.add-task"));
+        // The prefix never selects the generic tool, and a version opts in to tools, never to a prefix.
+        Assert.False(ceiling.AllowsWrite(NhAssistantHttpConnections.SendToolId));
+        Assert.False(ceiling.AllowsWrite("http.send.*"));
+        Assert.False(ceiling.AllowsWrite("projects.add-task-list"));
+    }
+
+    [Theory]
     [InlineData("", true)]
     [InlineData("/orders/42", true)]
     [InlineData("orders/42/lines", true)]
@@ -493,7 +716,8 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
         string? allowedHost = "localhost",
         int? maxResponseBytes = null,
         bool blockPrivateNetworks = false,
-        string? policy = null)
+        string? policy = null,
+        Action<NhAssistantHttpConnectionsBuilder>? http = null)
     {
         return AssistantTestHost.CreateAsync(
             database,
@@ -513,13 +737,56 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
             }),
             assistantBuilder: assistant => assistant
                 .AddAgent(AssistantTestData.Agent(AgentId) with { ToolSelectors = ["http.*"] })
-                .AddHttpConnections(http =>
+                .AddHttpConnections(setup =>
                 {
                     if (policy is not null)
                     {
-                        http.RequirePolicy(policy);
+                        setup.RequirePolicy(policy);
                     }
+                    http?.Invoke(setup);
                 }));
+    }
+
+    /// <summary>
+    /// The send tool <paramref name="toolId"/> of a connection as the catalog offers it now; <see langword="null"/>
+    /// when it offers none. <paramref name="reload"/> reads the connections first, after a row written directly.
+    /// </summary>
+    private static async Task<NhAiToolDescriptor?> SendToolAsync(AssistantTestHost host, string toolId, bool reload = false)
+    {
+        var catalog = host.Services.GetServices<INhAiChangingToolCatalog>().OfType<NhAssistantHttpSendToolCatalog>().Single();
+        if (reload)
+        {
+            await catalog.ReloadAsync(CancellationToken.None);
+        }
+
+        return catalog.Current.Descriptors.SingleOrDefault(descriptor => descriptor.Id == toolId);
+    }
+
+    private static async Task<IReadOnlyList<string>> IndividualAsync(AssistantTestHost host)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<NhAssistantApproverCheck>().IndividualDecisionToolIdsAsync(CancellationToken.None);
+    }
+
+    private static string[] InputProperties(NhAiToolDescriptor descriptor)
+    {
+        return JsonDocument.Parse(descriptor.InputSchemaJson).RootElement.GetProperty("properties").EnumerateObject().Select(property => property.Name).ToArray();
+    }
+
+    private static async Task<JsonElement> OverviewAsync(HttpClient approver)
+    {
+        using var response = await approver.PostAsJsonAsync("/api/assistant/approvals/bulk-decisions/overview", new { });
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, text);
+        return JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    private static (string?, int)[] ExcludedTools(JsonElement overview)
+    {
+        return overview.GetProperty("individual").GetProperty("tools").EnumerateArray()
+            .Select(tool => (tool.GetProperty("toolId").GetString(), tool.GetProperty("count").GetInt32()))
+            .OrderBy(tool => tool.Item1, StringComparer.Ordinal)
+            .ToArray();
     }
 
     private static NhAssistantHttpConnectionsBuilder CreateBuilder()
@@ -556,7 +823,7 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
         return await context.McpServers.AsNoTracking().SingleAsync(server => server.Id == id);
     }
 
-    private static async Task AddRowAsync(AssistantTestHost host, string id, string url)
+    private static async Task AddRowAsync(AssistantTestHost host, string id, string url, bool ownSendTool = false, bool withoutIndividualDecision = false)
     {
         await using var context = host.Services.GetRequiredService<NhAssistantDbContextFactory>().CreateDbContext();
         var now = DateTimeOffset.UtcNow;
@@ -568,6 +835,8 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
             Url = url,
             AuthMode = NhAssistantMcpAuthModes.None,
             IsEnabled = true,
+            OwnSendTool = ownSendTool,
+            OwnSendToolWithoutIndividualDecision = withoutIndividualDecision,
             CreatedAt = now,
             UpdatedAt = now
         });
