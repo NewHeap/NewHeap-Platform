@@ -40,6 +40,9 @@ together on SQL Server and PostgreSQL, with both sample apps built. Released in 
 OAuth, `forward-user-token` and OAuth client credentials (lane choice HC3). Every lane choice below is for Lars to
 review.
 
+Reviewed on 2026-12-17: lane choices LM2, HC6, FS6 and FS7 led to the follow-up decisions AO-14 to AO-16 in section F.
+Decided by Lars on 2026-12-17: all three as advised. They are not built yet.
+
 ## Proposed decisions
 
 | # | Decision | Train |
@@ -57,6 +60,9 @@ review.
 | AO-11 | **An agent as a step of the application's own flow**: start with a skill and typed input, end with a typed result. | C |
 | AO-12 | **Two views across agents**: what starts when, and what ran without approval. | A and C |
 | AO-13 | **Agent packages as a folder of files**, next to the JSON document. | C |
+| AO-14 | **Limits below today's values**: keep LM2 and make the floor visible. | follow-up, decided |
+| AO-15 | **Sending per connection**: a send tool per connection, so approval and running alone can differ per system. | follow-up, decided |
+| AO-16 | **A typed result the model can correct**: a result tool in the turn instead of only a fenced block. | follow-up, decided |
 
 ## What exists and is reused
 
@@ -337,6 +343,114 @@ scripts are escaped strings.
   a repository; the platform itself does nothing with version control.
 - **(b) No change.**
 
+### F. Follow-up after review
+
+Proposed on 2026-12-17 after reviewing the lane choices, and decided by Lars the same day: option (a) of each. Each
+one starts from a lane choice and from what the code does in release 41.3.0.
+
+#### AO-14. Limits below today's values (review of LM2)
+
+LM2 lets every limit of AO-6 rise from today's value to its hard maximum, never below it. In code, a value below
+today's stops the host. In configuration it counts as today's value without any notice (`NhAssistantLimitValues.Resolve`
+clamps it). A small installation that wants less load therefore cannot choose less, and an operator who tries is not
+told.
+
+The code shows what a lower value would do:
+
+- **It breaks work that is running or stored.**
+  - `MaxToolSteps` and `MaxRuleScriptWritesPerRun` stop a composition or a rule script halfway, after its first
+    writes ran, with no compensation.
+  - `MaxScriptLength` makes every turn of a longer live rule script fail, and a save or import of it is refused.
+  - `MaxInputPayloadCharacters` makes `PublishAsync` throw into the host's own code.
+- **It loses data.**
+  - `MaxShadowRunsKept` deletes older shadow records at the next shadow run.
+  - `MaxRunResultCharacters` cuts stored results and refuses larger typed results.
+  - `MaxStoredJsonCharacters` below 60,013 hides a script's arguments from the activity. Arguments that do not fit
+    are stored as null, so an approved proposal then fails as changed.
+- **It only refuses new work:** `MaxDryRunSubjects`.
+
+The load of a small installation is already bounded elsewhere. The per-agent script limits (time, statements,
+memory, calls, result) can go below their defaults today. Budgets, schedules and the daily maximum of AO-5 bound how
+often agents run.
+
+- **(a) Keep LM2 and say it (advice, chosen).**
+  - A configured value below the floor is logged once at startup as a warning that names the key and the value in
+    effect.
+  - The run catalog's `limits` shows the floor next to the value in effect.
+  - The guidance gets a section for small installations: use the per-agent script limits, budgets, schedules and
+    AO-5, not the limits of AO-6.
+- **(b) Allow less where it is safe.** `MaxDryRunSubjects` down to 1, and `MaxShadowRunsKept` down to 5, with the
+  deletion of older records named in the guidance. The other six keep LM2.
+- **(c) Allow less for all eight.** Each value would be checked against what code declares when the host starts, and
+  against stored live versions when it changes. This is the most work and the largest risk: a stored live rule
+  script that is too long would have to be either refused or allowed to keep running beyond the limit.
+
+A fix that does not depend on this choice: `PublishAsync` throws `InvalidOperationException` for a payload beyond the
+limit in effect, also at today's values (`NhAssistantAgentTriggers`). A payload's size depends on the application's
+data, so this is an expected outcome. By the repository's rules it should be a `TaskResult` with a code.
+
+#### AO-15. Sending per connection (review of HC6)
+
+`http.send` is one tool for every connection. It is `ExternalSideEffect` with `RequireIndividualDecision`
+(`NhAssistantHttpTools`), and the connection is only an argument. Three things follow from that:
+
+- The switch of FB82 is keyed by agent and tool (`AssistantAgentToolSwitch`), and the contract hash names no
+  connection.
+- Deciding a filter at once excludes whole tool ids (`IndividualDecisionToolIds`).
+- Under AO-4 (a), which excludes every tool that requires an individual decision, `http.send` can never run alone.
+
+Every write to any connected system is therefore a card of its own, forever. An application that wants routine writes
+to, for example, its own ticket system or team chat can only write a tool in code per system.
+
+- **(a) A send tool per connection, chosen by the administrator (advice, chosen).**
+  - A connection gets a setting "send as a tool of its own", off by default. When it is on, a changing tool catalog
+    (`INhAiChangingToolCatalog`, as the data consultation tools use) offers `http.send.{connectionId}`. It takes the
+    same input without `connection`.
+  - Its contract hash includes the connection's base address and authentication mode, so a changed address makes a
+    switch read as off (`contractChanged`).
+  - Per such tool the administrator chooses whether it requires an individual decision. It does by default; switched
+    off, the tool can be decided with a filter at once.
+  - Running such a tool alone follows AO-4: it is built together with AO-4, never before. It needs the daily maximum,
+    and is only possible for a connection that does not require an individual decision.
+  - Code sets the ceiling: whether per-connection send tools may exist, and whether a connection may drop the
+    individual decision.
+  - The generic `http.send` stays as it is.
+- **(b) A flag per proposal.** The proposal stores whether its connection requires an individual decision, and the
+  filters read that flag instead of the tool id. Approving works per connection, but the switch stays per tool, so
+  under AO-4 all connections would still share one switch.
+- **(c) No change.** A tool in code per system, as AO-8 (c) describes.
+
+#### AO-16. A typed result the model can correct (review of FS6 and FS7)
+
+A model gives its typed result as a fenced JSON block at the end of its final answer (FS6). The run checks it once
+when it completes. A missing or unfitting result fails the run without a retry, and the reason is only logged
+(`NhAssistantAgentRunOperations`). A step of an application's flow thus fails on a model's formatting slip, and the
+flow's handler sees only the code.
+
+Two gaps make this worse:
+
+- After `use_skill`, the turn does not get the new skill's schema, while the check uses the skill the turn ended in.
+- A turn at its tool limit gets the closing instruction after the result instruction.
+
+- **(a) A result tool (advice, chosen).**
+  - A run turn in a skill with a result schema gets a platform tool `submit_result` whose input schema is the result
+    schema. It checks the result as today. A result that does not fit returns the code and the place in the schema
+    to the model, which can correct it in the same turn. A result that fits is kept and ends the turn.
+  - The tool follows `use_skill`: the turn offers the schema of the skill it is in.
+  - One of the turn's tool calls (`MaxToolCallsPerTurn`) is kept free for it, and the closing call at the tool limit
+    offers only this tool.
+  - The fenced block stays accepted when the tool was not called, so existing skills keep working.
+  - The run stores why a result did not fit: the place in the schema, not the content. The flow's handler can then
+    tell what went wrong.
+- **(b) The provider's structured output** (`ChatOptions.ResponseFormat`). This is the strongest guarantee where a
+  provider supports it, but:
+  - it depends on the model profile and its fallbacks;
+  - the generated schemas are not shaped for strict mode;
+  - the answer then holds only JSON, with no text for people.
+- **(c) One retry turn with the reason.** Simple, but it costs a whole turn and leaves both gaps.
+
+The two gaps are fixed under every option.
+
 ## Rules for all of it
 
 - **Compatibility:** everything is opt-in and keeps today's behaviour by default. A breaking change gets a
@@ -431,7 +545,7 @@ confirming what can be shared.
 | RM10 | AO-7: SPM-412 is an agent created in the administration, the project round on projects, whose rule script keeps a time cursor (`rounds`, `lastRoundAt`) without tools, so the case proves the memory and not a tool's rights; it reuses SPM-395's `ForAgentsCreatedInAdministration` and four eyes, and registers nothing in code (`SampleRuleScriptMemoryComposition` holds the data an administrator enters). The sample proves PostgreSQL; the library tests prove both providers. The assistant lab shows it with its schema and its rule script. | for Lars to review |
 | RM11 | AO-7: the `AgentRunSettingsMemorySchema` migrations were generated with the EF tools on the 10.0.16 runtime, so the snapshots' `ProductVersion` moved from 10.0.10 to 10.0.16; regenerate them on top of lane LM's migration when they merge. The registry's evidence names the migration files, so a regenerated name needs the SPM-412 evidence paths updated. | for Lars to review |
 | LM1 | AO-6's hard maxima stay as proposed: steps 256, script 40,000, writes per run 64, dry run subjects 100, shadow runs kept 200, payload 32,000, stored arguments and results 262,144, run result 100,000. Checked: a script of 40,000 characters escaped (240,013) fits 262,144 stored characters; on SQL Server the three widened columns are `nvarchar(max)` (only `PayloadJson` changes type, from `nvarchar(4000)`), on PostgreSQL `varchar(n)` widens in place; none is in an index; the stored tool arguments and results are unbounded columns. `MemoryJson` keeps 65,536 (memory has its own 16 KiB bound); `MaxWritesPerVersion` stays 32 (tools, not calls). A shadow run record is one subject, so 200 kept records stay small; the bound of one record (200,000) is unchanged. | for Lars to review |
-| LM2 | Every limit ranges from today's value to its hard maximum: it can be raised, not lowered below today's value, because per-agent script limits, rule script ceilings and stored versions were validated against today's values. | for Lars to review |
+| LM2 | Every limit ranges from today's value to its hard maximum: it can be raised, not lowered below today's value, because per-agent script limits, rule script ceilings and stored versions were validated against today's values. | reviewed: AO-14 |
 | LM3 | Configuration chooses within the ceiling of code, as "What an application chooses at setup" says: a configured value counts from today's value up to the value `ConfigureLimits` set, a value outside as the nearest bound, and without `ConfigureLimits` configuration raises nothing. `NhAssistantOptions.Limits` starts as the code's ceiling before the section is bound, so a key it does not name keeps the ceiling. | for Lars to review |
 | LM4 | Names: `ConfigureLimits`, `NhAssistantLimitOptions` with `MaxToolSteps`, `MaxScriptLength`, `MaxRuleScriptWritesPerRun`, `MaxDryRunSubjects`, `MaxShadowRunsKept`, `MaxInputPayloadCharacters`, `MaxStoredJsonCharacters`, `MaxRunResultCharacters` and their `Default…` and `HardMax…` constants, section `NewHeap:AI:Assistant:Limits`. One script length serves the script tool and rule scripts. The former constants stay as today's defaults, so nothing breaks at compile time; `NhAiScriptLimits.HardMaxScriptLength` and `HardMaxToolCalls` now document themselves as defaults. | for Lars to review |
 | LM5 | What code declares elsewhere is checked against the ceiling when the host starts: compositions, the rule script ceiling's `MaxWritesPerRun` and the script limits of `NhAiScriptingBuilder` (through an internal check the scripting package registers); their builders only refuse values beyond the hard maxima. At runtime a configured limit below them cuts a step request, a ceiling or an agent's script limits to it instead of failing. | for Lars to review |
@@ -460,7 +574,7 @@ confirming what can be shared.
 | HC3 | AO-8: connections carry the organization's credential only: `none`, `bearer`, `api-key`, `basic` (the default) and modes an application registered with `AddMcpCredentialProvider` for the organization. `forward-user-token`, `oauth` (personal or the organization's sign-in) and `oauth-client-credentials` are refused at setup in this lane: a person's credential needs the MCP call context that binds a credential to the person a call was authorized for, which a plain HTTP call does not have, and MCP's OAuth discovery probes the endpoint with an MCP `initialize` POST. An application that needs client credentials for an API registers a credential provider for now. So "personal" connections of the plan are not built; the tools accept agent grants (`AllowAgentGrant`). | for Lars to review |
 | HC4 | AO-8: the tool ids are `http.get` and `http.send`, their function names `http_get_v1` and `http_send_v1` (catalog `assistant-http-connections`, one attested runtime catalog, agent exposure only, never MCP). Both take `connection`, a relative `path` and a flat `query` (at most 32 names with a text, number or boolean); `http.send` also `method` (`POST`, `PUT`, `PATCH`, `DELETE`) and a JSON `body`, sent as `application/json`. Any other argument, such as `url`, is `ai-tool-input-invalid`; the path rules give `assistant-http-path-invalid`. The tools' policy is the assistant's access policy unless `RequirePolicy` names another. | for Lars to review |
 | HC5 | AO-8: only `application/json` (and `+json`), `text/plain` and `text/csv` are read; HTML and every other type are `assistant-http-content-type-refused` unread. The result is `NhAssistantHttpResponse` with `json` or `text` and `untrusted: true`. A status of 400 or more fails with `assistant-http-error-status` and keeps the answer as data, as an MCP remote error does. No redirect is followed, also not on the same host. The bounds: `RequestTimeout` 30 s (1 s to 2 min), `MaxResponseBytes` 256 KiB (1 KiB to 4 MiB), `MaxRequestBytes` 64 KiB (1 KiB to 256 KiB), checked at startup and clamped after. | for Lars to review |
-| HC6 | AO-8: `http.send` is `ExternalSideEffect` with `Approval = Required`, `Idempotency = Required` and `RequireIndividualDecision`, and never sets `AllowWithoutApproval`, so no switch or rule lets it run alone (AO-4 stays unbuilt). Proposals already keep it from running in shadow; the handler also checks a shadow run itself and records the request (method, connection, path, body length) with `sent: false`. A dry run records it as `would-propose` with its input. | for Lars to review |
+| HC6 | AO-8: `http.send` is `ExternalSideEffect` with `Approval = Required`, `Idempotency = Required` and `RequireIndividualDecision`, and never sets `AllowWithoutApproval`, so no switch or rule lets it run alone (AO-4 stays unbuilt). Proposals already keep it from running in shadow; the handler also checks a shadow run itself and records the request (method, connection, path, body length) with `sent: false`. A dry run records it as `would-propose` with its input. | reviewed: AO-15 |
 | HC7 | AO-8: the test is `GET` of the base address with the credential, its body left unread; it is ok unless the server answered 401, 403 or 5xx, and is kept in the row's `LastConnectAt`/`LastConnectCode` as the last test. Audit kinds 210 to 213: `AdminHttpConnectionCreated` and `Updated` (result code: the mode), `Deleted`, `Tested` (`ok` or the code); 214 to 219 stay unused. Under `UseAgentRightsPolicy` creating and changing a connection takes the `mcpServer` right of MCP servers. | for Lars to review |
 | HC8 | AO-8: the administration shows "HTTP connections" below the MCP servers in the Tools & connections tab instead of a tab of its own; the section asks `GET admin/http-connections/settings` and stays out on `404`, because the endpoints are mapped only with `AddHttpConnections`. The secret is write-only: an empty field keeps it and a checkbox removes it. | for Lars to review |
 | HC9 | AO-8: SPM-414 is a new delivery check whose rule script reads a supplier's order through the connection `supplier` and asks for a new date with `http.send` as its one write; SPM-415 is a probe script's dry run over the refusals plus the refusals of saving and testing. The sample proves PostgreSQL against a stub on 127.0.0.1; the library tests prove the persistence on both providers. | for Lars to review |
@@ -479,8 +593,8 @@ confirming what can be shared.
 | FS3 | AO-11: the idempotency key is per agent, across subjects and its live and shadow thread: before firing, the start finds the first input with the key (`FindByEventAsync`) and answers `deduplicated` with that start's run, thread and input, whatever subject, skill or payload the repeat names, audited as a deduplicated fire. Inside the application's transaction a repeat answers `deferred` and the deferred fire deduplicates after the commit in its thread. At most 200 characters; an empty or longer key, an empty initiator and a skill id that is not dash-case are programming errors (`ArgumentException`). | for Lars to review |
 | FS4 | AO-11: the payload is any object serialized with the web defaults (a `JsonElement` as it is); one longer than `MaxInputPayloadCharacters` is a rejected receipt with `assistant-agent-start-payload-too-large` (413), and a skill the agent does not declare one with `assistant-skill-not-found`, both audited, nothing queued. The payload reaches rules and rule scripts only, as a trigger's does; a model reads `Message`. `NhAssistantFireTriggerRequest.SkillId` carries a deferred step's skill. | for Lars to review |
 | FS5 | AO-11: in code a skill declares `ResultSchema<TResult>()` only (no schema text in code): the schema the model and the administration read is generated with `AIJsonUtilities`, and a result is checked by reading it strictly as the type (unknown members refused, required constructor parameters and nullable annotations respected), as `Memory<TMemory>` checks memory. As data the schema is RM3's subset with the same 8,000-character bound (`MaxResultSchemaLength`), checked by `NhAssistantMemorySchema` generalized with the name it describes, so its messages say "result"; on a save `null` keeps the live version's schema and an empty text removes it, as RM4. | for Lars to review |
-| FS6 | AO-11: a run turn in a skill with a schema gets a last system message that asks for the result as one JSON object in a fenced `json` block at the end of the final answer, with the schema; the result is the last fenced block that holds a JSON object, or the whole answer when it is one object. The Markdown result keeps the block; the instruction names the skill the turn starts in, so a model that switches skills with `use_skill` is checked against the schema of the skill it ends in. | for Lars to review |
-| FS7 | AO-11: the result is checked when the run completes, of its last turn (the rules' result, otherwise the model's answer), against the skill the run ended in, and kept as `AssistantRun.ResultJson` (a column as wide as the run result's hard maximum, bounded by the limit in effect). A missing or unfitting result fails the run as `validation` with `assistant-run-result-missing` or `-invalid` (422), never retried, and logs where it does not fit. A result in a skill without a schema is not kept, and a run that completes after its inline proposal expired keeps none. | for Lars to review |
+| FS6 | AO-11: a run turn in a skill with a schema gets a last system message that asks for the result as one JSON object in a fenced `json` block at the end of the final answer, with the schema; the result is the last fenced block that holds a JSON object, or the whole answer when it is one object. The Markdown result keeps the block; the instruction names the skill the turn starts in, so a model that switches skills with `use_skill` is checked against the schema of the skill it ends in. | reviewed: AO-16 |
+| FS7 | AO-11: the result is checked when the run completes, of its last turn (the rules' result, otherwise the model's answer), against the skill the run ended in, and kept as `AssistantRun.ResultJson` (a column as wide as the run result's hard maximum, bounded by the limit in effect). A missing or unfitting result fails the run as `validation` with `assistant-run-result-missing` or `-invalid` (422), never retried, and logs where it does not fit. A result in a skill without a schema is not kept, and a run that completes after its inline proposal expired keeps none. | reviewed: AO-16 |
 | FS8 | AO-11: the signal is `INhAssistantAgentRunEndedHandler.HandleAsync(NhAssistantAgentRunFacts)`, registered with `AddRunEndedHandler<THandler>()` (scoped, several allowed) and delivered by a background operation of `AddAssistantAgentRuns` (`nh-ai-agent-run-ended`, five retries) keyed by the run and its end time, so a restarted run signals its next end; it reads the facts at delivery and skips a run that is gone or no longer ended, and calls every handler again when one throws. The end's compare-and-set sets `EndSignalPending` while a handler is registered; the run's end and a person's cancel of a queued run queue at once and clear it, and the maintenance queues the rest a minute after their end (orphans, a deferred proposal's expiry). Every run of every agent signals, not only steps; handlers filter. | for Lars to review |
 | FS9 | AO-11: `NhAssistantAgentRunFacts` gains init properties only (`ResultJson`, `SkillId`, `SkillVersion`, `TriggerEventKey`, `TenantId`) and `GetResult<TResult>()`, so its positional constructor and deconstruction stay; `TriggerEventKey` is how a handler finds its step. | for Lars to review |
 | FS10 | AO-11: the skill form has a section "Typed result" with the schema indented, sent only when changed; a code skill shows its schema read-only in the run configuration; the run result shows the typed result indented as text. The agent builder's `builder_save_skill` takes `resultSchema` as an object or `null`; no blocker and no new version of its instructions asset. Packages carry the schema written only with one and lock it as `resultSchema` by its canonical JSON. | for Lars to review |
