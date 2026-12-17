@@ -231,6 +231,14 @@ public sealed class AssistantRun
     public string? ResultJson { get; set; }
 
     /// <summary>
+    /// Why the typed result did not fit the result schema of the skill the run ended in (AO-16): the place in the
+    /// schema first and what fits there, such as <c>result.days: expected integer, got string.</c>, never the
+    /// result's values; at most 512 characters. Set with the run's failure <c>assistant-run-result-invalid</c> or
+    /// <c>assistant-run-result-missing</c>, cleared when a result is kept; <see langword="null"/> otherwise.
+    /// </summary>
+    public string? ResultProblem { get; set; }
+
+    /// <summary>
     /// The run's end still has to be signalled to the application's <c>INhAssistantAgentRunEndedHandler</c>s
     /// (AO-11): set with the end itself while the application registers one, and cleared once the signal is
     /// queued. The maintenance queues the signal of an end whose queuing was lost.

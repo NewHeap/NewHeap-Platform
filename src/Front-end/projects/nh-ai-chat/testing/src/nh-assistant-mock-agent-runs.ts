@@ -107,6 +107,8 @@ export class NhAssistantMockAgentRuns {
   private readonly plans = new Map<string, AgentPlan>();
   /** The typed results of seeded runs (AO-11), by run id. */
   private readonly typedResults = new Map<string, string>();
+  /** Why the typed result of a seeded run did not fit (AO-16), by run id. */
+  private readonly resultProblems = new Map<string, string>();
   private sequence = 0;
 
   constructor(
@@ -167,7 +169,8 @@ export class NhAssistantMockAgentRuns {
       artifacts: [],
       canOpenConversation: this.mayView(found.thread, language),
       plan: this.plans.get(found.run.id) ?? null,
-      resultJson: this.typedResults.get(found.run.id) ?? null
+      resultJson: this.typedResults.get(found.run.id) ?? null,
+      resultProblem: this.resultProblems.get(found.run.id) ?? null
     };
     return { status: 200, body: result };
   }
@@ -777,6 +780,9 @@ export class NhAssistantMockAgentRuns {
     }
     if (seeded.resultJson) {
       this.typedResults.set(run.id, seeded.resultJson);
+    }
+    if (seeded.resultProblem) {
+      this.resultProblems.set(run.id, seeded.resultProblem);
     }
     if (seeded.plan) {
       this.plans.set(run.id, { steps: seeded.plan.steps.map(step => ({ ...step })), updatedAt: seeded.plan.updatedAt });

@@ -120,7 +120,19 @@ public sealed class NhAssistantSkillOptions
     /// <summary>The checked result schema of a skill defined as data.</summary>
     internal Runs.NhAssistantMemorySchema? ResultSchemaDefinition { get; set; }
 
+    /// <summary>
+    /// The schema generated from <see cref="ResultType"/> read as the subset of JSON Schema the platform
+    /// enforces (AO-16), to name the place where a result that the type refused does not fit;
+    /// <see langword="null"/> for a skill without a type, or when the generated schema uses a keyword
+    /// outside the subset. It never decides whether a result fits: the type does.
+    /// </summary>
+    internal Runs.NhAssistantMemorySchema? ResultTypeSchema => ResultType is null
+        ? null
+        : (_resultTypeSchema ??= new Lazy<Runs.NhAssistantMemorySchema?>(() => Runs.NhAssistantMemorySchema.ReadResult(ResultSchema))).Value;
+
     private string? _generatedResultSchema;
+
+    private Lazy<Runs.NhAssistantMemorySchema?>? _resultTypeSchema;
 
     internal void SetToolSelectors(IEnumerable<string> selectors)
     {

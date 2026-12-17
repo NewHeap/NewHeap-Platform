@@ -520,6 +520,21 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
       resultJson: '{"expectedOn":"2026-10-29","inTime":false,"daysLate":4}'
     },
     {
+      // SPM-418, AO-16: a step whose model never gave a typed result that fits fails, and the run's result shows
+      // where it did not fit, so a person can tell what went wrong.
+      agentId: 'project-follow-up',
+      subjectType: 'project',
+      subjectId: 'PRJ-ALPHA',
+      triggerId: 'application-step',
+      status: 'failed',
+      failureCode: 'assistant-run-result-invalid',
+      createdAt: '2026-10-16T09:00:00Z',
+      durationSeconds: 2,
+      toolCalls: 3,
+      result: 'The supplier says the chairs are on their way.',
+      resultProblem: 'result.daysLate: required.'
+    },
+    {
       agentId: 'project-follow-up',
       subjectType: 'project',
       subjectId: 'PRJ-GAMMA',

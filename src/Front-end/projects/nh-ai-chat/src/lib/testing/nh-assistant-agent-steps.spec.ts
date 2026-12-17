@@ -37,7 +37,12 @@ function scenario(): NhAssistantMockScenario {
         id: 'run-typed', agentId: 'delivery-desk', subjectType: 'order', subjectId: 'PO-17', result: 'The supplier confirmed a new date.',
         createdAt: '2026-12-16T07:00:00Z', resultJson: '{"verdict":"late","newDate":"2027-01-11"}'
       },
-      { id: 'run-text', agentId: 'delivery-desk', subjectType: 'order', subjectId: 'PO-17', result: 'Nothing to check.', createdAt: '2026-12-15T07:00:00Z' }
+      { id: 'run-text', agentId: 'delivery-desk', subjectType: 'order', subjectId: 'PO-17', result: 'Nothing to check.', createdAt: '2026-12-15T07:00:00Z' },
+      {
+        id: 'run-misfit', agentId: 'delivery-desk', subjectType: 'order', subjectId: 'PO-17', status: 'failed',
+        failureCode: 'assistant-run-result-invalid', result: 'The supplier answered.', createdAt: '2026-12-14T07:00:00Z',
+        resultProblem: 'result.newDate: expected a date as yyyy-MM-dd.'
+      }
     ],
     admin: {
       tools: [{ id: 'orders.read', source: 'local', effect: 'read-only', description: 'Reads an order.' }],
@@ -210,6 +215,25 @@ describe('An agent as a step of the application\'s flow in the administration', 
     fixture.componentInstance.runId.set('run-text');
     await settle(fixture);
     expect(element.querySelector('[data-run-typed-result]')).toBeNull();
+    expect(element.querySelector('[data-run-result-problem]')).toBeNull();
+  });
+
+  it('shows where the typed result of a failed run did not fit, as text next to why it stopped', async () => {
+    // AO-16: the run keeps the place in the schema and what fits there, never the result's values.
+    await configure();
+    const fixture = TestBed.createComponent(RunResultHost);
+    fixture.componentInstance.runId.set('run-misfit');
+    await settle(fixture);
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(text(element.querySelector('[data-run-failure]'))).toBe('The run\'s typed result does not fit the schema of its skill.');
+    const problem = element.querySelector('[data-run-result-problem]') as HTMLElement;
+    expect(problem.tagName).toBe('CODE');
+    expect(text(problem)).toBe('result.newDate: expected a date as yyyy-MM-dd.');
+    expect(text(problem.closest('div')?.querySelector('dt'))).toBe('Where the result did not fit');
+    expect(element.querySelector('[data-run-typed-result]')).toBeNull();
+    const page = element.querySelector('.page') as HTMLElement;
+    expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
   });
 
   it('keeps its helpers and texts in line with the server', () => {
