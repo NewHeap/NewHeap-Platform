@@ -164,6 +164,7 @@ internal sealed class NhAssistantHttpSendToolCatalog : INhAiChangingToolCatalog,
 
     private async Task LoadAsync(bool force, CancellationToken cancellationToken)
     {
+        var changed = false;
         await _gate.WaitAsync(cancellationToken);
         try
         {
@@ -180,18 +181,21 @@ internal sealed class NhAssistantHttpSendToolCatalog : INhAiChangingToolCatalog,
 
             Volatile.Write(ref _checkedAt, Environment.TickCount64);
             var built = Build(connections);
-            var before = Volatile.Read(ref _view);
-            if (string.Equals(before.ListingHash, built.ListingHash, StringComparison.Ordinal))
+            if (!string.Equals(Volatile.Read(ref _view).ListingHash, built.ListingHash, StringComparison.Ordinal))
             {
-                return;
+                Volatile.Write(ref _view, built);
+                changed = true;
             }
-
-            Volatile.Write(ref _view, built);
-            Changed?.Invoke(this, EventArgs.Empty);
         }
         finally
         {
             _gate.Release();
+        }
+
+        // Announced outside the gate, so a listener that reads the catalog again does not wait for it.
+        if (changed)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
         }
     }
 

@@ -83,6 +83,13 @@ internal sealed class NhAssistantRuleScriptService(
         }
 
         var limits = NhAssistantLimitResolver.CurrentOf(services);
+        // A catalog that changes while the application runs, such as the send tools of HTTP connections, reads its
+        // source first, so the catalog lists what is in effect now.
+        foreach (var changing in services.GetServices<INhAiChangingToolCatalog>())
+        {
+            await changing.RefreshAsync(cancellationToken);
+        }
+
         var tools = CatalogToolsOf(agent.Definition, options, skillId);
         // Without a choice the catalog describes every write the ceiling allows, by id or by a prefix.
         var asked = (writes ?? ceiling.Writes.Concat(tools.Select(tool => tool.Id)))
