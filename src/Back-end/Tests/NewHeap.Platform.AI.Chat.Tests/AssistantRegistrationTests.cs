@@ -279,6 +279,10 @@ public sealed class AssistantRegistrationTests
                     or "ChangedFields"
                     // The SHA-256 of a rule script version, as its calls name it (RB-2); never the script.
                     or "RuleScriptHash"
+                    // The opaque id the application's channel gives an author it does not know (EC-6), as
+                    // NhAssistantExternalAuthor.ExternalId names it; never a name: the author's display
+                    // name stays on the message and is not on the audit event.
+                    or "ExternalAuthorId"
                     or "EqualityContract",
             $"{property.Name} is not an identifier, code or timestamp."));
     }
