@@ -1291,6 +1291,9 @@ export class NhAssistantMockAgentPackages {
           ? this.context.call('PUT', `${agentPath}/metadata/${encodeURIComponent(key)}`, { value, expectedVersion: entry.version })
           : failure('assistant-metadata-entry-not-found');
       }
+      default:
+        // A rule script is applied before a write (AO-18).
+        return failure('assistant-validation', { part: ['invalid'] });
     }
   }
 

@@ -196,8 +196,8 @@ describe('The import dialog with rule scripts as candidates (AO-18)', () => {
 
     const own = page.querySelector('[data-import-agent="intake-desk"] [data-import-part="ruleScript"]') as HTMLElement;
     expect(text(own.querySelector('th'))).toBe('Rule script');
-    expect(text(own.querySelector('[data-part-as-candidate]'))).toBe(
-      'Will be saved as a candidate The live version keeps running until an administrator sets the candidate live.');
+    expect(text(own.querySelector('[data-part-as-candidate] .badge'))).toBe('Will be saved as a candidate');
+    expect(text(own.querySelector('[data-part-as-candidate] .muted'))).toBe('The live version keeps running until an administrator sets the candidate live.');
     const skill = page.querySelector('[data-import-agent="intake-desk"] [data-import-part="ruleScript:intake"]') as HTMLElement;
     expect(text(skill.querySelector('th'))).toBe('Rule script of skill intake');
     expect(skill.querySelector('[data-part-as-candidate]')).not.toBeNull();
