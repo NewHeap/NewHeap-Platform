@@ -217,7 +217,14 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
         Assert.Null(run.ResultJson);
         Assert.Equal("result.verdict: required.", run.ResultProblem);
         Assert.Equal(3, model.Requests.Count);
-        Assert.Contains("No attempts are left", JsonSerializer.Serialize(model.FunctionResults[^1].Result), StringComparison.Ordinal);
+        Assert.Contains("Correct it and call submit_result again", JsonSerializer.Serialize(model.FunctionResults[^1].Result), StringComparison.Ordinal);
+        await using (var context = host.Services.GetRequiredService<NhAssistantDbContextFactory>().CreateDbContext())
+        {
+            // The last attempt ended the turn without another model call; its stored result says so.
+            var last = await context.ToolInvocations.AsNoTracking().SingleAsync(call => call.CallId == "call-3" && call.ConversationId == run.ConversationId);
+            Assert.Equal((NhAssistantToolCallStatuses.Failed, "assistant.submit-result"), (last.Status, last.ToolId));
+            Assert.Contains("No attempts are left", last.ResultJson, StringComparison.Ordinal);
+        }
 
         // The application's handler reads the same problem with the run's facts.
         var signalled = await SignalAsync(host, run.RunId);
