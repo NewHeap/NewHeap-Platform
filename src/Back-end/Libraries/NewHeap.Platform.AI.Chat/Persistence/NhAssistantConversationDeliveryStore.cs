@@ -19,9 +19,10 @@ internal sealed class NhAssistantConversationDeliveryStore(NhAssistantDbContextF
     private const string NoParts = "[]";
 
     /// <summary>
-    /// Records that a turn of <paramref name="actorId"/> reached the conversation through
-    /// <paramref name="channel"/>, with the tenant and language of that turn, so the conversation's next
-    /// deliveries go there too. A second turn keeps the sequence and updates the tenant and language.
+    /// Records that a turn of <paramref name="actorId"/>, or for <see cref="AssistantConversationChannel.ChannelAudience"/>
+    /// any turn of a channel thread, reached the conversation through <paramref name="channel"/>, with the
+    /// tenant and language of that turn, so the conversation's next deliveries go there too. A second turn
+    /// keeps the sequence and updates the tenant and language.
     /// </summary>
     public async Task ReachAsync(
         Guid conversationId,
@@ -32,7 +33,12 @@ internal sealed class NhAssistantConversationDeliveryStore(NhAssistantDbContextF
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(channel);
-        ArgumentException.ThrowIfNullOrWhiteSpace(actorId);
+        ArgumentNullException.ThrowIfNull(actorId);
+        if (actorId.Length > 0 && string.IsNullOrWhiteSpace(actorId))
+        {
+            throw new ArgumentException("A person is named by an actor id; the channel's audience by none.", nameof(actorId));
+        }
+
         var now = DateTimeOffset.UtcNow;
         if (await TouchAsync(conversationId, channel, actorId, tenantId, language, now, cancellationToken))
         {

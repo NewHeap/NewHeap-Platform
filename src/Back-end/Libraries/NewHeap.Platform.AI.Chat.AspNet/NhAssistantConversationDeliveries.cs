@@ -21,22 +21,34 @@ namespace NewHeap.Platform.AI.Chat.AspNet;
 /// waiting for them with <see cref="INhAssistantConversationTurns.WaitAsync"/> or polling. Register it with
 /// <c>NhAssistantBuilder.AddConversationDeliveryHandler&lt;THandler&gt;()</c>.
 /// <para>
-/// A conversation, a chat or an agent's thread, is delivered to a channel once a person's turn reached it
-/// through <see cref="INhAssistantConversationTurns"/> with that channel. From then on, after the end of every
-/// turn in it is committed, whoever started the turn, the handler is called for that channel and person with
-/// what the turn brought, in this order: the assistant's message, the approval or the question the turn waits
-/// for, and the end of the turn (<see cref="NhAssistantConversationDeliveryKinds"/>). Each delivery carries a
-/// sequence number per conversation for that channel and person, 1, 2, 3 and on, and the content as that
-/// person may read it when it is delivered, with the conversation's read rule that live updates and
-/// notifications apply: a person who may no longer read it gets the delivery without content
-/// (<see cref="NhAssistantConversationDelivery.Withheld"/>).
+/// A conversation is delivered to a channel once the channel reached it through
+/// <see cref="INhAssistantConversationTurns"/>. From then on, after the end of every turn in it is committed,
+/// whoever started the turn, the handler is called with what the turn brought, in this order: the assistant's
+/// message, the approval or the question the turn waits for, and the end of the turn
+/// (<see cref="NhAssistantConversationDeliveryKinds"/>). Whom it is for (<see cref="NhAssistantConversationDelivery.Audience"/>)
+/// depends on the conversation:
+/// <list type="bullet">
+/// <item>A channel thread (<c>UseChannelThreads</c>) is delivered once to the channel's audience
+/// (<see cref="NhAssistantConversationDeliveryAudiences.Channel"/>, no <see cref="NhAssistantConversationDelivery.ReaderActorId"/>),
+/// whoever wrote: a person, an author the application does not know, or the agent's own run, such as one that
+/// answers after a context message. Opening the thread, a turn and a context message through the channel record
+/// it; a context message itself delivers nothing. The content is what the thread shows the channel: the agent's
+/// view, without what a call returned with the agent's own rights, the accountable account's or a delegated read,
+/// as a channel turn's own result leaves it out.</item>
+/// <item>Any other conversation, such as a person's chat, is delivered to the person whose turn reached it
+/// through the channel (<see cref="NhAssistantConversationDeliveryAudiences.Person"/>), as they may read it when
+/// it is delivered, with the read rule that live updates and notifications apply: a person who may no longer read
+/// it gets the delivery without content (<see cref="NhAssistantConversationDelivery.Withheld"/>).</item>
+/// </list>
+/// Each delivery carries a sequence number per conversation for its channel and person, or for its channel alone
+/// in a channel thread: 1, 2, 3 and on.
 /// </para>
 /// <para>
 /// Delivery is at least once, from an outbox that the end of the turn writes in its own transaction: a
 /// background operation calls the handlers in sequence order, and calls them again, a few times with a
 /// growing delay, from the first delivery a handler threw on. A handler that throws never fails the turn.
-/// Keep the last sequence you delivered per conversation and person: drop a delivery at or below it, which
-/// is a repeat, and hold one above the next until the gap is filled.
+/// Keep the last sequence you delivered per conversation and person, or per channel thread: drop a delivery at or
+/// below it, which is a repeat, and hold one above the next until the gap is filled.
 /// </para>
 /// </summary>
 public interface INhAssistantConversationDeliveryHandler
@@ -54,22 +66,31 @@ public interface INhAssistantConversationDeliveryHandler
 /// <param name="DeliveryId">The delivery, the same in every attempt.</param>
 /// <param name="ConversationId">The chat or the agent's thread.</param>
 /// <param name="Channel">The application's channel that reached the conversation, such as <c>messaging-chat</c>.</param>
-/// <param name="ReaderActorId">The person whose turn reached it through the channel, who reads it there.</param>
-/// <param name="Sequence">The number of the delivery in the conversation for this channel and person: 1, 2,
-/// 3 and on, without gaps.</param>
+/// <param name="ReaderActorId">The person whose turn reached it through the channel, who reads it there;
+/// <see langword="null"/> for the channel's audience of a channel thread
+/// (<see cref="NhAssistantConversationDeliveryAudiences.Channel"/>).</param>
+/// <param name="Sequence">The number of the delivery in the conversation for this channel and person, or for
+/// this channel alone in a channel thread: 1, 2, 3 and on, without gaps.</param>
 /// <param name="Kind">What it is about, one of <see cref="NhAssistantConversationDeliveryKinds"/>.</param>
 /// <param name="TurnId">The turn that brought it.</param>
 public sealed record NhAssistantConversationDelivery(
     Guid DeliveryId,
     Guid ConversationId,
     string Channel,
-    string ReaderActorId,
+    string? ReaderActorId,
     long Sequence,
     string Kind,
     Guid TurnId)
 {
     /// <summary>
-    /// The tenant of the person's latest turn through the channel; <see langword="null"/> without tenants.
+    /// Whom the delivery is for: <see cref="NhAssistantConversationDeliveryAudiences.Person"/>, the reader of
+    /// <see cref="ReaderActorId"/>, or <see cref="NhAssistantConversationDeliveryAudiences.Channel"/>, everyone in
+    /// the channel of a channel thread.
+    /// </summary>
+    public string Audience { get; init; } = NhAssistantConversationDeliveryAudiences.Person;
+
+    /// <summary>
+    /// The tenant of the latest turn through the channel; <see langword="null"/> without tenants.
     /// </summary>
     public string? ReaderTenantId { get; init; }
 
@@ -85,14 +106,15 @@ public sealed record NhAssistantConversationDelivery(
     public string AgentId { get; init; } = string.Empty;
 
     /// <summary>
-    /// The language the conversation is shown in: that of the person's latest turn through the channel,
-    /// <c>nl</c> for Dutch and <c>en</c> otherwise.
+    /// The language the conversation is shown in: that of the latest turn through the channel, <c>nl</c> for
+    /// Dutch and <c>en</c> otherwise.
     /// </summary>
     public string Language { get; init; } = "en";
 
     /// <summary>
     /// The assistant's message for <see cref="NhAssistantConversationDeliveryKinds.Message"/>, as the person
-    /// reads it in the conversation; <see langword="null"/> for the other kinds and when withheld.
+    /// reads it in the conversation, or as a channel thread shows it to the channel; <see langword="null"/> for the
+    /// other kinds and when withheld.
     /// </summary>
     public NhAssistantMessageDto? Message { get; init; }
 
@@ -124,8 +146,9 @@ public sealed record NhAssistantConversationDelivery(
     public string? ErrorCode { get; init; }
 
     /// <summary>
-    /// Whether the content is withheld because the person may no longer read the conversation, or it is
-    /// gone: the delivery then carries only its number, kind and turn, so the channel keeps its order.
+    /// Whether the content is withheld because the person may no longer read the conversation, the channel no
+    /// longer reaches the channel thread, or what it is about is gone: the delivery then carries only its number,
+    /// kind and turn, so the channel keeps its order.
     /// </summary>
     public bool Withheld { get; init; }
 
@@ -148,9 +171,9 @@ public static class NhAssistantConversationDeliveryHandlerExtensions
 {
     /// <summary>
     /// Registers <typeparamref name="THandler"/> as a scoped <see cref="INhAssistantConversationDeliveryHandler"/>,
-    /// which receives what the conversations that a person's turn reached through
+    /// which receives what the conversations the application's channels reached through
     /// <see cref="INhAssistantConversationTurns"/> get, at least once and in sequence order per conversation,
-    /// channel and person. The deliveries are background operations of <c>AddAssistantAgentRuns</c>, on the
+    /// channel and person, or per channel thread. The deliveries are background operations of <c>AddAssistantAgentRuns</c>, on the
     /// queue of the assistant's operations; host start requires them. Without <paramref name="filter"/> the
     /// handler receives every channel's conversations of every agent; with one, such as
     /// <c>filter =&gt; filter.ForChannels("messaging-chat")</c>, only those it names, and a turn through a channel
@@ -290,23 +313,61 @@ internal sealed class NhAssistantConversationDeliveries(
     }
 
     /// <summary>
-    /// Records that the person's turn reaches <paramref name="conversation"/> through <paramref name="channel"/>,
-    /// when a handler wants that channel and the conversation's agent; otherwise nothing.
+    /// Records that a turn through <paramref name="channel"/> reaches <paramref name="conversation"/>, when a
+    /// handler wants that channel and the conversation's agent; otherwise nothing. With
+    /// <paramref name="channelAudience"/>, for a channel thread, the channel's audience is recorded, whoever
+    /// wrote; otherwise the person of <paramref name="caller"/>.
     /// </summary>
     public async Task ReachAsync(
         AssistantConversation conversation,
         string channel,
-        NhAiInvocationContext person,
+        NhAiInvocationContext caller,
         string language,
+        bool channelAudience,
         CancellationToken cancellationToken)
     {
-        if (services.GetService<NhAssistantConversationDeliverySwitch>() is not { } wanted
-            || !wanted.Wants(channel, conversation.AgentId))
+        if (!Wants(channel, conversation.AgentId))
         {
             return;
         }
 
-        await deliveries.ReachAsync(conversation.Id, channel, person.ActorId, person.TenantId, language, cancellationToken);
+        await deliveries.ReachAsync(
+            conversation.Id,
+            channel,
+            channelAudience ? AssistantConversationChannel.ChannelAudience : caller.ActorId,
+            caller.TenantId,
+            NhAssistantPersonCalls.LanguageOf(language),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Records that <paramref name="channel"/> shows the channel thread <paramref name="thread"/> to its audience,
+    /// such as when the channel opens it, when a handler wants that channel and the thread's agent.
+    /// </summary>
+    public async Task ReachChannelAsync(
+        AssistantThread thread,
+        string channel,
+        string? tenantId,
+        string language,
+        CancellationToken cancellationToken)
+    {
+        if (!Wants(channel, thread.AgentId))
+        {
+            return;
+        }
+
+        await deliveries.ReachAsync(
+            thread.ConversationId,
+            channel,
+            AssistantConversationChannel.ChannelAudience,
+            tenantId,
+            NhAssistantPersonCalls.LanguageOf(language),
+            cancellationToken);
+    }
+
+    private bool Wants(string channel, string agentId)
+    {
+        return services.GetService<NhAssistantConversationDeliverySwitch>() is { } wanted && wanted.Wants(channel, agentId);
     }
 
     public async Task QueueAsync(Guid conversationId, CancellationToken cancellationToken)
@@ -369,7 +430,8 @@ internal sealed class NhAssistantConversationDeliveries(
 /// <summary>
 /// Hands a conversation's deliveries for one channel and person to the application's
 /// <see cref="INhAssistantConversationDeliveryHandler"/>s (EC-4), in sequence order, each with the content as
-/// the person may read it now and in the language of their latest turn through the channel. A delivery is
+/// the person may read it now, or as a channel thread shows itself to the channel, in the language of the latest
+/// turn through the channel. A delivery is
 /// marked once every handler that wants it took it; when a handler throws, the operation stops there and is
 /// retried, so the next attempt starts again at that delivery. Every delivery before it stays delivered.
 /// </summary>
@@ -378,6 +440,8 @@ internal sealed class NhAssistantConversationDeliveryOperation(
     INhAssistantStore store,
     NhAssistantConversationReaders readers,
     NhAssistantConversationReader reader,
+    NhAssistantRunStore runs,
+    NhAssistantRegistrationState registration,
     IEnumerable<INhAssistantConversationDeliveryHandler> handlers,
     IEnumerable<NhAssistantConversationDeliveryRegistration> registrations,
     IOptions<RequestLocalizationOptions> localization,
@@ -417,10 +481,13 @@ internal sealed class NhAssistantConversationDeliveryOperation(
         using var culture = NhAssistantRunCulture.Use(
             localization.Value,
             NhAssistantRunCulture.SupportedUiCultureName(localization.Value, channel.Language));
-        var reading = await ReadAsync(conversation, channel, cancellationToken);
+        var audience = channel.ActorId.Length == 0;
+        var reading = audience
+            ? await ReadForChannelAsync(conversation, channel, cancellationToken)
+            : await ReadAsync(conversation, channel, cancellationToken);
         foreach (var delivery in pending)
         {
-            var handed = ToDelivery(delivery, conversation, channel, reading, context.AttemptNumber);
+            var handed = ToDelivery(delivery, conversation, channel, audience, reading, context.AttemptNumber);
             foreach (var handler in wanting)
             {
                 try
@@ -495,10 +562,34 @@ internal sealed class NhAssistantConversationDeliveryOperation(
         return NhAssistantDtoMapper.ToDto(view, channel.ActorId);
     }
 
+    /// <summary>
+    /// A channel thread as it shows itself to the channel (CT7): the agent's view, without what calls returned
+    /// with the agent's own rights, the accountable account's or a delegated read, as the result of a channel turn
+    /// leaves it out. <see langword="null"/> when the application's channels no longer reach the thread through
+    /// this channel, or it became a shadow thread.
+    /// </summary>
+    private async Task<NhAssistantConversationDto?> ReadForChannelAsync(
+        AssistantConversation conversation,
+        AssistantConversationChannel channel,
+        CancellationToken cancellationToken)
+    {
+        var thread = await runs.FindThreadByConversationAsync(conversation.Id, cancellationToken);
+        if (thread is null
+            || thread.Shadow
+            || registration.ChannelThreads?.Serving(thread.AgentId, thread.SubjectType, channel.Channel) is null)
+        {
+            return null;
+        }
+
+        var view = await reader.CreateViewAsync(conversation, cancellationToken);
+        return NhAssistantDtoMapper.ToDto(NhAssistantConversationTurns.ShieldForChannel(view));
+    }
+
     private static NhAssistantConversationDelivery ToDelivery(
         AssistantConversationDelivery delivery,
         AssistantConversation conversation,
         AssistantConversationChannel channel,
+        bool audience,
         NhAssistantConversationDto? reading,
         int attempt)
     {
@@ -506,11 +597,12 @@ internal sealed class NhAssistantConversationDeliveryOperation(
             delivery.Id,
             delivery.ConversationId,
             delivery.Channel,
-            delivery.ActorId,
+            audience ? null : delivery.ActorId,
             delivery.Sequence,
             delivery.Kind,
             delivery.TurnId)
         {
+            Audience = audience ? NhAssistantConversationDeliveryAudiences.Channel : NhAssistantConversationDeliveryAudiences.Person,
             ReaderTenantId = channel.TenantId,
             ConversationKind = conversation.Kind,
             AgentId = conversation.AgentId,
