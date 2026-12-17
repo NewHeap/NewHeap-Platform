@@ -2802,6 +2802,12 @@ namespace NewHeap.Platform.AI.Chat.SqlServer.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<bool>("OwnSendTool")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("OwnSendToolWithoutIndividualDecision")
+                        .HasColumnType("bit");
+
                     b.Property<string>("ProtectedOAuthClientSecret")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
