@@ -754,6 +754,20 @@ internal sealed class NhAssistantAdminStore(NhAssistantDbContextFactory contextF
     }
 
     /// <summary>
+    /// The HTTP connections an administrator gave a send tool of their own (AO-15), ordered by id: what the
+    /// catalog of those tools is built from.
+    /// </summary>
+    public async Task<IReadOnlyList<AssistantMcpServer>> ListHttpSendToolConnectionsAsync(CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        return await context.McpServers
+            .AsNoTracking()
+            .Where(server => server.Kind == NhAssistantMcpServerKinds.Http && server.OwnSendTool)
+            .OrderBy(server => server.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Which of <paramref name="ids"/> name an MCP server; an HTTP connection is never one an agent can
     /// be assigned.
     /// </summary>

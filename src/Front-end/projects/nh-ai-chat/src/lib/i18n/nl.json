@@ -783,7 +783,8 @@
       "assistant-http-content-type-refused": "Het andere systeem antwoordde niet met tekst, JSON of CSV, dus het antwoord is niet gelezen.",
       "assistant-http-unreachable": "Het andere systeem is niet bereikbaar. Controleer het adres en probeer het later opnieuw.",
       "assistant-http-timeout": "Het andere systeem deed er te lang over om te antwoorden. Probeer het later opnieuw.",
-      "assistant-http-error-status": "Het andere systeem antwoordde met een fout. Controleer het adres en de inloggegevens van de verbinding."
+      "assistant-http-error-status": "Het andere systeem antwoordde met een fout. Controleer het adres en de inloggegevens van de verbinding.",
+      "assistant-http-send-tool-unavailable": "Deze verbinding heeft deze verzendtool niet meer, of het adres of de authenticatie is gewijzigd. Er is niets verzonden; stel de wijziging opnieuw voor."
     },
     "notices": {
       "no-answer": "De assistent is klaar zonder antwoord. Probeer het opnieuw of stel je vraag anders.",

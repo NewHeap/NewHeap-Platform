@@ -83,8 +83,11 @@ internal sealed class NhAssistantRuleScriptService(
         }
 
         var limits = NhAssistantLimitResolver.CurrentOf(services);
-        var asked = (writes ?? ceiling.Writes).Where(ceiling.Writes.Contains).ToHashSet(StringComparer.Ordinal);
         var tools = CatalogToolsOf(agent.Definition, options, skillId);
+        // Without a choice the catalog describes every write the ceiling allows, by id or by a prefix.
+        var asked = (writes ?? ceiling.Writes.Concat(tools.Select(tool => tool.Id)))
+            .Where(ceiling.AllowsWrite)
+            .ToHashSet(StringComparer.Ordinal);
         var declarations = engine.Describe(agentId, tools, asked);
         var effects = tools.ToDictionary(tool => tool.Id, tool => tool.Effect, StringComparer.Ordinal);
         return TaskResult<NhAssistantRuleScriptCatalogDto>.Succeeded(new NhAssistantRuleScriptCatalogDto(
@@ -101,7 +104,7 @@ internal sealed class NhAssistantRuleScriptService(
                         tool.Name,
                         tool.ToolId,
                         tool.Write,
-                        tool.Write && ceiling.Writes.Contains(tool.ToolId),
+                        tool.Write && ceiling.AllowsWrite(tool.ToolId),
                         refusal is null,
                         destructive,
                         tool.Signature,
@@ -199,7 +202,7 @@ internal sealed class NhAssistantRuleScriptService(
         writeErrors.Require(writes.Length <= NhAssistantRuleScriptLimits.MaxWritesPerVersion, "writes", NhAssistantFieldErrors.TooLong);
         foreach (var write in writes)
         {
-            writeErrors.Require(ceiling.Writes.Contains(write), "writes", NhAssistantFieldErrors.NotAllowed);
+            writeErrors.Require(ceiling.AllowsWrite(write), "writes", NhAssistantFieldErrors.NotAllowed);
         }
         if (!writeErrors.IsEmpty)
         {
@@ -866,7 +869,7 @@ internal sealed class NhAssistantRuleScriptService(
         }
 
         var sorted = (writes ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        if (sorted.Length > NhAssistantRuleScriptLimits.MaxWritesPerVersion || sorted.Any(write => !ceiling.Writes.Contains(write)))
+        if (sorted.Length > NhAssistantRuleScriptLimits.MaxWritesPerVersion || sorted.Any(write => !ceiling.AllowsWrite(write)))
         {
             return TaskResult<NhAssistantRuleScriptImport>.Failed(new NhAssistantValidationErrors()
                 .Add("writes", NhAssistantFieldErrors.NotAllowed)

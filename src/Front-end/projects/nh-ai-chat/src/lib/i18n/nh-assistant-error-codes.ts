@@ -291,6 +291,8 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   'assistant-http-unreachable',
   'assistant-http-timeout',
   'assistant-http-error-status',
+  // The send tools of single HTTP connections (AO-15)
+  'assistant-http-send-tool-unavailable',
   // Subject sets composed in the administration (AO-9)
   'assistant-subject-set-not-found',
   'assistant-subject-set-in-code',

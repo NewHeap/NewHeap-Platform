@@ -74,7 +74,7 @@ internal sealed class NhAssistantBulkDecisions(
         }
 
         // A tool decided one by one keeps its proposals out of the set; the overview says how many.
-        var individual = approvers.IndividualDecisionToolIds();
+        var individual = await approvers.IndividualDecisionToolIdsAsync(cancellationToken);
         var excludedKinds = pending.ToolIds is { Count: > 0 } kinds
             ? individual.Where(toolId => kinds.Contains(toolId, StringComparer.Ordinal)).ToArray()
             : individual.ToArray();

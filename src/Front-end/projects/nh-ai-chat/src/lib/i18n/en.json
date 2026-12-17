@@ -783,7 +783,8 @@
       "assistant-http-content-type-refused": "The other system did not answer with text, JSON or CSV, so the answer was not read.",
       "assistant-http-unreachable": "The other system could not be reached. Check the address and try again later.",
       "assistant-http-timeout": "The other system took too long to answer. Try again later.",
-      "assistant-http-error-status": "The other system answered with an error. Check the connection's address and credential."
+      "assistant-http-error-status": "The other system answered with an error. Check the connection's address and credential.",
+      "assistant-http-send-tool-unavailable": "This connection no longer has this send tool, or its address or authentication changed. Nothing was sent; propose the change again."
     },
     "notices": {
       "no-answer": "The assistant finished without an answer. Try again or rephrase your question.",

@@ -17,7 +17,8 @@ public interface INhAssistantHttpConnections
 {
     /// <summary>
     /// What the code and the configuration allow: the authentication modes administrators may choose, the
-    /// hosts a connection may use, whether <c>http.send</c> is registered and the bounds of one request.
+    /// hosts a connection may use, whether <c>http.send</c> is registered, whether a connection may have a send
+    /// tool of its own and drop its individual decision (AO-15), and the bounds of one request.
     /// </summary>
     NhAssistantHttpConnectionSettingsDto GetSettings();
 
@@ -28,7 +29,9 @@ public interface INhAssistantHttpConnections
     /// Stores a new connection. Fails with the field errors of an MCP server's settings
     /// (<c>assistant-validation</c>: <c>id</c>, <c>displayName</c>, <c>url</c>, <c>authMode</c>, <c>headerName</c>,
     /// <c>secret</c>, <c>secretReference</c>, <c>userName</c>, <c>clientCertificateReference</c>), with
-    /// <c>authMode: not-allowed</c> for a mode the code does not allow, <c>assistant-http-host-blocked</c> for an
+    /// <c>authMode: not-allowed</c> for a mode the code does not allow, <c>ownSendTool: not-allowed</c> and
+    /// <c>ownSendToolRequiresIndividualDecision: not-allowed</c> for a send tool of its own or a dropped individual
+    /// decision the code does not allow (AO-15), <c>assistant-http-host-blocked</c> for an
     /// address the host rules refuse and <c>assistant-http-connection-exists</c> for an id an HTTP connection or an
     /// MCP server already has. Audited as <c>AdminHttpConnectionCreated</c>.
     /// </summary>
@@ -41,6 +44,9 @@ public interface INhAssistantHttpConnections
     /// Changes the connection <see cref="NhAssistantHttpConnectionRequest.Id"/> names: a <see langword="null"/>
     /// secret, reference or user name keeps the stored value, an empty string clears it; a stored secret or
     /// reference is kept only while the address's origin, the mode and the <c>api-key</c> header stay the same.
+    /// A <see langword="null"/> <see cref="NhAssistantHttpConnectionRequest.OwnSendTool"/> or
+    /// <see cref="NhAssistantHttpConnectionRequest.OwnSendToolRequiresIndividualDecision"/> keeps the stored setting.
+    /// A changed base address or mode gives the connection's own send tool a new contract.
     /// Fails as <see cref="CreateAsync"/> and with <c>assistant-http-connection-not-found</c>. Audited as
     /// <c>AdminHttpConnectionUpdated</c>.
     /// </summary>
@@ -107,6 +113,23 @@ public sealed record NhAssistantHttpConnectionRequest(
 
     /// <summary>The name of a configured client certificate for mutual TLS.</summary>
     public string? ClientCertificateReference { get; init; }
+
+    /// <summary>
+    /// Whether the connection gets a send tool of its own, <c>http.send.{id}</c> (AO-15), next to the generic
+    /// <c>http.send</c>; only where the code allows it
+    /// (<see cref="NhAssistantHttpConnectionSettingsDto.SendToolPerConnectionAllowed"/>), otherwise
+    /// <c>ownSendTool: not-allowed</c>. <see langword="null"/> keeps the stored setting, off for a new connection.
+    /// </summary>
+    public bool? OwnSendTool { get; init; }
+
+    /// <summary>
+    /// Whether every proposal of the connection's own send tool is decided on its own (AO-15).
+    /// <see langword="false"/> lets them be decided together, a filter of the approval inbox at once, only where
+    /// the code allows it (<see cref="NhAssistantHttpConnectionSettingsDto.SendToolWithoutIndividualDecisionAllowed"/>),
+    /// otherwise <c>ownSendToolRequiresIndividualDecision: not-allowed</c>. <see langword="null"/> keeps the stored
+    /// setting, <see langword="true"/> for a new connection. It never lets the tool run without approval.
+    /// </summary>
+    public bool? OwnSendToolRequiresIndividualDecision { get; init; }
 }
 
 /// <summary>
@@ -141,6 +164,21 @@ public sealed record NhAssistantHttpConnectionDto(
     /// allows is refused by the tools with <c>assistant-http-auth-mode-not-allowed</c> until it is changed.
     /// </summary>
     public bool AuthModeAllowed { get; init; } = true;
+
+    /// <summary>The stored setting of a send tool of its own (AO-15).</summary>
+    public bool OwnSendTool { get; init; }
+
+    /// <summary>
+    /// The stored setting whether every proposal of the connection's own send tool is decided on its own (AO-15);
+    /// while the code does not let a connection drop it, each one is, whatever is stored.
+    /// </summary>
+    public bool OwnSendToolRequiresIndividualDecision { get; init; } = true;
+
+    /// <summary>
+    /// The id of the connection's own send tool, <c>http.send.{id}</c>, while it is offered: the setting is on and
+    /// the code allows it; <see langword="null"/> otherwise.
+    /// </summary>
+    public string? OwnSendToolId { get; init; }
 }
 
 /// <summary>
@@ -164,7 +202,20 @@ public sealed record NhAssistantHttpConnectionSettingsDto(
     bool SendEnabled,
     int MaxResponseBytes,
     int MaxRequestBytes,
-    int RequestTimeoutSeconds);
+    int RequestTimeoutSeconds)
+{
+    /// <summary>
+    /// Whether an administrator may give a connection a send tool of its own, <c>http.send.{id}</c> (AO-15):
+    /// the code called <c>AllowSendToolPerConnection</c>.
+    /// </summary>
+    public bool SendToolPerConnectionAllowed { get; init; }
+
+    /// <summary>
+    /// Whether an administrator may let the proposals of a connection's own send tool be decided together
+    /// (AO-15): the code called <c>AllowWithoutIndividualDecision</c>.
+    /// </summary>
+    public bool SendToolWithoutIndividualDecisionAllowed { get; init; }
+}
 
 /// <summary>
 /// The data of a result of <c>http.get</c> and <c>http.send</c>. The answer of the other system is untrusted data,
@@ -253,4 +304,10 @@ public static class NhAssistantHttpCodes
     /// The server answered with a status of 400 or more; the result keeps the answer as its data.
     /// </summary>
     public const string ErrorStatus = "assistant-http-error-status";
+
+    /// <summary>
+    /// A connection's own send tool (AO-15) is gone: the connection was removed, its send tool was switched off,
+    /// or its base address or authentication mode changed since the call was made. Nothing was sent.
+    /// </summary>
+    public const string SendToolUnavailable = "assistant-http-send-tool-unavailable";
 }

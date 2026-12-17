@@ -214,6 +214,7 @@ const statusTable: Readonly<Record<number, readonly string[]>> = {
     'assistant-http-connection-exists',
     'assistant-http-connection-disabled',
     'assistant-http-auth-mode-not-allowed',
+    'assistant-http-send-tool-unavailable',
     'assistant-rule-script-not-candidate',
     'assistant-rule-script-four-eyes',
     'assistant-rule-script-dry-run',

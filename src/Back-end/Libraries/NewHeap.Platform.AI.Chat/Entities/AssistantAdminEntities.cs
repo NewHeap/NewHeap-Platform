@@ -347,6 +347,21 @@ public sealed class AssistantMcpServer
     public string? ClientCertificateReference { get; set; }
 
     /// <summary>
+    /// For an HTTP connection: whether an administrator gave it a send tool of its own,
+    /// <c>http.send.{id}</c>, next to the generic <c>http.send</c> (AO-15). It is offered only while the code
+    /// allows send tools per connection. Off for every row stored before it existed.
+    /// </summary>
+    public bool OwnSendTool { get; set; }
+
+    /// <summary>
+    /// For an HTTP connection with a send tool of its own: whether the proposals of that tool may be decided
+    /// together with others, a filter at once, instead of each on its own. It applies only while the code lets
+    /// a connection drop the individual decision. Off, so each proposal is decided on its own, for every row
+    /// stored before it existed.
+    /// </summary>
+    public bool OwnSendToolWithoutIndividualDecision { get; set; }
+
+    /// <summary>
     /// One of <see cref="NhAssistantMcpTransports"/>.
     /// </summary>
     public string Transport { get; set; } = NhAssistantMcpTransports.StreamableHttp;

@@ -434,7 +434,8 @@ internal static class NhAssistantHttpErrors
         Add(statuses, StatusCodes.Status409Conflict,
             Http.NhAssistantHttpCodes.ConnectionExists,
             Http.NhAssistantHttpCodes.ConnectionDisabled,
-            Http.NhAssistantHttpCodes.AuthModeNotAllowed);
+            Http.NhAssistantHttpCodes.AuthModeNotAllowed,
+            Http.NhAssistantHttpCodes.SendToolUnavailable);
         Add(statuses, StatusCodes.Status400BadRequest,
             Http.NhAssistantHttpCodes.HostBlocked,
             Http.NhAssistantHttpCodes.PathInvalid,

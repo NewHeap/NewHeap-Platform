@@ -72,10 +72,28 @@ public sealed class NhAssistantRuleScriptAgentCeiling
     }
 
     /// <summary>
-    /// The ids of the tools that change something which a version may opt in to; empty for read-only rule
-    /// scripts, which only read, raise and resolve alerts, propose and end the run.
+    /// The tools that change something which a version may opt in to, by id or by a prefix ending in <c>.*</c>
+    /// (<see cref="NhAssistantRuleScriptAgentCeilingBuilder.AllowWrites"/>); empty for read-only rule scripts, which
+    /// only read, raise and resolve alerts, propose and end the run. <see cref="AllowsWrite"/> reads them.
     /// </summary>
     public IReadOnlySet<string> Writes => _writes;
+
+    /// <summary>
+    /// Whether a version may opt in to the tool <paramref name="toolId"/>: one of <see cref="Writes"/> is its id or
+    /// a prefix ending in <c>.*</c> that selects it, as an agent's tool selectors do. A selector itself is no tool,
+    /// so a version never opts in to one.
+    /// </summary>
+    public bool AllowsWrite(string toolId)
+    {
+        ArgumentNullException.ThrowIfNull(toolId);
+        if (toolId.Length == 0 || toolId.EndsWith(".*", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return _writes.Contains(toolId)
+               || _writes.Any(write => write.EndsWith(".*", StringComparison.Ordinal) && toolId.StartsWith(write[..^1], StringComparison.Ordinal));
+    }
 
     /// <summary>
     /// The most calls of writing tools one run of a script makes, whether they run or become proposals;
@@ -170,9 +188,11 @@ public sealed class NhAssistantRuleScriptAgentCeilingBuilder
     }
 
     /// <summary>
-    /// The writing tools, by id, a version may opt in to. A version's script may call only the ones its
-    /// administrator chose, and each call still gets its own approval policy, guards and budget: a tool
-    /// that needs approval records a proposal, one that does not runs. One write per run unless
+    /// The writing tools a version may opt in to, by id or by a prefix ending in <c>.*</c> as an agent's tool
+    /// selectors take them, such as <c>http.send.*</c> for the send tools of single HTTP connections, whose ids
+    /// follow the connections administrators set up. A version's script may call only the tools its administrator
+    /// chose, each by its id, and each call still gets its own approval policy, guards and budget: a tool that
+    /// needs approval records a proposal, one that does not runs. One write per run unless
     /// <see cref="MaxWritesPerRun"/> says more.
     /// </summary>
     public NhAssistantRuleScriptAgentCeilingBuilder AllowWrites(params string[] toolIds)
