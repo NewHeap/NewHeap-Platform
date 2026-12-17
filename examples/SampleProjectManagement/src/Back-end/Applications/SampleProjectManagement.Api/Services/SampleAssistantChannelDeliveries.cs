@@ -5,15 +5,19 @@ using NewHeap.Platform.AI.Chat.AspNet;
 namespace SampleProjectManagement.Api.Services;
 
 /// <summary>
-/// SPM-425: the outbound side of the messaging channel (EC-4). Once a person's message reached a chat through
-/// <see cref="SampleAssistantMessagingChannel"/>, the platform hands what the chat gets to this
-/// <see cref="INhAssistantConversationDeliveryHandler"/> after every turn: the assistant's answer, the approval
-/// card or the question card the turn waits for, and the end of the turn, also of a turn the person started in
-/// the portal. The handler posts them to the messaging app (<see cref="SampleMessagingProvider"/>), so the person
-/// gets the answer without the webhook waiting for it and without <see cref="SampleAssistantMessagingChannel.WaitAsync"/>.
+/// SPM-425: the outbound side of the messaging channel and the team channel (EC-4). Once a person's message
+/// reached a chat through <see cref="SampleAssistantMessagingChannel"/>, the platform hands what the chat gets to
+/// this <see cref="INhAssistantConversationDeliveryHandler"/> after every turn: the assistant's answer, the approval
+/// card or the question card the turn waits for, and the end of the turn, also of a turn the person started in the
+/// portal. Once the team channel reached a project's thread (<see cref="SampleTeamChannel"/>), the thread's turns
+/// come once for everyone in the channel, whoever wrote: a project member, a guest, or the assistant's own run
+/// after a message it kept. The handler posts them to the messaging app (<see cref="SampleMessagingProvider"/>),
+/// so people get the answer without the webhook waiting for it and without
+/// <see cref="SampleAssistantMessagingChannel.WaitAsync"/>. The assistant's note about what its rules did, such
+/// as staying out of small talk, stays in the thread.
 /// <para>
-/// The platform delivers at least once, numbered per chat and person. The handler keeps the last number it
-/// posted per chat and person (<see cref="SampleMessagingChats"/>; an application keeps it in its own tables):
+/// The platform delivers at least once, numbered per chat and person, or per channel thread. The handler keeps the
+/// last number it posted per chat (<see cref="SampleMessagingChats"/>; an application keeps it in its own tables):
 /// a delivery at or below it is a repeat and is dropped, one further ahead waits until the deliveries before
 /// it came, so the messaging app shows every answer once and in order. When the messaging app is down, the
 /// handler throws: the turn is not affected, and the platform delivers again later from the first delivery
@@ -27,6 +31,7 @@ public sealed class SampleAssistantChannelDeliveries(
     public async Task HandleAsync(NhAssistantConversationDelivery delivery, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(delivery);
+        // A channel thread is one chat for everyone in the channel; a person's chat is theirs.
         var chat = chats.Of(delivery.ConversationId, delivery.ReaderActorId);
         await chat.Lock.WaitAsync(cancellationToken);
         try
@@ -67,8 +72,8 @@ public sealed class SampleAssistantChannelDeliveries(
 
     /// <summary>
     /// What the messaging app shows of a delivery: the answer, an approval card, a question card, or a notice
-    /// when a turn failed; nothing for a turn that completed, nor for a delivery whose content the person may
-    /// no longer read.
+    /// when a turn failed; nothing for a turn that completed, for the note of the assistant's rules, nor for a
+    /// delivery whose content may no longer be read.
     /// </summary>
     private static SampleMessagingPost? PostOf(NhAssistantConversationDelivery delivery)
     {
@@ -79,7 +84,8 @@ public sealed class SampleAssistantChannelDeliveries(
 
         return delivery.Kind switch
         {
-            NhAssistantConversationDeliveryKinds.Message when TextOf(delivery.Message) is { Length: > 0 } text
+            NhAssistantConversationDeliveryKinds.Message when delivery.Message?.AuthorKind != NhAssistantMessageAuthorKinds.Rule
+                    && TextOf(delivery.Message) is { Length: > 0 } text
                 => Post(delivery, text),
             NhAssistantConversationDeliveryKinds.Approval when delivery.Approval is { Status: NhAssistantApprovalStatuses.Pending } approval
                 => Post(delivery, approval.Summary) with { ApprovalId = approval.ApprovalId, ProposalHash = approval.ProposalHash },
@@ -105,16 +111,17 @@ public sealed class SampleAssistantChannelDeliveries(
 }
 
 /// <summary>
-/// SPM-425: per chat and person in the messaging app, the last delivery the channel posted, the deliveries that
-/// wait for one before them, and how many repeats it dropped.
+/// SPM-425: per chat in the messaging app, the last delivery the channel posted, the deliveries that wait for one
+/// before them, and how many repeats it dropped: a person's chat per person, a channel thread once for the channel.
 /// </summary>
 public sealed class SampleMessagingChats
 {
     private readonly ConcurrentDictionary<(Guid ConversationId, string ActorId), SampleMessagingChat> _chats = new();
 
-    public SampleMessagingChat Of(Guid conversationId, string actorId)
+    /// <param name="actorId">The person of a chat; <see langword="null"/> for everyone in a channel thread.</param>
+    public SampleMessagingChat Of(Guid conversationId, string? actorId)
     {
-        return _chats.GetOrAdd((conversationId, actorId), _ => new SampleMessagingChat());
+        return _chats.GetOrAdd((conversationId, actorId ?? string.Empty), _ => new SampleMessagingChat());
     }
 }
 
@@ -177,11 +184,11 @@ public sealed class SampleMessagingProvider
 }
 
 /// <summary>
-/// SPM-425: one post in a person's chat in the messaging app: the answer, or a card with the approval's id and
-/// hash or the question's id and choices, which the person's reply sends back to
-/// <c>POST assistant-channel/decisions</c> or <c>POST assistant-channel/answers</c>.
+/// SPM-425: one post in a chat in the messaging app: the answer, or a card with the approval's id and hash or the
+/// question's id and choices, which a reply sends back to the channel's decision or answer endpoint. It names the
+/// person of a chat, or <see langword="null"/> for everyone in a channel thread.
 /// </summary>
-public sealed record SampleMessagingPost(Guid ConversationId, string ActorId, long Sequence, string Kind, string Text)
+public sealed record SampleMessagingPost(Guid ConversationId, string? ActorId, long Sequence, string Kind, string Text)
 {
     public Guid? ApprovalId { get; init; }
 
