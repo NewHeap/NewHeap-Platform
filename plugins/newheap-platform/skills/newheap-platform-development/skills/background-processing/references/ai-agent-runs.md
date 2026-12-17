@@ -894,18 +894,28 @@ as data `NhAssistantDataSkillRequest.ResultSchema`, the subset of JSON Schema a 
 `NhAssistantAgentConfigurationLimits.MaxResultSchemaLength` characters (`resultSchema: invalid` or
 `too-long`; left out keeps the live version's schema, an empty text removes it). A code rule ends with
 `NhAssistantRuleResult.Done(...).WithResult(result)`, a rule script with `done(summary, result)`, and a model
-gives the result as the JSON object its final answer ends with, which the run asks for with the schema as the
-last instruction of its turn. When the run completes, the result of its last turn is checked against the
-schema of the skill it ended in and kept with the run (`NhAssistantAgentRunFacts.ResultJson`,
-`GetResult<TResult>()`, the run result's `ResultJson`); a missing result fails the run with
-`assistant-run-result-missing` and one that does not fit, or is longer than the run result characters, with
-`assistant-run-result-invalid`, both of failure class `validation` and never retried. A skill without a
-schema keeps no result and ends as before. A shadow run checks and keeps its result as a live run does, and a
+with the platform tool `submit_result` (AO-16), whose parameters are the skill's schema and which the last
+instruction of the turn asks for. The tool checks the result at once: one that fits is kept and ends the turn,
+one that does not fit returns `{ success: false, code, place, message }` with the place in the schema and what
+fits there, never the value, so the model corrects it in the same turn; the third attempt that does not fit ends
+the turn. The tool follows `use_skill`: a turn that switches into a skill with a schema is asked for that skill's
+result and offered its schema. While a turn owes its result, other tools get one call less than
+`MaxToolCallsPerTurn`, so a call stays free for it, and the closing call after a tool limit requires
+`submit_result`. A model that does not call the tool may still end its final answer with the result as a JSON
+object in a fenced block; one that called it without a fit fails the run with its last problem. When the run
+completes, the result of its last turn is checked against the schema of the skill it ended in and kept with
+the run (`NhAssistantAgentRunFacts.ResultJson`, `GetResult<TResult>()`, the run result's `ResultJson`); a
+missing result fails the run with `assistant-run-result-missing` and one that does not fit, or is longer than
+the run result characters, with `assistant-run-result-invalid`, both of failure class `validation` and never
+retried. The run then keeps why, content-free with the place first, such as
+`result.daysLate: expected integer, got string.` or `result: missing.` (`NhAssistantAgentRunFacts.ResultProblem`,
+the run result's `ResultProblem`, shown by `nh-assistant-run-result`), so the flow's handler can tell what went
+wrong. A skill without a schema keeps no result and ends as before. A shadow run checks and keeps its result as a live run does, and a
 dry run or a candidate in shadow records the result with the code a live run would fail with
 (`NhAssistantRuleScriptEndDto.Result`, `ResultCode`). Register an `INhAssistantAgentRunEndedHandler` with
 `AddRunEndedHandler<THandler>()` so the flow need not poll: it is called after a run's end is committed,
-with the run's facts as the lookup reads them then (status, failure code, typed result, skill, event key,
-`Shadow`), at least once with the run id as the key, through a background operation per end of
+with the run's facts as the lookup reads them then (status, failure code, typed result or why it did not fit,
+skill, event key, `Shadow`), at least once with the run id as the key, through a background operation per end of
 `AddAssistantAgentRuns` that calls every handler again when one throws. The end marks the run in the same update
 (`EndSignalPending`), so the maintenance queues a signal whose queuing was lost. Without a filter a handler
 learns of every run of every agent; give it one, as `AddRunEndedHandler<THandler>(filter =>
@@ -2652,6 +2662,11 @@ the model and the people who review it.
   `NhAssistantAgentStart`, give its skill a result schema and continue in an `INhAssistantAgentRunEndedHandler`
   whose filter names the agents and trigger kinds it handles, that returns for an end it handled before and
   checks what it acts on (AO-11, SPM-418).
+- Asking a model for a typed result only in the text of its answer, or retrying a whole run after a result that
+  did not fit; the model gives it with `submit_result`, which names the place so it corrects the result in the
+  same turn, and a step that still fails carries `ResultProblem` for the flow (AO-16, SPM-418).
+- An application tool exported as `submit_result`: in a run turn of a skill with a result schema the platform
+  offers its own tool of that name.
 - A flow engine in the platform: the order of steps, people and waiting stay with the application.
 - An approval policy selector that writes, calls a remote service without a deadline or chooses a weaker
   policy when the approver directory answers `Complete: false`; return `null` and keep the policy code
