@@ -41,7 +41,11 @@ OAuth, `forward-user-token` and OAuth client credentials (lane choice HC3). Ever
 review.
 
 Reviewed on 2026-12-17: lane choices LM2, HC6, FS6 and FS7 led to the follow-up decisions AO-14 to AO-16 in section F.
-Decided by Lars on 2026-12-17: all three as advised. They are not built yet.
+Decided by Lars on 2026-12-17: all three as advised. Built the same day in lanes LF, SC and RT and released in
+`nuget-common` 41.4.0 and `@newheap/platform-ai-chat` 0.45.0 (plugin 1.14.7).
+
+Proposed on 2026-12-17, not decided: the follow-ups AO-17 to AO-31 in sections G (security) and H (other). They
+come from what a consuming application had to work around while adopting AO-1 to AO-16.
 
 ## Proposed decisions
 
@@ -60,9 +64,24 @@ Decided by Lars on 2026-12-17: all three as advised. They are not built yet.
 | AO-11 | **An agent as a step of the application's own flow**: start with a skill and typed input, end with a typed result. | C |
 | AO-12 | **Two views across agents**: what starts when, and what ran without approval. | A and C |
 | AO-13 | **Agent packages as a folder of files**, next to the JSON document. | C |
-| AO-14 | **Limits below today's values**: keep LM2 and make the floor visible. | follow-up, decided |
-| AO-15 | **Sending per connection**: a send tool per connection, so approval and running alone can differ per system. | follow-up, decided |
-| AO-16 | **A typed result the model can correct**: a result tool in the turn instead of only a fenced block. | follow-up, decided |
+| AO-14 | **Limits below today's values**: keep LM2 and make the floor visible. | follow-up, released |
+| AO-15 | **Sending per connection**: a send tool per connection, so approval and running alone can differ per system. | follow-up, released |
+| AO-16 | **A typed result the model can correct**: a result tool in the turn instead of only a fenced block. | follow-up, released |
+| AO-17 | **Private networks blocked for HTTP connections**, on a switch of their own. | security, proposed |
+| AO-18 | **Imported rule scripts arrive as candidates** instead of going live. | security, proposed |
+| AO-19 | **A rights check when a switch goes live.** | security, proposed |
+| AO-20 | **A proposal's status readable without a person**, with audit kinds for expiry and withdrawal. | proposed |
+| AO-21 | **Decision audit events carry the subject and run.** | proposed |
+| AO-22 | **An application step can be withdrawn.** | proposed |
+| AO-23 | **The executing agent is known while the application executes.** | proposed |
+| AO-24 | **Per-call seams for the lowest without-approval mode and for HTTP hosts.** | proposed |
+| AO-25 | **A public base address for webhook triggers.** | proposed |
+| AO-26 | **The HTTP tool catalog follows changed bounds.** | proposed (fix) |
+| AO-27 | **An import can let an existing agent join a package.** | proposed |
+| AO-28 | **Host-own metadata stays out of an export.** | proposed |
+| AO-29 | **`HashesOf` and `NhAssistantResults.CodeOf` become public.** | proposed |
+| AO-30 | **The history of switches in "Ran on its own".** | proposed |
+| AO-31 | **The administration's location can open a new agent and the builder.** | proposed |
 
 ## What exists and is reused
 
@@ -450,6 +469,89 @@ Two gaps make this worse:
 - **(c) One retry turn with the reason.** Simple, but it costs a whole turn and leaves both gaps.
 
 The two gaps are fixed under every option.
+
+### G. Security follow-ups (proposed 2026-12-17)
+
+A consuming application adopted AO-1 to AO-16 the same day. Three of the things it ran into are security gaps that every
+application would meet; they are proposed here, not decided.
+
+#### AO-17. Private networks blocked for HTTP connections
+
+`BlockPrivateNetworks` is one switch under `NewHeap:AI:Assistant:Mcp` and governs MCP servers and HTTP connections
+together (HC2). An application that leaves it off for existing MCP servers on a private network leaves HTTP
+connections open too. An administrator who may choose allowed hosts can then name a host whose DNS answer is a
+private address, and an agent reaches the network of the server it runs on (server-side request forgery). Refusing
+IP literals and internal suffixes at save time, as an application can do itself, does not stop a public name that resolves
+inward or later changes its answer.
+
+- **(a) A switch of their own, on by default (advice).**
+  - `NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks`, `true` unless configured otherwise, independent of
+    the MCP switch.
+  - Checked when the connection is made, on the address the DNS lookup returned, so a name that later points inward
+    is refused too. Link-local and metadata addresses stay refused under every setting, as today.
+  - Code may name a few private hosts an application really needs (`AllowPrivateHosts(...)`); configuration can only
+    shorten that list.
+  - A breaking row: an application that reaches a private host over an HTTP connection must name it. HTTP connections
+    exist since 41.3.0.
+- **(b) A switch of their own, off by default.** Nothing breaks, but every application has to know to turn it on.
+- **(c) No change.**
+
+#### AO-18. Imported rule scripts arrive as candidates
+
+A package import (JSON or a folder of files) sets a changed rule script live under the application's ceiling. In an
+application without four eyes on rule scripts, code that nobody on that installation reviewed goes live; a live
+without-approval switch then reads as shadow (WA5), so nothing runs alone, but the script itself runs and proposes.
+An application can hold rule scripts back itself for imports it runs and save them as candidates
+afterwards, but that is not one transaction, and the import of the administration still sets them live.
+
+- **(a) An option of the ceiling (advice).** `UseRuleScriptsAsData(scripts => scripts.ImportAsCandidate())`: for
+  every import path a new or changed rule script becomes the candidate, saved in the importing administrator's name,
+  while the live version keeps running. The import preview says so. Off by default; an application without four
+  eyes on rule scripts turns it on.
+- **(b) Always as a candidate.** Stricter, but breaking for applications that rely on an import going live.
+- **(c) Four eyes on rule scripts.** Exists today (`RequireFourEyes`), but heavy for a small team and it also slows
+  down every edit made in the administration.
+
+#### AO-19. A rights check when a switch goes live
+
+Anyone with the right to change agents can put a without-approval switch live for a tool whose approval policy they
+do not meet themselves. An application that executes as the person who put the switch live (a natural choice,
+because the platform decides as `assistant-system`) rechecks the rights at execution, so nothing happens that may not.
+Every run then fails, and after the fallback's number of failures the switch returns to shadow. That is confusing,
+and it lets someone hand out a standing approval they could not give once.
+
+- **(a) Check at going live (advice).** A switch goes to shadow or live only when the person satisfies the tool's
+  approval policies (`ApprovalPolicy` or its approvers). Otherwise the change is refused with a code of its own, and
+  the administration explains why. Existing live switches stay; a later change meets the check.
+- **(b) Only a warning** in the administration.
+- **(c) No change.**
+
+### H. Further follow-ups (proposed 2026-12-17)
+
+Smaller things a consuming application worked around while adopting AO-1 to AO-16. Each is additive unless the row says
+otherwise.
+
+| # | Follow-up | What it solves | Advice |
+|---|---|---|---|
+| AO-20 | A proposal's status readable by id without a person (`INhAssistantProposalStatus`), and business audit kinds when a deferred proposal expires or is withdrawn at the end of its escalation | An application's own flow that waits for a proposal sees an expiry only when its own wait runs out | (a) both |
+| AO-21 | `AgentProposalApprovedWithoutApproval` and the other decision kinds carry subject type, subject id and run id, as `ApprovalApproved` does | An application that records decisions as events has to look the subject up itself for a switch's decision | (a) add the fields |
+| AO-22 | `INhAssistantAgentTriggers.WithdrawStepAsync(idempotencyKey)`: withdraw a waiting `application-step` input, or cancel its run | A flow that is cancelled or times out leaves its agent run going | (a) yes |
+| AO-23 | The executing agent and proposal are available while the application executes a hand-off (an ambient execution context) | An application cannot tell that a change was caused by an agent's approved proposal, so an event trigger with `not-own-change` cannot filter it; each application builds its own cause scope | (a) yes |
+| AO-24 | Per-call seams: a data-driven lower bound on the without-approval mode that also names the layer that lowered it, and a host source for HTTP connections | Applications now combine a post-configure, a change token and a poller to feed data into options read per call | (a) yes |
+| AO-25 | A public base address for webhook trigger addresses (`NewHeap:AI:Assistant:PublicBaseUrl`) | The administration builds the address from its own origin, which is wrong when the API lives elsewhere | (a) yes, small |
+| AO-26 | The HTTP tool catalog reads its bounds when they change, not once at first use | Timeouts and sizes in the descriptors stay at their first values | fix |
+| AO-27 | An import can let an existing agent that belongs to no package join one, explicitly | Applications use `Relink`, which is meant for parts an administrator unlinked | (a) yes, small |
+| AO-28 | A registration flag for host-own metadata, left out of an export for another host | Every application strips its own entries from an export by hand | (a) yes |
+| AO-29 | `HashesOf` and `NhAssistantResults.CodeOf` become public | Applications copy both | (a) yes, small |
+| AO-30 | "Ran on its own" reports the history of switches in a period (went live, fell back, lowered) | An application that reports switch changes elsewhere keeps its own outbox of them | (a) yes |
+| AO-31 | `NhAssistantAdminLocation` can name the views "new agent" and "new agent with help" | An application opens them by pressing the administration's own buttons | (a) yes, small |
+
+Not a new decision but unfinished: AO-8 named OAuth client credentials and a person's own OAuth for HTTP
+connections, and lane HC built the organization's keys only (HC3). Systems such as accounting packages and office
+suites need OAuth with refresh tokens. It is larger work and needs a train of its own.
+
+Suggested order: AO-17 and AO-18 first, before applications put HTTP connections and imported rule scripts into
+production; then AO-19, AO-20, AO-21 and AO-26; the rest together in one train.
 
 ## Rules for all of it
 
