@@ -510,7 +510,9 @@ public enum NhAssistantAuditEventKind
     /// still became the proposal of the <see cref="ApprovalRequested"/> next to it, which people decide.
     /// <see cref="NhAssistantAuditEvent.ApprovalId"/> is that proposal, <see cref="NhAssistantAuditEvent.ToolId"/>
     /// the tool, <see cref="NhAssistantAuditEvent.WithoutApprovalVersion"/> the switch's version and
-    /// <see cref="NhAssistantAuditEvent.ResultCode"/> <c>shadow</c>.
+    /// <see cref="NhAssistantAuditEvent.ResultCode"/> <c>shadow</c>; <see cref="NhAssistantAuditEvent.RunId"/>,
+    /// <see cref="NhAssistantAuditEvent.SubjectType"/> and <see cref="NhAssistantAuditEvent.SubjectId"/> name the run and
+    /// the object, as on <see cref="ApprovalApproved"/> (AO-21).
     /// </summary>
     AgentProposalWouldRunWithoutApproval = 125,
 
@@ -519,7 +521,9 @@ public enum NhAssistantAuditEventKind
     /// next to the call's <see cref="ToolInvoked"/>. <see cref="NhAssistantAuditEvent.InvocationId"/> is the
     /// call, <see cref="NhAssistantAuditEvent.ToolId"/> the tool, <see cref="NhAssistantAuditEvent.WithoutApprovalVersion"/>
     /// the switch's version and <see cref="NhAssistantAuditEvent.ResultCode"/> how the call ended:
-    /// <c>succeeded</c> or its failure code.
+    /// <c>succeeded</c> or its failure code. <see cref="NhAssistantAuditEvent.RunId"/>,
+    /// <see cref="NhAssistantAuditEvent.SubjectType"/> and <see cref="NhAssistantAuditEvent.SubjectId"/> name the run and
+    /// the object the switch decided for, as on <see cref="ApprovalApproved"/> (AO-21).
     /// </summary>
     AgentToolRanWithoutApproval = 126,
 
@@ -699,7 +703,9 @@ public enum NhAssistantAuditEventKind
     /// application as after a person's approval. <see cref="NhAssistantAuditEvent.ApprovalId"/> is the
     /// proposal, <see cref="NhAssistantAuditEvent.ToolId"/> the tool,
     /// <see cref="NhAssistantAuditEvent.WithoutApprovalVersion"/> the switch's version and
-    /// <see cref="NhAssistantAuditEvent.ResultCode"/> <c>approved</c>.
+    /// <see cref="NhAssistantAuditEvent.ResultCode"/> <c>approved</c>; <see cref="NhAssistantAuditEvent.RunId"/>,
+    /// <see cref="NhAssistantAuditEvent.SubjectType"/> and <see cref="NhAssistantAuditEvent.SubjectId"/> name the run and
+    /// the object, as on <see cref="ApprovalApproved"/> (AO-21).
     /// </summary>
     AgentProposalApprovedWithoutApproval = 190,
 
@@ -709,7 +715,8 @@ public enum NhAssistantAuditEventKind
     /// <see cref="ApprovalRequested"/> next to it. <see cref="NhAssistantAuditEvent.ApprovalId"/> is that
     /// proposal, <see cref="NhAssistantAuditEvent.ToolId"/> the tool,
     /// <see cref="NhAssistantAuditEvent.WithoutApprovalVersion"/> the switch's version and
-    /// <see cref="NhAssistantAuditEvent.ResultCode"/> <c>assistant-without-approval-daily-maximum</c>.
+    /// <see cref="NhAssistantAuditEvent.ResultCode"/> <c>assistant-without-approval-daily-maximum</c>, with the run and
+    /// the object as on <see cref="ApprovalApproved"/> (AO-21).
     /// </summary>
     AgentToolWithoutApprovalHeld = 191,
 
@@ -719,7 +726,9 @@ public enum NhAssistantAuditEventKind
     /// the platform (<c>assistant-system</c>), <see cref="NhAssistantAuditEvent.ObjectId"/> the agent,
     /// <see cref="NhAssistantAuditEvent.ToolId"/> the tool, <see cref="NhAssistantAuditEvent.WithoutApprovalVersion"/>
     /// the switch's new version and <see cref="NhAssistantAuditEvent.ResultCode"/> the reason
-    /// (<c>repeated-failures</c>).
+    /// (<c>repeated-failures</c>). <see cref="NhAssistantAuditEvent.RunId"/> is the run whose failed, stale or uncertain
+    /// outcome tipped it, with <see cref="NhAssistantAuditEvent.SubjectType"/> and
+    /// <see cref="NhAssistantAuditEvent.SubjectId"/> of its thread (AO-21).
     /// </summary>
     AgentToolWithoutApprovalFellBack = 192,
 
