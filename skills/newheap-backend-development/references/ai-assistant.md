@@ -1560,7 +1560,8 @@ public sealed class MessagingDeliveries(MessagingChats chats, MessagingApi api) 
   (`ForChannels`) and the conversation's agent (`ForAgents`); without a filter a handler wants every
   channel and agent. The platform records it per conversation, channel and person, with the tenant and
   language of their latest turn there. From then on every turn in the conversation is delivered to them,
-  also one started in the client, by another participant or by an agent's run.
+  also one started in the client, by another participant or by an agent's run. A turn of an author the
+  application does not know (`NhAssistantExternalAuthor`) records nothing, nor does a context message.
 - The end of every such turn writes, in the transaction that ends it, what it brings to an outbox, in
   order: the assistant's message (`message`, when it holds anything), the approval (`approval`) or the
   question (`question`) it waits for, and its end (`turn-ended`, with `TurnStatus` and `ErrorCode`), from
