@@ -1941,7 +1941,8 @@ await turns.PostContextAsync(person, thread.Data!.ConversationId, new NhAssistan
   `assistant-message-too-long`, and attachments `assistant-files-not-accepted`. The message keeps the
   channel, external id and name without an actor id (`authorKind` `external`, `externalAuthorName`), also
   when the id is later linked to a person; the model reads it as `[name] text`, distinct from people's names.
-  The audit records the external id (`NhAssistantAuditEvent.ExternalAuthorId`) next to the channel. An
+  The audit records the external id (`NhAssistantAuditEvent.ExternalAuthorId`), the channel's opaque id of
+  the author, next to the channel; never the name, which stays on the message. An
   external author decides and answers nothing: `DecideAsync` needs a person, and an approver's decision of
   such a proposal continues the turn for the agent.
 - `PostContextAsync` keeps a message that does not address the agent as context, for an agent with
