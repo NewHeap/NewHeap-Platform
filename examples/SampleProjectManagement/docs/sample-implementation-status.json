@@ -409,7 +409,8 @@
     "SPM-420",
     "SPM-421",
     "SPM-422",
-    "SPM-425"
+    "SPM-425",
+    "SPM-428"
   ],
   "gaps": {
     "SPM-102": "OneOfSchemaTransformer currently clears properties but does not yet construct the two OpenAPI variants.",
@@ -5196,6 +5197,26 @@
       "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantTeamChannelSamplesTests.cs",
       "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
       "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantChannelThreadDeliveryTests.cs"
+    ],
+    "SPM-428": [
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleImportedRuleScriptsComposition.cs",
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantImportedRuleScriptSamplesTests.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptService.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRuleScriptStore.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageService.Planning.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackagePlan.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageLinks.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantRuleScriptImportAsCandidateTests.cs",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/agent-packages/nh-assistant-agent-package-import-dialog.component.html",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/agent-packages/package-parts.ts",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-agent-rule-scripts.component.html",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/models/assistant-agent-package.models.ts",
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-agent-packages.ts",
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-rule-scripts.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-rule-script-import-as-candidate.spec.ts"
     ]
   }
 }

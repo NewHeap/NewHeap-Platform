@@ -1852,7 +1852,8 @@ wrote with `NhAssistantAgentPackageFormat.Read`: an unknown property, a missing 
 or a newer version is refused (`assistant-package-format-unsupported`), and a package above 1 MB or
 with more than 20 agents too (`assistant-package-too-large`). `PreviewImportAsync` (`POST
 admin/agent-packages/preview`) reports per part (`agent`, `runSettings`, `skill:{id}`,
-`trigger:{id}`, `consultation:{type}`, `handOff:{type}`, `metadata:{name}`, `subjectSet:{name}`) whether the import
+`trigger:{id}`, `consultation:{type}`, `handOff:{type}`, `metadata:{name}`, `subjectSet:{name}`, `ruleScript` and
+`ruleScript:{skillId}`) whether the import
 creates, changes or keeps it unchanged, keeps it local because an administrator unlinked it
 (`kept-local`), leaves it behind because the package no longer contains it (`left-behind`), or
 refuses it with the field errors of its save, after one check of the whole package against the host
@@ -1865,7 +1866,11 @@ free is created, one the package linked is upgraded, any other agent with the id
 (`assistant-agent-exists`). Name the technical account per agent in
 `NhAssistantAgentPackageImportOptions.ServiceAccounts` (an upgrade keeps the host's); it must be able
 to sign in. New skills and triggers start in shadow; with `Apply = "shadow"` a changed skill or
-trigger becomes the candidate next to its live version, to compare and promote. Every part is audited
+trigger becomes the candidate next to its live version, to compare and promote. A new or changed rule script
+becomes the candidate in the importing administrator's name, while the live version keeps running, when the
+rule script ceiling has `ImportAsCandidate()` or `RequireFourEyes()` (AO-18, SPM-428), on every path that
+applies a package; the preview names such a part with `AsCandidate`. An application without four eyes on rule
+scripts turns `ImportAsCandidate()` on. Every part is audited
 as its save, then `AdminAgentPackageImported` with the package's id, version and hash only.
 
 Lock what a package must keep with `locks` per agent and part, `*` or fields of
