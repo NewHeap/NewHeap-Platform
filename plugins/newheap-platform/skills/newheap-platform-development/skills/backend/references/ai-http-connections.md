@@ -35,7 +35,8 @@ the allowed hosts of MCP servers for connections; the other network rules of `Ne
 apply unchanged: https unless loopback where loopback is allowed (Development, or `AllowLoopback` outside
 Production), link-local addresses and cloud metadata hosts never, and `ConnectTimeout`. `RequestTimeout` (30
 seconds), `MaxResponseBytes` (256 KiB) and `MaxRequestBytes` (64 KiB) bound one request, each within a hard
-range checked at startup.
+range checked at startup; the tools read them again when a reloaded configuration changes them, without a new
+contract.
 
 Private networks (10/8, 172.16/12, 192.168/16, 100.64/10 and IPv6 unique local addresses) are refused for
 connections by a switch of their own, `NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks`, on unless

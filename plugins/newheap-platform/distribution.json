@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "pluginVersion": "1.14.7",
   "guidanceVersion": "1.14.7",
-  "skillContentHash": "b6450e568d218f08ecf6e00ae3d0047d301da7474c64924bc2a2c5f8369f03d3",
+  "skillContentHash": "07de6ca2d5b5af36bc0416f0db6319bfe2af7c95fbb2978e0693a7b76922a0c5",
   "skills": [
     "newheap-platform-development"
   ],

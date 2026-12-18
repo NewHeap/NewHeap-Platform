@@ -57,3 +57,12 @@ changes.
 | Breaking change | Required action |
 |---|---|
 | The mock API's test of a connection on a private IPv4 address answers `assistant-http-private-network-blocked` unless the scenario allows it. | Set `privateNetworksBlocked: false` or `allowedPrivateHosts` in the scenario's `admin.httpConnections.settings`, or give the connection a `testOutcomes` entry. |
+
+## NewHeap.Platform.AI.Chat.AspNet: the HTTP tool catalog follows changed bounds (AO-26)
+
+- Fix: the descriptors of `http.get`, `http.send` and the send tools of single connections (`http.send.{id}`) read
+  their bounds from the options in effect instead of keeping the values of their first use: a reloaded
+  configuration that changes `NewHeap:AI:Assistant:HttpConnections:RequestTimeout`, `MaxResponseBytes` or
+  `MaxRequestBytes` gives the next listing and turn the new timeout, result limit and input limit. The send tools of
+  single connections are rebuilt at the next listing, without waiting for the check interval. The bounds are part of
+  no contract or attestation hash, so no contract, proposal or switch changes.

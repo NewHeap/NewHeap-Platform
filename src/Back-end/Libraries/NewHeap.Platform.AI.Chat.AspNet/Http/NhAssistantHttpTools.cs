@@ -20,22 +20,31 @@ namespace NewHeap.Platform.AI.Chat.AspNet.Http;
 /// and is never run without approval. Both take a connection by name, a relative path and a query, never a full
 /// address, so a model or script cannot choose the host. Every call runs through the shared invoker with the
 /// code's policy; the connections carry the organization's credential only, so the tools accept an agent grant
-/// (<c>Grant("http.get")</c>). The catalog is built once.
+/// (<c>Grant("http.get")</c>). The tools' contracts are fixed when the catalog is first read; their bounds (the
+/// timeout, the largest result and the largest input of a call) follow the request timeout and the byte limits of the
+/// options in effect, also after a reloaded configuration changed them (AO-26). The bounds are no part of a contract
+/// or attestation hash, so a change of them changes no contract.
 /// </summary>
 internal sealed class NhAssistantHttpToolCatalog : INhAiAttestedToolCatalog
 {
-    private readonly Lazy<View> _view;
+    private readonly NhAssistantHttpConnectionRegistration _registration;
+    private readonly IOptionsMonitor<NhAssistantOptions> _options;
+    private readonly Lazy<string> _policy;
+    private View? _view;
 
     public NhAssistantHttpToolCatalog(
         NhAssistantHttpConnectionRegistration registration,
         NhAssistantRegistrationState state,
-        IOptions<NhAssistantOptions> options)
+        IOptionsMonitor<NhAssistantOptions> options)
     {
         ArgumentNullException.ThrowIfNull(registration);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(options);
-        _view = new Lazy<View>(
-            () => View.Create(registration, PolicyOf(registration, state, options.Value), options.Value.HttpConnections),
+        _registration = registration;
+        _options = options;
+        // The policy is part of the contract, so it stays as it was first read.
+        _policy = new Lazy<string>(
+            () => PolicyOf(registration, state, options.CurrentValue),
             LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
@@ -50,20 +59,38 @@ internal sealed class NhAssistantHttpToolCatalog : INhAiAttestedToolCatalog
 
     public NhAiToolCatalogGovernance Governance => NhAiToolCatalogGovernance.SharedInvoker;
 
-    public IReadOnlyList<NhAiToolDescriptor> Descriptors => _view.Value.Descriptors;
+    public IReadOnlyList<NhAiToolDescriptor> Descriptors => Current().Descriptors;
 
-    public NhAiToolCatalogManifest Manifest => _view.Value.Manifest;
+    public NhAiToolCatalogManifest Manifest => Current().Manifest;
 
-    public string AttestationHash => _view.Value.Manifest.SchemaHash;
+    public string AttestationHash => Current().Manifest.SchemaHash;
 
     public IReadOnlyList<AIFunction> CreateFunctions(IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return _view.Value.Descriptors
+        return Current().Descriptors
             .Select(descriptor => descriptor.Id == NhAssistantHttpConnections.SendToolId
                 ? CreateFunction(descriptor, services, (handler, input, context, token) => handler.SendAsync(input, context, token))
                 : CreateFunction(descriptor, services, (handler, input, context, token) => handler.GetAsync(input, context, token)))
             .ToArray();
+    }
+
+    /// <summary>
+    /// The view of the bounds in effect: the one built last while the options give the same bounds, otherwise a new
+    /// one with the same contracts. Two readers that build at once build equal views.
+    /// </summary>
+    private View Current()
+    {
+        var bounds = NhAssistantHttpToolBounds.Of(_options.CurrentValue.HttpConnections);
+        var view = Volatile.Read(ref _view);
+        if (view is not null && view.Bounds == bounds)
+        {
+            return view;
+        }
+
+        var built = View.Create(_registration, _policy.Value, bounds);
+        Volatile.Write(ref _view, built);
+        return built;
     }
 
     /// <summary>
@@ -138,14 +165,11 @@ internal sealed class NhAssistantHttpToolCatalog : INhAiAttestedToolCatalog
         }
     }
 
-    /// <summary>The descriptors and manifest of the tools.</summary>
-    private sealed record View(IReadOnlyList<NhAiToolDescriptor> Descriptors, NhAiToolCatalogManifest Manifest)
+    /// <summary>The descriptors and manifest of the tools under one set of bounds.</summary>
+    private sealed record View(IReadOnlyList<NhAiToolDescriptor> Descriptors, NhAiToolCatalogManifest Manifest, NhAssistantHttpToolBounds Bounds)
     {
-        public static View Create(NhAssistantHttpConnectionRegistration registration, string policy, NhAssistantHttpConnectionOptions limits)
+        public static View Create(NhAssistantHttpConnectionRegistration registration, string policy, NhAssistantHttpToolBounds bounds)
         {
-            var timeout = limits.BoundedRequestTimeout() + TimeSpan.FromSeconds(10);
-            // The answer may be escaped once more in the result's JSON.
-            var maxResultBytes = (limits.BoundedMaxResponseBytes() * 2) + 4_096;
             var descriptors = new List<NhAiToolDescriptor>
             {
                 Descriptor(
@@ -160,8 +184,8 @@ internal sealed class NhAssistantHttpToolCatalog : INhAiAttestedToolCatalog
                     GetInputSchema)
                     with
                     {
-                        Timeout = timeout,
-                        MaxResultBytes = maxResultBytes,
+                        Timeout = bounds.Timeout,
+                        MaxResultBytes = bounds.MaxResultBytes,
                         MaxInputBytes = 16_384,
                         MaxConcurrency = 8
                     }
@@ -181,9 +205,9 @@ internal sealed class NhAssistantHttpToolCatalog : INhAiAttestedToolCatalog
                     SendInputSchema)
                     with
                     {
-                        Timeout = timeout,
-                        MaxResultBytes = maxResultBytes,
-                        MaxInputBytes = limits.BoundedMaxRequestBytes() + 16_384,
+                        Timeout = bounds.Timeout,
+                        MaxResultBytes = bounds.MaxResultBytes,
+                        MaxInputBytes = bounds.MaxSendInputBytes,
                         MaxConcurrency = 4,
                         Approval = NhAiApprovalRequirement.Required,
                         Idempotency = NhAiIdempotencySupport.Required,
@@ -207,7 +231,7 @@ internal sealed class NhAssistantHttpToolCatalog : INhAiAttestedToolCatalog
                         ExportName = descriptor.ExportName
                     })
                     .ToArray());
-            return new View(ordered, manifest);
+            return new View(ordered, manifest, bounds);
         }
 
         private static NhAiToolDescriptor Descriptor(
@@ -263,7 +287,7 @@ internal sealed class NhAssistantHttpToolCatalog : INhAiAttestedToolCatalog
     internal static NhAiToolDescriptor SendToDescriptor(
         NhAssistantHttpConnectionRegistration registration,
         string policy,
-        NhAssistantHttpConnectionOptions limits,
+        NhAssistantHttpToolBounds bounds,
         AssistantMcpServer connection,
         bool requireIndividualDecision)
     {
@@ -308,9 +332,9 @@ internal sealed class NhAssistantHttpToolCatalog : INhAiAttestedToolCatalog
             DataClassification = registration.DataClassification,
             // The connections carry the organization's credential only, never a person's.
             AllowAgentGrant = true,
-            Timeout = limits.BoundedRequestTimeout() + TimeSpan.FromSeconds(10),
-            MaxResultBytes = (limits.BoundedMaxResponseBytes() * 2) + 4_096,
-            MaxInputBytes = limits.BoundedMaxRequestBytes() + 16_384,
+            Timeout = bounds.Timeout,
+            MaxResultBytes = bounds.MaxResultBytes,
+            MaxInputBytes = bounds.MaxSendInputBytes,
             MaxConcurrency = 4,
             Approval = NhAiApprovalRequirement.Required,
             Idempotency = NhAiIdempotencySupport.Required,
@@ -352,6 +376,24 @@ internal sealed class NhAssistantHttpToolCatalog : INhAiAttestedToolCatalog
     internal static string Hash(string value)
     {
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    }
+}
+
+/// <summary>
+/// The bounds of a call of the HTTP tools as the options in effect give them (AO-26): the request timeout with ten
+/// seconds for the invoker, twice the response limit with room for the result's envelope (the answer may be escaped
+/// once more in the result's JSON), and the request limit with room for the arguments of a send. No contract or
+/// attestation hash includes them.
+/// </summary>
+internal sealed record NhAssistantHttpToolBounds(TimeSpan Timeout, int MaxResultBytes, int MaxSendInputBytes)
+{
+    public static NhAssistantHttpToolBounds Of(NhAssistantHttpConnectionOptions limits)
+    {
+        ArgumentNullException.ThrowIfNull(limits);
+        return new NhAssistantHttpToolBounds(
+            limits.BoundedRequestTimeout() + TimeSpan.FromSeconds(10),
+            (limits.BoundedMaxResponseBytes() * 2) + 4_096,
+            limits.BoundedMaxRequestBytes() + 16_384);
     }
 }
 

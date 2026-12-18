@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -769,6 +770,50 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
             new { token = together.GetProperty("token").GetString(), decision = "approve" });
         Assert.Equal(2, JsonDocument.Parse(await decided.Content.ReadAsStringAsync()).RootElement.GetProperty("succeeded").GetInt32());
         Assert.Empty(api.Requests);
+    }
+
+    [Fact]
+    public async Task The_tools_read_their_bounds_when_a_reloaded_configuration_changes_them()
+    {
+        await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, new NhAiScriptedChatClient(), http: OwnSendTools);
+        await AddRowAsync(host, ConnectionId, "http://localhost:9/api", ownSendTool: true);
+        var catalog = host.Services.GetServices<INhAiChangingToolCatalog>().OfType<NhAssistantHttpSendToolCatalog>().Single();
+        var tools = host.Services.GetServices<INhAiToolCatalog>().OfType<NhAssistantHttpToolCatalog>().Single();
+        var get = Descriptor(host, NhAssistantHttpConnections.GetToolId);
+        var send = Descriptor(host, NhAssistantHttpConnections.SendToolId);
+        var own = (await SendToolAsync(host, OwnSendToolId, reload: true))!;
+        var attestation = tools.AttestationHash;
+
+        // Today's bounds: 30 seconds, 256 KiB answers and 64 KiB bodies, with the invoker's room on top.
+        Assert.Equal((TimeSpan.FromSeconds(40), (256 * 1024 * 2) + 4_096), (get.Timeout, get.MaxResultBytes));
+        Assert.Equal((TimeSpan.FromSeconds(40), (64 * 1024) + 16_384), (send.Timeout, send.MaxInputBytes));
+        Assert.Equal((TimeSpan.FromSeconds(40), (256 * 1024 * 2) + 4_096, (64 * 1024) + 16_384), (own.Timeout, own.MaxResultBytes, own.MaxInputBytes));
+
+        // AO-26: an installation lowers the bounds and reloads its configuration while the host runs.
+        var configuration = (IConfigurationRoot)host.Services.GetRequiredService<IConfiguration>();
+        configuration["NewHeap:AI:Assistant:HttpConnections:RequestTimeout"] = "00:00:05";
+        configuration["NewHeap:AI:Assistant:HttpConnections:MaxResponseBytes"] = "2048";
+        configuration["NewHeap:AI:Assistant:HttpConnections:MaxRequestBytes"] = "4096";
+        configuration.Reload();
+
+        // The next listing and the functions of the next turn read them; the contracts stay as they were.
+        var changedGet = Descriptor(host, NhAssistantHttpConnections.GetToolId);
+        var changedSend = Descriptor(host, NhAssistantHttpConnections.SendToolId);
+        Assert.Equal((TimeSpan.FromSeconds(15), 8_192, 16_384), (changedGet.Timeout, changedGet.MaxResultBytes, changedGet.MaxInputBytes));
+        Assert.Equal((TimeSpan.FromSeconds(15), 8_192, 20_480), (changedSend.Timeout, changedSend.MaxResultBytes, changedSend.MaxInputBytes));
+        Assert.Equal((get.ContractHash, send.ContractHash, attestation), (changedGet.ContractHash, changedSend.ContractHash, tools.AttestationHash));
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var function = tools.CreateFunctions(scope.ServiceProvider).OfType<INhAiGovernedAIFunction>().Single(item => item.Descriptor.Id == NhAssistantHttpConnections.SendToolId);
+            Assert.Equal((TimeSpan.FromSeconds(15), 20_480), (function.Descriptor.Timeout, function.Descriptor.MaxInputBytes));
+            NhAiToolCatalogAttestation.Validate(tools, scope.ServiceProvider);
+        }
+
+        // The send tool of the connection follows at the next listing, without waiting for the check interval.
+        await catalog.RefreshAsync(CancellationToken.None);
+        var changedOwn = (await SendToolAsync(host, OwnSendToolId))!;
+        Assert.Equal((TimeSpan.FromSeconds(15), 8_192, 20_480), (changedOwn.Timeout, changedOwn.MaxResultBytes, changedOwn.MaxInputBytes));
+        Assert.Equal(own.ContractHash, changedOwn.ContractHash);
     }
 
     [Fact]
