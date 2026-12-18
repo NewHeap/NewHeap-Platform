@@ -586,6 +586,92 @@ public sealed class AssistantPlacedProposalTests(AssistantDatabaseFixture databa
                 or NhAssistantAgentNotificationKind.RunEndedWithProposals);
     }
 
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task A_proposals_status_reads_without_a_person_and_its_expiry_and_the_end_of_its_escalation_are_audited(AssistantTestProvider provider)
+    {
+        // AO-20: an application's flow reads a deferred proposal's status by id, content-free and within its
+        // tenant, and the business audit learns when a proposal expires, escalates and is withdrawn at the end
+        // of its escalation, with the run and the object.
+        var clock = new AssistantTestClock(new DateTimeOffset(2031, 6, 2, 9, 0, 0, TimeSpan.Zero));
+        await using var app = await StartAsync(provider, clock: clock);
+        var project = AddProject(app, tenant: "tenant-a");
+        var escalating = await StartRunAsync(app, RemindedAgent, Project(project), initiator: Runner);
+        var expiring = await StartRunAsync(app, FollowUp, Project(project), initiator: Runner);
+        Script(app).Run = async (context, cancellationToken) =>
+        {
+            Script(app).Proposals.Enqueue(await context.ProposeAsync(TestPlacementToolCatalog.CloseToolId, new ProjectCloseInput(project), null, cancellationToken));
+            return NhAssistantRuleResult.Done("Proposed to close the project.");
+        };
+        await RunTurnAsync(app, escalating);
+        await RunTurnAsync(app, expiring);
+        var escalated = Assert.Single(await WithRunsAsync(app, runs => runs.GetRunApprovalsAsync(escalating.Run.Id, CancellationToken.None)));
+        var expired = Assert.Single(await WithRunsAsync(app, runs => runs.GetRunApprovalsAsync(expiring.Run.Id, CancellationToken.None)));
+
+        var waiting = (await StatusAsync(app, escalated.Id, "tenant-a")).Data!;
+        Assert.Equal(
+            (NhAssistantApprovalStatuses.Pending, true, false, NhAssistantApprovalModes.Deferred),
+            (waiting.Status, waiting.CanBeDecided, waiting.IsClosed, waiting.Mode));
+        Assert.Equal(
+            (TestPlacementToolCatalog.CloseToolId, RemindedAgent, Project(project), (Guid?)escalating.Run.Id, RemindedPolicyId, "tenant-a"),
+            (waiting.ToolId, waiting.AgentId, waiting.Subject, waiting.RunId, waiting.PolicyId, waiting.TenantId));
+        Assert.Equal((escalated.ProposalId, escalated.ConversationId, clock.GetUtcNow().AddDays(2)), (waiting.ProposalId, waiting.ConversationId, waiting.ExpiresAt));
+        Assert.Null(waiting.EscalatedAt);
+        Assert.Null(waiting.DecidedAt);
+        // An unknown proposal and one of another tenant read as unknown, never as an exception; without a tenant
+        // the application's own code reads any.
+        Assert.Equal(NhAssistantErrorCodes.ApprovalNotFound, FirstCode(await StatusAsync(app, Guid.NewGuid())));
+        Assert.Equal(NhAssistantErrorCodes.ApprovalNotFound, FirstCode(await StatusAsync(app, escalated.Id, "tenant-b")));
+        Assert.True((await StatusAsync(app, escalated.Id)).Success);
+
+        // At the end of its lifetime the policy escalates the first proposal; the second waits a day longer.
+        var maintenance = app.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<NhAssistantRunMaintenance>().Single();
+        var audit = app.Services.GetRequiredService<CapturedBusinessAuditSink>();
+        clock.Advance(TimeSpan.FromDays(2));
+        await maintenance.RunOnceAsync(CancellationToken.None);
+        var escalation = Assert.Single(audit.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentProposalEscalated);
+        Assert.Equal(
+            (escalated.Id, EscalationPolicyId, RemindedPolicyId, NhAssistantProposalInvalidation.SystemActorId),
+            (escalation.ApprovalId, escalation.ResultCode, escalation.ApprovalPolicyId, escalation.ActorId));
+        Assert.Equal(("project", project.ToString(), (Guid?)escalating.Run.Id), (escalation.SubjectType, escalation.SubjectId, escalation.RunId));
+        var underEscalation = (await StatusAsync(app, escalated.Id, "tenant-a")).Data!;
+        Assert.Equal((NhAssistantApprovalStatuses.Pending, true), (underEscalation.Status, underEscalation.CanBeDecided));
+        Assert.Equal((clock.GetUtcNow(), clock.GetUtcNow().AddDays(1)), (underEscalation.EscalatedAt, underEscalation.ExpiresAt));
+        Assert.DoesNotContain(audit.Events, evt => evt.Kind is NhAssistantAuditEventKind.AgentProposalExpired or NhAssistantAuditEventKind.AgentProposalWithdrawnAfterEscalation);
+
+        // A day later both lifetimes ended: before the maintenance's next pass nobody can decide them any more.
+        clock.Advance(TimeSpan.FromDays(1));
+        Assert.Equal(
+            (NhAssistantApprovalStatuses.Pending, false),
+            ((await StatusAsync(app, expired.Id)).Data!.Status, (await StatusAsync(app, expired.Id)).Data!.CanBeDecided));
+        await maintenance.RunOnceAsync(CancellationToken.None);
+
+        var withdrawn = Assert.Single(audit.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentProposalWithdrawnAfterEscalation);
+        Assert.Equal(
+            (escalated.Id, NhAssistantProposalExpiryActions.Withdraw, ("project", project.ToString(), (Guid?)escalating.Run.Id)),
+            (withdrawn.ApprovalId, withdrawn.ResultCode, (withdrawn.SubjectType, withdrawn.SubjectId, withdrawn.RunId)));
+        var lapsed = Assert.Single(audit.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentProposalExpired);
+        Assert.Equal(
+            (expired.Id, NhAssistantProposalExpiryActions.Withdraw, PolicyId, ("project", project.ToString(), (Guid?)expiring.Run.Id)),
+            (lapsed.ApprovalId, lapsed.ResultCode, lapsed.ApprovalPolicyId, (lapsed.SubjectType, lapsed.SubjectId, lapsed.RunId)));
+        foreach (var approvalId in new[] { escalated.Id, expired.Id })
+        {
+            var closed = (await StatusAsync(app, approvalId, "tenant-a")).Data!;
+            Assert.Equal((NhAssistantApprovalStatuses.Expired, true, false), (closed.Status, closed.IsClosed, closed.CanBeDecided));
+        }
+
+        // The next pass finds nothing more to close or record.
+        await maintenance.RunOnceAsync(CancellationToken.None);
+        Assert.Single(audit.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentProposalExpired);
+    }
+
+    private static async Task<TaskResult<NhAssistantProposalStatusInfo>> StatusAsync(AssistantWebApplication app, Guid approvalId, string? tenantId = null)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<INhAssistantProposalStatus>().GetAsync(approvalId, tenantId);
+    }
+
     private static async Task<JsonElement> SummarizeAsync(HttpClient client)
     {
         using var response = await client.PostAsync(

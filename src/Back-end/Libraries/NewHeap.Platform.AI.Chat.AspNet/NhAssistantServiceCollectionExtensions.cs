@@ -188,6 +188,8 @@ public static class NhAssistantServiceCollectionExtensions
             // the report deadline.
             services.TryAddScoped<NhAssistantApplicationExecutions>();
             services.TryAddScoped<INhAssistantProposalExecutionReports>(provider => provider.GetRequiredService<NhAssistantApplicationExecutions>());
+            // AO-20: a proposal's status by id for the application's own flows, without a person.
+            services.TryAddScoped<INhAssistantProposalStatus, NhAssistantProposalStatusReader>();
             // A person's inline approval of a tool declared with AlsoInline is handed off the same way (LS17).
             services.TryAddScoped<Runs.INhAssistantInlineHandOffs>(provider => provider.GetRequiredService<NhAssistantApplicationExecutions>());
             // The report of such an approval continues the person's chat with ContinueChatAfterReport (FB61).

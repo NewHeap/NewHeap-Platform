@@ -805,15 +805,23 @@ internal sealed class NhAssistantApplicationExecutions(
     /// </summary>
     private static ExecutionHome HomeOf(AssistantConversation conversation, AssistantApproval approval)
     {
+        return new ExecutionHome(conversation.Id, conversation.AgentId, conversation.TenantId, null, ChatSubjectOf(approval));
+    }
+
+    /// <summary>
+    /// The object a proposal of a person's chat names: its first target, or the whole application when the tool
+    /// names none.
+    /// </summary>
+    internal static NhAiSubjectRef ChatSubjectOf(AssistantApproval approval)
+    {
         var target = NhAssistantProposalSerializer.Deserialize(approval.ProposalJson).Targets.FirstOrDefault();
-        var subject = target is not null
-                      && NhAiSubjectRef.IsValidType(target.Type)
-                      && !string.IsNullOrWhiteSpace(target.Id)
-                      && target.Id.Length <= NhAiSubjectRef.MaxIdLength
-                      && target.Id.Trim() == target.Id
+        return target is not null
+               && NhAiSubjectRef.IsValidType(target.Type)
+               && !string.IsNullOrWhiteSpace(target.Id)
+               && target.Id.Length <= NhAiSubjectRef.MaxIdLength
+               && target.Id.Trim() == target.Id
             ? new NhAiSubjectRef(target.Type, target.Id)
             : NhAiSystemSubjects.Global;
-        return new ExecutionHome(conversation.Id, conversation.AgentId, conversation.TenantId, null, subject);
     }
 
     /// <summary>

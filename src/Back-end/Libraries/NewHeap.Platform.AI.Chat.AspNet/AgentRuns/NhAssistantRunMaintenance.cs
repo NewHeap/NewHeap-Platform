@@ -449,6 +449,14 @@ internal sealed class NhAssistantRunMaintenance(
                         approval.Id,
                         approval.RunId,
                         cancellationToken);
+                    // AO-20: the business audit learns that the proposal waits on under the escalation policy.
+                    await services.GetRequiredService<NhAssistantAgentEvents>().ProposalAsync(
+                        NhAssistantAuditEventKind.AgentProposalEscalated,
+                        escalatedThread,
+                        approval,
+                        NhAssistantProposalInvalidation.SystemActorId,
+                        escalation.Id,
+                        cancellationToken);
                     escalations.Add((approval, escalatedThread));
                 }
                 continue;
@@ -468,6 +476,10 @@ internal sealed class NhAssistantRunMaintenance(
                     approval.Id,
                     approval.RunId,
                     cancellationToken);
+                if (approval.Mode == NhAssistantApprovalModes.Deferred)
+                {
+                    await DeferredProposalExpiredAsync(runs, services, approval, policy, cancellationToken);
+                }
                 if (approval.ConsultationId is not null)
                 {
                     await ConsultationProposalExpiredAsync(runs, notifier, services, approval, cancellationToken);
@@ -493,6 +505,35 @@ internal sealed class NhAssistantRunMaintenance(
         }
 
         await NotifyPerRunAsync(notifier, NhAssistantAgentNotificationKind.ProposalEscalated, escalations, cancellationToken);
+    }
+
+    /// <summary>
+    /// Records that a deferred proposal expired without a decision (AO-20): as
+    /// <see cref="NhAssistantAuditEventKind.AgentProposalWithdrawnAfterEscalation"/> at the end of its escalation,
+    /// otherwise as <see cref="NhAssistantAuditEventKind.AgentProposalExpired"/>, with what its policy did on expiry,
+    /// the run and the object. A proposal whose thread is gone records nothing.
+    /// </summary>
+    private static async Task DeferredProposalExpiredAsync(
+        NhAssistantRunStore runs,
+        IServiceProvider services,
+        AssistantApproval approval,
+        NhAiApprovalPolicy? policy,
+        CancellationToken cancellationToken)
+    {
+        if (await runs.FindThreadByConversationAsync(approval.ConversationId, cancellationToken) is not { } thread)
+        {
+            return;
+        }
+
+        await services.GetRequiredService<NhAssistantAgentEvents>().ProposalAsync(
+            approval.EscalatedAt is null
+                ? NhAssistantAuditEventKind.AgentProposalExpired
+                : NhAssistantAuditEventKind.AgentProposalWithdrawnAfterEscalation,
+            thread,
+            approval,
+            NhAssistantProposalInvalidation.SystemActorId,
+            NhAssistantProposalExpiryActions.Of(policy?.OnExpiry),
+            cancellationToken);
     }
 
     /// <summary>
