@@ -19,7 +19,7 @@ public interface INhAssistantHttpConnections
     /// What the code and the configuration allow: the authentication modes administrators may choose, the
     /// hosts a connection may use, whether <c>http.send</c> is registered, whether a connection may have a send
     /// tool of its own and drop its individual decision (AO-15), whether private networks are blocked and which
-    /// private hosts the code allows (AO-17), and the bounds of one request.
+    /// private hosts the code allows (AO-17), whether a host source adds hosts (AO-24), and the bounds of one request.
     /// </summary>
     NhAssistantHttpConnectionSettingsDto GetSettings();
 
@@ -87,7 +87,8 @@ public interface INhAssistantHttpConnections
 /// <c>connection</c>. It shares one namespace with the MCP servers.</param>
 /// <param name="DisplayName">At most 200 characters.</param>
 /// <param name="Url">The base address, an absolute https URL of at most 2,048 characters on a host of
-/// <c>NewHeap:AI:Assistant:HttpConnections:AllowedHosts</c>; http only to loopback where loopback is allowed.
+/// <c>NewHeap:AI:Assistant:HttpConnections:AllowedHosts</c> or of the application's host source; http only to
+/// loopback where loopback is allowed.
 /// Every path a tool sends stays below it.</param>
 /// <param name="AuthMode">One of the modes <see cref="NhAssistantHttpConnectionSettingsDto.AuthModes"/> lists.</param>
 /// <param name="HeaderName">For <c>api-key</c>: the header that carries the key, <c>X-Api-Key</c> when
@@ -229,6 +230,12 @@ public sealed record NhAssistantHttpConnectionSettingsDto(
     /// private networks are not blocked.
     /// </summary>
     public IReadOnlyList<string> AllowedPrivateHosts { get; init; } = [];
+
+    /// <summary>
+    /// Whether the application registered a host source (<see cref="INhAssistantHttpConnectionHostSource"/>, AO-24)
+    /// that allows hosts its own data names next to <see cref="AllowedHosts"/>, read per call.
+    /// </summary>
+    public bool HostSource { get; init; }
 }
 
 /// <summary>

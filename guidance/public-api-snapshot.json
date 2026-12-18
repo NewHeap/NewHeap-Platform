@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.7",
   "backEnd": {
-    "hash": "baf81e2020ff345423fbd23e8b5968dce103e5cea4ebd408bf06c19e45322257",
-    "declarationCount": 15524,
+    "hash": "61a5b6307035926bd7a7fad756302fac84d1d275790829ec1ae84c70c2595613",
+    "declarationCount": 15530,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -8723,6 +8723,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
+        "declaration": "public bool HostSource { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionContracts.cs",
         "declaration": "public sealed record NhAssistantHttpResponse( string Connection, string Method, string Path, bool Sent, int? Status, string? ContentType, JsonElement? Json, string? Text, int RequestBytes, bool Untrusted = true);"
       },
       {
@@ -8804,6 +8808,18 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionEndpoints.cs",
         "declaration": "public Task ExecuteAsync(HttpContext httpContext) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionHostSource.cs",
+        "declaration": "public interface INhAssistantHttpConnectionHostSource {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionHostSource.cs",
+        "declaration": "public bool HasSource => _sources.Length > 0;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionHostSource.cs",
+        "declaration": "public async Task<IReadOnlyList<string>> AllowedHostsAsync(CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionService.cs",
@@ -8935,6 +8951,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public NhAssistantHttpConnectionsBuilder UseHostSource<THostSource>() where THostSource : class, INhAssistantHttpConnectionHostSource {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
         "declaration": "public NhAssistantHttpConnectionsBuilder WithDataClassification(NhAiDataClassification classification) {"
       },
       {
@@ -8956,6 +8976,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
         "declaration": "public IReadOnlyList<string> PrivateHosts { get; init; } = [];"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
+        "declaration": "public IReadOnlyList<Type> HostSources { get; init; } = [];"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnections.cs",
@@ -67529,6 +67553,8 @@
       "NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX",
       "AllowSendToolPerConnection",
       "AllowPrivateHosts",
+      "UseHostSource",
+      "INhAssistantHttpConnectionHostSource",
       "NhAssistantHttpSendToolCeilingBuilder",
       "AllowWithoutIndividualDecision",
       "SendToolIdOf",

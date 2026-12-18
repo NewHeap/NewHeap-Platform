@@ -130,7 +130,8 @@ internal sealed record NhAssistantHttpAnswer(int Status, string? MediaType, stri
 
 /// <summary>
 /// Sends the requests of HTTP connections with the outbound rules of MCP servers, without the MCP protocol: the
-/// connection's own allowed hosts instead of those of MCP servers, https unless loopback where loopback is
+/// connection's own allowed hosts instead of those of MCP servers (the configured ones and those of the application's
+/// host sources, read per call), https unless loopback where loopback is
 /// allowed, the address checked again after DNS resolution at every connection (link-local addresses and cloud
 /// metadata hosts always, and private networks by the connections' own switch, AO-17, for every host the code did
 /// not name with <c>AllowPrivateHosts</c>), never a redirect, the credential of the connection's authentication mode
@@ -144,6 +145,7 @@ internal sealed class NhAssistantHttpConnectionClient(
     NhAssistantMcpAuthModeCatalog modes,
     IEnumerable<INhAssistantMcpCredentialProvider> providers,
     NhAssistantHttpConnectionRegistration registration,
+    NhAssistantHttpConnectionHosts hosts,
     IOptionsMonitor<NhAssistantOptions> options)
 {
     private readonly INhAssistantMcpCredentialProvider[] _providers = providers.ToArray();
@@ -162,7 +164,8 @@ internal sealed class NhAssistantHttpConnectionClient(
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(request);
         var settings = options.CurrentValue;
-        var allowedHosts = settings.HttpConnections.AllowedHosts.ToArray();
+        // The configured hosts and those the application's host sources name for this call (AO-24).
+        var allowedHosts = (await hosts.AllowedHostsAsync(cancellationToken)).ToArray();
         if (!Uri.TryCreate(connection.Url, UriKind.Absolute, out var baseAddress)
             || guard.CheckUri(baseAddress, allowedHosts, requireListed: true) is not null)
         {

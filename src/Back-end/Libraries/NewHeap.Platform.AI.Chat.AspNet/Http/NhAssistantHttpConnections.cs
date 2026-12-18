@@ -134,7 +134,9 @@ public static class NhAssistantHttpConnections
     /// the admin policy and <see cref="INhAssistantHttpConnections"/>. Agents use the tools only through their tool
     /// selectors (<c>http.*</c>) and, for work on their own, a grant (<c>Grant("http.get")</c>); a rule script needs
     /// <c>http.send</c> in <c>AllowWrites</c>, and its write becomes a proposal. The hosts come from
-    /// <c>NewHeap:AI:Assistant:HttpConnections:AllowedHosts</c>, which allows none until it names them. A host that
+    /// <c>NewHeap:AI:Assistant:HttpConnections:AllowedHosts</c>, which allows none until it names them, and from the
+    /// application's own data through <see cref="NhAssistantHttpConnectionsBuilder.UseHostSource{THostSource}"/> (AO-24),
+    /// read per call. A host that
     /// resolves into a private network is refused when the connection is made unless the code names it with
     /// <see cref="NhAssistantHttpConnectionsBuilder.AllowPrivateHosts"/> or the configuration turns
     /// <c>NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks</c> off (AO-17). With
@@ -157,6 +159,11 @@ public static class NhAssistantHttpConnections
         configure?.Invoke(setup);
         var registration = setup.Build();
         builder.Services.AddSingleton(registration);
+        foreach (var hostSource in registration.HostSources)
+        {
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped(typeof(INhAssistantHttpConnectionHostSource), hostSource));
+        }
+        builder.Services.TryAddScoped<NhAssistantHttpConnectionHosts>();
         builder.Services.TryAddScoped<NhAssistantHttpConnectionClient>();
         builder.Services.TryAddScoped<NhAssistantHttpToolHandler>();
         builder.Services.TryAddScoped<NhAssistantHttpConnectionService>();
@@ -185,6 +192,7 @@ public sealed class NhAssistantHttpConnectionsBuilder
 {
     private readonly List<string> _authModes = [.. NhAssistantHttpConnections.DefaultAuthModes];
     private readonly List<string> _privateHosts = [];
+    private readonly List<Type> _hostSources = [];
     private string? _policy;
     private string? _approvalPolicy;
     private bool _readOnly;
@@ -315,6 +323,25 @@ public sealed class NhAssistantHttpConnectionsBuilder
     }
 
     /// <summary>
+    /// Lets the hosts of HTTP connections also come from the application's own data (AO-24):
+    /// <typeparamref name="THostSource"/>, registered scoped, names hosts next to
+    /// <c>NewHeap:AI:Assistant:HttpConnections:AllowedHosts</c> and is asked on every call that checks a host, when a
+    /// connection is saved, when it is tested and for every request of the tools. Its hosts are added to the configured
+    /// list; they never lift the block of private networks, which only <see cref="AllowPrivateHosts"/> names
+    /// exceptions to. Several sources add up; a source registered as <see cref="INhAssistantHttpConnectionHostSource"/>
+    /// in the service collection counts as well.
+    /// </summary>
+    public NhAssistantHttpConnectionsBuilder UseHostSource<THostSource>()
+        where THostSource : class, INhAssistantHttpConnectionHostSource
+    {
+        if (!_hostSources.Contains(typeof(THostSource)))
+        {
+            _hostSources.Add(typeof(THostSource));
+        }
+        return this;
+    }
+
+    /// <summary>
     /// The classification of what the tools return, which the model profiles of the agents that use them must
     /// permit; <see cref="NhAiDataClassification.Internal"/> by default.
     /// </summary>
@@ -340,7 +367,8 @@ public sealed class NhAssistantHttpConnectionsBuilder
         {
             SendToolPerConnection = _sendToolPerConnection,
             SendToolWithoutIndividualDecision = _sendToolWithoutIndividualDecision,
-            PrivateHosts = _privateHosts.ToArray()
+            PrivateHosts = _privateHosts.ToArray(),
+            HostSources = _hostSources.ToArray()
         };
     }
 }
@@ -390,6 +418,9 @@ internal sealed record NhAssistantHttpConnectionRegistration(
     /// <see cref="NhAssistantHttpHostNames.Normalize"/> gives.
     /// </summary>
     public IReadOnlyList<string> PrivateHosts { get; init; } = [];
+
+    /// <summary>The host sources the code registered with <c>UseHostSource</c> (AO-24).</summary>
+    public IReadOnlyList<Type> HostSources { get; init; } = [];
 
     public bool AllowsAuthMode(string? mode)
     {

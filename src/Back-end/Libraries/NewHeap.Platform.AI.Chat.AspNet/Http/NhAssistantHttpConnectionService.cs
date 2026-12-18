@@ -13,6 +13,7 @@ internal sealed class NhAssistantHttpConnectionService(
     NhAssistantMcpAdministration administration,
     NhAssistantAdminStore store,
     NhAssistantHttpConnectionClient client,
+    NhAssistantHttpConnectionHosts hosts,
     NhAssistantHttpConnectionRegistration registration,
     NhAssistantMcpAuthModeCatalog modes,
     IOptionsMonitor<NhAssistantOptions> options,
@@ -40,7 +41,8 @@ internal sealed class NhAssistantHttpConnectionService(
             SendToolPerConnectionAllowed = registration.SendToolPerConnection,
             SendToolWithoutIndividualDecisionAllowed = registration.SendToolWithoutIndividualDecision,
             PrivateNetworksBlocked = limits.BlockPrivateNetworks,
-            AllowedPrivateHosts = limits.BlockPrivateNetworks ? registration.PrivateHostsInEffect(limits).ToArray() : []
+            AllowedPrivateHosts = limits.BlockPrivateNetworks ? registration.PrivateHostsInEffect(limits).ToArray() : [],
+            HostSource = hosts.HasSource
         };
     }
 
@@ -199,7 +201,8 @@ internal sealed class NhAssistantHttpConnectionService(
     /// <summary>
     /// The checks of a connection: a mode the code allows, a send tool of its own and a dropped individual decision
     /// only where the code allows them (AO-15), a base address without a query, fragment or user information, and
-    /// the field rules of an MCP server's settings under the connections' own allowed hosts.
+    /// the field rules of an MCP server's settings under the connections' own allowed hosts: the configured ones and
+    /// those the application's host sources name now (AO-24).
     /// </summary>
     private async Task<TaskResult> ValidateAsync(
         NhAssistantMcpServerInput input,
@@ -234,7 +237,7 @@ internal sealed class NhAssistantHttpConnectionService(
         var validated = await administration.ValidateConnectionAsync(
             input,
             existing,
-            options.CurrentValue.HttpConnections.AllowedHosts.ToArray(),
+            (await hosts.AllowedHostsAsync(cancellationToken)).ToArray(),
             cancellationToken);
         if (NhAssistantResults.CodeOf(validated) == NhAssistantAdminErrorCodes.McpHostBlocked)
         {

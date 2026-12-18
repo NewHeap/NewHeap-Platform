@@ -38,7 +38,8 @@ export interface NhAssistantMockHttpConnectionHost {
  * scenario's settings allow them, as the code's ceiling does; a setting left out keeps what is stored. While the
  * settings block private networks (AO-17, the default), a test of a connection whose address is an IPv4 address in a
  * private network the settings do not allow reports `assistant-http-private-network-blocked`, as the server does when
- * the connection is made; the mock resolves no names.
+ * the connection is made; the mock resolves no names. A scenario's `sourceHosts` stand for the hosts an application's
+ * host source names (AO-24): they are allowed next to the settings' hosts, and the settings say `hostSource`.
  */
 export class NhAssistantMockHttpConnections {
   private readonly connections = new Map<string, StoredConnection>();
@@ -61,6 +62,7 @@ export class NhAssistantMockHttpConnections {
           sendToolWithoutIndividualDecisionAllowed: false,
           privateNetworksBlocked: true,
           allowedPrivateHosts: [],
+          hostSource: scenario.sourceHosts !== undefined,
           ...structuredClone(scenario.settings ?? {})
         }
       : null;
@@ -181,7 +183,7 @@ export class NhAssistantMockHttpConnections {
     if (Object.keys(errors).length > 0) {
       return failure('assistant-validation', errors);
     }
-    if (!address || !allowed(address, settings.allowedHosts)) {
+    if (!address || !allowed(address, [...settings.allowedHosts, ...(this.scenario?.sourceHosts ?? [])])) {
       return failure('assistant-http-host-blocked');
     }
     const refused = this.host.rightsRefusal(['mcpServer']);

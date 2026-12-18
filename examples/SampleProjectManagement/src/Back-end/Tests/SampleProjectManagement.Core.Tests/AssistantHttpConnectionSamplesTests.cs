@@ -14,6 +14,7 @@ using NewHeap.Platform.AI.Chat.AspNet;
 using NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 using NewHeap.Platform.AI.Chat.AspNet.Http;
 using SampleProjectManagement.Api.Composition;
+using SampleProjectManagement.Api.Services;
 using SampleProjectManagement.Core.Services;
 using SampleProjectManagement.DAL.Entities;
 using Xunit;
@@ -30,7 +31,8 @@ namespace SampleProjectManagement.Core.Tests;
 /// too-large answer and an HTML page are refused with their codes, and nothing refused reaches a server; the private
 /// host the code names is let through (SPM-415, AO-17). The supplier is a stub API on loopback, never the internet. Where the code allows it, the administrator gives the supplier's connection a
 /// send tool of its own, <c>http.send.supplier</c>, whose requests the project's approver decides with "Decide all"
-/// (SPM-414, AO-15).
+/// (SPM-414, AO-15). The hosts of the suppliers the application works with also come from its own data, read per call
+/// (SPM-414, AO-24).
 /// </summary>
 public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionSampleHost host) : IClassFixture<AssistantHttpConnectionSampleHost>
 {
@@ -233,6 +235,49 @@ public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionS
         // Only after that approval the request reaches the supplier, with the connection's credential.
         var posted = await WaitForPostAsync(supplier);
         Assert.Equal(($"/api/orders/{ProjectSubjects.IdOf(project)}/date-requests", "Bearer " + Secret), (posted.PathAndQuery, posted.Authorization));
+    }
+
+    [Fact]
+    public async Task SPM_414_the_supplier_directory_allows_a_suppliers_host_per_call()
+    {
+        await using var supplier = await SupplierApi.StartAsync();
+        using var admin = host.CreateClient(host.OwnerId.ToString(), admin: true);
+        var directory = host.Services.GetRequiredService<SampleSupplierDirectory>();
+        var settings = (await admin.GetFromJsonAsync<NhAssistantHttpConnectionSettingsDto>("/api/assistant/admin/http-connections/settings", Json))!;
+        Assert.True(settings.HostSource);
+
+        // The supplier's API by its name: no configured list of this host names localhost.
+        var byName = supplier.BaseUrl.Replace("127.0.0.1", "localhost", StringComparison.Ordinal);
+        using (var refused = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", Connection("supplier-by-name", byName), Json))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal(NhAssistantHttpCodes.HostBlocked, (await refused.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("code").GetString());
+        }
+
+        // AO-24: the application records the supplier in its own data, and the host source allows its host at once.
+        directory.Add("sample-supplier", "localhost");
+        try
+        {
+            using (var created = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", Connection("supplier-by-name", byName), Json))
+            {
+                Assert.True(created.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict, await created.Content.ReadAsStringAsync());
+            }
+            await ReplaceAddressAsync(admin, "supplier-by-name", byName);
+            var tested = await (await admin.PostAsync("/api/assistant/admin/http-connections/supplier-by-name/test", null))
+                .Content.ReadFromJsonAsync<NhAssistantHttpConnectionTestResultDto>(Json);
+            Assert.Equal((true, (int?)200), (tested!.Ok, tested.Status));
+
+            // Removed from the data, the host is refused at the next call, before anything is sent.
+            directory.Remove("sample-supplier");
+            var removed = await (await admin.PostAsync("/api/assistant/admin/http-connections/supplier-by-name/test", null))
+                .Content.ReadFromJsonAsync<NhAssistantHttpConnectionTestResultDto>(Json);
+            Assert.Equal((false, NhAssistantHttpCodes.HostBlocked), (removed!.Ok, removed.Code));
+            Assert.Single(supplier.Requests);
+        }
+        finally
+        {
+            directory.Remove("sample-supplier");
+        }
     }
 
     private static object Connection(string id, string url)

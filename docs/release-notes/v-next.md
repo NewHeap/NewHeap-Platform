@@ -66,3 +66,22 @@ changes.
   `MaxRequestBytes` gives the next listing and turn the new timeout, result limit and input limit. The send tools of
   single connections are rebuilt at the next listing, without waiting for the check interval. The bounds are part of
   no contract or attestation hash, so no contract, proposal or switch changes.
+
+## NewHeap.Platform.AI.Chat.AspNet: a host source for HTTP connections, read per call (AO-24)
+
+- `INhAssistantHttpConnectionHostSource` lets the hosts of HTTP connections come from the application's own data:
+  register it with `AddHttpConnections(http => http.UseHostSource<THostSource>())` (scoped) or as a scoped service
+  of your own; several sources add up. The platform asks it on every call that checks a host, when a connection is
+  saved or tested and for every request of the tools, so no post-configure, change token or poller is needed.
+- Its hosts (names or `*.` patterns) are added to `NewHeap:AI:Assistant:HttpConnections:AllowedHosts`; they never lift
+  the block of private networks (AO-17), and every other host rule applies to them.
+- `NhAssistantHttpConnectionSettingsDto.HostSource` (also on `GET admin/http-connections/settings`) says whether a host
+  source is registered.
+
+## @newheap/platform-ai-chat: the host source of HTTP connections (AO-24)
+
+- `HttpConnectionSettings.hostSource` says whether the application allows hosts its own data names; the HTTP
+  connections section then no longer warns about an empty list of allowed hosts, and the editor says that such hosts
+  are checked at every request, in English and Dutch.
+- The mock API's `admin.httpConnections.sourceHosts` stands for the hosts of such a source: they are allowed next to
+  the settings' hosts, and the settings say `hostSource: true`.

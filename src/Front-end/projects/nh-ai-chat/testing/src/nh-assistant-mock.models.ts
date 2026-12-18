@@ -677,6 +677,11 @@ export interface NhAssistantMockHttpConnectionSetup {
   connections?: (Pick<HttpConnection, 'id' | 'displayName' | 'url' | 'authMode'> & Partial<HttpConnection>)[];
   /** What a test of a connection reports, by id; `ok` with status 200 by default. */
   testOutcomes?: Record<string, HttpConnectionTestResult>;
+  /**
+   * The hosts the application's host source names (AO-24), allowed next to the settings' `allowedHosts`; given, the
+   * settings say `hostSource: true`.
+   */
+  sourceHosts?: string[];
 }
 
 /** Running without approval in the mock. */

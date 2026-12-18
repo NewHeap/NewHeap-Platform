@@ -447,7 +447,10 @@ run reads the supplier for real and records the send without sending it. A host 
 private network, a redirect to another host, a full address in a path, a too-large answer and an HTML page are
 refused with their codes, and nothing refused reaches a server. HTTP connections block private networks by a switch
 of their own, on by default and checked on the DNS answer when the connection is made (AO-17); the code names the
-one internal system the agents need, the stock system, with `AllowPrivateHosts`, and only that private host passes. Asking for a new date is routine, so the code also
+one internal system the agents need, the stock system, with `AllowPrivateHosts`, and only that private host passes.
+The suppliers the application works with are its own data, so their hosts come from a host source the code
+registers (AO-24): `SampleSupplierHostSource` reads the supplier directory on every call, and a supplier's API is
+allowed while the directory names it and refused at the next request once it does not. Asking for a new date is routine, so the code also
 lets the administrator give the supplier's connection a send tool of its own, `http.send.supplier`, whose requests
 are decided together (AO-15): the rule script calls `tools.http_send_supplier_v1` without naming the connection, the
 ceiling allows it by the prefix `http.send.*`, and the project's approver decides its proposal with "Decide all"

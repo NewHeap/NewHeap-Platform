@@ -15,7 +15,8 @@ import { settleAdmin as settle } from './nh-assistant-admin-navigation';
  * connections. AO-15: within the code's ceiling an administrator gives a connection a send tool of its own and may
  * let its requests be decided together; outside it the editor shows neither and keeps what is stored. AO-17: the
  * editor says whether hosts in a private network are refused and which the code still allows, and a test the server
- * refused for a private network shows its code. The mock API keeps connections as the server does.
+ * refused for a private network shows its code. AO-24: a host source of the application allows hosts next to the
+ * configured list, and the editor says so. The mock API keeps connections as the server does.
  */
 
 /** A form flow of several requests; generous, so it only matters when the spec fails. */
@@ -23,7 +24,7 @@ const formFlowTimeout = 20_000;
 
 const secret = 'SECRET-ORDERS-TOKEN-4711';
 
-function scenario(withConnections = true, settings: Partial<HttpConnectionSettings> = {}): NhAssistantMockScenario {
+function scenario(withConnections = true, settings: Partial<HttpConnectionSettings> = {}, sourceHosts?: string[]): NhAssistantMockScenario {
   return {
     agents: [{ id: 'chat-helper', version: 1, displayNameKey: 'Chat helper', descriptionKey: 'Helps in the chat.', canMutate: false }],
     turns: [],
@@ -33,19 +34,20 @@ function scenario(withConnections = true, settings: Partial<HttpConnectionSettin
         ? {
             settings: { allowedHosts: ['api.example.org', '*.partner.example.org'], ...settings },
             connections: [{ id: 'orders', displayName: 'Order desk', url: 'https://api.example.org/v1', authMode: 'bearer', hasSecret: true }],
-            testOutcomes: { refused: { ok: false, code: 'assistant-http-error-status', status: 401 } }
+            testOutcomes: { refused: { ok: false, code: 'assistant-http-error-status', status: 401 } },
+            sourceHosts
           }
         : undefined
     }
   };
 }
 
-async function configure(withConnections = true, language = 'en', settings: Partial<HttpConnectionSettings> = {}): Promise<void> {
+async function configure(withConnections = true, language = 'en', settings: Partial<HttpConnectionSettings> = {}, sourceHosts?: string[]): Promise<void> {
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService({ fallbackLang: 'en' }),
       provideNhAssistant({ apiBaseUrl: '/api/assistant', getAccessToken: () => 'token' }),
-      provideNhAssistantMockApi(scenario(withConnections, settings))
+      provideNhAssistantMockApi(scenario(withConnections, settings, sourceHosts))
     ]
   });
   await firstValueFrom(TestBed.inject(TranslateService).use(language));
@@ -326,6 +328,25 @@ describe('HTTP connections in the administration', () => {
     expect(hint?.getAttribute('data-http-private-networks')).toBe('allowed');
     expect(text(hint)).toBe('Hosts in a private network can be reached on this installation.');
   });
+
+  it('allows the hosts of the application\'s host source and says so instead of warning about an empty list', async () => {
+    await configure(true, 'en', { allowedHosts: [] }, ['suppliers.example.net']);
+    const { fixture, element } = await render();
+
+    // AO-24: the configuration allows no host, but the application's own data names one.
+    expect(element.querySelector('[data-http-no-hosts]')).toBeNull();
+    click(element, '[data-http-new]');
+    await settle(fixture);
+    expect(text(element.querySelector('[data-http-host-source]'))).toBe('The application also allows the hosts its own data names; they are checked at every request.');
+    expect(element.querySelector('.hint .error-text')).toBeNull();
+
+    const settings = (await call('GET', 'admin/http-connections/settings')).body;
+    expect([settings.hostSource, settings.allowedHosts]).toEqual([true, []]);
+    const fromData = await call('POST', 'admin/http-connections', { id: 'supplier', displayName: 'Supplier', url: 'https://suppliers.example.net/api', authMode: 'none', isEnabled: true });
+    expect(fromData.status).toBe(201);
+    const elsewhere = await call('POST', 'admin/http-connections', { id: 'elsewhere', displayName: 'Elsewhere', url: 'https://elsewhere.example.net/api', authMode: 'none', isEnabled: true });
+    expect([elsewhere.status, elsewhere.body.code]).toEqual([400, 'assistant-http-host-blocked']);
+  }, formFlowTimeout);
 
   it('speaks Dutch', async () => {
     await configure(true, 'nl');

@@ -3,9 +3,9 @@ id: nh-ai-http-connections
 title: "Reach an ordinary API through a named HTTP connection with the governed HTTP tools"
 area: backend
 reference: ai-http-connections
-summary: "Opt in with AddHttpConnections, let administrators set up named connections with the organization's credential on hosts the configuration lists, and give agents http.get and http.send by tool selector and grant; a model or script names a connection and a relative path, never an address, and http.send always waits for a person. Private networks are refused by a switch of their own unless the code names the host with AllowPrivateHosts. Where the code allows it, a connection gets a send tool of its own, http.send.{id}, whose requests an administrator may let be decided together."
+summary: "Opt in with AddHttpConnections, let administrators set up named connections with the organization's credential on hosts the configuration lists, and give agents http.get and http.send by tool selector and grant; a model or script names a connection and a relative path, never an address, and http.send always waits for a person. Private networks are refused by a switch of their own unless the code names the host with AllowPrivateHosts, and a host source may add the hosts the application's own data names, read per call. Where the code allows it, a connection gets a send tool of its own, http.send.{id}, whose requests an administrator may let be decided together."
 sample-cases: ["SPM-414", "SPM-415"]
-public-symbols: ["AddHttpConnections", "NhAssistantHttpConnections", "NhAssistantHttpConnectionsBuilder", "INhAssistantHttpConnections", "NhAssistantHttpConnectionRequest", "NhAssistantHttpConnectionDto", "NhAssistantHttpConnectionTestResultDto", "NhAssistantHttpConnectionSettingsDto", "NhAssistantHttpResponse", "NhAssistantHttpCodes", "NhAssistantHttpConnectionOptions", "NhAssistantMcpServerKinds", "AdminHttpConnectionCreated", "AdminHttpConnectionUpdated", "AdminHttpConnectionDeleted", "AdminHttpConnectionTested", "NhAssistantAdminHttpConnectionsComponent", "NhAssistantAdminHttpConnectionEditorComponent", "HttpConnection", "HttpConnectionInput", "HttpConnectionTestResult", "HttpConnectionSettings", "NH_ASSISTANT_HTTP_CONNECTION_MAX_ID", "NH_ASSISTANT_HTTP_TOOL_IDS", "NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX", "AllowSendToolPerConnection", "AllowPrivateHosts", "NhAssistantHttpSendToolCeilingBuilder", "AllowWithoutIndividualDecision", "SendToolIdOf", "SendExportNameOf", "ConnectionOfSendTool", "AllowsWrite", "getHttpConnectionSettings", "getHttpConnections", "createHttpConnection", "updateHttpConnection", "deleteHttpConnection", "testHttpConnection", "NhAssistantMockHttpConnectionSetup"]
+public-symbols: ["AddHttpConnections", "NhAssistantHttpConnections", "NhAssistantHttpConnectionsBuilder", "INhAssistantHttpConnections", "NhAssistantHttpConnectionRequest", "NhAssistantHttpConnectionDto", "NhAssistantHttpConnectionTestResultDto", "NhAssistantHttpConnectionSettingsDto", "NhAssistantHttpResponse", "NhAssistantHttpCodes", "NhAssistantHttpConnectionOptions", "NhAssistantMcpServerKinds", "AdminHttpConnectionCreated", "AdminHttpConnectionUpdated", "AdminHttpConnectionDeleted", "AdminHttpConnectionTested", "NhAssistantAdminHttpConnectionsComponent", "NhAssistantAdminHttpConnectionEditorComponent", "HttpConnection", "HttpConnectionInput", "HttpConnectionTestResult", "HttpConnectionSettings", "NH_ASSISTANT_HTTP_CONNECTION_MAX_ID", "NH_ASSISTANT_HTTP_TOOL_IDS", "NH_ASSISTANT_HTTP_SEND_TOOL_PREFIX", "AllowSendToolPerConnection", "AllowPrivateHosts", "UseHostSource", "INhAssistantHttpConnectionHostSource", "NhAssistantHttpSendToolCeilingBuilder", "AllowWithoutIndividualDecision", "SendToolIdOf", "SendExportNameOf", "ConnectionOfSendTool", "AllowsWrite", "getHttpConnectionSettings", "getHttpConnections", "createHttpConnection", "updateHttpConnection", "deleteHttpConnection", "testHttpConnection", "NhAssistantMockHttpConnectionSetup"]
 skills: ["newheap-backend-development"]
 providers: ["provider-neutral"]
 risk: high
@@ -48,6 +48,16 @@ needs in code, exactly (a host name or IP address, never a pattern):
 must still be an allowed host, and neither the allowed hosts nor an application's host source lift the block. An
 installation that must reach private hosts the code does not name turns the switch off explicitly. Loopback is
 no private network: a stub on `127.0.0.1` in a development or test host needs no entry.
+
+When the hosts belong to the application's own data, such as the suppliers it works with, register a host source
+instead of copying that data into the options with a post-configure, a change token and a poller:
+`AddHttpConnections(http => http.UseHostSource<SupplierHostSource>())`, where the scoped
+`INhAssistantHttpConnectionHostSource.GetAllowedHostsAsync` returns names or `*.` patterns from the application's
+data. The platform asks it on every call that checks a host (saving and testing a connection, every request of the
+tools), so a host the data adds or removes counts at the next call. Its hosts are added to the configured list,
+because a source is code, the layer above the configuration; they never lift the block of private networks, and
+every other host rule applies. Several sources add up, also one registered directly as
+`INhAssistantHttpConnectionHostSource`; `NhAssistantHttpConnectionSettingsDto.HostSource` tells the administration.
 
 Administrators keep the connections in the administration's Tools & connections tab, behind the
 administration policy, or the application calls `INhAssistantHttpConnections`: a dash-case name of at most
@@ -112,7 +122,8 @@ In `@newheap/platform-ai-chat/admin` the Tools & connections tab shows "HTTP con
 when `GET admin/http-connections/settings` answers; a server without them answers `404` and the section stays
 out. It lists the connections with their mode, stored secret or reference and last test, creates and edits them
 with a write-only secret, tests and removes them, and shows the allowed hosts, whether hosts in a private network
-are refused (`privateNetworksBlocked`, `allowedPrivateHosts`) and the server's refusals at their field. Within the code's ceiling the editor shows "Send tool of its own" with the tool's id and, where the code
+are refused (`privateNetworksBlocked`, `allowedPrivateHosts`), that a host source adds hosts (`hostSource`, instead of
+warning about an empty list) and the server's refusals at their field. Within the code's ceiling the editor shows "Send tool of its own" with the tool's id and, where the code
 allows dropping it, "Decide each request on its own"; the list shows the tool's id and when its requests are
 decided together. The calls are `NhAssistantAdminApiService.getHttpConnectionSettings` to `testHttpConnection` with
 the `HttpConnection*` models (`sendToolPerConnectionAllowed`, `ownSendTool`, `ownSendToolId`); the mock API of
@@ -123,6 +134,8 @@ the `HttpConnection*` models (`sendToolPerConnectionAllowed`, `ownSendTool`, `ow
 - Using the HTTP tools for a system the application depends on; write a typed tool in code for it.
 - An empty or wildcard-everything `AllowedHosts`, or turning `HttpConnections:BlockPrivateNetworks` off to reach
   an internal API that a tool in code should reach, or that `AllowPrivateHosts` can name.
+- A post-configure, change token and poller that copy the application's data into `AllowedHosts`; register a host
+  source, which is read per call.
 - Relying on `Mcp:BlockPrivateNetworks` for HTTP connections, or on refusing IP literals and internal suffixes at
   save time: a public name can resolve inward later; the connect-time check of the connections' own switch stops it.
 - Putting a full address, credentials or a host in a prompt, script or argument; name the connection.
@@ -150,7 +163,10 @@ page, an error status with its data, an unknown and a switched-off connection an
 With a stand-in resolver, assert that a listed name whose DNS answer is private is refused with
 `assistant-http-private-network-blocked` by default whatever the MCP servers' switch says, that only a host the
 code names passes, that configuration shortens but never extends that list, that the switch off lets private
-hosts through, and that link-local and metadata addresses stay refused under every setting. Assert that `http.send` becomes a proposal that
+hosts through, and that link-local and metadata addresses stay refused under every setting. For a host source,
+assert that a host the application's data names is saved and tested while the data names it and refused at the next
+call once it no longer does, that a source registered in the service collection counts too, and that a host it names
+whose DNS answer is private is still refused. Assert that `http.send` becomes a proposal that
 sends only after approval, records without sending in a shadow run, and that its descriptor never allows running
 without approval. Assert that a person without the tools' policy is refused, that only an administrator reaches
 `admin/http-connections`, and that without `AddHttpConnections` no tool, service or endpoint exists. For a send tool

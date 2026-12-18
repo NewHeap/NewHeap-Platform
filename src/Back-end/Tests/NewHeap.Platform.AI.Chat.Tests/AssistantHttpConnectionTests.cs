@@ -817,6 +817,51 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
     }
 
     [Fact]
+    public async Task A_host_source_allows_the_hosts_of_the_applications_data_per_call_and_never_a_private_network()
+    {
+        await using var api = await HttpApiTestServer.StartAsync();
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall(GetFunction, new { input = new { connection = ConnectionId, path = "/orders" } }, "call-1")
+            .RespondWithText("It cannot be read any more.");
+        var data = new ApplicationHosts();
+        // AO-24: the configuration allows no host; the application's data, read per call, and a source registered in
+        // the service collection do.
+        await using var host = await CreateHostAsync(
+            AssistantTestProvider.PostgreSql,
+            model,
+            allowedHost: null,
+            http: setup => setup.UseHostSource<ApplicationDataHostSource>(),
+            resolves: new Dictionary<string, string[]> { ["orders.example.org"] = ["10.1.2.3"] },
+            services: services => services
+                .AddSingleton(data)
+                .AddScoped<INhAssistantHttpConnectionHostSource, FixedHostSource>());
+        var settings = await HttpAsync(host, http => Task.FromResult(http.GetSettings()));
+        Assert.Equal((true, 0), (settings.HostSource, settings.AllowedHosts.Count));
+
+        // Until the application's data names the stub's host, it is no allowed host.
+        Assert.Equal(NhAssistantHttpCodes.HostBlocked, Code(await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin))));
+        data.Hosts.Add("localhost");
+        Assert.True((await HttpAsync(host, http => http.CreateAsync(Connection(api) with { Secret = Secret }, Admin))).Success);
+        var tested = await HttpAsync(host, http => http.TestAsync(ConnectionId, Admin));
+        Assert.Equal((true, 200), (tested.Data!.Ok, tested.Data.Status));
+        Assert.Single(api.Requests);
+
+        // Removed from the data, the host is refused at the next call, the tools' included, and nothing is sent.
+        data.Hosts.Clear();
+        var conversation = await host.CreateConversationAsync(agentId: AgentId);
+        await host.SendAsync(conversation.Id, "Read the orders.");
+        Assert.Equal(NhAssistantHttpCodes.HostBlocked, ResultOf(model, "call-1").GetProperty("code").GetString());
+        Assert.Equal(NhAssistantHttpCodes.HostBlocked, (await HttpAsync(host, http => http.TestAsync(ConnectionId, Admin))).Data!.Code);
+        Assert.Single(api.Requests);
+
+        // A host a source names never reaches a private network the code does not name.
+        Assert.True((await HttpAsync(host, http => http.CreateAsync(
+            new NhAssistantHttpConnectionRequest("orders-public", "Orders", "https://orders.example.org/api", NhAssistantMcpAuthModes.None, null, null, true),
+            Admin))).Success);
+        Assert.Equal(NhAssistantHttpCodes.PrivateNetworkBlocked, (await HttpAsync(host, http => http.TestAsync("orders-public", Admin))).Data!.Code);
+    }
+
+    [Fact]
     public void A_rule_scripts_ceiling_allows_the_send_tools_of_single_connections_by_their_prefix()
     {
         var state = new NhAssistantRegistrationState();
@@ -875,15 +920,17 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
         string? policy = null,
         Action<NhAssistantHttpConnectionsBuilder>? http = null,
         IReadOnlyDictionary<string, string[]>? resolves = null,
-        Action<NhAssistantHttpConnectionOptions>? connections = null)
+        Action<NhAssistantHttpConnectionOptions>? connections = null,
+        Action<IServiceCollection>? services = null)
     {
         return AssistantTestHost.CreateAsync(
             database,
             provider,
             model,
-            configure: services =>
+            configure: collection =>
             {
-                services.PostConfigure<NhAssistantOptions>(options =>
+                services?.Invoke(collection);
+                collection.PostConfigure<NhAssistantOptions>(options =>
                 {
                     if (allowedHost is not null)
                     {
@@ -899,7 +946,7 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
                 if (resolves is not null)
                 {
                     // The names of the test resolve to the given addresses; any other name through DNS.
-                    services.Replace(ServiceDescriptor.Singleton(provider => new NhAssistantMcpHostGuard(
+                    collection.Replace(ServiceDescriptor.Singleton(provider => new NhAssistantMcpHostGuard(
                         provider.GetRequiredService<IOptionsMonitor<NhAssistantOptions>>(),
                         provider.GetRequiredService<IHostEnvironment>())
                     {
@@ -1068,6 +1115,30 @@ public sealed class AssistantHttpConnectionTests(AssistantDatabaseFixture databa
             UpdatedAt = now
         });
         await context.SaveChangesAsync();
+    }
+
+    /// <summary>The hosts the application's data names now (AO-24), which a test changes between calls.</summary>
+    private sealed class ApplicationHosts
+    {
+        public System.Collections.Concurrent.ConcurrentBag<string> Hosts { get; } = [];
+    }
+
+    /// <summary>A host source registered with <c>UseHostSource</c>: it reads the application's data on every call.</summary>
+    private sealed class ApplicationDataHostSource(ApplicationHosts data) : INhAssistantHttpConnectionHostSource
+    {
+        public ValueTask<IReadOnlyCollection<string>> GetAllowedHostsAsync(CancellationToken cancellationToken)
+        {
+            return ValueTask.FromResult<IReadOnlyCollection<string>>(data.Hosts.ToArray());
+        }
+    }
+
+    /// <summary>A host source registered in the service collection, with a blank entry that allows nothing.</summary>
+    private sealed class FixedHostSource : INhAssistantHttpConnectionHostSource
+    {
+        public ValueTask<IReadOnlyCollection<string>> GetAllowedHostsAsync(CancellationToken cancellationToken)
+        {
+            return ValueTask.FromResult<IReadOnlyCollection<string>>(["orders.example.org", " "]);
+        }
     }
 
     private static JsonElement ResultOf(NhAiScriptedChatClient model, string callId)

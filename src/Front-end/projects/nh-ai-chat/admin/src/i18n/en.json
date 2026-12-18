@@ -523,6 +523,7 @@
         "private-networks-blocked": "A host in a private network is refused when a request is sent.",
         "private-networks-blocked-except": "A host in a private network is refused when a request is sent, except {{hosts}}, which the application allows.",
         "private-networks-allowed": "Hosts in a private network can be reached on this installation.",
+        "host-source": "The application also allows the hosts its own data names; they are checked at every request.",
         "no-allowed-hosts": "The application allows no host for HTTP connections yet. The host's configuration names them under NewHeap:AI:Assistant:HttpConnections:AllowedHosts.",
         "read-only": "Agents can only read through these connections: the application did not register http.send.",
         "auth-mode": "Authentication",

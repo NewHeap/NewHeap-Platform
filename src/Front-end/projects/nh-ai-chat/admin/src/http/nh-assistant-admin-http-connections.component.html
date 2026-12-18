@@ -8,7 +8,7 @@
           <h3 [id]="id + '-title'">{{ 'nh-assistant.admin.http.title' | translate }}</h3>
           <p class="muted">{{ 'nh-assistant.admin.http.description' | translate }}</p>
           @if (settings(); as current) {
-            @if (current.allowedHosts.length === 0) {
+            @if (current.allowedHosts.length === 0 && !current.hostSource) {
               <p class="message warning" role="note" data-http-no-hosts><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.http.no-allowed-hosts' | translate }}</p>
             }
             @if (!current.sendEnabled) {

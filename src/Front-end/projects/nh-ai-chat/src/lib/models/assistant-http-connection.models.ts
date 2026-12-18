@@ -104,6 +104,11 @@ export interface HttpConnectionSettings {
   privateNetworksBlocked?: boolean;
   /** The private hosts the application's code still allows while private networks are blocked. */
   allowedPrivateHosts?: string[];
+  /**
+   * Whether the application's code registered a host source (AO-24) that allows hosts its own data names next to
+   * `allowedHosts`, read per call; such hosts are not listed here.
+   */
+  hostSource?: boolean;
 }
 
 /** The longest id of a connection, shared with the MCP servers. */
