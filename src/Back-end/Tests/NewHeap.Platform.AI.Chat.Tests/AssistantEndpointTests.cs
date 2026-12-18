@@ -440,9 +440,9 @@ public sealed class AssistantEndpointTests(AssistantDatabaseFixture database) : 
         AssertNames(
             json,
             "name", "editable", "maxBytes", "source", "value", "version", "agentVersion", "codeValue", "indexed", "indexValue",
-            "indexedByEach", "indexValues", "changedAt", "changedBy");
+            "indexedByEach", "indexValues", "changedAt", "changedBy", "hostOwn");
         AssertNames(request, "value", "expectedVersion");
-        AssertNames(catalogEntry, "name", "editable", "maxBytes", "indexed", "indexedByEach");
+        AssertNames(catalogEntry, "name", "editable", "maxBytes", "indexed", "indexedByEach", "hostOwn");
         Assert.Equal("CC-2000", json.GetProperty("value").GetProperty("code").GetString());
     }
 
