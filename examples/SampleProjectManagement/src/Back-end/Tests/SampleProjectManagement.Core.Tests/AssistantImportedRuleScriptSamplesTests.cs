@@ -65,7 +65,8 @@ public sealed class AssistantImportedRuleScriptSamplesTests(AssistantImportAsCan
         var candidate = rules.Versions.Single(version => version.Version == 2);
         Assert.Equal((SampleImportedRuleScriptsComposition.NextRules, host.ColleagueId.ToString()), (candidate.Script, candidate.AuthorActorId));
         // The package link holds the next version, which waits as the candidate: no local change.
-        var link = (await administrator.GetFromJsonAsync<NhAssistantAdminAgentDto>($"/api/assistant/admin/agents/{AgentId}", Json))!.Package!;
+        var agents = (await administrator.GetFromJsonAsync<NhAssistantAdminAgentDto[]>("/api/assistant/admin/agents", Json))!;
+        var link = agents.Single(agent => agent.Id == AgentId).Package!;
         Assert.Equal((SampleImportedRuleScriptsComposition.PackageId, 2), (link.PackageId, link.PackageVersion));
         Assert.False(link.Parts.Single(item => item.Part == NhAssistantPackagePartKinds.RuleScript).ChangedLocally);
 
