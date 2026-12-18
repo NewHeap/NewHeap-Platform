@@ -8197,6 +8197,28 @@
         "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-rule-scripts.ts",
         "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-rule-script-import-as-candidate.spec.ts"
       ]
+    },
+    {
+      "id": "SPM-437",
+      "categoryId": "18",
+      "title": "The sample's own setting pauses running alone for the whole application, and the administration names it as what lowered the setting",
+      "surface": "A data-driven lower bound on running without approval (AO-24): `INhAssistantWithoutApprovalModeSource` with `Name` and `ReadAsync`, registered with `NhAssistantBuilder.AddWithoutApprovalModeSource<TSource>()` and read for every call next to `ConfigureWithoutApproval` and `NewHeap:AI:Assistant:WithoutApproval`; `NhAssistantWithoutApprovalLayers` (`code`, `configuration`, `MaxNameLength`) and `NhAssistantWithoutApprovalSettingDto.LoweredBy` of `GET admin/agents/{id}/without-approval` and `GET admin/without-approval/report`; the field error `loweredBy` of `409 assistant-without-approval-setting` from `INhAssistantWithoutApprovalSwitches.SetAsync`; in @newheap/platform-ai-chat `WithoutApprovalSetting.loweredBy` with `WithoutApprovalSettingLayer`, shown next to the setting on an agent's Rollout and in \"Ran on its own\" with the texts nh-assistant.admin.without-approval-report.setting.lowered-by.* in English and Dutch, and the mock API's `withoutApproval.setting.loweredBy` with the refusal's `errors.loweredBy`",
+      "outcome": "`SampleAutonomySource` reads the sample's own setting `SampleAssistantAutonomy` for every call, registered with `AddWithoutApprovalModeSource` in the routine tasks composition next to the ceiling in code. With the keeper's switch for completing tasks live, an administrator pauses running alone in the application: the next read of the administration reports the setting as `shadow-only`, lowered by `sample-autonomy-pause`, and the live switch reads as shadow; the keeper's next round proposes the routine task instead of ticking it off; putting the switch live again answers `409 assistant-without-approval-setting` with `errors.loweredBy` naming the sample's setting; and \"Ran on its own\" names it with the setting. Once the administrator resumes, the stored live switch ticks off the next routine task by itself, as before. The source cannot raise what code and configuration allow. The sample keeps the setting in memory; an application keeps it in its own table and clears its cache when it changes, as SPM-371 does. The library tests prove on SQL Server and PostgreSQL that a source lowers every switch per call, is named in the list, the report and the refusal, never raises the mode, counts as off when it cannot be read, and that a source's name is checked at startup; the Angular specs prove the Rollout, \"Ran on its own\" and the mock API.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantAutonomy.cs",
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Governance/NhAssistantWithoutApprovalRuns.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApproval.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantWithoutApprovalBoundsTests.cs",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/without-approval/without-approval-lowered-by.ts",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/page/nh-assistant-agent-without-approval.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-admin.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-report.spec.ts",
+        "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-without-approval.ts"
+      ]
     }
   ]
 }

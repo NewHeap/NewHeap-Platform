@@ -683,7 +683,9 @@ export interface NhAssistantMockHttpConnectionSetup {
 export interface NhAssistantMockWithoutApprovalSetup {
   /**
    * The application's setting in effect: `mode` `off` (every switch reads as off), `shadow-only` (a live
-   * switch reads as shadow) or `allowed`, with the application's daily maximum and fallback.
+   * switch reads as shadow) or `allowed`, with the application's daily maximum and fallback, and `loweredBy`, the
+   * layer that lowered it (AO-24): `code`, `configuration` (the default below `allowed`) or the name of the
+   * application's own source.
    */
   setting?: Partial<WithoutApprovalSetting>;
   /** The agents, by id, whose live rule scripts and code rules may run without approval. */

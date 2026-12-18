@@ -38,7 +38,8 @@ export interface NhAssistantMockWithoutApprovalHost {
  * switched for an agent that runs on its own; live only from shadow, with the expected version, as the
  * server does. The scenario's setting caps every switch (AO-1): under `shadow-only` a live switch reads as
  * shadow and none goes live, under `off` every switch reads as off; refusals answer
- * `assistant-without-approval-setting`. The administrator's daily maximum (AO-5) is kept, lower than the
+ * `assistant-without-approval-setting` with the layer that lowered the setting (`errors.loweredBy`, AO-24): the scenario's
+ * `setting.loweredBy`, else `configuration`. The administrator's daily maximum (AO-5) is kept, lower than the
  * application's. The mock has no tool contracts, so a switch never reads as changed; a preset switch can read
  * as changed by a new rule script (`scriptChanged`) or as fallen back (`reasonCode`). A tool the scenario names in
  * `notApproverOf` is one the current user may not approve themselves (AO-19): keeping its switch above off or raising
@@ -58,6 +59,8 @@ export class NhAssistantMockWithoutApproval {
       fallbackAfterFailures: scenario?.setting?.fallbackAfterFailures ?? null,
       fallbackPeriodHours: scenario?.setting?.fallbackPeriodHours ?? 168
     };
+    // AO-24: the layer that lowered the setting; an installation's configuration unless the scenario names another.
+    this.setting.loweredBy = this.setting.mode === 'allowed' ? null : scenario?.setting?.loweredBy ?? 'configuration';
     for (const preset of scenario?.switches ?? []) {
       this.versions.set(key(preset.agentId, preset.toolId), [versionOf(preset, now())]);
     }
@@ -134,7 +137,7 @@ export class NhAssistantMockWithoutApproval {
     const mode = request.mode as WithoutApprovalMode;
     // The application's setting caps every switch; switching off stays open (AO-1).
     if ((mode === 'live' && this.setting.mode !== 'allowed') || (mode === 'shadow' && this.setting.mode === 'off')) {
-      return failure('assistant-without-approval-setting');
+      return failure('assistant-without-approval-setting', { loweredBy: [this.setting.loweredBy ?? 'configuration'] });
     }
 
     const history = this.versions.get(key(agentId, toolId)) ?? [];

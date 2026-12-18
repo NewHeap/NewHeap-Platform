@@ -22,7 +22,7 @@ using Xunit;
 namespace SampleProjectManagement.Core.Tests;
 
 /// <summary>
-/// SPM-409 to SPM-411 and SPM-413: the task keeper runs routine work without approval within bounds. Its rule script
+/// SPM-409 to SPM-411, SPM-413 and SPM-437: the task keeper runs routine work without approval within bounds. Its rule script
 /// ticks off a project's routine tasks once its switch went through shadow, and a new live script puts the
 /// switch back in shadow (SPM-409); only someone who may approve completing tasks puts that switch above off, and
 /// anyone lowers it (AO-19). The follow-up it asks for is a tool the sample executes itself: a live switch
@@ -30,7 +30,9 @@ namespace SampleProjectManagement.Core.Tests;
 /// records the switch as evidence and reports back (SPM-410). The daily maximum turns the next call into a proposal, repeated refusals of the desk return
 /// the switch to shadow, and with the installation's setting on <c>ShadowOnly</c> nothing runs alone (SPM-411).
 /// The administration's "Ran on its own" reads what the keeper ran with the switch version that let it run
-/// (SPM-413). The tests share one host, and each sets the switches it needs from where the one before left them.
+/// (SPM-413). The sample's own setting pauses running alone for the whole application, and the administration names it
+/// as what lowered the setting (SPM-437). The tests share one host, and each sets the switches it needs from where the
+/// one before left them.
 /// </summary>
 public sealed class AssistantWithoutApprovalBoundsSamplesTests(AssistantRoutineTaskSampleHost host)
     : IClassFixture<AssistantRoutineTaskSampleHost>, IAsyncLifetime
@@ -305,6 +307,58 @@ public sealed class AssistantWithoutApprovalBoundsSamplesTests(AssistantRoutineT
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         using var refused = await administrator.GetAsync($"{ReportRoute}?maxRuns=0");
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+    }
+
+    [Fact]
+    public async Task SPM_437_the_samples_own_setting_pauses_running_alone_and_the_administration_names_it_as_what_lowered_the_setting()
+    {
+        var autonomy = host.Services.GetRequiredService<SampleAssistantAutonomy>();
+        await SaveScriptAsync(SampleRoutineTasksComposition.RoutineScript);
+        await SwitchAsync(FollowUp, NhAssistantWithoutApprovalModes.Off);
+        var live = await SwitchAsync(Complete, NhAssistantWithoutApprovalModes.Live, maxRunsPerDay: 0);
+        Assert.Null((await ListAsync()).Setting.LoweredBy);
+        using var administrator = host.CreateClient(Administrator, admin: true);
+
+        // An administrator pauses running alone in the sample's own setting; the next call reads it.
+        autonomy.Pause(Administrator);
+        try
+        {
+            var list = await ListAsync();
+            Assert.Equal((NhAssistantWithoutApprovalSettings.ShadowOnly, SampleAutonomySource.SourceName), (list.Setting.Mode, list.Setting.LoweredBy));
+            var paused = Assert.Single(list.Tools, tool => tool.ToolId == Complete);
+            Assert.Equal((NhAssistantWithoutApprovalModes.Shadow, NhAssistantWithoutApprovalModes.Live), (paused.Mode, paused.SetMode));
+
+            // The keeper's next round proposes again, whatever the switch says.
+            var (project, task) = await ProjectWithRoutineTaskAsync("AUTONOMY-PAUSED");
+            var run = await RunKeeperAsync(project);
+            Assert.False(await IsCompletedAsync(task));
+            Assert.Single(await ProposalsAsync(run), proposal => proposal.ToolId == Complete);
+
+            // Putting the switch live again is refused, naming the sample's setting as what lowered it.
+            using (var refused = await administrator.PutAsync(
+                $"/api/assistant/admin/agents/{AgentId}/tools/{Complete}/without-approval",
+                AssistantSampleHost.Json(new { mode = "live", expectedVersion = live.Version })))
+            {
+                Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+                var body = await refused.Content.ReadFromJsonAsync<JsonElement>(Json);
+                Assert.Equal(NhAssistantErrorCodes.WithoutApprovalSetting, body.GetProperty("code").GetString());
+                Assert.Equal(SampleAutonomySource.SourceName, body.GetProperty("errors").GetProperty("loweredBy")[0].GetString());
+            }
+
+            // "Ran on its own" names it with the setting.
+            var report = (await administrator.GetFromJsonAsync<NhAssistantWithoutApprovalReportDto>($"{ReportRoute}?agentId={AgentId}", Json))!;
+            Assert.Equal((NhAssistantWithoutApprovalSettings.ShadowOnly, SampleAutonomySource.SourceName), (report.Setting.Mode, report.Setting.LoweredBy));
+        }
+        finally
+        {
+            autonomy.Resume();
+        }
+
+        // Resumed, the switches decide again: the live switch ticks the next routine task off by itself.
+        Assert.Equal(NhAssistantWithoutApprovalModes.Live, (await ToolAsync(Complete)).Mode);
+        var (resumedProject, resumedTask) = await ProjectWithRoutineTaskAsync("AUTONOMY-RESUMED");
+        await RunKeeperAsync(resumedProject);
+        Assert.True(await IsCompletedAsync(resumedTask));
     }
 
     private const string ReportRoute = "/api/assistant/admin/without-approval/report";

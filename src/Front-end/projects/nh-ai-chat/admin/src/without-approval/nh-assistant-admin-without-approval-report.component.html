@@ -87,6 +87,9 @@
             <nh-assistant-icon name="warning" />
           }
           <span>{{ 'nh-assistant.admin.without-approval-report.setting.' + current.mode | translate }}</span>
+          @if (loweredBy(); as lowered) {
+            <span data-report-lowered-by [attr.data-layer]="current.loweredBy">{{ lowered.key | translate: lowered.params }}</span>
+          }
         </p>
         <ul class="bounds">
           <li data-report-max-per-day>

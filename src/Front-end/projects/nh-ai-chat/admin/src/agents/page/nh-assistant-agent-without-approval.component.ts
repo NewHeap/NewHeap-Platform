@@ -21,6 +21,7 @@ import {
 import { NhAssistantAccountNames } from '../../nh-assistant-account-names';
 import { startNhAssistantAdminTranslations } from '../../i18n/nh-assistant-admin-translations';
 import { NhAssistantWithoutApprovalSwitchComponent } from './nh-assistant-without-approval-switch.component';
+import { nhAssistantLoweredByText } from '../../without-approval/without-approval-lowered-by';
 
 let nextId = 0;
 
@@ -28,7 +29,7 @@ let nextId = 0;
  * The kinds of action an agent may run without a person's approval (FB82), on the agent's Rollout: the
  * agent's tools whose code allows it, each with its switch (`nh-assistant-without-approval-switch`), who
  * switched it last and why. The view per kind of action offers the same switch next to the numbers. It
- * shows the application's setting in effect and its bounds (AO-1, AO-5), whether the agent's rules use the
+ * shows the application's setting in effect and its bounds (AO-1, AO-5) with the layer that lowered it (AO-24), whether the agent's rules use the
  * switches (AO-2), and per tool a switch the setting holds lower, one a new rule script put back in shadow
  * (`scriptChanged`), one the platform returned to shadow after repeated failures, a tool the application
  * carries out (AO-3) and today's runs against the daily maximum.
@@ -60,6 +61,8 @@ export class NhAssistantAgentWithoutApprovalComponent implements OnInit {
   readonly tools = computed(() => this.switches()?.tools ?? []);
   /** The application's setting in effect; missing on older servers, which allow everything. */
   readonly setting = computed(() => this.switches()?.setting ?? null);
+  /** AO-24: which layer lowered the setting (code, configuration or the application's own setting), when it is lowered. */
+  readonly loweredBy = computed(() => nhAssistantLoweredByText(this.setting()));
 
   constructor() {
     startNhAssistantAdminTranslations();

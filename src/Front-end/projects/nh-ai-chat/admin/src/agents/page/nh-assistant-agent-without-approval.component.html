@@ -21,7 +21,12 @@
     }
     @if (setting(); as current) {
       @if (current.mode !== 'allowed') {
-        <p class="message warning" data-without-approval-setting [attr.data-setting]="current.mode"><nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.agent-page.rollout.without-approval.setting.' + current.mode | translate }}</p>
+        <p class="message warning" data-without-approval-setting [attr.data-setting]="current.mode">
+          <nh-assistant-icon name="warning" />{{ 'nh-assistant.admin.agent-page.rollout.without-approval.setting.' + current.mode | translate }}
+          @if (loweredBy(); as lowered) {
+            <span data-without-approval-lowered-by [attr.data-layer]="current.loweredBy">{{ lowered.key | translate: lowered.params }}</span>
+          }
+        </p>
       }
       @if (current.maxRunsPerDay !== null || current.fallbackAfterFailures !== null) {
         <p class="muted" data-without-approval-bounds>

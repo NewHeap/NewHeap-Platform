@@ -128,6 +128,85 @@ public sealed class AssistantWithoutApprovalBoundsTests(AssistantDatabaseFixture
         Assert.Equal(["live"], recorder.Ran.ToArray());
     }
 
+    [Fact]
+    public void A_source_of_the_applications_data_only_lowers_the_mode_and_the_layer_that_lowered_it_is_named()
+    {
+        // Code and configuration name themselves; when they agree, code names it.
+        var allowed = NhAssistantWithoutApprovalInEffect.Of(null, null);
+        Assert.Null(allowed.LoweredBy);
+        var byCode = NhAssistantWithoutApprovalInEffect.Of(
+            new NhAssistantWithoutApprovalOptions { Mode = NhAssistantWithoutApprovalSetting.ShadowOnly },
+            new NhAssistantWithoutApprovalOptions { Mode = NhAssistantWithoutApprovalSetting.ShadowOnly });
+        Assert.Equal(NhAssistantWithoutApprovalLayers.Code, byCode.LoweredBy);
+        var byConfiguration = NhAssistantWithoutApprovalInEffect.Of(null, new NhAssistantWithoutApprovalOptions { Mode = NhAssistantWithoutApprovalSetting.ShadowOnly });
+        Assert.Equal(NhAssistantWithoutApprovalLayers.Configuration, byConfiguration.LoweredBy);
+
+        // A source lowers and is named; it never raises, and an equal mode keeps the layer above as the name.
+        var bySource = allowed.LoweredTo(NhAssistantWithoutApprovalSetting.ShadowOnly, "installation-autonomy");
+        Assert.Equal((NhAssistantWithoutApprovalSetting.ShadowOnly, "installation-autonomy"), (bySource.Mode, bySource.LoweredBy));
+        var notRaised = byConfiguration.LoweredTo(NhAssistantWithoutApprovalSetting.Allowed, "installation-autonomy");
+        Assert.Equal((NhAssistantWithoutApprovalSetting.ShadowOnly, NhAssistantWithoutApprovalLayers.Configuration), (notRaised.Mode, notRaised.LoweredBy));
+        var equal = byConfiguration.LoweredTo(NhAssistantWithoutApprovalSetting.ShadowOnly, "installation-autonomy");
+        Assert.Equal(NhAssistantWithoutApprovalLayers.Configuration, equal.LoweredBy);
+        var undefined = allowed.LoweredTo((NhAssistantWithoutApprovalSetting)7, "installation-autonomy");
+        Assert.Equal(NhAssistantWithoutApprovalSetting.Off, undefined.Mode);
+
+        // A source names itself in dash-case, once, and never as one of the platform's layers.
+        NhAssistantWithoutApprovalLayers.Validate([new FixedModeSource("installation-autonomy")]);
+        Assert.Throws<InvalidOperationException>(() => NhAssistantWithoutApprovalLayers.Validate([new FixedModeSource("configuration")]));
+        Assert.Throws<InvalidOperationException>(() => NhAssistantWithoutApprovalLayers.Validate([new FixedModeSource("Installation Autonomy")]));
+        Assert.Throws<InvalidOperationException>(() => NhAssistantWithoutApprovalLayers.Validate([new FixedModeSource(new string('a', 65))]));
+        Assert.Throws<InvalidOperationException>(() => NhAssistantWithoutApprovalLayers.Validate([new FixedModeSource("twice"), new FixedModeSource("twice")]));
+    }
+
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task A_source_of_the_applications_data_lowers_every_switch_per_call_and_is_named_where_the_setting_is_reported(AssistantTestProvider provider)
+    {
+        await using var host = await CreateHostAsync(provider, configureAssistant: assistant => assistant.AddWithoutApprovalModeSource<TestAutonomySource>());
+        var autonomy = host.Services.GetRequiredService<TestAutonomy>();
+        var recorder = host.Services.GetRequiredService<WithoutApprovalToolRecorder>();
+        await SwitchAsync(host, WithoutApprovalToolCatalog.Tick.Id, NhAssistantWithoutApprovalModes.Shadow, 0);
+        await SwitchAsync(host, WithoutApprovalToolCatalog.Tick.Id, NhAssistantWithoutApprovalModes.Live, 1);
+        Assert.Equal(NhAssistantProposeOutcome.Ran, (await RunAsync(host, "tick:allowed")).Outcome);
+        Assert.Null((await ListAsync(host)).Setting.LoweredBy);
+
+        // The application's own setting lowers the mode for the next call: the live switch reads as shadow.
+        autonomy.Allowed = NhAssistantWithoutApprovalSetting.ShadowOnly;
+        var lowered = await ListAsync(host);
+        Assert.Equal((NhAssistantWithoutApprovalSettings.ShadowOnly, TestAutonomySource.SourceName), (lowered.Setting.Mode, lowered.Setting.LoweredBy));
+        var tool = Assert.Single(lowered.Tools, item => item.ToolId == WithoutApprovalToolCatalog.Tick.Id);
+        Assert.Equal((NhAssistantWithoutApprovalModes.Shadow, NhAssistantWithoutApprovalModes.Live), (tool.Mode, tool.SetMode));
+        var shadow = await RunAsync(host, "tick:lowered");
+        Assert.Equal(NhAssistantProposeOutcome.Created, shadow.Outcome);
+        Assert.Equal(NhAssistantWithoutApprovalMarks.Shadow, (await ApprovalAsync(host, shadow.ApprovalId!.Value)).WithoutApprovalMark);
+        // A step beyond it is refused, naming the source that lowered the setting.
+        var refused = await SwitchAsync(host, WithoutApprovalToolCatalog.Tick.Id, NhAssistantWithoutApprovalModes.Live, 2, maxRunsPerDay: 5);
+        Assert.Equal(NhAssistantErrorCodes.WithoutApprovalSetting, CodeOf(refused));
+        Assert.Equal(["field:loweredBy"], refused.GetResultItems().Where(item => item.Name.StartsWith("field:", StringComparison.Ordinal)).Select(item => item.Name).ToArray());
+        Assert.Equal(TestAutonomySource.SourceName, NhAssistantResults.FieldErrorsOf(refused)["loweredBy"].Single());
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var report = (await scope.ServiceProvider.GetRequiredService<INhAssistantWithoutApprovalReport>().GetAsync(new NhAssistantWithoutApprovalReportQuery())).Data!;
+            Assert.Equal((NhAssistantWithoutApprovalSettings.ShadowOnly, TestAutonomySource.SourceName), (report.Setting.Mode, report.Setting.LoweredBy));
+        }
+
+        // A source that cannot be read lets nothing run alone: off, named after the source.
+        autonomy.Fails = true;
+        var failing = await ListAsync(host);
+        Assert.Equal((NhAssistantWithoutApprovalSettings.Off, TestAutonomySource.SourceName), (failing.Setting.Mode, failing.Setting.LoweredBy));
+        var off = await RunAsync(host, "tick:unreadable");
+        Assert.Equal(NhAssistantProposeOutcome.Created, off.Outcome);
+        Assert.Null((await ApprovalAsync(host, off.ApprovalId!.Value)).WithoutApprovalVersion);
+
+        // Allowed again by the application: the stored live switch runs the next call, as before.
+        autonomy.Fails = false;
+        autonomy.Allowed = null;
+        Assert.Equal(NhAssistantProposeOutcome.Ran, (await RunAsync(host, "tick:again")).Outcome);
+        Assert.Equal(["allowed", "again"], recorder.Ran.ToArray());
+    }
+
     [Theory]
     [InlineData(AssistantTestProvider.SqlServer)]
     [InlineData(AssistantTestProvider.PostgreSql)]
@@ -438,10 +517,13 @@ public sealed class AssistantWithoutApprovalBoundsTests(AssistantDatabaseFixture
 
         Assert.Equal(System.Net.HttpStatusCode.OK, shadow.StatusCode);
         Assert.Equal(System.Net.HttpStatusCode.Conflict, live.StatusCode);
-        Assert.Equal(NhAssistantErrorCodes.WithoutApprovalSetting, (await ReadJsonAsync(live)).GetProperty("code").GetString());
+        var liveRefusal = await ReadJsonAsync(live);
+        Assert.Equal(NhAssistantErrorCodes.WithoutApprovalSetting, liveRefusal.GetProperty("code").GetString());
+        // AO-24: the refusal names the layer that lowered the setting, here the installation's configuration.
+        Assert.Equal(NhAssistantWithoutApprovalLayers.Configuration, liveRefusal.GetProperty("errors").GetProperty("loweredBy")[0].GetString());
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, tooHigh.StatusCode);
         var setting = listed.GetProperty("setting");
-        Assert.Equal(("shadow-only", 10), (setting.GetProperty("mode").GetString(), setting.GetProperty("maxRunsPerDay").GetInt32()));
+        Assert.Equal(("shadow-only", 10, "configuration"), (setting.GetProperty("mode").GetString(), setting.GetProperty("maxRunsPerDay").GetInt32(), setting.GetProperty("loweredBy").GetString()));
         var tool = Assert.Single(listed.GetProperty("tools").EnumerateArray(), item => item.GetProperty("toolId").GetString() == WithoutApprovalToolCatalog.Tick.Id);
         Assert.Equal(
             ("shadow", "shadow", 5, 5, 0),
@@ -598,7 +680,8 @@ public sealed class AssistantWithoutApprovalBoundsTests(AssistantDatabaseFixture
         Action<NhAssistantWithoutApprovalOptions>? bounds = null,
         bool rulesWithoutApproval = true,
         bool ruleScriptsWithoutApproval = true,
-        bool orderWithoutApproval = true)
+        bool orderWithoutApproval = true,
+        Action<NhAssistantBuilder>? configureAssistant = null)
     {
         return await AssistantTestHost.CreateAsync(
             database,
@@ -614,6 +697,7 @@ public sealed class AssistantWithoutApprovalBoundsTests(AssistantDatabaseFixture
                 services.AddSingleton(provider => provider.GetRequiredService<RecordingOperations>().Service);
                 services.AddSingleton<RecordingChannel>();
                 services.AddSingleton<TestApplicationExecutions>();
+                services.AddSingleton<TestAutonomy>();
                 services.Replace(ServiceDescriptor.Singleton<INhAiPrincipalFactory, TestPrincipalFactory>());
                 services.AddNewHeapPlatformAI(ai => ai.AddGeneratedToolCatalog<WithoutApprovalToolCatalog>());
                 services.AddNewHeapPlatformAIScripting();
@@ -650,7 +734,50 @@ public sealed class AssistantWithoutApprovalBoundsTests(AssistantDatabaseFixture
                 {
                     assistant.ConfigureWithoutApproval(bounds);
                 }
+                configureAssistant?.Invoke(assistant);
             });
+    }
+}
+
+/// <summary>
+/// The application's own setting of running without approval in the tests (AO-24): what an administrator chose
+/// in the application, or a store that cannot be read.
+/// </summary>
+public sealed class TestAutonomy
+{
+    public NhAssistantWithoutApprovalSetting? Allowed { get; set; }
+
+    public bool Fails { get; set; }
+}
+
+/// <summary>
+/// A source of the application's data that lowers the setting of running without approval (AO-24).
+/// </summary>
+public sealed class TestAutonomySource(TestAutonomy autonomy) : INhAssistantWithoutApprovalModeSource
+{
+    public const string SourceName = "test-autonomy";
+
+    public string Name => SourceName;
+
+    public ValueTask<NhAssistantWithoutApprovalSetting?> ReadAsync(CancellationToken cancellationToken)
+    {
+        if (autonomy.Fails)
+        {
+            throw new InvalidOperationException("The application's setting could not be read.");
+        }
+
+        return ValueTask.FromResult(autonomy.Allowed);
+    }
+}
+
+/// <summary>A source with a fixed name, for the checks of a source's name.</summary>
+public sealed class FixedModeSource(string name) : INhAssistantWithoutApprovalModeSource
+{
+    public string Name => name;
+
+    public ValueTask<NhAssistantWithoutApprovalSetting?> ReadAsync(CancellationToken cancellationToken)
+    {
+        return ValueTask.FromResult<NhAssistantWithoutApprovalSetting?>(null);
     }
 }
 

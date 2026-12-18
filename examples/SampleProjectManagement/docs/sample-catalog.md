@@ -435,6 +435,11 @@ anyone may lower it. The sample sets the bounds in code: at most 20 runs per age
 per switch, and a fallback to shadow after three failed, stale or uncertain outcomes within a day, so the desk's
 refusals for a project on hold return the follow-up's switch to shadow, audited and told to the administrator.
 With `NewHeap:AI:Assistant:WithoutApproval:Mode` on `ShadowOnly` nothing runs alone, whatever the switches say.
+The application's own data may lower the setting too (SPM-437): `SampleAutonomySource`, registered with
+`AddWithoutApprovalModeSource`, reads the sample's setting that pauses running alone for every call. While an
+administrator has it paused the keeper's live switch reads as shadow and its next round proposes again, putting the
+switch live is refused, and the administration reports the setting as lowered by `sample-autonomy-pause`, so an
+administrator sees why; resumed, the switch decides again. A source never raises what code and configuration allow.
 The administration shows what ran on its own across agents (SPM-413): the section "Ran on its own" next to
 "Kinds of action", which `?section=without-approval` opens, shows the setting in effect, the keeper's runs per
 kind of action against the daily maximum, the switches that are not off, the follow-up's switch that fell back to

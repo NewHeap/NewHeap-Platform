@@ -105,3 +105,33 @@ changes.
   that only a person who may approve the tool themselves can take it.
 - The mock API refuses the tools a scenario names in `admin.withoutApproval.notApproverOf` as the server does: `403`
   for shadow, live and a new maximum while live; switching off and lowering stay open.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: a per-call source that lowers running without approval (AO-24)
+
+- `INhAssistantWithoutApprovalModeSource`, registered with `AddWithoutApprovalModeSource<TSource>()` (scoped, several
+  allowed), feeds the application's own data into the setting of running without approval for the whole application:
+  read for every call, every change of a switch and every view of the administration, it answers the highest
+  `NhAssistantWithoutApprovalSetting` the data allows now, or `null`. It only lowers the mode: the mode in effect is
+  the strictest of code (`ConfigureWithoutApproval`), configuration (`NewHeap:AI:Assistant:WithoutApproval`) and every
+  source. An undefined value counts as `Off`; a source that throws counts as `Off` for that call and is logged as an
+  error. The daily maximum keeps its data layer in each switch, and the fallback stays with code and configuration.
+- Where the setting is reported, the platform names the layer that lowered it: `NhAssistantWithoutApprovalSettingDto.LoweredBy`
+  (`setting.loweredBy` of `GET admin/agents/{id}/without-approval` and `GET admin/without-approval/report`: `code`,
+  `configuration` (`NhAssistantWithoutApprovalLayers`) or the source's `Name`), the field error `loweredBy` of
+  `409 assistant-without-approval-setting`, and one information line in the host's log per change of the setting in
+  effect.
+- A source's `Name` is dash-case, at most 64 characters, unique and neither `code` nor `configuration`; the host does
+  not start otherwise.
+- **An application that feeds its own data into `NhAssistantOptions.WithoutApproval` with a post-configure, a change
+  token or a poller should move to a source**: it is read per call without a reload, the administration names it as
+  the layer that lowered the setting, and code and configuration stay a ceiling it cannot raise. Without a source
+  nothing changes.
+
+## @newheap/platform-ai-chat: the layer that lowered running without approval (AO-24)
+
+- `WithoutApprovalSetting.loweredBy` (`WithoutApprovalSettingLayer`: `code`, `configuration` or the name of the
+  application's source). An agent's Rollout and "Ran on its own" say next to the setting what lowered it ("Lowered by
+  the application's code", "… this installation's configuration", "… the application's own setting {name}"), in
+  English and Dutch.
+- The mock API takes `withoutApproval.setting.loweredBy` (`configuration` by default below `allowed`) and answers the
+  refusal `assistant-without-approval-setting` with `errors.loweredBy`, as the server does.

@@ -65,6 +65,8 @@ internal static class NhAssistantServiceRegistration
         // AO-1 and AO-5: the application's setting, the runs a live switch lets through with the daily
         // maximum, and the fallback to shadow after repeated failures.
         services.TryAddScoped<NhAssistantWithoutApprovalRuns>();
+        // AO-24: the host logs once when the setting in effect changes, with the layer that lowered it.
+        services.TryAddSingleton<NhAssistantWithoutApprovalSettingLog>();
 
         services.TryAddScoped<INhAssistantStore, NhAssistantStore>();
         services.TryAddSingleton<NhAssistantAgentRegistry>();

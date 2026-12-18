@@ -2626,6 +2626,11 @@
           "allowed": "The application allows running without approval: a kind of action runs alone where an administrator put its switch live.",
           "shadow-only": "The application allows shadow only: every live switch reads as shadow, so nothing runs without approval.",
           "off": "The application has running without approval off: every switch reads as off, so nothing runs without approval.",
+          "lowered-by": {
+            "code": "Lowered by the application's code.",
+            "configuration": "Lowered by this installation's configuration.",
+            "source": "Lowered by the application's own setting {{name}}."
+          },
           "max-per-day": "At most {{max}} runs per agent and kind of action a day.",
           "no-max": "No daily maximum of the application.",
           "fallback": "A live switch returns to shadow by itself after {{failures}} failed, stale or uncertain runs within {{hours}} hours.",

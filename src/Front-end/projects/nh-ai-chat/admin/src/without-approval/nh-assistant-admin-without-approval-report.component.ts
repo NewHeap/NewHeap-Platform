@@ -35,6 +35,7 @@ import { NhAssistantRunResultComponent } from '@newheap/platform-ai-chat/agent-r
 import { agentDisplayName } from '../agents/agent-texts';
 import { NhAssistantAccountNames } from '../nh-assistant-account-names';
 import { startNhAssistantAdminTranslations } from '../i18n/nh-assistant-admin-translations';
+import { nhAssistantLoweredByText } from './without-approval-lowered-by';
 
 /** Periods the view offers, in days up to today. */
 export type NhAssistantWithoutApprovalReportPeriod = 7 | 30 | 90;
@@ -126,6 +127,8 @@ export class NhAssistantAdminWithoutApprovalReportComponent {
   readonly names = new NhAssistantAccountNames();
 
   readonly setting = computed(() => this.report()?.setting ?? null);
+  /** AO-24: which layer lowered the setting (code, configuration or the application's own setting), when it is lowered. */
+  readonly loweredBy = computed(() => nhAssistantLoweredByText(this.setting()));
   readonly rows = computed(() => kindRows(this.report()));
   readonly runs = computed(() => this.report()?.runs ?? []);
   readonly switches = computed(() => this.report()?.switches ?? []);

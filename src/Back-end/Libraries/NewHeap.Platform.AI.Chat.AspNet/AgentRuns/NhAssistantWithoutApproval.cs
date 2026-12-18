@@ -42,7 +42,8 @@ public interface INhAssistantWithoutApprovalSwitches
     /// <see langword="null"/> before the first switch). Fails with <c>assistant-agent-not-found</c>,
     /// <c>assistant-without-approval-not-allowed</c> (the tool does not allow it in code, is not among the
     /// agent's tools, or the agent does no work of its own), <c>assistant-without-approval-setting</c> (the
-    /// application's setting does not allow the mode, AO-1), <c>assistant-without-approval-shadow-first</c>
+    /// application's setting does not allow the mode, AO-1, with the field error <c>loweredBy</c> naming the layer that
+    /// lowered it, AO-24), <c>assistant-without-approval-shadow-first</c>
     /// (live from anything but the mode in effect shadow), <c>assistant-without-approval-not-approver</c> (the
     /// person could not approve a proposal of the tool themselves, AO-19), <c>assistant-version-conflict</c>, or
     /// field errors for <c>mode</c>, <c>reason</c> and <c>maxRunsPerDay</c>. The same mode, maximum and rule
@@ -206,6 +207,27 @@ public sealed record NhAssistantWithoutApprovalSettingDto(
         null,
         null,
         (int)NhAssistantWithoutApprovalOptions.DefaultFallbackPeriod.TotalHours);
+
+    /// <summary>
+    /// The layer that lowered <see cref="Mode"/> below <c>allowed</c> (AO-24): <c>code</c>, <c>configuration</c>
+    /// (<see cref="NhAssistantWithoutApprovalLayers"/>) or the name of the application's
+    /// <see cref="INhAssistantWithoutApprovalModeSource"/>; <see langword="null"/> while everything is allowed. When
+    /// layers agree, the one above names it: code before configuration before a source.
+    /// </summary>
+    public string? LoweredBy { get; init; }
+
+    /// <summary>The DTO of the setting in effect.</summary>
+    internal static NhAssistantWithoutApprovalSettingDto Of(NhAssistantWithoutApprovalInEffect setting)
+    {
+        return new NhAssistantWithoutApprovalSettingDto(
+            NhAssistantWithoutApprovalSettings.Of(setting.Mode),
+            setting.MaxRunsPerDay,
+            setting.FallbackAfterFailures,
+            (int)Math.Round(setting.FallbackPeriod.TotalHours))
+        {
+            LoweredBy = setting.LoweredBy
+        };
+    }
 }
 
 /// <summary>
@@ -246,6 +268,12 @@ internal sealed class NhAssistantWithoutApprovalService(
     private const int MaxActorIdLength = 256;
 
     /// <summary>
+    /// The field error of <see cref="NhAssistantErrorCodes.WithoutApprovalSetting"/> that names the layer that lowered
+    /// the setting (AO-24): <c>code</c>, <c>configuration</c> or the name of the application's source.
+    /// </summary>
+    internal const string LoweredByField = "loweredBy";
+
+    /// <summary>
     /// The application's clock, which a switch's time follows as a decision's does; the audit keeps the system clock.
     /// </summary>
     private readonly TimeProvider _applicationClock = timeProvider ?? TimeProvider.System;
@@ -259,7 +287,7 @@ internal sealed class NhAssistantWithoutApprovalService(
             return null;
         }
 
-        var setting = runs.InEffect();
+        var setting = await runs.InEffectAsync(cancellationToken);
         var tools = await AllowedToolsAsync(agent, cancellationToken);
         var switches = (await store.GetCurrentAsync(agentId, cancellationToken))
             .ToDictionary(item => item.ToolId, StringComparer.Ordinal);
@@ -270,7 +298,7 @@ internal sealed class NhAssistantWithoutApprovalService(
             DoesOwnWork(agentId),
             tools.Select(tool => ToDto(tool, switches.GetValueOrDefault(tool.Id), setting, scripts, today.GetValueOrDefault(tool.Id))).ToArray())
         {
-            Setting = SettingOf(setting),
+            Setting = NhAssistantWithoutApprovalSettingDto.Of(setting),
             RuleScripts = scripts is not null,
             Rules = registration.AgentRuns.TryGetValue(agentId, out var options) && options.RulesWithoutApproval
         };
@@ -354,7 +382,7 @@ internal sealed class NhAssistantWithoutApprovalService(
         {
             return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Failed(NhAssistantValidationErrors.Failed("reason", NhAssistantFieldErrors.TooLong));
         }
-        var setting = runs.InEffect();
+        var setting = await runs.InEffectAsync(cancellationToken);
         if (request.MaxRunsPerDay is < 0 or > NhAssistantWithoutApprovalOptions.MaxRunsPerDayLimit)
         {
             return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Failed(NhAssistantValidationErrors.Failed("maxRunsPerDay", NhAssistantFieldErrors.Invalid));
@@ -384,10 +412,14 @@ internal sealed class NhAssistantWithoutApprovalService(
         var requested = NhAssistantWithoutApprovalModes.ToMode(request.Mode);
         if (!setting.Permits(requested))
         {
-            // AO-1: the application's setting is the ceiling of every switch; switching off stays open.
-            return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Failed(
-                NhAssistantErrorCodes.WithoutApprovalSetting,
-                "The application's setting of running without approval does not allow this mode.");
+            // AO-1: the application's setting is the ceiling of every switch; switching off stays open. AO-24: the
+            // refusal names the layer that lowered the setting, so the administrator sees why.
+            var loweredBy = setting.LoweredBy ?? NhAssistantWithoutApprovalLayers.Code;
+            return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Failed(new NhAssistantValidationErrors()
+                .Add(LoweredByField, loweredBy)
+                .ToResult(
+                    NhAssistantErrorCodes.WithoutApprovalSetting,
+                    $"The application's setting of running without approval, lowered by {loweredBy}, does not allow this mode."));
         }
 
         var current = await store.FindCurrentAsync(agentId, toolId, cancellationToken);
@@ -538,15 +570,6 @@ internal sealed class NhAssistantWithoutApprovalService(
         return current.Mode == NhAssistantWithoutApprovalModes.Live
             && scripts is not null
             && !string.Equals(current.RuleScriptsHash, scripts, StringComparison.Ordinal);
-    }
-
-    private static NhAssistantWithoutApprovalSettingDto SettingOf(NhAssistantWithoutApprovalInEffect setting)
-    {
-        return new NhAssistantWithoutApprovalSettingDto(
-            NhAssistantWithoutApprovalSettings.Of(setting.Mode),
-            setting.MaxRunsPerDay,
-            setting.FallbackAfterFailures,
-            (int)Math.Round(setting.FallbackPeriod.TotalHours));
     }
 
     private NhAssistantWithoutApprovalSwitchDto ToDto(

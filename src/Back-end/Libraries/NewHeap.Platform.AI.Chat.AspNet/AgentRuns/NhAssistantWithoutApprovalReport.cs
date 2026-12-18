@@ -179,7 +179,7 @@ internal sealed class NhAssistantWithoutApprovalReportService(
             return TaskResult<NhAssistantWithoutApprovalReportDto>.Failed(NhAssistantValidationErrors.Failed("maxRuns", NhAssistantFieldErrors.Invalid));
         }
 
-        var setting = runs.InEffect();
+        var setting = await runs.InEffectAsync(cancellationToken);
         var counts = await store.CountDaysAsync(from, to, query.AgentId, query.ToolId, cancellationToken);
         var days = counts
             .GroupBy(item => (item.AgentId, item.ToolId, item.Day))
@@ -204,11 +204,7 @@ internal sealed class NhAssistantWithoutApprovalReportService(
         var periodEnd = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var fallbacks = await store.GetPlatformVersionsAsync(periodStart, periodEnd, query.AgentId, query.ToolId, cancellationToken);
         return TaskResult<NhAssistantWithoutApprovalReportDto>.Succeeded(new NhAssistantWithoutApprovalReportDto(
-            new NhAssistantWithoutApprovalSettingDto(
-                NhAssistantWithoutApprovalSettings.Of(setting.Mode),
-                setting.MaxRunsPerDay,
-                setting.FallbackAfterFailures,
-                (int)Math.Round(setting.FallbackPeriod.TotalHours)),
+            NhAssistantWithoutApprovalSettingDto.Of(setting),
             from,
             to,
             days,

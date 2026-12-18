@@ -123,8 +123,104 @@ public sealed class NhAssistantWithoutApprovalOptions
 }
 
 /// <summary>
+/// A data-driven lower bound on the setting of running without approval (AO-24): the application's own
+/// data, such as a setting an administrator changes in the application, read for every call next to code
+/// (<see cref="NhAssistantBuilder.ConfigureWithoutApproval"/>) and configuration
+/// (<c>NewHeap:AI:Assistant:WithoutApproval</c>). A source may only lower the mode, never raise it: the mode
+/// in effect is the strictest of code, configuration and every source, and where the setting is reported
+/// (<c>setting.loweredBy</c> of the administration, the field error <c>loweredBy</c> of the refusal
+/// <c>assistant-without-approval-setting</c> and the host's log) the platform names the layer that lowered
+/// it, the source by its <see cref="Name"/>. Register it with
+/// <see cref="NhAssistantBuilder.AddWithoutApprovalModeSource{TSource}"/>; it is resolved in the scope of the
+/// call, so it may read the application's database. The daily maximum keeps its data layer in the switch of
+/// each agent and tool (AO-5), and the fallback stays with code and configuration.
+/// </summary>
+/// <remarks>
+/// It replaces a post-configure of <see cref="NhAssistantOptions.WithoutApproval"/> fed by a change token or
+/// a poller. Keep <see cref="ReadAsync"/> cheap: every decision of a switch, every change of one and every
+/// view of the administration reads it; cache the application's value and clear the cache when it changes.
+/// A source that throws counts as <see cref="NhAssistantWithoutApprovalSetting.Off"/> for that call and is
+/// logged as an error, so a setting that cannot be read never lets more run alone.
+/// </remarks>
+public interface INhAssistantWithoutApprovalModeSource
+{
+    /// <summary>
+    /// The name the platform reports when this source lowered the setting, such as
+    /// <c>installation-autonomy</c>: dash-case, at most <see cref="NhAssistantWithoutApprovalLayers.MaxNameLength"/>
+    /// characters, unique among the sources and neither <c>code</c> nor <c>configuration</c>. The host does not
+    /// start otherwise.
+    /// </summary>
+    string Name { get; }
+
+    /// <summary>
+    /// The highest mode the application's data allows now; <see langword="null"/> when it does not lower the
+    /// setting. A higher mode than code and configuration allow changes nothing; an undefined value counts as
+    /// <see cref="NhAssistantWithoutApprovalSetting.Off"/>.
+    /// </summary>
+    ValueTask<NhAssistantWithoutApprovalSetting?> ReadAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The layers that may lower the setting of running without approval (AO-24), as the administration reports
+/// the one that did (<c>setting.loweredBy</c>): code, configuration, or an
+/// <see cref="INhAssistantWithoutApprovalModeSource"/> by its own name.
+/// </summary>
+public static class NhAssistantWithoutApprovalLayers
+{
+    /// <summary>The ceiling in code (<see cref="NhAssistantBuilder.ConfigureWithoutApproval"/>).</summary>
+    public const string Code = "code";
+
+    /// <summary>The installation's configuration (<c>NewHeap:AI:Assistant:WithoutApproval</c>).</summary>
+    public const string Configuration = "configuration";
+
+    /// <summary>The longest name of an <see cref="INhAssistantWithoutApprovalModeSource"/>.</summary>
+    public const int MaxNameLength = 64;
+
+    /// <summary>
+    /// Throws <see cref="InvalidOperationException"/> when a source's name is not dash-case, longer than
+    /// <see cref="MaxNameLength"/>, <see cref="Code"/> or <see cref="Configuration"/>, or used twice.
+    /// </summary>
+    internal static void Validate(IEnumerable<INhAssistantWithoutApprovalModeSource> sources)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var source in sources)
+        {
+            var name = source.Name;
+            if (!IsName(name) || name is Code or Configuration)
+            {
+                throw new InvalidOperationException(
+                    $"The without-approval mode source {source.GetType().Name} needs a dash-case Name of at most {MaxNameLength} characters other than 'code' and 'configuration'.");
+            }
+            if (!names.Add(name))
+            {
+                throw new InvalidOperationException($"Two without-approval mode sources are named '{name}'.");
+            }
+        }
+    }
+
+    private static bool IsName(string? name)
+    {
+        if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength || name[0] == '-' || name[^1] == '-' || name.Contains("--", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (var character in name)
+        {
+            if (character is not ((>= 'a' and <= 'z') or (>= '0' and <= '9') or '-'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
+
+/// <summary>
 /// The setting of running without approval in effect for one call: the stricter of code and
-/// configuration for each value.
+/// configuration for each value, and for the mode also of the application's sources (AO-24).
 /// </summary>
 /// <param name="Mode">What running without approval may do.</param>
 /// <param name="MaxRunsPerDay">The most runs per agent, tool and day; <see langword="null"/> for none.</param>
@@ -137,6 +233,13 @@ internal sealed record NhAssistantWithoutApprovalInEffect(
     int? FallbackAfterFailures,
     TimeSpan FallbackPeriod)
 {
+    /// <summary>
+    /// The layer that lowered <see cref="Mode"/> below <see cref="NhAssistantWithoutApprovalSetting.Allowed"/>
+    /// (<see cref="NhAssistantWithoutApprovalLayers"/>, or a source's name); <see langword="null"/> while
+    /// everything is allowed. When layers agree, the one above names it: code before configuration before a source.
+    /// </summary>
+    public string? LoweredBy { get; init; }
+
     /// <summary>
     /// The stricter of the ceiling in code and the configuration, value by value. A configured value
     /// outside its range counts as its nearest bound; an unknown configured mode counts as off.
@@ -152,7 +255,29 @@ internal sealed record NhAssistantWithoutApprovalInEffect(
         var maximum = Lower(code.MaxRunsPerDay, Bound(configured.MaxRunsPerDay, NhAssistantWithoutApprovalOptions.MaxRunsPerDayLimit));
         var failures = Lower(code.FallbackAfterFailures, Bound(configured.FallbackAfterFailures, NhAssistantWithoutApprovalOptions.MaxFallbackAfterFailures));
         var period = Longer(code.FallbackPeriod, Bound(configured.FallbackPeriod)) ?? NhAssistantWithoutApprovalOptions.DefaultFallbackPeriod;
-        return new NhAssistantWithoutApprovalInEffect(mode, maximum, failures, period);
+        string? loweredBy = null;
+        if (mode != NhAssistantWithoutApprovalSetting.Allowed)
+        {
+            loweredBy = code.Mode == mode ? NhAssistantWithoutApprovalLayers.Code : NhAssistantWithoutApprovalLayers.Configuration;
+        }
+
+        return new NhAssistantWithoutApprovalInEffect(mode, maximum, failures, period) { LoweredBy = loweredBy };
+    }
+
+    /// <summary>
+    /// This setting lowered to what the source <paramref name="name"/> allows (AO-24): never higher, and named
+    /// after the source only when it is stricter than every layer above it. An undefined mode counts as off.
+    /// </summary>
+    public NhAssistantWithoutApprovalInEffect LoweredTo(NhAssistantWithoutApprovalSetting allowed, string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var bounded = Enum.IsDefined(allowed) ? allowed : NhAssistantWithoutApprovalSetting.Off;
+        if (bounded >= Mode)
+        {
+            return this;
+        }
+
+        return this with { Mode = bounded, LoweredBy = name };
     }
 
     /// <summary>

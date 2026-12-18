@@ -228,7 +228,18 @@ export interface WithoutApprovalSetting {
   fallbackAfterFailures: number | null;
   /** How far back the failures count, in hours. */
   fallbackPeriodHours: number;
+  /**
+   * The layer that lowered `mode` below `allowed` (AO-24): `code`, `configuration` or the name of the
+   * application's own source of the setting; `null` while everything is allowed. Missing on older servers.
+   */
+  loweredBy?: WithoutApprovalSettingLayer | null;
 }
+
+/**
+ * What lowered the application's setting of running without approval (AO-24): its code, the installation's
+ * configuration, or a source of the application's own data by its name.
+ */
+export type WithoutApprovalSettingLayer = 'code' | 'configuration' | (string & {});
 
 /** The tools of an agent that allow running without approval. */
 export interface AgentWithoutApproval {

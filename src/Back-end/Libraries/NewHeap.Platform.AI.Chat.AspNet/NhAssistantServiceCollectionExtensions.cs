@@ -410,6 +410,8 @@ internal sealed class NhAssistantStartupValidator(
                 + "for example AddNewHeapPlatformAI(ai => ai.UseBudgetManager<TManager>()) or ai.UseInMemoryBudget(...).");
         }
 
+        // AO-24: the application's sources of the setting of running without approval name themselves where they lowered it.
+        NhAssistantWithoutApprovalLayers.Validate(provider.GetServices<INhAssistantWithoutApprovalModeSource>());
         // Invalid push keys or limits fail here instead of at the first notification.
         options.Value.Push.Validate();
         // FB87-4: a time zone for alerts the host does not know fails here instead of at the first digest.

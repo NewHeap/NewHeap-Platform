@@ -13,7 +13,7 @@ import {
   NhAssistantAdminWithoutApprovalReportComponent,
   NhAssistantWithoutApprovalSwitchTarget
 } from '../../../admin/src/public-api';
-import { WithoutApprovalReport, WithoutApprovalReportDay, WithoutApprovalReportRun } from '../models/assistant-admin.models';
+import { WithoutApprovalReport, WithoutApprovalReportDay, WithoutApprovalReportRun, WithoutApprovalSetting } from '../models/assistant-admin.models';
 import { provideNhAssistant } from '../provide-nh-assistant';
 import { NhAssistantAdminApiService } from '../services/nh-assistant-admin-api.service';
 import { NhAssistantPanelService } from '../services/nh-assistant-panel.service';
@@ -29,7 +29,7 @@ import { settleAdmin as settle } from './nh-assistant-admin-navigation';
 
 const runId = '00000000-0000-4000-8500-000000000777';
 
-function scenario(options: { canAdminister?: boolean; report?: NhAssistantMockWithoutApprovalReport } = {}): NhAssistantMockScenario {
+function scenario(options: { canAdminister?: boolean; report?: NhAssistantMockWithoutApprovalReport; setting?: Partial<WithoutApprovalSetting> } = {}): NhAssistantMockScenario {
   return {
     agents: [],
     turns: [],
@@ -56,14 +56,14 @@ function scenario(options: { canAdminister?: boolean; report?: NhAssistantMockWi
       ],
       runCatalog: { triggerEvents: [], subjectSets: [], ruleHandlers: [], approvalPolicies: [], profiles: [] },
       withoutApproval: {
-        setting: { mode: 'allowed', maxRunsPerDay: 20, fallbackAfterFailures: 3, fallbackPeriodHours: 24 },
+        setting: { mode: 'allowed', maxRunsPerDay: 20, fallbackAfterFailures: 3, fallbackPeriodHours: 24, ...options.setting },
         report: options.report
       }
     }
   };
 }
 
-async function configure(options: { canAdminister?: boolean; report?: NhAssistantMockWithoutApprovalReport; language?: string } = {}): Promise<void> {
+async function configure(options: { canAdminister?: boolean; report?: NhAssistantMockWithoutApprovalReport; language?: string; setting?: Partial<WithoutApprovalSetting> } = {}): Promise<void> {
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService({ fallbackLang: 'en' }),
@@ -133,6 +133,8 @@ describe('The view "Ran on its own" in the administration', () => {
     expect(setting.getAttribute('data-setting')).toBe('allowed');
     expect(text(setting.querySelector('[data-report-max-per-day]'))).toBe('At most 20 runs per agent and kind of action a day.');
     expect(text(setting.querySelector('[data-report-fallback]'))).toContain('after 3 failed, stale or uncertain runs within 24 hours');
+    // Nothing lowers an allowed setting, so no layer is named (AO-24).
+    expect(setting.querySelector('[data-report-lowered-by]')).toBeNull();
 
     // Per kind of action and agent: the runs and outcomes of the period, the busiest day against the maximum.
     const complete = element.querySelector('tr[data-report-kind="projects.complete-task"][data-report-agent-id="planner"]') as HTMLElement;
@@ -168,6 +170,17 @@ describe('The view "Ran on its own" in the administration', () => {
     expect(failed.querySelector('[data-report-executed-by-application]')).not.toBeNull();
     expect(failed.querySelector('[data-report-outcome-code]')).not.toBeNull();
     expect(element.querySelector('[data-report-truncated]')).toBeNull();
+
+  });
+
+  it('names the layer that lowered the application\'s setting (AO-24)', async () => {
+    await configure({ setting: { mode: 'shadow-only', loweredBy: 'code' } });
+    const { element } = await render();
+    const setting = element.querySelector('[data-report-setting]') as HTMLElement;
+
+    expect(setting.getAttribute('data-setting')).toBe('shadow-only');
+    expect(setting.querySelector('[data-report-lowered-by]')?.getAttribute('data-layer')).toBe('code');
+    expect(text(setting.querySelector('[data-report-lowered-by]'))).toBe('Lowered by the application\'s code.');
   });
 
   it('says nothing ran when the period has no runs and no switch is on', async () => {
