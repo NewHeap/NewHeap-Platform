@@ -471,6 +471,92 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
     [Theory]
     [InlineData(AssistantTestProvider.SqlServer)]
     [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task A_withdrawn_step_drops_its_waiting_input_or_cancels_its_run_and_answers_what_happened(AssistantTestProvider provider)
+    {
+        // AO-22: a flow that is cancelled or times out withdraws its step by the step's key.
+        await using var host = await CreateHostAsync(provider);
+        var operations = host.Services.GetRequiredService<RecordingStepOperations>();
+        host.Services.GetRequiredService<StepRules>().Run = (_, _) =>
+            Task.FromResult(NhAssistantRuleResult.Done("Checked.").WithResult(new DeliveryVerdict("on-time")));
+
+        // A queued step has not started: its input is dropped and its run ends unstarted, which is signalled.
+        var queued = await StartAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Check, IdempotencyKey = "flow-21:check" });
+        var withdrawn = await WithdrawAsync(host, AgentId, "flow-21:check");
+        Assert.Equal(
+            new NhAssistantStepWithdrawal(NhAssistantStepWithdrawalOutcomes.Withdrawn, queued.RunId, queued.ConversationId, queued.InputId),
+            withdrawn);
+        var cancelledRun = (await FindRunAsync(host, queued.RunId!.Value))!;
+        Assert.Equal((NhAssistantRunStatuses.Cancelled, NhAssistantRunFailureClasses.Cancelled), (cancelledRun.Status, cancelledRun.FailureClass));
+        Assert.Contains(operations.Signals, signal => signal.Request.RunId == queued.RunId);
+        Assert.Equal(NhAssistantRunStatuses.Cancelled, (await SignalAsync(host, queued.RunId.Value)).Status);
+        var dropped = (await LookupAsync(host, AgentId, "flow-21:check"))!;
+        Assert.Equal((false, (Guid?)queued.RunId), (dropped.Waiting, dropped.RunId));
+        var audited = Assert.Single(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentStepWithdrawn);
+        Assert.Equal(
+            (NhAssistantStepWithdrawalOutcomes.Withdrawn, queued.RunId, NhAssistantTriggerIds.ApplicationStep, "application", Check),
+            (audited.ResultCode, audited.RunId, audited.TriggerId, audited.ActorId, audited.SkillId));
+        Assert.Equal((Subject.Type, Subject.Id, queued.ConversationId!.Value), (audited.SubjectType, audited.SubjectId, audited.ConversationId));
+
+        // Withdrawn again, nothing changes and nothing is audited; the key stays used.
+        Assert.Equal(NhAssistantStepWithdrawalOutcomes.AlreadyEnded, (await WithdrawAsync(host, AgentId, "flow-21:check")).Outcome);
+        Assert.Single(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentStepWithdrawn);
+        Assert.Equal(
+            NhAssistantTriggerOutcomes.Deduplicated,
+            (await StartAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Check, IdempotencyKey = "flow-21:check" })).Outcome);
+
+        // A step that waits while the agent is paused has no run: its input is dropped and the resume starts nothing.
+        await ControlAsync(host, control => control.PauseAsync(AgentId, Admin));
+        var waiting = await StartAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Check, IdempotencyKey = "flow-22:check" });
+        Assert.Equal((NhAssistantTriggerOutcomes.Waiting, (Guid?)null), (waiting.Outcome, waiting.RunId));
+        Assert.Equal(
+            new NhAssistantStepWithdrawal(NhAssistantStepWithdrawalOutcomes.Withdrawn, null, waiting.ConversationId, waiting.InputId),
+            await WithdrawAsync(host, AgentId, "flow-22:check"));
+        var runsBefore = operations.Runs.Count;
+        await ControlAsync(host, control => control.ResumeAsync(AgentId, Admin));
+        Assert.Equal(runsBefore, operations.Runs.Count);
+
+        // A started step's run is cancelled at its next safe point, in the run owner's name.
+        var started = await StartAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Check, IdempotencyKey = "flow-23:check" });
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<NhAssistantRunStore>();
+            Assert.True(await store.TrySetRunStatusAsync(started.RunId!.Value, [NhAssistantRunStatuses.Queued], NhAssistantRunStatuses.Running, CancellationToken.None));
+            Assert.Single(await store.ClaimQueuedInputsAsync(started.ConversationId!.Value, started.RunId.Value, CancellationToken.None, Check));
+        }
+        Assert.Equal(
+            new NhAssistantStepWithdrawal(NhAssistantStepWithdrawalOutcomes.Cancelled, started.RunId, started.ConversationId, started.InputId),
+            await WithdrawAsync(host, AgentId, "flow-23:check"));
+        await using (var context = host.Services.GetRequiredService<NhAssistantDbContextFactory>().CreateDbContext())
+        {
+            var cancelling = await context.Runs.Where(run => run.Id == started.RunId).Select(run => new { run.Status, run.CancelledByActorId }).SingleAsync();
+            Assert.Equal((NhAssistantRunStatuses.Running, "application"), (cancelling.Status, cancelling.CancelledByActorId));
+        }
+        Assert.Contains(host.Business.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentStepWithdrawn
+            && evt.ResultCode == NhAssistantStepWithdrawalOutcomes.Cancelled
+            && evt.RunId == started.RunId);
+
+        // A step whose run ended before is left as it is; an unknown key, and another agent's, find nothing.
+        var ended = await RunAsync(host, new NhAssistantAgentStart(AgentId, Subject) { SkillId = Check, IdempotencyKey = "flow-24:check" });
+        Assert.Equal(
+            (NhAssistantStepWithdrawalOutcomes.AlreadyEnded, (Guid?)ended.RunId),
+            ((await WithdrawAsync(host, AgentId, "flow-24:check")).Outcome, (await WithdrawAsync(host, AgentId, "flow-24:check")).RunId));
+        Assert.Equal(NhAssistantRunStatuses.Completed, (await FindRunAsync(host, ended.RunId))!.Status);
+        Assert.Equal(
+            new NhAssistantStepWithdrawal(NhAssistantStepWithdrawalOutcomes.NotFound, null, null, null),
+            await WithdrawAsync(host, AgentId, "flow-99:check"));
+        Assert.Equal(NhAssistantStepWithdrawalOutcomes.NotFound, (await WithdrawAsync(host, "other-agent", "flow-24:check")).Outcome);
+        Assert.Equal(2, host.Business.Events.Count(evt => evt.Kind == NhAssistantAuditEventKind.AgentStepWithdrawn
+            && evt.ResultCode == NhAssistantStepWithdrawalOutcomes.Withdrawn));
+
+        // An empty key or agent, or a key that is too long, is a programming error.
+        await Assert.ThrowsAsync<ArgumentException>(() => WithdrawAsync(host, AgentId, " "));
+        await Assert.ThrowsAsync<ArgumentException>(() => WithdrawAsync(host, " ", "flow-21:check"));
+        await Assert.ThrowsAsync<ArgumentException>(() => WithdrawAsync(host, AgentId, new string('k', NhAssistantAgentStart.MaxIdempotencyKeyLength + 1)));
+    }
+
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
     public async Task A_handler_with_a_filter_learns_only_of_the_runs_it_names_and_other_ends_queue_nothing(AssistantTestProvider provider)
     {
         await using var host = await CreateHostAsync(provider, filtered: true);
@@ -648,6 +734,25 @@ public sealed class AssistantAgentStepTests(AssistantDatabaseFixture database) :
         Assert.True(result.Success);
         Assert.Equal(before + 1, signals.Handled.Count);
         return signals.Handled.Last();
+    }
+
+    private static async Task<NhAssistantStepWithdrawal> WithdrawAsync(AssistantTestHost host, string agentId, string key)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<INhAssistantAgentTriggers>().WithdrawStepAsync(agentId, key);
+    }
+
+    private static async Task<NhAssistantTriggerEventRun?> LookupAsync(AssistantTestHost host, string agentId, string key)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<INhAssistantAgentRunLookup>().FindByEventAsync(agentId, NhAssistantTriggerIds.ApplicationStep, key);
+    }
+
+    private static async Task ControlAsync(AssistantTestHost host, Func<INhAssistantAgentControl, Task<TaskResult<NhAssistantAgentState>>> action)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var result = await action(scope.ServiceProvider.GetRequiredService<INhAssistantAgentControl>());
+        Assert.True(result.Success, NhAssistantResults.CodeOf(result));
     }
 
     private static async Task<int> QueuePendingAsync(AssistantTestHost host)

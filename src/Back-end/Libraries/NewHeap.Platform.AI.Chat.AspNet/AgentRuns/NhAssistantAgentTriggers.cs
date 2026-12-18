@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NewHeap.Platform.AI.Chat.Collaboration;
 using NewHeap.Platform.AI.Chat.Entities;
 using NewHeap.Platform.AI.Chat.Persistence;
 using NewHeap.Platform.AI.Chat.Runs;
@@ -95,6 +96,67 @@ public interface INhAssistantAgentTriggers
     Task<NhAssistantTriggerReceipt> StartAsync(
         NhAssistantAgentStart start,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Withdraws a step of the application's own flow (AO-22) that <see cref="StartAsync(NhAssistantAgentStart, CancellationToken)"/>
+    /// started with <paramref name="idempotencyKey"/> for <paramref name="agentId"/>, for example because the flow was
+    /// cancelled or timed out. The key is per agent, across subjects and the agent's live and shadow threads, as for
+    /// the start. What happened is the receipt's <see cref="NhAssistantStepWithdrawal.Outcome"/>
+    /// (<see cref="NhAssistantStepWithdrawalOutcomes"/>), never an exception:
+    /// <list type="bullet">
+    /// <item><c>withdrawn</c>: nothing of the step had run. Its input waited, while the agent was paused, or its run
+    /// was queued: the input is dropped and that run ends as <c>cancelled</c> before it starts.</item>
+    /// <item><c>cancelled</c>: the run that took the step had started; it ends as <c>cancelled</c> at its next safe
+    /// point, as a person's cancel ends it, and its open proposals are withdrawn. A call that already ran stays
+    /// done.</item>
+    /// <item><c>already-ended</c>: the step's run ended before, or the step was withdrawn before; nothing changes.</item>
+    /// <item><c>not-found</c>: no step with the key: never started, rejected or ignored, or deferred inside the
+    /// application's transaction and not yet fired (withdraw it once the transaction committed, or roll it back).</item>
+    /// </list>
+    /// A run that ends as <c>cancelled</c> signals its end to the application's
+    /// <c>INhAssistantAgentRunEndedHandler</c> as every cancelled run does (status <c>cancelled</c>, failure class
+    /// <c>cancelled</c>); a step withdrawn before it had a run signals nothing. The key stays used: a later start with
+    /// it answers <c>deduplicated</c>. <c>withdrawn</c> and <c>cancelled</c> are audited as
+    /// <see cref="NhAssistantAuditEventKind.AgentStepWithdrawn"/>, by the application.
+    /// </summary>
+    /// <exception cref="ArgumentException">The agent id is empty, or the key is empty or longer than
+    /// <see cref="NhAssistantAgentStart.MaxIdempotencyKeyLength"/>.</exception>
+    Task<NhAssistantStepWithdrawal> WithdrawStepAsync(
+        string agentId,
+        string idempotencyKey,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// What <see cref="INhAssistantAgentTriggers.WithdrawStepAsync"/> did with a step of the application's flow (AO-22).
+/// </summary>
+/// <param name="Outcome">One of <see cref="NhAssistantStepWithdrawalOutcomes"/>.</param>
+/// <param name="RunId">The run of the step, when it had one: the queued run that ended unstarted, the run that is
+/// cancelled, or the run that ended before.</param>
+/// <param name="ConversationId">The agent's thread the step went to; <see langword="null"/> for <c>not-found</c>.</param>
+/// <param name="InputId">The step's input in that thread; <see langword="null"/> for <c>not-found</c>.</param>
+public sealed record NhAssistantStepWithdrawal(
+    string Outcome,
+    Guid? RunId,
+    Guid? ConversationId,
+    Guid? InputId);
+
+/// <summary>
+/// The outcomes of <see cref="INhAssistantAgentTriggers.WithdrawStepAsync"/> (AO-22).
+/// </summary>
+public static class NhAssistantStepWithdrawalOutcomes
+{
+    /// <summary>Nothing of the step had run: its input was dropped and a queued run of it ended unstarted.</summary>
+    public const string Withdrawn = "withdrawn";
+
+    /// <summary>The step's run had started and ends as cancelled at its next safe point.</summary>
+    public const string Cancelled = "cancelled";
+
+    /// <summary>The step's run ended, or the step was withdrawn, before; nothing changed.</summary>
+    public const string AlreadyEnded = "already-ended";
+
+    /// <summary>The agent has no step with the key.</summary>
+    public const string NotFound = "not-found";
 }
 
 /// <summary>
@@ -888,6 +950,85 @@ internal sealed class NhAssistantAgentTriggers(
         }
 
         return await FireOrDeferAsync(fire with { PayloadJson = payloadJson }, cancellationToken);
+    }
+
+    public async Task<NhAssistantStepWithdrawal> WithdrawStepAsync(
+        string agentId,
+        string idempotencyKey,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+        if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > NhAssistantAgentStart.MaxIdempotencyKeyLength)
+        {
+            throw new ArgumentException(
+                $"An idempotency key has 1 to {NhAssistantAgentStart.MaxIdempotencyKeyLength} characters.",
+                nameof(idempotencyKey));
+        }
+
+        // The first input with the key, in whatever thread the step went, as the start's deduplication finds it.
+        var found = await runs.FindEventInputAsync(
+            agentId,
+            NhAssistantTriggerIds.ApplicationStep,
+            idempotencyKey,
+            tenantId: null,
+            tenantTakesPartInWholeApplication: false,
+            cancellationToken);
+        if (found is not { } match)
+        {
+            return new NhAssistantStepWithdrawal(NhAssistantStepWithdrawalOutcomes.NotFound, null, null, null);
+        }
+
+        var input = match.Input;
+        var thread = match.Thread;
+
+        if (input.ConsumedAt is null)
+        {
+            // The step has not started: its input waits, alone while the agent is paused or for the run it queued.
+            var queued = await runs.FindRunByEventKeyAsync(thread.ConversationId, NhAssistantTriggerIds.ApplicationStep, idempotencyKey, cancellationToken);
+            if (await runs.TryDropWaitingInputAsync(input.Id, cancellationToken))
+            {
+                if (queued is { Status: NhAssistantRunStatuses.Queued })
+                {
+                    await CancelStepRunAsync(queued, thread, cancellationToken);
+                }
+
+                await events.StepWithdrawnAsync(thread, queued?.Id, input.SkillId, NhAssistantStepWithdrawalOutcomes.Withdrawn, cancellationToken);
+                return new NhAssistantStepWithdrawal(NhAssistantStepWithdrawalOutcomes.Withdrawn, queued?.Id, thread.ConversationId, input.Id);
+            }
+
+            // A run claimed the input at the same moment: the step has started after all.
+            input = (await runs.FindInputWithThreadAsync(input.Id, cancellationToken))?.Input ?? input;
+        }
+
+        if (input.ConsumedByRunId is not { } runId)
+        {
+            // Dropped before: withdrawn earlier, or with its thread when its subject was gone.
+            return new NhAssistantStepWithdrawal(NhAssistantStepWithdrawalOutcomes.AlreadyEnded, null, thread.ConversationId, input.Id);
+        }
+
+        var run = await runs.FindRunAsync(runId, cancellationToken);
+        if (run is null || NhAssistantRunStatuses.IsTerminal(run.Status))
+        {
+            return new NhAssistantStepWithdrawal(NhAssistantStepWithdrawalOutcomes.AlreadyEnded, runId, thread.ConversationId, input.Id);
+        }
+
+        await CancelStepRunAsync(run, thread, cancellationToken);
+        await events.StepWithdrawnAsync(thread, run.Id, run.SkillId, NhAssistantStepWithdrawalOutcomes.Cancelled, cancellationToken);
+        return new NhAssistantStepWithdrawal(NhAssistantStepWithdrawalOutcomes.Cancelled, run.Id, thread.ConversationId, input.Id);
+    }
+
+    /// <summary>
+    /// Cancels the run of a withdrawn step as a person's cancel does, in the application's name and as the run's
+    /// owner: open proposals are withdrawn, a queued run ends now and a running one at its next safe point, and the
+    /// end is signalled to the application's handlers.
+    /// </summary>
+    private Task CancelStepRunAsync(AssistantRun run, AssistantThread thread, CancellationToken cancellationToken)
+    {
+        return services.GetRequiredService<NhAssistantRunCancellation>().CancelAsync(
+            run,
+            NhAssistantSpeakers.ApplicationActorId,
+            OwnerActor(thread, run.AccountableOwnerId),
+            cancellationToken);
     }
 
     /// <summary>
