@@ -181,3 +181,29 @@ changes.
   (the first result item that is no field error, `null` when it names none), `CodeOf(TaskResult, fallback)` a
   fallback instead of `null`, and `FieldErrorsOf(TaskResult)` its field errors by field. An application that answers
   the assistant's refusals in its own channel reads them here instead of walking the result items.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: host-own metadata stays out of an agent package (AO-28)
+
+- `AddAgentMetadata<T>(name, entry => entry.HostOwn())` keeps an entry's values on the host, for data that names
+  something of one installation only, such as its own queue, mailbox or account. An agent package export (JSON and the
+  folder of files of `export-files`) and `INhAssistantAgentPackages.ReadAsync` leave such values out, so their hashes
+  compare the same, and the export names every value it left out in its warnings (`X-NewHeap-Package-Warnings`) with
+  the new code `NhAssistantAgentPackageWarnings.HostOwnMetadata` (`host-own-metadata`), the part `metadata:{name}` and
+  the exported agent itself as `ReferencedAgentId`.
+- An import never writes, links or removes the importing host's value of such an entry. A package from a host that
+  does not register the entry so carries it: the preview and the import report the part as `kept-local` with the new
+  `NhAssistantAgentPackagePartDto.HostOwn` (`hostOwn`, written only when `true`), also when `Relink` names it, and a
+  new agent the import creates gets no value for it. A link an earlier import gave such a part ends with the next
+  import of the package, without a `left-behind` report or audit, so the part is never reported as changed or removed.
+- `NhAssistantAgentMetadataEntryDto.HostOwn` (the run catalog's `agentMetadata`) and `NhAssistantAgentMetadataDto.HostOwn`
+  (`GET admin/agents/{id}/metadata`) say so per entry. Off by default: an entry without `HostOwn()` travels as before.
+  No migration, no new error code and no audit kind.
+
+## @newheap/platform-ai-chat: host-own metadata stays out of an agent package (AO-28)
+
+- `AgentMetadataEntry.hostOwn`, `AgentMetadata.hostOwn` and `AgentPackagePart.hostOwn`, and the warning code
+  `host-own-metadata` of `AgentPackageWarningCode`.
+- The export dialog offers no lock for a value that stays on this host and names such values under "Stays on this
+  host"; the import dialog shows such a part as "This host's own", kept as the host has it, without the choice to take
+  the package's version, in English and Dutch.
+- The mock API's `NhAssistantMockAgentMetadataEntry.hostOwn` plays the server's rules in export, read and import.

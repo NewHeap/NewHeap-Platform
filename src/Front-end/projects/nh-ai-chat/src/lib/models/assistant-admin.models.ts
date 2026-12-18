@@ -2124,6 +2124,11 @@ export interface AgentMetadataEntry {
   indexed: boolean;
   /** It declares several searchable values with `IndexByEach`. */
   indexedByEach?: boolean;
+  /**
+   * Its values stay on this host (`HostOwn()`, AO-28): an agent package export leaves them out and an import keeps
+   * this host's own; missing on older servers.
+   */
+  hostOwn?: boolean;
 }
 
 /** Where the value of an agent's metadata entry comes from. */
@@ -2159,6 +2164,11 @@ export interface AgentMetadata {
   indexValue?: string | null;
   /** Whether the entry declares several searchable values with `IndexByEach`. */
   indexedByEach?: boolean;
+  /**
+   * Whether the entry's values stay on this host (`HostOwn()`, AO-28): an agent package export leaves the value out
+   * and an import keeps this host's own; missing on older servers.
+   */
+  hostOwn?: boolean;
   /** The searchable values of an `IndexByEach` entry's value in effect, trimmed, in lowercase and ordered. */
   indexValues?: string[];
   changedAt?: string | null;

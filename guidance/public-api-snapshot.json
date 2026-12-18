@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.7",
   "backEnd": {
-    "hash": "22397c0be701f9029e713779626d687d84ccec9a8cc03b5b1c1f56d3ccf552d5",
-    "declarationCount": 15540,
+    "hash": "29b1c14db7a2e7f4ad048a7ce562996e2fcaefd21486698568d3f247f313c6fc",
+    "declarationCount": 15547,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -3755,6 +3755,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
+        "declaration": "public bool HostOwn { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
         "declaration": "public IReadOnlyList<string> IndexValues { get; init; } = [];"
       },
       {
@@ -5183,6 +5187,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "public const string HostOwnMetadata = \"host-own-metadata\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
         "declaration": "public sealed record NhAssistantAgentPackageImportOptions( IReadOnlyDictionary<string, string>? ServiceAccounts = null, string? Apply = null, IReadOnlyList<NhAssistantPackagePartReference>? Relink = null);"
       },
       {
@@ -5208,6 +5216,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
         "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? WebhookSecretToFetch { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? HostOwn { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
@@ -5736,6 +5748,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackagePlan.cs",
         "declaration": "public bool StartsOff { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackagePlan.cs",
+        "declaration": "public bool HostOwn { get; set; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackagePlan.cs",
@@ -16691,6 +16707,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMetadata.cs",
+        "declaration": "public NhAssistantAgentMetadataBuilder<TValue> HostOwn() {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMetadata.cs",
         "declaration": "public sealed class NhAssistantAgentMetadataErrors {"
       },
       {
@@ -16767,6 +16787,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMetadata.cs",
+        "declaration": "public bool HostOwn { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMetadata.cs",
         "declaration": "public sealed record NhAssistantAgentWithMetadata( string AgentId, string Source, int Version, string DisplayName, IReadOnlyList<NhAssistantAgentMetadataValue> Metadata) {"
       },
       {
@@ -16828,6 +16852,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMetadata.cs",
         "declaration": "public bool Editable { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMetadata.cs",
+        "declaration": "public bool HostOwn { get; set; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMetadata.cs",

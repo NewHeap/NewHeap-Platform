@@ -68,6 +68,11 @@ interface ImportRow {
    */
   asCandidate: boolean;
   /**
+   * A metadata value of an entry this host keeps for itself (AO-28): the import keeps the host's own, so it is never
+   * relinked.
+   */
+  hostOwn: boolean;
+  /**
    * The import may take over the host's agent with the package's id (`relink` naming the whole
    * agent): it is created here and belongs to no package, or the import takes it over already.
    */
@@ -509,7 +514,7 @@ export class NhAssistantAgentPackageImportDialogComponent {
         agent.accountRefused = true;
       }
       const row = this.rowOf(packageId, part);
-      if (part.outcome === 'kept-local' || row.takeOver) {
+      if ((part.outcome === 'kept-local' && !row.hostOwn) || row.takeOver) {
         agent.relinkable = true;
       }
       agent.parts.push(row);
@@ -532,6 +537,7 @@ export class NhAssistantAgentPackageImportDialogComponent {
       rightsChanges: this.rightsText(part.rightsChanges ?? []),
       webhookSecretToFetch: part.webhookSecretToFetch === true,
       asCandidate: part.asCandidate === true,
+      hostOwn: part.hostOwn === true,
       takeOver: part.part === 'agent' && (this.isRelinked(part.agentId, null) || refusal?.takeOver === true)
     };
   }

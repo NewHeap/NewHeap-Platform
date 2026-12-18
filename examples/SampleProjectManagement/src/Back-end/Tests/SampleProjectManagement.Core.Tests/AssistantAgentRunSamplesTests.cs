@@ -3957,6 +3957,14 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
                 review,
                 new NhAssistantDataSkillRequest("Reviews a project before it starts.", "Check that the plan is complete before you propose to start.", [ProjectAiTools.ChangeStatusToolId]),
                 actor))).Success);
+            // AO-28: the intake desk's escalations land in a queue of this installation only.
+            const string queue = SampleAgentEscalationQueueComposition.Entry;
+            var queueVersion = (await ConfigureAsync(configuration => configuration.GetMetadataAsync(desk))).Data!.Single(entry => entry.Name == queue).Version;
+            Assert.True((await ConfigureAsync(configuration => configuration.SaveMetadataAsync(
+                desk,
+                queue,
+                new NhAssistantAgentMetadataRequest(JsonSerializer.SerializeToElement(new SampleAgentEscalationQueue("escalations-north"), Json), queueVersion),
+                actor))).Success);
 
             // Another test of this host may have imported the desks' package before: a package never goes
             // back, so the versions here count on from the installed one.
@@ -3971,15 +3979,22 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
             Assert.Equal(
                 "agent-package-" + SampleAgentPackagesComposition.PackageId + ".json",
                 export.Content.Headers.ContentDisposition!.FileNameStar ?? export.Content.Headers.ContentDisposition.FileName);
-            Assert.Equal("[]", Assert.Single(export.Headers.GetValues(NhAssistantAgentPackageRoutes.WarningsHeader)));
+            // No reference leaves the package; the only warning names the queue the export left out (AO-28).
+            var warnings = JsonSerializer.Deserialize<NhAssistantAgentPackageWarningDto[]>(Assert.Single(export.Headers.GetValues(NhAssistantAgentPackageRoutes.WarningsHeader)), Json)!;
+            Assert.Equal([new NhAssistantAgentPackageWarningDto(desk, "metadata:" + queue, NhAssistantAgentPackageWarnings.HostOwnMetadata, desk)], warnings);
             var package = NhAssistantAgentPackageFormat.Read(await export.Content.ReadAsStringAsync()).Data!;
             Assert.Equal((SampleAgentPackagesComposition.PackageId, installed + 1), (package.Package.Id, package.Package.Version));
-            // The technical account never travels.
+            // The technical account never travels, nor does this installation's queue.
             Assert.DoesNotContain(host.OperationsAccountId.ToString("D"), NhAssistantAgentPackageFormat.Write(package), StringComparison.Ordinal);
+            Assert.DoesNotContain("escalations-north", NhAssistantAgentPackageFormat.Write(package), StringComparison.Ordinal);
 
             // Imported with the desks relinked, the host's desks belong to the package and nothing changes.
             var linked = await ImportPackageAsync(administrator, package, new NhAssistantAgentPackageImportOptions(Relink: [new(desk), new(kickoff)]));
             Assert.All(linked.Parts, part => Assert.Equal(NhAssistantPackagePartOutcomes.Unchanged, part.Outcome));
+            // The import kept this installation's queue as it was and linked nothing of it (AO-28).
+            Assert.DoesNotContain(linked.Parts, part => part.Part == "metadata:" + queue);
+            var keptQueue = (await ConfigureAsync(configuration => configuration.GetMetadataAsync(desk))).Data!.Single(entry => entry.Name == queue);
+            Assert.Equal(("escalations-north", true, (NhAssistantPackagePartLinkDto?)null), (keptQueue.Value!.Value.GetProperty("queue").GetString(), keptQueue.HostOwn, keptQueue.Package));
 
             // A changed copy of the package is an upgrade: the changed skill runs as a candidate in
             // shadow next to the live version, until it is promoted.

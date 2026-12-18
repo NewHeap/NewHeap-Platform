@@ -79,8 +79,14 @@ export class NhAssistantMockAgentMetadata {
       editable: entry.editable === true,
       maxBytes: entry.maxBytes ?? defaultMaxBytes,
       indexed: entry.indexBy !== undefined || entry.indexByEach !== undefined,
-      indexedByEach: entry.indexByEach !== undefined
+      indexedByEach: entry.indexByEach !== undefined,
+      ...(entry.hostOwn === true ? { hostOwn: true } : {})
     }));
+  }
+
+  /** Whether the entry's values stay on this host (`HostOwn()`, AO-28), so agent packages leave them out. */
+  isHostOwn(name: string): boolean {
+    return this.entries.some(entry => entry.name === name && entry.hostOwn === true);
   }
 
   /**
@@ -213,6 +219,7 @@ export class NhAssistantMockAgentMetadata {
       indexed: entry.indexBy !== undefined || entry.indexByEach !== undefined,
       indexValue: value !== undefined ? indexOf(entry, value) : null,
       indexedByEach: entry.indexByEach !== undefined,
+      ...(entry.hostOwn === true ? { hostOwn: true } : {}),
       indexValues: value !== undefined ? indexValuesOf(entry, value) : [],
       changedAt: stored?.changedAt ?? null,
       changedBy: stored?.changedBy ?? null

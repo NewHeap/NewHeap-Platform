@@ -112,7 +112,10 @@ export interface PackageAgent {
   consultations?: PackageConsultation[] | null;
   /** The hand-offs defined as data that the agent accepts. */
   handOffs?: PackageHandOff[] | null;
-  /** Its values of entries of agent metadata by name; for an agent in code only overrides of editable entries. */
+  /**
+   * Its values of entries of agent metadata by name; for an agent in code only overrides of editable entries; never
+   * values of entries the exporting host keeps for itself (`hostOwn`, AO-28).
+   */
   metadata?: Record<string, unknown> | null;
   /** The groups of agents it is in, by id. */
   groups?: string[] | null;
@@ -337,17 +340,23 @@ export interface AgentPackageExportRequest {
   options?: AgentPackageExportOptions | null;
 }
 
-/** What a reference to an agent outside the exported selection is. */
-export type AgentPackageWarningCode = 'hand-off-source' | 'shadow-of' | 'consultation-asker' | 'shadow-variant' | (string & {});
+/**
+ * What a reference to an agent outside the exported selection is, or `host-own-metadata` for a metadata value the
+ * export left out because its entry stays on the exporting host (AO-28).
+ */
+export type AgentPackageWarningCode = 'hand-off-source' | 'shadow-of' | 'consultation-asker' | 'shadow-variant' | 'host-own-metadata' | (string & {});
 
-/** A reference of an exported agent to an agent outside the selection, which must exist where the package is imported. */
+/**
+ * A reference of an exported agent to an agent outside the selection, which must exist where the package is imported,
+ * or (`host-own-metadata`, AO-28) a metadata value of the agent the export left out.
+ */
 export interface AgentPackageWarning {
   /** The exported agent. */
   agentId: string;
-  /** The part that makes the reference, such as `handOff:project`. */
+  /** The part that makes the reference, such as `handOff:project`, or the metadata part the export left out. */
   part: string;
   code: AgentPackageWarningCode;
-  /** The agent outside the selection. */
+  /** The agent outside the selection; for `host-own-metadata` the exported agent itself. */
   referencedAgentId: string;
 }
 
@@ -479,6 +488,12 @@ export interface AgentPackagePart {
    * missing otherwise.
    */
   webhookSecretToFetch?: boolean | null;
+  /**
+   * For a part `metadata:{name}` whose entry this host keeps for itself (`hostOwn`, AO-28): `true`. The part is
+   * `kept-local`: the import never takes the package's value or links the part, and ends a link an earlier import gave
+   * it, so it is never changed or left behind; missing otherwise.
+   */
+  hostOwn?: boolean | null;
 }
 
 /** What an import would do: the parts per agent in dependency order, left-behind agents and parts last. */

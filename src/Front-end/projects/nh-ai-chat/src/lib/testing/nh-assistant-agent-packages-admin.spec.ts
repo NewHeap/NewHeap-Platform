@@ -84,6 +84,20 @@ function scenario(agents: NhAssistantMockAdminAgent[], imported = false): NhAssi
   };
 }
 
+/** The scenario with the escalation queue, which this host keeps for itself (AO-28), and the intake desk's queue on it. */
+function withQueue(script: NhAssistantMockScenario): NhAssistantMockScenario {
+  return {
+    ...script,
+    admin: {
+      ...script.admin!,
+      agentMetadata: [...(script.admin!.agentMetadata ?? []), { name: 'escalation-queue', hostOwn: true, fields: ['name'] }],
+      agents: (script.admin!.agents ?? []).map(agent => agent.id === 'intake-desk'
+        ? { ...agent, metadata: { 'cost-center': { code: 'CC-1' }, 'escalation-queue': { name: 'queue-north' } } }
+        : agent)
+    }
+  };
+}
+
 function flush(): Promise<void> {
   return new Promise(resolve => setTimeout(resolve));
 }
@@ -218,6 +232,25 @@ describe('The export dialog of agent packages', () => {
     expect(text(page.querySelector('[data-export-done]'))).toContain('agent-package-intake-desk.json');
   }, formFlowTimeout);
 
+  it('names the values that stay on this host and offers no lock for them (AO-28)', async () => {
+    await configure(withQueue(scenario([...desks, planner])));
+    const createObjectURL = spyOn(URL, 'createObjectURL').and.returnValue('blob:package');
+    spyOn(URL, 'revokeObjectURL');
+    spyOn(HTMLAnchorElement.prototype, 'click');
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    let page = await openExport(fixture, element, 'intake-desk');
+
+    const parts = Array.from(page.querySelectorAll<HTMLElement>('[data-export-agent-locks="intake-desk"] [data-export-part]')).map(item => item.dataset['exportPart']);
+    expect(parts).toContain('metadata:cost-center');
+    expect(parts).not.toContain('metadata:escalation-queue');
+    expect(text(page.querySelector('[data-export-host-own]'))).toContain('Stays on this host');
+    expect(text(page.querySelector('[data-export-host-own-part="intake-desk/metadata:escalation-queue"]'))).toBe('Field escalation-queue of Intake desk');
+
+    page = await click(fixture, page.querySelector('[data-export-download]'));
+    const exported = JSON.parse(await (createObjectURL.calls.mostRecent().args[0] as Blob).text()) as AgentPackage;
+    expect(exported.agents[0].metadata).toEqual({ 'cost-center': { code: 'CC-1' } });
+  }, formFlowTimeout);
+
   it('shows the refusal of the export at its field', async () => {
     await configure(scenario([...desks, planner]));
     const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
@@ -339,6 +372,22 @@ describe('The import dialog of agent packages', () => {
     expect(page.querySelector('[data-import-done]')).not.toBeNull();
     page = await click(fixture, page.querySelector('[data-import-close]'));
     expect(text(row(page, 'kickoff-desk').querySelector('[data-package-badge]'))).toBe('Package desks 1');
+  }, formFlowTimeout);
+
+  it('keeps a value that stays on this host as the host has it, without a relink choice (AO-28)', async () => {
+    await configure(withQueue(scenario([planner])));
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    let page = await click(fixture, element.querySelector('[data-import-package]'));
+    const carried = desksPackage();
+    carried.agents[0].metadata = { ...carried.agents[0].metadata, 'escalation-queue': { name: 'queue-north' } };
+    type(page, '[data-package-text]', JSON.stringify(carried));
+    page = await click(fixture, page.querySelector('[data-import-preview-action]'));
+
+    const queue = page.querySelector('[data-import-agent="intake-desk"] [data-import-part="metadata:escalation-queue"]') as HTMLElement;
+    expect(queue.dataset['outcome']).toBe('kept-local');
+    expect(text(queue)).toContain('It belongs to this host, so the import leaves it as it is.');
+    expect(text(queue.querySelector('[data-part-host-own]'))).toContain("This host's own");
+    expect(queue.querySelector('[data-relink]')).toBeNull();
   }, formFlowTimeout);
 
   it('reads a package file and refuses one above 1 MB before it asks the server', async () => {

@@ -120,7 +120,9 @@ internal sealed partial class NhAssistantAgentPackageService(
         }
 
         var hash = NhAssistantAgentPackageFormat.HashOf(package);
-        var warnings = await WarningsOfAsync(package, cancellationToken);
+        var warnings = (await WarningsOfAsync(package, cancellationToken))
+            .Concat(await HostOwnWarningsAsync(rows, cancellationToken))
+            .ToArray();
         await events.PackageExportedAsync(packageId, version, hash, exported.Count, actorId, cancellationToken);
         return TaskResult<NhAssistantAgentPackageExportDto>.Succeeded(new NhAssistantAgentPackageExportDto(package, hash, warnings));
     }
@@ -391,9 +393,10 @@ internal sealed partial class NhAssistantAgentPackageService(
         var handOffs = (await runConfiguration.ListHandOffsAsync(row.Id, cancellationToken))
             .Select(NhAssistantAgentPackageParts.HandOffOf)
             .ToArray();
-        // An agent in code carries only its overrides of editable entries.
+        // An agent in code carries only its overrides of editable entries; an entry the host keeps for itself never
+        // travels (AO-28).
         var metadata = (await metadataStore.ListAsync(row.Id, cancellationToken))
-            .Where(item => dataAgent || registration.AgentMetadata.GetValueOrDefault(item.Name)?.Editable == true)
+            .Where(item => Travels(item.Name, dataAgent))
             .ToDictionary(item => item.Name, item => NhAssistantAgentPackageParts.MetadataOf(item.ValueJson), StringComparer.Ordinal);
         var groups = (await services.GetRequiredService<NhAssistantAgentGroups>().MembershipsAsync([row.Id], cancellationToken))[row.Id].Groups;
         // The live rule scripts travel; their candidates, history, dry runs and shadow runs stay.
@@ -465,6 +468,54 @@ internal sealed partial class NhAssistantAgentPackageService(
                                                            && string.Equals(candidate.ShadowOfAgentId, agent.Id, StringComparison.Ordinal)))
             {
                 warnings.Add(new NhAssistantAgentPackageWarningDto(agent.Id, NhAssistantPackagePartKinds.Agent, NhAssistantAgentPackageWarnings.ShadowVariant, variant.Id));
+            }
+        }
+
+        return warnings;
+    }
+
+    /// <summary>
+    /// Whether an agent's value of a metadata entry travels in a package: every entry of an agent created in the
+    /// administration, the editable entries of an agent in code, and never an entry registered with
+    /// <c>HostOwn()</c> (AO-28).
+    /// </summary>
+    private bool Travels(string name, bool dataAgent)
+    {
+        var entry = registration.AgentMetadata.GetValueOrDefault(name);
+        return entry?.HostOwn != true && (dataAgent || entry?.Editable == true);
+    }
+
+    /// <summary>
+    /// Whether the entry of agent metadata stays on this host (<c>HostOwn()</c>, AO-28).
+    /// </summary>
+    private bool IsHostOwn(string name)
+    {
+        return registration.AgentMetadata.GetValueOrDefault(name)?.HostOwn == true;
+    }
+
+    /// <summary>
+    /// A warning per value of an exported agent that the export left out because its entry stays on this host
+    /// (<see cref="NhAssistantAgentPackageWarnings.HostOwnMetadata"/>, AO-28), ordered by agent and entry, so the
+    /// exporter knows what the importing host must set itself.
+    /// </summary>
+    private async Task<IReadOnlyList<NhAssistantAgentPackageWarningDto>> HostOwnWarningsAsync(
+        IReadOnlyList<AssistantAgent> rows,
+        CancellationToken cancellationToken)
+    {
+        var warnings = new List<NhAssistantAgentPackageWarningDto>();
+        foreach (var row in rows)
+        {
+            var dataAgent = row.Source == NhAssistantAgentSources.Admin;
+            foreach (var item in (await metadataStore.ListAsync(row.Id, cancellationToken)).OrderBy(item => item.Name, StringComparer.Ordinal))
+            {
+                if (IsHostOwn(item.Name) && (dataAgent || registration.AgentMetadata[item.Name].Editable))
+                {
+                    warnings.Add(new NhAssistantAgentPackageWarningDto(
+                        row.Id,
+                        NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Metadata, item.Name),
+                        NhAssistantAgentPackageWarnings.HostOwnMetadata,
+                        row.Id));
+                }
             }
         }
 

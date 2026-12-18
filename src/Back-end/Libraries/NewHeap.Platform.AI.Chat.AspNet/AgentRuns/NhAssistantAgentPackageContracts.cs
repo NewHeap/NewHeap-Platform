@@ -44,7 +44,8 @@ public sealed record NhAssistantAgentPackageInfo(string Id, int Version, string?
 /// <param name="Consultations">Its consultations defined as data.</param>
 /// <param name="HandOffs">The hand-offs defined as data that it accepts.</param>
 /// <param name="Metadata">Its values of entries of agent metadata, by entry name; for an agent in code
-/// only overrides of <c>Editable()</c> entries.</param>
+/// only overrides of <c>Editable()</c> entries; never values of entries the exporting host registers with
+/// <c>HostOwn()</c> (AO-28).</param>
 /// <param name="Groups">The groups of agents it is in, by id.</param>
 /// <param name="Locks">The locked fields per part key (<see cref="NhAssistantPackagePartKinds"/>), each
 /// <c>*</c> or fields of <see cref="NhAssistantPackageLockFields"/>.</param>
@@ -356,8 +357,9 @@ public sealed record NhAssistantAgentPackageExportOptions(
 /// </summary>
 /// <param name="Package">The package, ready to download or import.</param>
 /// <param name="Hash">The SHA-256 of the package's canonical JSON, lowercase hex.</param>
-/// <param name="Warnings">Every reference to an agent outside the selection; that agent must exist on
-/// the host the package is imported into.</param>
+/// <param name="Warnings">Every reference to an agent outside the selection, which must exist on the host
+/// the package is imported into, and every metadata value the export left out because its entry stays on
+/// this host (<see cref="NhAssistantAgentPackageWarnings.HostOwnMetadata"/>, AO-28).</param>
 public sealed record NhAssistantAgentPackageExportDto(
     NhAssistantAgentPackage Package,
     string Hash,
@@ -392,6 +394,14 @@ public static class NhAssistantAgentPackageWarnings
 
     /// <summary>A shadow variant outside the selection receives the agent's triggers.</summary>
     public const string ShadowVariant = "shadow-variant";
+
+    /// <summary>
+    /// The export left out the agent's value of the metadata entry its part names (<c>metadata:{name}</c>),
+    /// because the entry is registered with <c>HostOwn()</c> (AO-28): the importing host keeps, or sets, its own.
+    /// It names no agent outside the selection, so its
+    /// <see cref="NhAssistantAgentPackageWarningDto.ReferencedAgentId"/> is the exported agent itself.
+    /// </summary>
+    public const string HostOwnMetadata = "host-own-metadata";
 }
 
 /// <summary>
@@ -472,6 +482,16 @@ public sealed record NhAssistantAgentPackagePartDto(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? WebhookSecretToFetch { get; init; }
+
+    /// <summary>
+    /// For a part <c>metadata:{name}</c> whose entry this host registers with <c>HostOwn()</c> (AO-28):
+    /// <see langword="true"/>. Such a part is <c>kept-local</c>: the import never takes the package's value, never
+    /// links the part and removes a link an earlier import gave it, so it is never reported as changed or left
+    /// behind; the host keeps its own value, or has none. A package exported by a host that registers the entry so
+    /// does not carry it at all. <see langword="null"/> otherwise.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? HostOwn { get; init; }
 }
 
 /// <summary>
@@ -488,7 +508,10 @@ public static class NhAssistantPackagePartOutcomes
     /// <summary>The host has the part as the package has it.</summary>
     public const string Unchanged = "unchanged";
 
-    /// <summary>An administrator unlinked the part; the import leaves it as it is (PK10).</summary>
+    /// <summary>
+    /// An administrator unlinked the part; the import leaves it as it is (PK10). Also a metadata part whose entry
+    /// stays on this host (<see cref="NhAssistantAgentPackagePartDto.HostOwn"/>, AO-28).
+    /// </summary>
     public const string KeptLocal = "kept-local";
 
     /// <summary>

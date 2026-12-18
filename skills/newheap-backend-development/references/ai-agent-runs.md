@@ -1873,6 +1873,17 @@ applies a package; the preview names such a part with `AsCandidate`. An applicat
 scripts turns `ImportAsCandidate()` on. Every part is audited
 as its save, then `AdminAgentPackageImported` with the package's id, version and hash only.
 
+Register an entry of agent metadata that names something of one installation only, such as its own queue,
+mailbox or account, with `HostOwn()` on `AddAgentMetadata` (AO-28, SPM-321). An export, as JSON and as a folder
+of files, and `ReadAsync` leave its values out, and the export names every value it left out in its warnings
+(`NhAssistantAgentPackageWarnings.HostOwnMetadata`, `host-own-metadata`, with the agent itself as
+`ReferencedAgentId`), so the exporter knows what the other host sets itself. An import never writes, links or
+removes the importing host's value: a package from a host that does not register the entry so reports the part
+as `kept-local` with `NhAssistantAgentPackagePartDto.HostOwn`, also when `Relink` names it, and a link an earlier
+import gave the part ends with the next import without a `left-behind` report or audit. `NhAssistantAgentMetadataEntryDto.HostOwn`
+and `NhAssistantAgentMetadataDto.HostOwn` say so per entry, and the administration's export dialog names such
+values instead of offering a lock for them.
+
 Lock what a package must keep with `locks` per agent and part, `*` or fields of
 `NhAssistantPackageLockFields` (for example a skill's `instructions`). Every save path refuses a
 change of a locked field with the field error `{field}: locked` and the removal of a locked part, and
@@ -2930,6 +2941,8 @@ of agent work bound only how large one piece of work may be.
   `UncarriedParts = NhAssistantUncarriedParts.Relink`.
 - Reading a package leniently or dropping what a host does not know; read it with
   `NhAssistantAgentPackageFormat.Read` and fix a refused package at its source.
+- Stripping an installation's own metadata, such as its queue or mailbox, from an export by hand, or letting an
+  import take another installation's value of it: register the entry with `HostOwn()`.
 - Copying the platform's part hashing or its reading of a refusal's code into the application: use
   `NhAssistantAgentPackageFormat.HashesOf` and `NhAssistantResults.CodeOf`, which follow every part kind and
   code the platform adds.

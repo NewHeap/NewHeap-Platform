@@ -345,8 +345,9 @@ internal sealed partial class NhAssistantAgentPackageService
                 .Where(part => part.Outcome == NhAssistantPackagePartOutcomes.KeptLinked && part.Link is not null)
                 .Select(part => KeptLinkOf(part.Link!, info, actorId, now)))
             .ToArray();
+        // A metadata part whose entry stays on this host loses a link an earlier import gave it (AO-28).
         var unlinked = plan.Parts
-            .Where(part => part.Outcome == NhAssistantPackagePartOutcomes.LeftBehind && part.Link is not null)
+            .Where(part => (part.Outcome == NhAssistantPackagePartOutcomes.LeftBehind || part.HostOwn) && part.Link is not null)
             .Select(part => (part.AgentId, part.Kind, part.Key))
             .ToList();
         foreach (var agentId in plan.LeftBehindAgents)

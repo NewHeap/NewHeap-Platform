@@ -113,6 +113,23 @@ async function secondHost(): Promise<void> {
   await configure(scenario([planner]));
 }
 
+/**
+ * The scenario with the escalation queue, an entry of agent metadata the host keeps for itself when `hostOwn`
+ * (AO-28), and the intake desk's queue on it.
+ */
+function withQueue(script: NhAssistantMockScenario, hostOwn: boolean): NhAssistantMockScenario {
+  return {
+    ...script,
+    admin: {
+      ...script.admin!,
+      agentMetadata: [...(script.admin!.agentMetadata ?? []), { name: 'escalation-queue', hostOwn, fields: ['name'] }],
+      agents: (script.admin!.agents ?? []).map(agent => agent.id === 'intake-desk'
+        ? { ...agent, metadata: { ...agent.metadata, 'escalation-queue': { name: 'queue-north' } } }
+        : agent)
+    }
+  };
+}
+
 function partsOf(preview: AgentPackagePreview): Record<string, string> {
   return Object.fromEntries(preview.parts.map(part => [`${part.agentId}/${part.part}`, part.outcome]));
 }
@@ -386,5 +403,48 @@ describe('Agent packages in the mock API', () => {
     expect(promoted.status).withContext(JSON.stringify(promoted.body)).toBe(200);
     expect(promoted.body.instructions).toBe('Check the intake twice.');
     expect(promoted.body.package?.changedLocally).toBeFalse();
+  });
+
+  it('leaves values of an entry the host keeps for itself out of an export and keeps the host\'s own on import (AO-28)', async () => {
+    // The host keeps its escalation queue for itself: the export leaves it out and says so.
+    await configure(withQueue(scenario(), true));
+    const exported = await call('POST', 'admin/agent-packages/export', { agentIds: ['intake-desk'] });
+    const intake = (exported.body as AgentPackage).agents[0];
+    expect(intake.metadata).toEqual({ 'cost-center': { code: 'CC-1' } });
+    expect(Object.keys(intake.hashes ?? {})).not.toContain('metadata:escalation-queue');
+    expect(JSON.parse(exported.headers.get('X-NewHeap-Package-Warnings') ?? '[]')).toEqual([
+      { agentId: 'intake-desk', part: 'metadata:escalation-queue', code: 'host-own-metadata', referencedAgentId: 'intake-desk' }
+    ]);
+    const entry = ((await call('GET', 'admin/agents/intake-desk/metadata')).body as { name: string; hostOwn?: boolean }[])
+      .find(item => item.name === 'escalation-queue');
+    expect(entry?.hostOwn).toBeTrue();
+
+    // A host that does not keep it for itself exports it with the desk.
+    await configure(withQueue(scenario(), false));
+    const carried = (await call('POST', 'admin/agent-packages/export', { agentIds: ['intake-desk'] })).body as AgentPackage;
+    expect(carried.agents[0].metadata?.['escalation-queue']).toEqual({ name: 'queue-north' });
+
+    // Imported here, the queue is this host's own: kept, never linked, also when relinked.
+    await configure(withQueue(scenario([planner]), true));
+    const options = { serviceAccounts: { 'intake-desk': 'ops' } };
+    const preview = (await call('POST', 'admin/agent-packages/preview', { package: carried, options })).body as AgentPackagePreview;
+    expect(preview.importable).toBeTrue();
+    expect(preview.parts.find(part => part.part === 'metadata:escalation-queue')).toEqual(jasmine.objectContaining({ outcome: 'kept-local', hostOwn: true }));
+    expect((await call('POST', 'admin/agent-packages/import', { package: carried, options })).status).toBe(200);
+    const queueOf = async (): Promise<unknown> => ((await call('GET', 'admin/agents/intake-desk/metadata')).body as { name: string; value: unknown }[])
+      .find(item => item.name === 'escalation-queue')?.value ?? null;
+    expect(await queueOf()).toBeNull();
+    const version = ((await call('GET', 'admin/agents')).body as AdminAgent[]).find(agent => agent.id === 'intake-desk')!.version;
+    expect((await call('PUT', 'admin/agents/intake-desk/metadata/escalation-queue', { value: { name: 'queue-south' }, expectedVersion: version })).status).toBe(200);
+    const upgrade = structuredClone(carried);
+    upgrade.package.version = 2;
+    const relinked = await call('POST', 'admin/agent-packages/import', {
+      package: upgrade,
+      options: { ...options, relink: [{ agentId: 'intake-desk', part: 'metadata:escalation-queue' }] }
+    });
+    expect(relinked.body.parts.find((part: { part: string }) => part.part === 'metadata:escalation-queue')).toEqual(jasmine.objectContaining({ outcome: 'kept-local', hostOwn: true }));
+    expect(await queueOf()).toEqual({ name: 'queue-south' });
+    const link = ((await call('GET', 'admin/agents')).body as AdminAgent[]).find(agent => agent.id === 'intake-desk')!.package!;
+    expect(link.parts.map(part => part.part)).not.toContain('metadata:escalation-queue');
   });
 });

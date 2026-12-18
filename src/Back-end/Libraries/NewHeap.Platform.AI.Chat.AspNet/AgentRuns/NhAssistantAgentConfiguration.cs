@@ -387,6 +387,12 @@ public sealed record NhAssistantAgentMetadataDto(
     public bool IndexedByEach { get; init; }
 
     /// <summary>
+    /// Whether the entry's values stay on this host (<c>HostOwn()</c>, AO-28): an agent package export leaves
+    /// it out and an import keeps this host's value.
+    /// </summary>
+    public bool HostOwn { get; init; }
+
+    /// <summary>
     /// The searchable values of the value in effect of an entry declared with <c>IndexByEach</c>,
     /// trimmed, in lowercase and ordered; empty for other entries.
     /// </summary>
@@ -2142,6 +2148,7 @@ internal sealed class NhAssistantAgentConfiguration(
             Indexed = state.Entry.Indexed,
             IndexValue = state.IndexValue,
             IndexedByEach = state.Entry.IndexedByEach,
+            HostOwn = state.Entry.HostOwn,
             IndexValues = state.IndexValues,
             ChangedAt = state.ChangedAt,
             ChangedBy = state.ChangedBy

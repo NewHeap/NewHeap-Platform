@@ -997,6 +997,12 @@ with `PackageAgentLinks` per agent, each part's link with `hash` and `changedLoc
 and a package the host never imported fails with `assistant-package-not-found` (SPM-353). The mock API
 plays the same rules and starts with the packages of `admin.agentPackages` imported.
 
+Values of an entry of agent metadata the application keeps on its host (`AgentMetadataEntry.hostOwn` and
+`AgentMetadata.hostOwn`, `HostOwn()` in code, AO-28) never travel: the export dialog offers no lock for them and
+names them under "Stays on this host", the export's `warnings` name each with the code `host-own-metadata`, and the
+import dialog shows such a part `kept-local` as "This host's own" (`AgentPackagePart.hostOwn`) without a choice to
+take the package's version. The mock API's `NhAssistantMockAgentMetadataEntry.hostOwn` plays the same rules.
+
 For an application that keeps its packages in a repository, the export dialog offers "A folder of files
 (ZIP)" next to "One JSON file": `exportAgentPackageFiles` (`AgentPackageFilesExport` with the `zip`, the
 `fileName` the server named and the `warnings`) downloads the package as `agent-package-{id}.zip`, with

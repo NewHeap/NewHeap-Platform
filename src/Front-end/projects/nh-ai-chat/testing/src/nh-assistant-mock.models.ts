@@ -250,6 +250,11 @@ export interface NhAssistantMockAgentMetadataEntry {
   name: string;
   /** Administrators may override it on agents in code, as `Editable()`. */
   editable?: boolean;
+  /**
+   * Its values stay on this host, as `HostOwn()` (AO-28): an agent package export leaves them out with the warning
+   * `host-own-metadata`, and an import keeps the host's own value (`kept-local` with `hostOwn`).
+   */
+  hostOwn?: boolean;
   /** The largest value in bytes of its JSON; 4,096 by default. */
   maxBytes?: number;
   /** The field of the value whose text is its searchable value, as `IndexBy`. */

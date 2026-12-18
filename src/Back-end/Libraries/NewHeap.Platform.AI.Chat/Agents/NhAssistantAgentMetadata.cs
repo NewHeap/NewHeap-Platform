@@ -112,6 +112,21 @@ public sealed class NhAssistantAgentMetadataBuilder<TValue>
         _entry.Editable = true;
         return this;
     }
+
+    /// <summary>
+    /// Keeps the entry's values on this host (AO-28), for data that names something of this installation only,
+    /// such as its own queue, mailbox or account: an agent package export leaves them out, as JSON and as a folder
+    /// of files, and says so in its warnings (<c>host-own-metadata</c>); <c>INhAssistantAgentPackages.ReadAsync</c>
+    /// leaves them out of the parts and hashes it compares. An import never writes, links or removes such an entry:
+    /// the importing host keeps its own value, also when the package carries one from a host that does not
+    /// register the entry so, which the preview reports as <c>kept-local</c> with <c>hostOwn</c>. Agents keep
+    /// their values here as before; only packages leave them out.
+    /// </summary>
+    public NhAssistantAgentMetadataBuilder<TValue> HostOwn()
+    {
+        _entry.HostOwn = true;
+        return this;
+    }
 }
 
 /// <summary>
@@ -284,6 +299,12 @@ public sealed record NhAssistantAgentMetadataEntryDto(string Name, bool Editable
     /// <see cref="NhAssistantAgentMetadataValue.IndexValues"/> holds.
     /// </summary>
     public bool IndexedByEach { get; init; }
+
+    /// <summary>
+    /// Its values stay on this host (<c>HostOwn()</c>, AO-28): agent packages leave them out, and an import keeps
+    /// the importing host's own.
+    /// </summary>
+    public bool HostOwn { get; init; }
 }
 
 /// <summary>
@@ -426,6 +447,11 @@ internal sealed class NhAssistantAgentMetadataEntry(string name, Type valueType)
 
     public bool Editable { get; set; }
 
+    /// <summary>
+    /// The entry's values stay on this host: packages leave them out and imports keep the host's (AO-28).
+    /// </summary>
+    public bool HostOwn { get; set; }
+
     public Func<object, string?>? IndexSelector { get; set; }
 
     /// <summary>
@@ -443,7 +469,8 @@ internal sealed class NhAssistantAgentMetadataEntry(string name, Type valueType)
     {
         return new NhAssistantAgentMetadataEntryDto(Name, Editable, MaxBytes, Indexed)
         {
-            IndexedByEach = IndexedByEach
+            IndexedByEach = IndexedByEach,
+            HostOwn = HostOwn
         };
     }
 

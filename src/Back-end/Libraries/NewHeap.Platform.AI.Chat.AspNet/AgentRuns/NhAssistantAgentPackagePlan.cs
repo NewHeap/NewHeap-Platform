@@ -186,6 +186,12 @@ internal sealed class NhAssistantPlannedPart(string agentId, string kind, string
     public bool StartsOff { get; set; }
 
     /// <summary>
+    /// A metadata part whose entry stays on this host (<c>HostOwn()</c>, AO-28): kept local, never written or
+    /// linked, and a link an earlier import gave it ends with this import.
+    /// </summary>
+    public bool HostOwn { get; set; }
+
+    /// <summary>
     /// The technical account run settings answer to on this host.
     /// </summary>
     public string? ServiceAccount { get; set; }
@@ -281,7 +287,8 @@ internal sealed class NhAssistantPlannedPart(string agentId, string kind, string
             WebhookSecretToFetch = Outcome == NhAssistantPackagePartOutcomes.Created
                                    && (Row as AssistantAgentTriggerDefinition)?.Source == NhAssistantDataTriggerSources.Webhook
                 ? true
-                : null
+                : null,
+            HostOwn = HostOwn && !Refused ? true : null
         };
     }
 

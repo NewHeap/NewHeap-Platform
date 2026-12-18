@@ -2095,7 +2095,8 @@
           "unchanged": "It is the same as the package's version.",
           "kept-local": "It was unlinked here, so the import leaves it as it is unless you take the package's version.",
           "left-behind": "The package no longer holds this agent: it stays here, unlinked.",
-          "refused": "The import refuses it, and with it the whole package."
+          "refused": "The import refuses it, and with it the whole package.",
+          "host-own": "It belongs to this host, so the import leaves it as it is."
         },
         "changed-locally": "Changed locally",
         "changed-locally-hint": "Someone changed it here since it was imported; the import overwrites that change.",
@@ -2143,8 +2144,12 @@
             "hand-off-source": "{{referenced}} hands work to {{agent}} ({{part}}).",
             "shadow-of": "{{agent}} is a shadow variant of {{referenced}}.",
             "consultation-asker": "{{referenced}} consults {{agent}} ({{part}}).",
-            "shadow-variant": "{{referenced}} is a shadow variant of {{agent}} and receives its triggers."
-          }
+            "shadow-variant": "{{referenced}} is a shadow variant of {{agent}} and receives its triggers.",
+            "host-own-metadata": "{{part}} of {{agent}} stays on this host and is not in the package."
+          },
+          "host-own": "Stays on this host",
+          "host-own-hint": "These fields name something of this installation only, so the package leaves them out. Where it is imported, an administrator sets that host's own.",
+          "host-own-item": "{{part}} of {{agent}}"
         },
         "import-dialog": {
           "title": "Import an agent package",
@@ -2260,7 +2265,9 @@
           "script": "Script",
           "writes": "Writes it may call"
         },
-        "reset-locked": "Package {{package}} locks fields of the definition. Unlink them first to reset the agent."
+        "reset-locked": "Package {{package}} locks fields of the definition. Unlink them first to reset the agent.",
+        "host-own": "This host's own",
+        "host-own-hint": "This field names something of this installation only: the import never takes the package's value and keeps this host's own."
       },
       "agent-builder": {
         "chat-title": "Agent builder",

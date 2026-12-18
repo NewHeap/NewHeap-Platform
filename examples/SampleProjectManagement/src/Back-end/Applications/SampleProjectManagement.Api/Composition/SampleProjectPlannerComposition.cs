@@ -121,6 +121,8 @@ public static class SampleProjectPlannerComposition
             .AddSampleAgentCostCenter()
             // SPM-313: the departments agents work for, each found by any of its codes (IndexByEach).
             .AddSampleAgentDepartments()
+            // SPM-321 (AO-28): the escalation queue of this installation, which agent packages leave out.
+            .AddSampleAgentEscalationQueue()
             .ConfigureAgent(AgentId, agent => agent
                 // SPM-313: the cost center the planner's work is booked on, checked at startup.
                 .Metadata(SampleAgentCostCenterComposition.Entry, SampleAgentCostCenterComposition.PlannerCostCenter)

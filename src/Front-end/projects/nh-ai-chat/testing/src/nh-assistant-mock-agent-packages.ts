@@ -884,7 +884,11 @@ export class NhAssistantMockAgentPackages {
       }
     };
 
-    for (const { agent, configuration, handOffs } of reads) {
+    for (const { agent, configuration, handOffs, metadata } of reads) {
+      // The export says which values it left out because their entry stays on this host (AO-28).
+      for (const entry of metadata.filter(item => item.hostOwn === true && item.source === (agent.source === 'code' ? 'override' : 'data'))) {
+        warnings.push({ agentId: agent.id, part: `metadata:${entry.name}`, code: 'host-own-metadata', referencedAgentId: agent.id });
+      }
       if (agent.shadowOf) {
         outside(agent.id, 'agent', 'shadow-of', agent.shadowOf);
       }
@@ -1051,9 +1055,12 @@ export class NhAssistantMockAgentPackages {
       }
       const held = new Set(partsOf(agentPackage.agents.find(agent => agent.id === agentId)!).keys());
       for (const part of link.parts.keys()) {
-        if (!held.has(part)) {
-          ordered.push(leftBehind(agentId, part));
+        if (held.has(part)) {
+          continue;
         }
+        // A metadata part whose entry stays on this host is no part of a package: it is kept, and its link ends
+        // without a report (AO-28).
+        ordered.push(this.isHostOwnPart(agentId, part) ? hostOwnPart(agentId, part, []) : leftBehind(agentId, part));
       }
     }
     return ordered;
@@ -1079,6 +1086,10 @@ export class NhAssistantMockAgentPackages {
     }
 
     const host = this.read(agent.id);
+    // The host keeps its own value of an entry it keeps for itself, whatever the package carries (AO-28).
+    if (kindOf(part) === 'metadata' && this.isHostOwnPart(agent.id, part)) {
+      return hostOwnPart(agent.id, part, lockedFields);
+    }
     if (part === 'agent') {
       // A relink of the whole agent lets the import take over an agent the host has with its id.
       const takenOver = (options.relink ?? []).some(item => item.agentId === agent.id && (item.part === null || item.part === undefined));
@@ -1426,6 +1437,11 @@ export class NhAssistantMockAgentPackages {
     return { status: 200, body: { agentId, packageId: link.packageId, parts: unlinked.sort() } };
   }
 
+  /** Whether a part is a metadata value of an entry this host keeps for itself (`hostOwn`, AO-28). */
+  private isHostOwnPart(agentId: string, part: string): boolean {
+    return kindOf(part) === 'metadata' && this.read(agentId)?.metadata.some(entry => entry.name === keyOf(part) && entry.hostOwn === true) === true;
+  }
+
   /** Whether the agent still has a linked part, so it cannot be deleted or reset. */
   private isLinked(agentId: string): boolean {
     return (this.links.get(agentId)?.parts.size ?? 0) > 0;
@@ -1547,7 +1563,8 @@ export class NhAssistantMockAgentPackages {
     // The subject sets as data its live triggers name travel with it (AO-9).
     const setNames = new Set((configuration?.dataTriggers ?? []).map(trigger => trigger.subjectSet).filter((name): name is string => !!name));
     const definition = inCode ? this.overlayOf(agent) : agentDefinitionOf(agent);
-    const values = metadata.filter(entry => entry.source === (inCode ? 'override' : 'data'));
+    // A value of an entry this host keeps for itself never travels (AO-28).
+    const values = metadata.filter(entry => entry.source === (inCode ? 'override' : 'data') && entry.hostOwn !== true);
     // The projections are the format's JSON; the format's types name the same properties.
     const packageAgent: Record<string, unknown> = {
       id: agent.id,
@@ -2067,6 +2084,14 @@ function rightsChangesOf(agent: PackageAgent, part: string, before: HostRead | n
 
 function leftBehind(agentId: string, part: string): PlannedPart {
   return { ...base(agentId, part, []), outcome: 'left-behind' };
+}
+
+/**
+ * A metadata part whose entry stays on this host (AO-28): kept as the host has it, never linked, and its link from
+ * an earlier import ends without a report.
+ */
+function hostOwnPart(agentId: string, part: string, lockedFields: readonly string[]): PlannedPart {
+  return { ...base(agentId, part, lockedFields), outcome: 'kept-local', hostOwn: true };
 }
 
 /** A refused part with the endpoint's field errors, or its code without them. */
