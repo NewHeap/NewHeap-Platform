@@ -128,6 +128,24 @@ public sealed class AssistantAgentPackageEndpointTests(AssistantDatabaseFixture 
         using var notLinked = await admin.PostAsync(Base + "admin/agents/" + AssistantAgentPackageTests.Kickoff + "/package/unlink", Json(new { part = "agent" }));
         Assert.Equal(HttpStatusCode.NotFound, notLinked.StatusCode);
         Assert.Equal(NhAssistantErrorCodes.PackageNotLinked, (await ReadJsonAsync(notLinked)).GetProperty("code").GetString());
+
+        // Unlinked as a whole, the desk belongs to no package: the import's join lets it join again (AO-27).
+        using (var whole = await admin.PostAsync(Base + "admin/agents/" + AssistantAgentPackageTests.Kickoff + "/package/unlink", Json(new { })))
+        {
+            Assert.Equal(HttpStatusCode.OK, whole.StatusCode);
+        }
+        using var joining = await admin.PostAsync(Base + NhAssistantAgentPackageRoutes.Preview, Json(new
+        {
+            package,
+            options = new { options.serviceAccounts, join = new[] { AssistantAgentPackageTests.Kickoff } }
+        }));
+        Assert.Equal(HttpStatusCode.OK, joining.StatusCode);
+        var joiningAgent = (await ReadJsonAsync(joining)).GetProperty("parts").EnumerateArray()
+            .Single(part => part.GetProperty("agentId").GetString() == AssistantAgentPackageTests.Kickoff && part.GetProperty("part").GetString() == "agent");
+        Assert.True(joiningAgent.GetProperty("joinsPackage").GetBoolean());
+        using var outside = await admin.PostAsync(Base + NhAssistantAgentPackageRoutes.Preview, Json(new { package, options = new { join = new[] { "project-other-desk" } } }));
+        Assert.Equal(HttpStatusCode.BadRequest, outside.StatusCode);
+        Assert.Equal(NhAssistantFieldErrors.Invalid, (await ReadJsonAsync(outside)).GetProperty("errors").GetProperty("join")[0].GetString());
     }
 
     private static StringContent Json(object value)

@@ -133,7 +133,7 @@ public static class NhAssistantAgentPackageFiles
         return WriteFolder(json, PartTypes.Format, index =>
         {
             var hashes = new JsonObject();
-            foreach (var (part, hash) in NhAssistantAgentPackageService.HashesOf(package.Agents[index]))
+            foreach (var (part, hash) in NhAssistantAgentPackageFormat.HashesOf(package.Agents[index]))
             {
                 hashes[part] = hash;
             }
@@ -224,7 +224,7 @@ public static class NhAssistantAgentPackageFiles
         var edited = new List<NhAssistantPackageEditedPart>();
         foreach (var agent in package.Agents)
         {
-            var computed = NhAssistantAgentPackageService.HashesOf(agent);
+            var computed = NhAssistantAgentPackageFormat.HashesOf(agent);
             if (agent.Hashes is { } recorded)
             {
                 edited.AddRange(EditsOf(agent.Id, recorded, computed));

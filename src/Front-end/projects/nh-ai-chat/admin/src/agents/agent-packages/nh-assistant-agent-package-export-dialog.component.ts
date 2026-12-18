@@ -57,6 +57,8 @@ interface AgentParts {
   parts: PackagePart[];
   /** References to other agents: hand-off sources and consultation askers, by part. */
   references: AgentPackageWarning[];
+  /** The metadata parts the package leaves out because their entry stays on this host (AO-28). */
+  hostOwn: PackagePart[];
 }
 
 /** One agent with its parts and their lock choices, as the dialog lists it. */
@@ -213,6 +215,18 @@ export class NhAssistantAgentPackageExportDialogComponent {
       warnings.push(...(this.parts().get(agentId)?.references ?? []).filter(item => !selected.has(item.referencedAgentId)));
     }
     return warnings;
+  });
+
+  /** The values of the chosen agents that stay on this host, as the package leaves them out (AO-28). */
+  readonly hostOwnValues = computed<{ key: string; text: string }[]>(() => {
+    this.language();
+    return this.selected().flatMap(agentId => (this.parts().get(agentId)?.hostOwn ?? []).map(part => ({
+      key: `${agentId}/${part.key}`,
+      text: this.translate.instant('nh-assistant.admin.packages.export-dialog.host-own-item', {
+        part: this.partLabel(part),
+        agent: this.agentName(agentId)
+      }) as string
+    })));
   });
 
   readonly canDownload = computed(() => this.selected().length > 0
@@ -480,7 +494,9 @@ function partsOf(
   parts.push(...(configuration?.dataConsultations ?? []).map(consultation => part('consultation', consultation.subjectType)));
   parts.push(...(handOffs?.dataHandOffs ?? []).map(handOff => part('handOff', handOff.subjectType)));
   const own = agent.source === 'code' ? 'override' : 'data';
-  parts.push(...metadata.filter(entry => entry.source === own).map(entry => part('metadata', entry.name)));
+  // A value of an entry this host keeps for itself never travels, so it cannot be locked either (AO-28).
+  parts.push(...metadata.filter(entry => entry.source === own && entry.hostOwn !== true).map(entry => part('metadata', entry.name)));
+  const hostOwn = metadata.filter(entry => entry.source === own && entry.hostOwn === true).map(entry => part('metadata', entry.name));
 
   const references: AgentPackageWarning[] = [
     ...(handOffs?.dataHandOffs ?? []).flatMap(handOff => handOff.sources.map(source => ({
@@ -490,5 +506,5 @@ function partsOf(
       agentId: agent.id, part: `consultation:${consultation.subjectType}`, code: 'consultation-asker', referencedAgentId: asker
     })))
   ];
-  return { agentId: agent.id, parts, references };
+  return { agentId: agent.id, parts, references, hostOwn };
 }

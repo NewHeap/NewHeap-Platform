@@ -127,7 +127,7 @@ public sealed class AssistantOperationsSamplesTests(AssistantOperationsSampleHos
                 var exported = await packages.ExportAsync([RiskDesk], new NhAssistantAgentPackageExportOptions(RiskDesk, Description: "The risk desk of the sample."), actor);
                 Assert.True(exported.Success, string.Join("; ", exported.GetResultItems().Select(item => item.Name)));
                 shipped = exported.Data!.Package;
-                var installed = await packages.ImportAsync(shipped, new NhAssistantAgentPackageImportOptions(Relink: [new(RiskDesk)]), actor);
+                var installed = await packages.ImportAsync(shipped, new NhAssistantAgentPackageImportOptions { Join = [RiskDesk] }, actor);
                 Assert.True(installed.Success, string.Join("; ", installed.GetResultItems().Select(item => item.Name)));
             }
             var exports = ExportCount();
@@ -144,6 +144,11 @@ public sealed class AssistantOperationsSamplesTests(AssistantOperationsSampleHos
             var changed = await OperationsAsync(operations => operations.CompareWithHostAsync(shipped, CancellationToken.None));
 
             Assert.Equal([RiskDesk + "/agent"], changed.Data!.DifferentParts);
+            // AO-29: a package a deploy tool wrote without hashes compares the same, hashed as an export hashes it.
+            var unhashed = shipped with { Agents = shipped.Agents.Select(agent => agent with { Hashes = null }).ToArray() };
+            Assert.Equal(shipped.Agents.Single().Hashes, NhAssistantAgentPackageFormat.HashesOf(unhashed.Agents.Single()));
+            var written = await OperationsAsync(operations => operations.CompareWithHostAsync(unhashed, CancellationToken.None));
+            Assert.Equal([RiskDesk + "/agent"], written.Data!.DifferentParts);
             await using (var scope = host.Services.CreateAsyncScope())
             {
                 var installed = (await scope.ServiceProvider.GetRequiredService<INhAssistantAgentPackages>().GetPackageAsync(RiskDesk))!;
@@ -266,7 +271,7 @@ public sealed class AssistantOperationsSamplesTests(AssistantOperationsSampleHos
                 var exported = await packages.ExportAsync([RiskDesk], new NhAssistantAgentPackageExportOptions(ShippedDeskPackage, installedBefore + 1, "The risk desk of the sample."), actor);
                 Assert.True(exported.Success, string.Join("; ", exported.GetResultItems().Select(item => item.Name)));
                 shipped = exported.Data!.Package;
-                var installed = await packages.ImportAsync(shipped, new NhAssistantAgentPackageImportOptions(Relink: [new(RiskDesk)]), actor);
+                var installed = await packages.ImportAsync(shipped, new NhAssistantAgentPackageImportOptions { Join = [RiskDesk] }, actor);
                 Assert.True(installed.Success, string.Join("; ", installed.GetResultItems().Select(item => item.Name)));
             }
             await DescribeRiskDeskAsync(administrator, "Reviews the riskiest tasks of a project, by hand on this host.");

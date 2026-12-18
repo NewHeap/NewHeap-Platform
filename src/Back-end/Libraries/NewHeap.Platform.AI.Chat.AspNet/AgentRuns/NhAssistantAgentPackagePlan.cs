@@ -94,6 +94,13 @@ internal sealed class NhAssistantPlannedAgent(NhAssistantPackageAgent source, As
     public bool Member { get; set; }
 
     /// <summary>
+    /// The host has the agent, it belongs to no package, and the import makes it one of the package's agents
+    /// (AO-27): an agent created in the administration the import's <c>Join</c> names or relinks as a whole, or an
+    /// agent in code the package overlays for the first time. Its parts take the package's version.
+    /// </summary>
+    public bool Joining { get; set; }
+
+    /// <summary>
     /// The shadow variant whose package version the agent takes (FB11): its links to another package
     /// end, and the variant's trigger ids become its own; <see langword="null"/> for an import.
     /// </summary>
@@ -184,6 +191,17 @@ internal sealed class NhAssistantPlannedPart(string agentId, string kind, string
     /// A new skill starts off.
     /// </summary>
     public bool StartsOff { get; set; }
+
+    /// <summary>
+    /// A metadata part whose entry stays on this host (<c>HostOwn()</c>, AO-28): kept local, never written or
+    /// linked, and a link an earlier import gave it ends with this import.
+    /// </summary>
+    public bool HostOwn { get; set; }
+
+    /// <summary>
+    /// The part <c>agent</c> of an agent that joins the package with this import (AO-27).
+    /// </summary>
+    public bool JoinsPackage { get; set; }
 
     /// <summary>
     /// The technical account run settings answer to on this host.
@@ -281,7 +299,9 @@ internal sealed class NhAssistantPlannedPart(string agentId, string kind, string
             WebhookSecretToFetch = Outcome == NhAssistantPackagePartOutcomes.Created
                                    && (Row as AssistantAgentTriggerDefinition)?.Source == NhAssistantDataTriggerSources.Webhook
                 ? true
-                : null
+                : null,
+            HostOwn = HostOwn && !Refused ? true : null,
+            JoinsPackage = JoinsPackage && !Refused ? true : null
         };
     }
 

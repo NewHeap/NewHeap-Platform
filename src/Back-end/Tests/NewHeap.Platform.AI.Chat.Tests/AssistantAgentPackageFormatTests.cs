@@ -97,6 +97,44 @@ public sealed class AssistantAgentPackageFormatTests
     }
 
     [Fact]
+    public void The_hashes_of_an_agent_are_those_of_its_parts_by_part_key_without_its_locks_and_hashes()
+    {
+        // AO-29: the public hashes of an agent, as an export writes them and an import checks them.
+        var agent = NhAssistantAgentPackageFormat.Read(Minimal).Data!.Agents.Single() with
+        {
+            Metadata = new Dictionary<string, JsonElement> { ["cost-center"] = JsonDocument.Parse("""{ "code": "CC-4100" }""").RootElement },
+            RuleScripts = [new NhAssistantPackageRuleScript("return [];", "triage")]
+        };
+
+        var hashes = NhAssistantAgentPackageFormat.HashesOf(agent);
+
+        Assert.Equal(["agent", "metadata:cost-center", "ruleScript:triage", "skill:triage"], hashes.Keys);
+        Assert.Equal(NhAssistantAgentPackageFormat.HashOf(agent.Definition!), hashes["agent"]);
+        Assert.Equal(NhAssistantAgentPackageFormat.HashOf(agent.Skills!.Single()), hashes["skill:triage"]);
+        Assert.Equal(NhAssistantAgentPackageFormat.HashOf(agent.Metadata["cost-center"]), hashes["metadata:cost-center"]);
+        // Its locks and the hashes it carries are no parts.
+        Assert.Equal(hashes, NhAssistantAgentPackageFormat.HashesOf(agent with { Locks = null, Hashes = hashes }));
+        Assert.Throws<ArgumentNullException>(() => NhAssistantAgentPackageFormat.HashesOf(null!));
+    }
+
+    [Fact]
+    public void The_code_and_field_errors_of_a_failed_result_are_read_as_the_assistant_builds_them()
+    {
+        // AO-29: an application reads the code of a refusal instead of walking the result items.
+        var refused = TaskResult.Failed(NhAssistantErrorCodes.PackageLocked, "The part is locked.");
+        var validation = NhAssistantValidationErrors.Failed("instructions", NhAssistantFieldErrors.Locked);
+
+        Assert.Equal(NhAssistantErrorCodes.PackageLocked, NhAssistantResults.CodeOf(refused));
+        Assert.Equal(NhAssistantErrorCodes.PackageLocked, NhAssistantResults.CodeOf(refused, "fallback"));
+        Assert.Equal(NhAssistantAdminErrorCodes.ValidationFailed, NhAssistantResults.CodeOf(validation));
+        Assert.Equal([NhAssistantFieldErrors.Locked], NhAssistantResults.FieldErrorsOf(validation)["instructions"]);
+        Assert.Null(NhAssistantResults.CodeOf(TaskResult.Succeeded()));
+        Assert.Equal("fallback", NhAssistantResults.CodeOf(TaskResult.Succeeded(), "fallback"));
+        Assert.Empty(NhAssistantResults.FieldErrorsOf(refused));
+        Assert.Throws<ArgumentException>(() => NhAssistantResults.CodeOf(refused, " "));
+    }
+
+    [Fact]
     public void Part_keys_and_lockable_fields_are_fixed_per_kind()
     {
         Assert.True(NhAssistantPackagePartKinds.TryParse("skill:triage", out var kind, out var key));

@@ -219,6 +219,10 @@ internal sealed partial class NhAssistantAgentPackageService
                                               && ids.Contains(item.AgentId, StringComparer.Ordinal)
                                               && (item.Part is null || NhAssistantPackagePartKinds.TryParse(item.Part, out _, out _))),
                 "relink",
+                NhAssistantFieldErrors.Invalid)
+            .Require(
+                options.Join is null || options.Join.All(id => id is not null && ids.Contains(id, StringComparer.Ordinal)),
+                "join",
                 NhAssistantFieldErrors.Invalid);
         return errors.IsEmpty ? null : errors.ToResult();
     }
@@ -236,16 +240,26 @@ internal sealed partial class NhAssistantAgentPackageService
     {
         var packageId = plan.Package.Package.Id;
         var hostRow = await admin.FindAgentAsync(source.Id, cancellationToken);
+        var installedMember = installedAgents.Contains(source.Id, StringComparer.Ordinal);
         var agent = new NhAssistantPlannedAgent(source, hostRow)
         {
-            Member = installedAgents.Contains(source.Id, StringComparer.Ordinal) || Relinks(options, source.Id, null),
+            Member = installedMember || Relinks(options, source.Id, null),
+            // An agent the host has outside every package joins it when the import's Join names it (or, as before,
+            // relinks it as a whole); an agent in code joins with its first overlay (AO-27).
+            Joining = plan.Promotion is null
+                      && hostRow is not null
+                      && !installedMember
+                      && (Joins(options, source.Id) || Relinks(options, source.Id, null) || source.Source == NhAssistantAgentSources.Code),
             PromotedVariantId = plan.Promotion?.VariantId,
             Links = allLinks.Where(link => link.AgentId == source.Id && link.PackageId == packageId).ToArray(),
             HostMetadata = hostRow is null ? [] : await metadataStore.ListAsync(source.Id, cancellationToken)
         };
         plan.Agents.Add(agent);
 
-        var agentPart = new NhAssistantPlannedPart(source.Id, NhAssistantPackagePartKinds.Agent, string.Empty);
+        var agentPart = new NhAssistantPlannedPart(source.Id, NhAssistantPackagePartKinds.Agent, string.Empty)
+        {
+            JoinsPackage = agent.Joining
+        };
         plan.Parts.Add(agentPart);
         await PlanDefinitionAsync(agent, agentPart, options, allLinks, packageId, actorId, cancellationToken);
         PlanMetadata(plan, agent, options);
@@ -258,15 +272,27 @@ internal sealed partial class NhAssistantAgentPackageService
         await PlanRuleScriptsAsync(plan, agent, options, stored, actorId, reason, cancellationToken);
 
         // A part an earlier version linked that this version no longer contains stays, unlinked, unless
-        // a promotion keeps the parts its variant does not carry linked (FB33).
+        // a promotion keeps the parts its variant does not carry linked (FB33). A metadata part whose entry
+        // stays on this host is no part of any package: it is kept, its link ends and it is never reported as
+        // left behind (AO-28).
         var carried = PartsOf(source);
+        foreach (var link in agent.Links.Where(link => IsHostOwnLink(link) && !carried.Contains(NhAssistantPackagePartKinds.PartOf(link.PartKind, link.PartKey), StringComparer.Ordinal)))
+        {
+            plan.Parts.Add(new NhAssistantPlannedPart(source.Id, link.PartKind, link.PartKey)
+            {
+                Outcome = NhAssistantPackagePartOutcomes.KeptLocal,
+                HostOwn = true,
+                Link = link
+            });
+        }
+
         if (plan.Promotion is { RelinkUncarried: true } promotion && promotion.LiveAgentId == source.Id)
         {
             await PlanKeptLinksAsync(plan, source, agentPart, carried, allLinks, cancellationToken);
         }
         else
         {
-            foreach (var link in agent.Links)
+            foreach (var link in agent.Links.Where(link => !IsHostOwnLink(link)))
             {
                 var part = NhAssistantPackagePartKinds.PartOf(link.PartKind, link.PartKey);
                 if (!carried.Contains(part, StringComparer.Ordinal) && !(link.PartKind == NhAssistantPackagePartKinds.Agent && agentPart.Linked))
@@ -297,8 +323,10 @@ internal sealed partial class NhAssistantAgentPackageService
         IReadOnlyList<AssistantAgentPackageLink> allLinks,
         CancellationToken cancellationToken)
     {
+        // A metadata part whose entry stays on this host keeps no link (AO-28).
         var uncarried = allLinks
             .Where(link => link.AgentId == source.Id
+                           && !IsHostOwnLink(link)
                            && !carried.Contains(NhAssistantPackagePartKinds.PartOf(link.PartKind, link.PartKey), StringComparer.Ordinal)
                            && !(link.PartKind == NhAssistantPackagePartKinds.Agent && agentPart.Linked))
             .ToArray();
@@ -392,9 +420,10 @@ internal sealed partial class NhAssistantAgentPackageService
             return;
         }
 
-        if (registration.TryGetAgent(source.Id, out _) || hostRow?.Source == NhAssistantAgentSources.Code || (hostRow is not null && !agent.Member))
+        if (registration.TryGetAgent(source.Id, out _) || hostRow?.Source == NhAssistantAgentSources.Code || (hostRow is not null && !agent.Member && !agent.Joining))
         {
-            // Another agent with the id refuses the whole package (PK5).
+            // Another agent with the id refuses the whole package (PK5), unless it belongs to no package and the
+            // import lets it join (AO-27).
             part.Refuse(TaskResult.Failed(NhAssistantAdminErrorCodes.AgentExists, "An agent with this id already exists."));
             return;
         }
@@ -416,12 +445,21 @@ internal sealed partial class NhAssistantAgentPackageService
             part.Refuse("autonomy", NhAssistantFieldErrors.Required);
         }
 
-        // The metadata parts are checked one by one; a new agent stores them with its first version.
-        var metadataValid = (source.Metadata ?? new Dictionary<string, JsonElement>()).All(item =>
+        // The metadata parts are checked one by one; a new agent stores them with its first version, without the
+        // values of entries this host keeps for itself (AO-28).
+        var carriedMetadata = (source.Metadata ?? new Dictionary<string, JsonElement>())
+            .Where(item => !IsHostOwn(item.Key))
+            .ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal);
+        var metadataValid = carriedMetadata.All(item =>
             registration.AgentMetadata.TryGetValue(item.Key, out var entry)
             && item.Value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)
             && entry.Check(item.Value).Valid);
-        var input = NhAssistantAgentPackageParts.AdminInputOf(source.Id, definition, metadataValid ? source.Metadata : null, autonomyValid, autonomy);
+        var input = NhAssistantAgentPackageParts.AdminInputOf(
+            source.Id,
+            definition,
+            metadataValid && source.Metadata is not null ? carriedMetadata : null,
+            autonomyValid,
+            autonomy);
         if (await RequiredPolicyMissingAsync(input.RequiredPolicy))
         {
             part.Refuse("requiredPolicy", NhAssistantFieldErrors.NotFound);
@@ -514,6 +552,14 @@ internal sealed partial class NhAssistantAgentPackageService
             if (!registration.AgentMetadata.TryGetValue(name, out var entry))
             {
                 part.Refuse(TaskResult.Failed(NhAssistantAdminErrorCodes.MetadataEntryNotFound, "No agent metadata entry with this name is registered."));
+                continue;
+            }
+            if (entry.HostOwn)
+            {
+                // The host keeps its own value of an entry it registers with HostOwn(), whatever the package
+                // carries, also on relink; the part is never written or linked (AO-28).
+                part.Outcome = NhAssistantPackagePartOutcomes.KeptLocal;
+                part.HostOwn = true;
                 continue;
             }
             if (KeptLocal(agent, part, current is not null, options))
@@ -1106,6 +1152,23 @@ internal sealed partial class NhAssistantAgentPackageService
             : NhAssistantPackagePartOutcomes.Changed;
     }
 
+    /// <summary>
+    /// Whether a link is one of a metadata part whose entry this host registers with <c>HostOwn()</c>, which an
+    /// import made before the registration said so (AO-28).
+    /// </summary>
+    private bool IsHostOwnLink(AssistantAgentPackageLink link)
+    {
+        return link.PartKind == NhAssistantPackagePartKinds.Metadata && IsHostOwn(link.PartKey);
+    }
+
+    /// <summary>
+    /// Whether the import's <c>Join</c> names the agent (AO-27).
+    /// </summary>
+    private static bool Joins(NhAssistantAgentPackageImportOptions options, string agentId)
+    {
+        return options.Join?.Contains(agentId, StringComparer.Ordinal) == true;
+    }
+
     private static bool Relinks(NhAssistantAgentPackageImportOptions options, string agentId, string? part)
     {
         return options.Relink?.Any(item => item is not null
@@ -1156,7 +1219,7 @@ internal sealed partial class NhAssistantAgentPackageService
             return;
         }
 
-        var computed = HashesOf(source);
+        var computed = NhAssistantAgentPackageFormat.HashesOf(source);
         foreach (var (part, hash) in given)
         {
             if (!computed.TryGetValue(part, out var expected))

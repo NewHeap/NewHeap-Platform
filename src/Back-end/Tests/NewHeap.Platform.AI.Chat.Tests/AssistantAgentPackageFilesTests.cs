@@ -393,7 +393,7 @@ public sealed class AssistantAgentPackageFilesTests
             NhAssistantAgentPackageFormat.Name,
             NhAssistantAgentPackageFormat.Version,
             new NhAssistantAgentPackageInfo("project-desks", 2, "The intake and kickoff desks."),
-            agents.Select(agent => agent with { Hashes = NhAssistantAgentPackageService.HashesOf(agent) }).ToArray());
+            agents.Select(agent => agent with { Hashes = NhAssistantAgentPackageFormat.HashesOf(agent) }).ToArray());
     }
 
     private static TaskResult<NhAssistantAgentPackageFromFiles> Read(IReadOnlyDictionary<string, string> files, Action<Dictionary<string, string>> change)

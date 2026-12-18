@@ -216,3 +216,69 @@ changes.
   in-process, can read `NhAssistantExecutionContext.Current` and let its `not-own-change` filter read
   `ctx.IsOwnChange` instead. Events published elsewhere, such as by a consumer of a message bus, still need the cause
   stamped on them.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: the hashes of a package agent and the code of a result are public (AO-29)
+
+- `NhAssistantAgentPackageFormat.HashesOf(NhAssistantPackageAgent)` returns the SHA-256 of every part an agent of a
+  package carries, by part key and ordered by part key: what an export writes as `Hashes`, what an import checks a
+  given hash against and what a part's link records. A tool that writes a package fills its hashes with it, and
+  operations code compares a package without hashes with `INhAssistantAgentPackages.ReadAsync` through it; it
+  follows every part kind the platform adds, so copies of the hashing are no longer needed.
+- `NhAssistantResults` is public: `CodeOf(TaskResult)` gives the code of a failed result of the assistant's services
+  (the first result item that is no field error, `null` when it names none), `CodeOf(TaskResult, fallback)` a
+  fallback instead of `null`, and `FieldErrorsOf(TaskResult)` its field errors by field. An application that answers
+  the assistant's refusals in its own channel reads them here instead of walking the result items.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: host-own metadata stays out of an agent package (AO-28)
+
+- `AddAgentMetadata<T>(name, entry => entry.HostOwn())` keeps an entry's values on the host, for data that names
+  something of one installation only, such as its own queue, mailbox or account. An agent package export (JSON and the
+  folder of files of `export-files`) and `INhAssistantAgentPackages.ReadAsync` leave such values out, so their hashes
+  compare the same, and the export names every value it left out in its warnings (`X-NewHeap-Package-Warnings`) with
+  the new code `NhAssistantAgentPackageWarnings.HostOwnMetadata` (`host-own-metadata`), the part `metadata:{name}` and
+  the exported agent itself as `ReferencedAgentId`.
+- An import never writes, links or removes the importing host's value of such an entry. A package from a host that
+  does not register the entry so carries it: the preview and the import report the part as `kept-local` with the new
+  `NhAssistantAgentPackagePartDto.HostOwn` (`hostOwn`, written only when `true`), also when `Relink` names it, and a
+  new agent the import creates gets no value for it. A link an earlier import gave such a part ends with the next
+  import of the package, without a `left-behind` report or audit, so the part is never reported as changed or removed.
+- `NhAssistantAgentMetadataEntryDto.HostOwn` (the run catalog's `agentMetadata`) and `NhAssistantAgentMetadataDto.HostOwn`
+  (`GET admin/agents/{id}/metadata`) say so per entry. Off by default: an entry without `HostOwn()` travels as before.
+  No migration, no new error code and no audit kind.
+
+## @newheap/platform-ai-chat: host-own metadata stays out of an agent package (AO-28)
+
+- `AgentMetadataEntry.hostOwn`, `AgentMetadata.hostOwn` and `AgentPackagePart.hostOwn`, and the warning code
+  `host-own-metadata` of `AgentPackageWarningCode`.
+- The export dialog offers no lock for a value that stays on this host and names such values under "Stays on this
+  host"; the import dialog shows such a part as "This host's own", kept as the host has it, without the choice to take
+  the package's version, in English and Dutch.
+- The mock API's `NhAssistantMockAgentMetadataEntry.hostOwn` plays the server's rules in export, read and import.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: an existing agent joins a package explicitly (AO-27)
+
+- `NhAssistantAgentPackageImportOptions.Join` (`join` in the import and preview options) names agents of the package
+  that the host created in the administration and that belong to no package: they join the package with the import.
+  Every part of such an agent takes the package's version with the import's validators, locks and rights checks and
+  is linked to the package's version, as for an agent of the package; the import is audited as before, each part as
+  its save and then `AdminAgentPackageImported`.
+- The preview and the import mark the part `agent` of such an agent with the new
+  `NhAssistantAgentPackagePartDto.JoinsPackage` (`joinsPackage`, written only when `true`), and also an agent in code
+  that the package overlays for the first time, which joined implicitly before as well.
+- Without `Join` such an agent still refuses the package with `assistant-agent-exists`, and a `Relink` of the whole
+  agent still takes it over, as before; `Join` is the explicit way, `Relink` stays for parts an administrator
+  unlinked. An agent of another package must be unlinked first, a host's subject set that differs from the package's
+  stays `assistant-subject-set-conflict` unless `Relink` names it, and an id outside the package is the field error
+  `join: invalid`. No migration and no audit kind.
+
+## @newheap/platform-ai-chat: an existing agent joins a package explicitly (AO-27)
+
+- `AgentPackageImportOptions.join` and `AgentPackagePart.joinsPackage`.
+- The import dialog offers "Let the existing agent join the package" for an agent the host made here outside every
+  package and sends it as `join` instead of a `relink` of the whole agent, and shows "Joins the package" for every
+  agent the check marks so, in English and Dutch. The options it sends now always carry `join` (`null` without one).
+- The mock API plays `join` with the server's rules (`join: invalid`, `joinsPackage`).
+
+| Breaking change | Required action |
+| --- | --- |
+| The import dialog sends `join` instead of a `relink` of the whole agent to let an existing agent join a package. | Update the server with the library; a host on an older server ignores `join` and still refuses such an agent with `assistant-agent-exists`. |

@@ -171,6 +171,59 @@ public static class NhAssistantAgentPackageFormat
     }
 
     /// <summary>
+    /// The SHA-256 of every part an agent of a package carries, by part key (<see cref="NhAssistantPackagePartKinds"/>)
+    /// and ordered by part key (ordinal), each as <see cref="HashOf{T}"/> computes it: what an export writes as
+    /// <see cref="NhAssistantPackageAgent.Hashes"/>, what an import checks a given hash against, and what the link
+    /// of an imported part records. An application or a build tool that writes a package itself fills its hashes
+    /// with it, and compares a package with the parts of <see cref="INhAssistantAgentPackages.ReadAsync"/> or the
+    /// hashes of links (AO-29). The agent's own <see cref="NhAssistantPackageAgent.Hashes"/> and
+    /// <see cref="NhAssistantPackageAgent.Locks"/> are no parts and change nothing.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> HashesOf(NhAssistantPackageAgent agent)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (agent.Definition is { } definition)
+        {
+            hashes[NhAssistantPackagePartKinds.Agent] = HashOf(definition);
+        }
+        if (agent.RunSettings is { } settings)
+        {
+            hashes[NhAssistantPackagePartKinds.RunSettings] = HashOf(settings);
+        }
+        foreach (var skill in agent.Skills ?? [])
+        {
+            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Skill, skill.Id)] = HashOf(skill);
+        }
+        foreach (var trigger in agent.Triggers ?? [])
+        {
+            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Trigger, trigger.Id)] = HashOf(trigger);
+        }
+        foreach (var consultation in agent.Consultations ?? [])
+        {
+            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Consultation, consultation.SubjectType)] = HashOf(consultation);
+        }
+        foreach (var handOff in agent.HandOffs ?? [])
+        {
+            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.HandOff, handOff.SubjectType)] = HashOf(handOff);
+        }
+        foreach (var (name, value) in agent.Metadata ?? new Dictionary<string, JsonElement>())
+        {
+            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Metadata, name)] = HashOf(value);
+        }
+        foreach (var ruleScript in agent.RuleScripts ?? [])
+        {
+            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.RuleScript, ruleScript.Skill)] = HashOf(ruleScript);
+        }
+        foreach (var subjectSet in agent.SubjectSets ?? [])
+        {
+            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.SubjectSet, subjectSet.Name)] = HashOf(subjectSet);
+        }
+
+        return hashes;
+    }
+
+    /// <summary>
     /// The canonical UTF-8 JSON of a value: object properties ordered by name (ordinal), properties
     /// with a <see langword="null"/> value left out, no white space.
     /// </summary>

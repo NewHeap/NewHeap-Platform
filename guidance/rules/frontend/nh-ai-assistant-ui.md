@@ -982,9 +982,10 @@ choosing reads the administration and exports nothing, and "Download package" ca
 `exportAgentPackage` and saves its `json` as `agent-package-{id}.json`. "Import package" checks a file
 or pasted JSON with `previewAgentPackageImport` per agent and part, names the technical account of each
 agent whose run settings answer to one (accounts never travel), applies changed skills and triggers
-`live` or as candidates in `shadow`, relinks kept-local parts on request, offers "Take over the
-existing agent" (a `relink` of the whole agent) for an agent the host has with the package's id and
-no package, and imports with `importAgentPackage`, all or nothing. Every part a package links carries its `package`
+`live` or as candidates in `shadow`, relinks kept-local parts on request, offers "Let the existing agent
+join the package" (`AgentPackageImportOptions.join`, AO-27) for an agent the host has with the package's id and
+no package, shows "Joins the package" for every agent the check marks with `AgentPackagePart.joinsPackage`, and
+imports with `importAgentPackage`, all or nothing. Every part a package links carries its `package`
 (`PackagePartLink`, and `AgentPackageLink` on the agent): the forms show its locked fields read-only
 with the package's lock, the lists offer "Unlink" with a reason (`unlinkAgentPackage`), removing a
 locked part and deleting a linked agent are disabled, and `NhAssistantAgentMetadataSlot.readOnly` is
@@ -994,6 +995,12 @@ true for a locked value. To compare a shipped package with this host without an 
 with `PackageAgentLinks` per agent, each part's link with `hash` and `changedLocally`); neither audits,
 and a package the host never imported fails with `assistant-package-not-found` (SPM-353). The mock API
 plays the same rules and starts with the packages of `admin.agentPackages` imported.
+
+Values of an entry of agent metadata the application keeps on its host (`AgentMetadataEntry.hostOwn` and
+`AgentMetadata.hostOwn`, `HostOwn()` in code, AO-28) never travel: the export dialog offers no lock for them and
+names them under "Stays on this host", the export's `warnings` name each with the code `host-own-metadata`, and the
+import dialog shows such a part `kept-local` as "This host's own" (`AgentPackagePart.hostOwn`) without a choice to
+take the package's version. The mock API's `NhAssistantMockAgentMetadataEntry.hostOwn` plays the same rules.
 
 For an application that keeps its packages in a repository, the export dialog offers "A folder of files
 (ZIP)" next to "One JSON file": `exportAgentPackageFiles` (`AgentPackageFilesExport` with the `zip`, the

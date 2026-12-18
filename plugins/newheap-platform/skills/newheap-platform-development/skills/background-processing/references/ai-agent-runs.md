@@ -1914,7 +1914,14 @@ every agent and part in one transaction with one change of the run configuration
 (`assistant-package-refused` with the plain field error `parts: invalid`; the preview names every
 refused part with its code and field errors): an agent whose id is
 free is created, one the package linked is upgraded, any other agent with the id refuses the package
-(`assistant-agent-exists`). Name the technical account per agent in
+(`assistant-agent-exists`). Let an agent the host created in the administration that belongs to no package join
+the package explicitly with `NhAssistantAgentPackageImportOptions.Join = [agentId, ...]` (AO-27, SPM-321): its
+parts take the package's version with the import's validators, locks and rights checks and are linked, the preview
+marks its part `agent` with `JoinsPackage` (also an agent in code the package overlays for the first time), a
+subject set of the host that differs stays a conflict unless `Relink` names it, and an agent of another package
+must be unlinked first; an id outside the package is `join: invalid`. `Relink` is for parts an administrator
+unlinked; a `Relink` of a whole agent still takes over such an agent, as before, but `Join` says what is meant.
+Name the technical account per agent in
 `NhAssistantAgentPackageImportOptions.ServiceAccounts` (an upgrade keeps the host's); it must be able
 to sign in. New skills and triggers start in shadow; with `Apply = "shadow"` a changed skill or
 trigger becomes the candidate next to its live version, to compare and promote. A new or changed rule script
@@ -1923,6 +1930,17 @@ rule script ceiling has `ImportAsCandidate()` or `RequireFourEyes()` (AO-18, SPM
 applies a package; the preview names such a part with `AsCandidate`. An application without four eyes on rule
 scripts turns `ImportAsCandidate()` on. Every part is audited
 as its save, then `AdminAgentPackageImported` with the package's id, version and hash only.
+
+Register an entry of agent metadata that names something of one installation only, such as its own queue,
+mailbox or account, with `HostOwn()` on `AddAgentMetadata` (AO-28, SPM-321). An export, as JSON and as a folder
+of files, and `ReadAsync` leave its values out, and the export names every value it left out in its warnings
+(`NhAssistantAgentPackageWarnings.HostOwnMetadata`, `host-own-metadata`, with the agent itself as
+`ReferencedAgentId`), so the exporter knows what the other host sets itself. An import never writes, links or
+removes the importing host's value: a package from a host that does not register the entry so reports the part
+as `kept-local` with `NhAssistantAgentPackagePartDto.HostOwn`, also when `Relink` names it, and a link an earlier
+import gave the part ends with the next import without a `left-behind` report or audit. `NhAssistantAgentMetadataEntryDto.HostOwn`
+and `NhAssistantAgentMetadataDto.HostOwn` say so per entry, and the administration's export dialog names such
+values instead of offering a lock for them.
 
 Lock what a package must keep with `locks` per agent and part, `*` or fields of
 `NhAssistantPackageLockFields` (for example a skill's `instructions`). Every save path refuses a
@@ -2003,7 +2021,13 @@ The schema of the format, which tools that write packages follow:
 
 Every object of a part is read as strictly as the package itself. A part's hash is the SHA-256 of its
 canonical JSON: the part as the format writes it without null values, object properties ordered by
-name, no white space (`NhAssistantAgentPackageFormat.HashOf`).
+name, no white space (`NhAssistantAgentPackageFormat.HashOf`). `NhAssistantAgentPackageFormat.HashesOf(agent)`
+returns the hash of every part an agent of a package carries by part key, ordered, as an export writes
+`Hashes` and an import checks them; a tool that writes a package, or operations code that compares a
+package without hashes with `ReadAsync`, uses it instead of copying the platform's hashing (AO-29, SPM-331).
+Read the code and the field errors of a refused `TaskResult` of the assistant's services with
+`NhAssistantResults.CodeOf(result)` (or `CodeOf(result, fallback)`) and `NhAssistantResults.FieldErrorsOf(result)`
+instead of walking its result items: the code is the first item that is no field error (AO-29, SPM-381).
 
 Keep packages in the application's repository as a folder of files, so a review reads instructions as
 Markdown and rule scripts as JavaScript instead of escaped strings (AO-13, SPM-420). The platform does
@@ -2982,6 +3006,13 @@ of agent work bound only how large one piece of work may be.
   `UncarriedParts = NhAssistantUncarriedParts.Relink`.
 - Reading a package leniently or dropping what a host does not know; read it with
   `NhAssistantAgentPackageFormat.Read` and fix a refused package at its source.
+- Naming an existing agent of no package in `Relink` so an import takes it over: name it in `Join`, which says
+  that it joins the package; `Relink` is for parts an administrator unlinked.
+- Stripping an installation's own metadata, such as its queue or mailbox, from an export by hand, or letting an
+  import take another installation's value of it: register the entry with `HostOwn()`.
+- Copying the platform's part hashing or its reading of a refusal's code into the application: use
+  `NhAssistantAgentPackageFormat.HashesOf` and `NhAssistantResults.CodeOf`, which follow every part kind and
+  code the platform adds.
 - Registering an agent's triggers twice to evaluate a variant; use `ShadowOf`. Promoting a variant
   on percentages of a few runs, or reading a replay as the past: it ran against today's state.
 - Requiring a reason before a person may reject a proposal, or counting `not-now` and

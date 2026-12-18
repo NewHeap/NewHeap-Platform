@@ -51,6 +51,19 @@
         </section>
       }
 
+      @if (hostOwnValues().length > 0) {
+        <!-- AO-28: values of entries this host keeps for itself never travel. -->
+        <section class="message info" role="status" data-export-host-own [attr.aria-labelledby]="id + '-host-own-title'">
+          <strong [id]="id + '-host-own-title'">{{ 'nh-assistant.admin.packages.export-dialog.host-own' | translate }}</strong>
+          <span class="muted">{{ 'nh-assistant.admin.packages.export-dialog.host-own-hint' | translate }}</span>
+          <ul>
+            @for (value of hostOwnValues(); track value.key) {
+              <li [attr.data-export-host-own-part]="value.key">{{ value.text }}</li>
+            }
+          </ul>
+        </section>
+      }
+
       <div class="grid">
         <div class="field">
           <label [for]="id + '-package-id'">{{ 'nh-assistant.admin.packages.export-dialog.package-id' | translate }}</label>
