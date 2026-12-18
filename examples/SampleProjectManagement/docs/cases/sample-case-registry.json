@@ -8164,6 +8164,34 @@
         "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/NhAssistantConversationTurns.Threads.cs",
         "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantChannelThreadDeliveryTests.cs"
       ]
+    },
+    {
+      "id": "SPM-428",
+      "categoryId": "18",
+      "title": "On an installation without four eyes, the rules an agent package brings wait as the candidate of the administrator who imports them while the live rules keep running",
+      "surface": "Imported rule scripts as candidates (AO-18): `NhAssistantRuleScriptCeilingBuilder.ImportAsCandidate` of `UseRuleScriptsAsData` with `NhAssistantRuleScriptCeiling.ImportAsCandidate` and `NhAssistantRuleScriptCeilingDto.ImportAsCandidate` (`ceiling.importAsCandidate` of `GET admin/agents/{id}/rule-script`) in NewHeap.Platform.AI.Chat; `NhAssistantAgentPackagePartDto.AsCandidate` of `POST admin/agent-packages/preview` and `import` and of a promoted shadow variant's package version in NewHeap.Platform.AI.Chat.AspNet, on every path that applies a package (JSON, a folder of files read with `read-files`, the promotion of a package-linked variant), in the importing administrator's name and the import's own transaction; the package link of a rule script part counting its candidate as the package's version (`ChangedLocally`); the agent builder's catalog `importAsCandidate`; in @newheap/platform-ai-chat `AgentPackagePart.asCandidate`, `RuleScriptCeiling.importAsCandidate`, `PackageAgent.ruleScripts` with `PackageRuleScript`, the part kind `ruleScript` with `NH_ASSISTANT_PACKAGE_LOCK_FIELDS.ruleScript`, the import dialog's \"Will be saved as a candidate\", \"Saved as a candidate\" and \"Waits as a candidate\" and the rule script section's hint in English and Dutch, and the mock API's rule scripts in packages with `NhAssistantMockRuleScriptCeiling.importAsCandidate`",
+      "outcome": "`SampleImportedRuleScriptsComposition` is the rule script ceiling of an installation without four eyes, a small team where one administrator imports and sets live: agents created in the administration may have read-only rule scripts and `ImportAsCandidate()` is on. The sample's own host requires four eyes (SPM-393), under which an import makes candidates already, so the SPM-428 test host adds this ceiling to the agent run host of Program.cs's agents. Another installation ships the triage desk, an agent created in the administration that works on projects by its rule script, as the package sample-project-triage. The preview of its first version names the rule script as created and as a candidate; the import creates the desk with the rule script as the candidate of the administrator who imports it and no live version. That administrator reads it and sets it live through the normal flow, and a run on a project ends by the first rules. The next version changes the rules: the preview names the part changed, as a candidate and not changed locally; the colleague who imports it is the candidate's author, the live version stays, the package link holds version 2 without a local change, and the next run still ends by the first rules. Once the administrator sets the candidate live, the run ends by the next rules. The library tests prove on SQL Server and PostgreSQL the JSON import and a folder of files for a new and an existing agent, the promotion of a package-linked variant, the importing administrator as the author, a repeated import that keeps the waiting candidate, the preview, the link without a local change, that a part failing while the import writes leaves no candidate, and that without the option an import sets the rule script live as before; the Angular specs prove the import dialog, the rule script section and the mock API.",
+      "implementation": "implemented",
+      "evidence": [
+        "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleImportedRuleScriptsComposition.cs",
+        "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantImportedRuleScriptSamplesTests.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptService.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRuleScriptStore.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageService.Planning.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackagePlan.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageLinks.cs",
+        "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantRuleScriptImportAsCandidateTests.cs",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/agent-packages/nh-assistant-agent-package-import-dialog.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/agent-packages/package-parts.ts",
+        "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/rule-scripts/nh-assistant-agent-rule-scripts.component.html",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/models/assistant-agent-package.models.ts",
+        "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-agent-packages.ts",
+        "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-rule-scripts.ts",
+        "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-rule-script-import-as-candidate.spec.ts"
+      ]
     }
   ]
 }
