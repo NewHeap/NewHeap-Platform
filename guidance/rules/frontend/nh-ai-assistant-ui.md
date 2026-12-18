@@ -1007,6 +1007,15 @@ as one written as JSON, and names the parts a person edited by hand (`AgentPacka
 `assistant-package-files-invalid` (SPM-420). The transport sends a `Blob` body as it is, with its own type.
 The mock API writes and reads the same folder layout and ZIP.
 
+Rule scripts travel as parts `ruleScript` and `ruleScript:{skillId}` (`PackageAgent.ruleScripts`,
+`PackageRuleScript`), labelled "Rule script" and "Rule script of skill …". A part the import saves as the
+candidate next to its live version (`AgentPackagePart.asCandidate`: a rule script under the server's
+`ImportAsCandidate()` or four eyes, AO-18, or a changed skill or trigger under `apply: 'shadow'`) says "Will be
+saved as a candidate" in the check, "Saved as a candidate" after the import and "Waits as a candidate" for an
+unchanged rule script whose candidate already is the package's version, each with the hint that the live
+version keeps running until an administrator sets the candidate live. The rule script section names the
+ceiling's `importAsCandidate`. The mock API applies the same rules from `admin.ruleScripts.importAsCandidate`.
+
 The agent-run components refresh themselves: `NhAssistantLiveService.agentWork$` emits the
 hub's `AgentWorkChanged` for every run, proposal or feedback change on a subject the user
 belongs to, and the inbox, the thread view and the open panel session reload after a short

@@ -245,6 +245,22 @@ internal sealed class NhAssistantRuleScriptStore(NhAssistantDbContextFactory con
     }
 
     /// <summary>
+    /// The live versions and the candidates of the agent's rule scripts, of its own rules and of every skill: what a
+    /// package link compares its hash with (AO-18).
+    /// </summary>
+    public async Task<IReadOnlyList<AssistantRuleScriptVersion>> GetLiveAndCandidatesOfAgentAsync(string agentId, CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        return await context.RuleScriptVersions
+            .AsNoTracking()
+            .Where(item => item.AgentId == agentId
+                           && (item.Status == NhAssistantRuleScriptStatuses.Live || item.Status == NhAssistantRuleScriptStatuses.Candidate))
+            .OrderBy(item => item.SkillId)
+            .ThenBy(item => item.Version)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Stores the record of a dry run or shadow run and keeps only the newest <paramref name="keep"/> of
     /// the version of that kind.
     /// </summary>

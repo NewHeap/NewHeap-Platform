@@ -31,6 +31,22 @@ public sealed class NhAssistantRuleScriptCeiling
     public bool RequireFourEyes { get; internal set; }
 
     /// <summary>
+    /// Whether every path that applies an agent package saves a new or changed rule script as the candidate
+    /// instead of live (AO-18, <see cref="NhAssistantRuleScriptCeilingBuilder.ImportAsCandidate"/>): the JSON
+    /// import, the import of a folder of files and the promotion of a package-linked shadow variant. The
+    /// candidate is saved in the importing administrator's name in the import's own transaction, while the live
+    /// version keeps running until an administrator sets the candidate live. Under
+    /// <see cref="RequireFourEyes"/> an import already makes a candidate, which another administrator sets live.
+    /// </summary>
+    public bool ImportAsCandidate { get; internal set; }
+
+    /// <summary>
+    /// Whether an agent package's rule scripts arrive as candidates on this host: under
+    /// <see cref="ImportAsCandidate"/> or <see cref="RequireFourEyes"/>.
+    /// </summary>
+    internal bool ImportsAsCandidate => ImportAsCandidate || RequireFourEyes;
+
+    /// <summary>
     /// The ceiling of <paramref name="agentId"/>: its own, otherwise the one of agents created in the
     /// administration when it is such an agent; <see langword="null"/> when it may have no rule scripts.
     /// </summary>
@@ -171,6 +187,24 @@ public sealed class NhAssistantRuleScriptCeilingBuilder
     public NhAssistantRuleScriptCeilingBuilder RequireFourEyes(bool enabled = true)
     {
         _ceiling.RequireFourEyes = enabled;
+        return this;
+    }
+
+    /// <summary>
+    /// A rule script an agent package brings arrives as the candidate instead of going live (AO-18), on every
+    /// path that applies a package: the JSON import, the import of a folder of files and the promotion of a
+    /// package-linked shadow variant. A new or changed rule script of an agent, and of each of its skills,
+    /// becomes the candidate in the importing administrator's name, in the import's own transaction, and
+    /// replaces a candidate that waited, as a save in the administration does; the live version keeps running
+    /// until an administrator sets the candidate live, so a switch without approval reads as shadow only then
+    /// (<c>scriptChanged</c>). A new agent or skill gets the candidate and no live rule script. The import
+    /// preview names such a part (<c>asCandidate</c>). Off by default, so an import sets a changed rule script
+    /// live as before; an application without <see cref="RequireFourEyes"/> should turn it on, so code nobody
+    /// on the installation reviewed never goes live through an import.
+    /// </summary>
+    public NhAssistantRuleScriptCeilingBuilder ImportAsCandidate(bool enabled = true)
+    {
+        _ceiling.ImportAsCandidate = enabled;
         return this;
     }
 }

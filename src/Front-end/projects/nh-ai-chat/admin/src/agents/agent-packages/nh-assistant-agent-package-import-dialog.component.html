@@ -185,6 +185,9 @@
                     @if (row.rightsChanges) {
                       <span data-part-rights>{{ row.rightsChanges }}</span>
                     }
+                    @if (row.asCandidate) {
+                      <span data-part-as-candidate><span class="badge">{{ asCandidateKey(row, choose) | translate }}</span> <span class="muted">{{ 'nh-assistant.admin.packages.as-candidate-hint' | translate }}</span></span>
+                    }
                     @if (row.webhookSecretToFetch) {
                       <span data-part-webhook-secret><nh-assistant-icon name="lock" /> {{ 'nh-assistant.admin.packages.webhook-secret-to-fetch' | translate }}</span>
                     }

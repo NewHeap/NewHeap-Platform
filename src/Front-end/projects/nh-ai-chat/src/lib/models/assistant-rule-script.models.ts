@@ -96,6 +96,11 @@ export interface RuleScriptCeiling {
   destructive: string[];
   /** Another administrator than a version's author sets it live; nobody saves straight live. */
   requireFourEyes: boolean;
+  /**
+   * A rule script an agent package brings arrives as the candidate instead of going live (AO-18); under
+   * `requireFourEyes` it does so too. Missing from a server before AO-18, read as `false`.
+   */
+  importAsCandidate?: boolean;
 }
 
 /** One version of a rule script. */

@@ -63,6 +63,11 @@ interface ImportRow {
    */
   webhookSecretToFetch: boolean;
   /**
+   * The import saves the part as the candidate next to its live version, or its candidate already is the
+   * package's version (AO-18): the live version keeps running until an administrator sets it live.
+   */
+  asCandidate: boolean;
+  /**
    * The import may take over the host's agent with the package's id (`relink` naming the whole
    * agent): it is created here and belongs to no package, or the import takes it over already.
    */
@@ -387,6 +392,18 @@ export class NhAssistantAgentPackageImportDialogComponent {
     return (event.target as HTMLInputElement).checked;
   }
 
+  /**
+   * The text of a part that arrives as a candidate (AO-18): the check says it will be saved so, the import that
+   * it was, and an unchanged part that its candidate already is the package's version.
+   */
+  asCandidateKey(row: ImportRow, checking: boolean): string {
+    if (row.outcome === 'unchanged') {
+      return 'nh-assistant.admin.packages.waits-as-candidate';
+    }
+
+    return checking ? 'nh-assistant.admin.packages.as-candidate' : 'nh-assistant.admin.packages.saved-as-candidate';
+  }
+
   /** The name of an agent: the host's, the package's, or its id. */
   agentName(agentId: string): string {
     const agent = this.agents().find(item => item.id === agentId);
@@ -514,6 +531,7 @@ export class NhAssistantAgentPackageImportDialogComponent {
       locked: this.lockedText(part.lockedFields),
       rightsChanges: this.rightsText(part.rightsChanges ?? []),
       webhookSecretToFetch: part.webhookSecretToFetch === true,
+      asCandidate: part.asCandidate === true,
       takeOver: part.part === 'agent' && (this.isRelinked(part.agentId, null) || refusal?.takeOver === true)
     };
   }

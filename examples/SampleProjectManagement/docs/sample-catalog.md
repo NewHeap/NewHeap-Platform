@@ -815,6 +815,18 @@ preview and import take: the review skill changes and every other part stays unc
 entries leave the folder is `400 assistant-package-files-invalid`. `AssistantAgentRunSamplesTests` runs
 the case.
 
+On an installation without four eyes on rule scripts, the rules an agent package brings wait as candidates
+(SPM-428). `SampleImportedRuleScriptsComposition` is the rule script ceiling of such an installation, a small
+team where one administrator imports and sets live: agents created in the administration may have read-only
+rule scripts, and `ImportAsCandidate()` is on. The sample's own host keeps four eyes, under which an import
+makes candidates already. Another installation ships the triage desk with its rule script as
+`sample-project-triage`. Its first version creates the desk with the rules as the candidate of the
+administrator who imports it, and the preview says so per part (`asCandidate`); nothing runs by them until
+that administrator sets them live. The next version's changed rules wait as the candidate of the colleague who
+imports them, while a run on a project still ends by the live rules and the package link reports no local
+change; set live through the normal flow, the next run ends by the next rules.
+`AssistantImportedRuleScriptSamplesTests` runs the case on a host of its own.
+
 A skill defined as data may take its instructions from the application's own text assets instead of
 text an administrator writes (SPM-320). `SampleInstructionAssetComposition` registers
 `SampleInstructionAssets` with `UseTextAssetSource`: the planner's risk review in three published

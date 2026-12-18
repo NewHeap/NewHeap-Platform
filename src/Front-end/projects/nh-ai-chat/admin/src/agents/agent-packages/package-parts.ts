@@ -32,13 +32,14 @@ export interface PackageLockView {
   changedLocally: boolean;
 }
 
-const kinds: readonly AgentPackagePartKind[] = ['agent', 'runSettings', 'skill', 'subjectSet', 'trigger', 'consultation', 'handOff', 'metadata'];
+const kinds: readonly AgentPackagePartKind[] = ['agent', 'runSettings', 'skill', 'subjectSet', 'trigger', 'consultation', 'handOff', 'metadata', 'ruleScript'];
 
 /** The part a key names, or `null` for a key of an unknown kind. */
 export function packagePartOf(key: string): PackagePart | null {
   const colon = key.indexOf(':');
   const kind = (colon < 0 ? key : key.slice(0, colon)) as AgentPackagePartKind;
-  if (!kinds.includes(kind) || (colon < 0) !== (kind === 'agent' || kind === 'runSettings')) {
+  // A rule script is the agent's own (`ruleScript`) or a skill's (`ruleScript:{skillId}`).
+  if (!kinds.includes(kind) || (kind !== 'ruleScript' && (colon < 0) !== (kind === 'agent' || kind === 'runSettings'))) {
     return null;
   }
 
@@ -95,6 +96,9 @@ export function lockableFields(kind: AgentPackagePartKind, source: 'code' | 'adm
 
 /** The translation key of a part's name: the kind's text, which takes the part's `name`. */
 export function packagePartLabelKey(part: PackagePart): string {
+  if (part.kind === 'ruleScript' && part.name !== null) {
+    return 'nh-assistant.admin.packages.parts.skill-rule-script';
+  }
   return `nh-assistant.admin.packages.parts.${dashCase(part.kind)}`;
 }
 

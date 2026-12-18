@@ -321,7 +321,15 @@ public sealed record NhAssistantRuleScriptCeilingDto(
     IReadOnlyList<string> Writes,
     int MaxWritesPerRun,
     IReadOnlyList<string> Destructive,
-    bool RequireFourEyes);
+    bool RequireFourEyes)
+{
+    /// <summary>
+    /// Whether a rule script an agent package brings arrives as the candidate instead of going live (AO-18,
+    /// <see cref="NhAssistantRuleScriptCeiling.ImportAsCandidate"/>); under <see cref="RequireFourEyes"/> it does
+    /// so too.
+    /// </summary>
+    public bool ImportAsCandidate { get; init; }
+}
 
 /// <summary>
 /// One version of a rule script.

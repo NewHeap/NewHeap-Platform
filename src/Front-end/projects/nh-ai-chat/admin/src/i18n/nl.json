@@ -1612,6 +1612,7 @@
         "version-status": "Versie {{version}} · {{status}}",
         "position": "Regel {{line}}, kolom {{column}}",
         "four-eyes-hint": "De applicatie vraagt om vier ogen: een andere beheerder dan de auteur zet een versie live, dus niemand slaat direct live op.",
+        "import-as-candidate-hint": "Een regelscript uit een agentpakket komt binnen als kandidaat op naam van de beheerder die het importeert; de live versie blijft draaien tot een beheerder de kandidaat live zet.",
         "new": "Schrijf een regelscript",
         "new-from-live": "Nieuwe versie vanaf de live versie",
         "summary": {
@@ -2072,7 +2073,9 @@
           "consultation": "Raadpleging over {{name}}",
           "hand-off": "Overdracht over {{name}}",
           "metadata": "Veld {{name}}",
-          "subject-set": "Set onderwerpen {{name}}"
+          "subject-set": "Set onderwerpen {{name}}",
+          "rule-script": "Regelscript",
+          "skill-rule-script": "Regelscript van vaardigheid {{name}}"
         },
         "outcomes": {
           "created": "Nieuw",
@@ -2093,6 +2096,10 @@
         "changed-locally": "Lokaal gewijzigd",
         "changed-locally-hint": "Iemand heeft het hier gewijzigd sinds het is geïmporteerd; de import overschrijft die wijziging.",
         "webhook-secret-to-fetch": "Deze webhook krijgt hier een nieuw geheim: een pakket draagt er nooit een. Haal het op bij de trigger en geef het aan het aanroepende systeem.",
+        "as-candidate": "Wordt opgeslagen als kandidaat",
+        "saved-as-candidate": "Opgeslagen als kandidaat",
+        "waits-as-candidate": "Wacht als kandidaat",
+        "as-candidate-hint": "De live versie blijft draaien tot een beheerder de kandidaat live zet.",
         "export-dialog": {
           "title": "Agents als pakket exporteren",
           "close": "Sluiten",
@@ -2245,7 +2252,9 @@
           "view-policy": "Wie zijn resultaten mag zien",
           "subject-source": "Bron van de objecten",
           "order-by": "Volgorde",
-          "max-subjects-per-tick": "Objecten per tick"
+          "max-subjects-per-tick": "Objecten per tick",
+          "script": "Script",
+          "writes": "Schrijfacties die het mag aanroepen"
         },
         "reset-locked": "Pakket {{package}} vergrendelt velden van de definitie. Ontkoppel ze eerst om de agent terug te zetten."
       },

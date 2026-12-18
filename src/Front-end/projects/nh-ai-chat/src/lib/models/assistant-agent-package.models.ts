@@ -35,9 +35,10 @@ export const NH_ASSISTANT_AGENT_PACKAGE_MAX_AGENTS = 20;
  * The kinds of part of an agent in a package. A part key is `agent`, `runSettings`, or
  * `{kind}:{id}` for a skill or trigger id, the subject type of a consultation or hand-off, the
  * name of an entry of agent metadata and the name of a subject set as data that the agent's triggers
- * name (AO-9), such as `skill:triage` or `subjectSet:operations.active-projects`.
+ * name (AO-9), such as `skill:triage` or `subjectSet:operations.active-projects`. A rule script is
+ * `ruleScript` for the agent's own rules and `ruleScript:{skillId}` for a skill's.
  */
-export type AgentPackagePartKind = 'agent' | 'runSettings' | 'skill' | 'trigger' | 'consultation' | 'handOff' | 'metadata' | 'subjectSet';
+export type AgentPackagePartKind = 'agent' | 'runSettings' | 'skill' | 'trigger' | 'consultation' | 'handOff' | 'metadata' | 'subjectSet' | 'ruleScript';
 
 /** The lock of a whole part, instead of a list of its fields. */
 export const NH_ASSISTANT_PACKAGE_LOCK_ALL = '*';
@@ -63,7 +64,8 @@ export const NH_ASSISTANT_PACKAGE_LOCK_FIELDS: Readonly<Record<AgentPackagePartK
   ],
   handOff: ['sources', 'description', 'notifySource', 'maxPerSubjectPerDay'],
   metadata: ['value'],
-  subjectSet: ['description', 'source', 'filters', 'orderBy', 'maxSubjectsPerTick']
+  subjectSet: ['description', 'source', 'filters', 'orderBy', 'maxSubjectsPerTick'],
+  ruleScript: ['script', 'writes']
 };
 
 /**
@@ -124,6 +126,23 @@ export interface PackageAgent {
    * or that the host has with another definition the package did not bring (`assistant-subject-set-conflict`).
    */
   subjectSets?: PackageSubjectSet[] | null;
+  /**
+   * The live versions of its rule scripts, of its own rules and of its skills, part `ruleScript` or
+   * `ruleScript:{skillId}`. An import adds each as the next version within the host's rule script ceiling: live,
+   * or as the candidate in the importing administrator's name when the ceiling imports rule scripts as
+   * candidates or requires four eyes (AO-18).
+   */
+  ruleScripts?: PackageRuleScript[] | null;
+}
+
+/** The live version of a rule script in a package: the script and the writing tools it may call. */
+export interface PackageRuleScript {
+  /** The body of an async JavaScript function. */
+  script: string;
+  /** The skill whose rules it is; missing for the agent's own rules. */
+  skill?: string | null;
+  /** The writing tools it may call, by tool id, within the importing host's ceiling. */
+  writes?: string[] | null;
 }
 
 /** A subject set as data in a package (AO-9): its definition over a source the importing host must declare. */
@@ -438,8 +457,17 @@ export interface AgentPackagePart {
   errors: Record<string, string[]> | null;
   /** The fields the package locks on the part, `['*']` for all. */
   lockedFields: string[];
-  /** For a skill or trigger an import makes a candidate of (`apply: shadow`): the candidate's version. */
+  /** For a part an import made a candidate of (`asCandidate`): the candidate's version; missing in a preview. */
   candidateVersion?: number | null;
+  /**
+   * `true` for a part the import saves, or saved, as the candidate next to its live version instead of live
+   * (AO-18): a changed skill or trigger under `apply: 'shadow'`, and a new or changed rule script on a host whose
+   * rule script ceiling imports rule scripts as candidates (`RuleScriptCeiling.importAsCandidate`) or requires
+   * four eyes, saved in the importing administrator's name. The live version keeps running until an
+   * administrator sets the candidate live. Also `true` for an `unchanged` rule script whose candidate already is
+   * the package's version. Missing otherwise.
+   */
+  asCandidate?: boolean | null;
   /**
    * The fields of the part whose change takes the application's agent rights policy
    * (`RunCatalog.mayChangeAgentRights`); missing or `null` for a part that changes none.

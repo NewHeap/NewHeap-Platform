@@ -181,6 +181,7 @@ export class NhAssistantMockBackend {
     call: (method, path, body) => this.adminCall(method, path, body),
     agentRights: () => this.admin.agentRights,
     codeDefinition: agentId => this.admin.codeDefinition(agentId),
+    ruleScripts: () => this.admin.packageRuleScripts,
     snapshot: () => {
       const restores = [this.admin.snapshot(), this.agentMetadata.snapshot(), this.boards.snapshot()];
       return () => {

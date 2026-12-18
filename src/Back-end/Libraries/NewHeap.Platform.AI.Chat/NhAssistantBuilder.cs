@@ -705,8 +705,10 @@ public sealed class NhAssistantBuilder
     /// rule scripts stored as data (RB-1 to RB-6), within this ceiling: the agents in code that may have them
     /// (<see cref="NhAssistantRuleScriptCeilingBuilder.ForAgent"/>), every agent created in the administration
     /// (<see cref="NhAssistantRuleScriptCeilingBuilder.ForAgentsCreatedInAdministration"/>), the writing tools
-    /// a version may opt in to with the most writes per run, and four eyes for going live
-    /// (<see cref="NhAssistantRuleScriptCeilingBuilder.RequireFourEyes"/>). A live version takes the place of
+    /// a version may opt in to with the most writes per run, four eyes for going live
+    /// (<see cref="NhAssistantRuleScriptCeilingBuilder.RequireFourEyes"/>) and rule scripts of agent packages
+    /// that arrive as candidates (<see cref="NhAssistantRuleScriptCeilingBuilder.ImportAsCandidate"/>, AO-18),
+    /// which an application without four eyes should turn on. A live version takes the place of
     /// the agent's or skill's code rule in its rule turns, which call no model; a candidate may run in shadow
     /// next to the live rules, and a dry run shows what a version would do. Needs the script engine of
     /// <c>NewHeap.Platform.AI.Scripting</c> (<c>AddNewHeapPlatformAIScripting</c>), whose rule script limits

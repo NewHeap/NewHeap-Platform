@@ -537,7 +537,8 @@ internal sealed partial class NhAssistantAgentBuilderToolHandler(
             agentsCreatedInAdministration = ceiling.AgentsCreatedInAdministration is { } admin
                 ? new { writes = admin.Writes.Order(StringComparer.Ordinal).ToArray(), admin.MaxWritesPerRun }
                 : null,
-            ceiling.RequireFourEyes
+            ceiling.RequireFourEyes,
+            ceiling.ImportAsCandidate
         };
     }
 

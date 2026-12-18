@@ -21,7 +21,9 @@ import {
   NH_ASSISTANT_PACKAGE_LOCK_FIELDS,
   PackageAgent,
   PackagePartLink,
+  PackageRuleScript,
   PackageSubjectSet,
+  RuleScriptVersion,
   SubjectSet,
   SubjectSets
 } from '@newheap/platform-ai-chat';
@@ -47,9 +49,26 @@ export interface NhAssistantMockPackageContext {
   agentRights(): NhAssistantMockAgentRights;
   /** The definition in code of an agent in code, for its overlay; `null` for an agent created here. */
   codeDefinition(agentId: string): AdminAgentInput | null;
+  /**
+   * The rule scripts, which an import reads and writes as parts of an agent (AO-18); without them a package with
+   * rule scripts is refused.
+   */
+  ruleScripts?(): NhAssistantMockPackageRuleScripts;
   /** A copy of every store of the administration; the returned function puts it back. */
   snapshot(): () => void;
   now(): string;
+}
+
+/** What an agent package reads and writes of the mock's rule scripts (AO-18). */
+export interface NhAssistantMockPackageRuleScripts {
+  /** A rule script an import brings arrives as the candidate: under `importAsCandidate` or four eyes. */
+  importsAsCandidate(): boolean;
+  /** The live version and the candidate of the agent's own rules (`skillId` `null`) or of a skill. */
+  inEffect(agentId: string, skillId: string | null): { live: RuleScriptVersion | null; candidate: RuleScriptVersion | null };
+  /** The skills of the agent with a rule script, `null` for its own rules. */
+  keysOf(agentId: string): (string | null)[];
+  /** Adds the version an import brings, live or as the candidate; a refusal as a save answers it. */
+  importVersion(agentId: string, skillId: string | null, script: string, writes: readonly string[]): NhAssistantMockResult;
 }
 
 /** The link of one part of an agent to the package it was imported from. */
@@ -90,6 +109,8 @@ interface HostRead {
   metadata: AgentMetadata[];
   /** The live subject sets as data of the application (AO-9), which an agent's data triggers may name. */
   subjectSets: SubjectSet[];
+  /** Its rule scripts with the live version and the candidate, its own rules (`skillId` `null`) first (AO-18). */
+  ruleScripts: { skillId: string | null; live: RuleScriptVersion | null; candidate: RuleScriptVersion | null }[];
 }
 
 /** The outcome of one part during an import, with what it needs for the link afterwards. */
@@ -111,7 +132,7 @@ const warningsHeader = 'X-NewHeap-Package-Warnings';
 const zipContentTypes = new Set(['application/zip', 'application/x-zip-compressed', 'application/octet-stream']);
 
 /** The order in which an import writes the parts of its agents. */
-const phaseOrder: readonly AgentPackagePartKind[] = ['agent', 'runSettings', 'skill', 'subjectSet', 'trigger', 'consultation', 'handOff', 'metadata'];
+const phaseOrder: readonly AgentPackagePartKind[] = ['agent', 'runSettings', 'skill', 'subjectSet', 'trigger', 'consultation', 'handOff', 'metadata', 'ruleScript'];
 
 /** The properties of the package format each lockable field stands for. */
 const lockProperties: Readonly<Record<AgentPackagePartKind, Readonly<Record<string, readonly string[]>>>> = {
@@ -135,7 +156,8 @@ const lockProperties: Readonly<Record<AgentPackagePartKind, Readonly<Record<stri
   },
   handOff: {},
   metadata: {},
-  subjectSet: {}
+  subjectSet: {},
+  ruleScript: {}
 };
 
 /** The fields of the definition an administrator overrides on an agent in code, and its overlay carries. */
@@ -147,7 +169,10 @@ const formatShapes: Readonly<Record<string, { required: readonly string[]; optio
   package: { required: ['id', 'version'], optional: ['description'] },
   agent: {
     required: ['id', 'source'],
-    optional: ['definition', 'runSettings', 'skills', 'triggers', 'consultations', 'handOffs', 'metadata', 'groups', 'locks', 'hashes', 'subjectSets']
+    optional: [
+      'definition', 'runSettings', 'skills', 'triggers', 'consultations', 'handOffs', 'metadata', 'groups', 'locks', 'hashes', 'subjectSets',
+      'ruleScripts'
+    ]
   },
   definition: {
     required: [],
@@ -187,6 +212,7 @@ const formatShapes: Readonly<Record<string, { required: readonly string[]; optio
   },
   handOff: { required: ['subjectType', 'sources'], optional: ['description', 'notifySource', 'maxPerSubjectPerDay'] },
   subjectSet: { required: ['name', 'description', 'source', 'maxSubjectsPerTick'], optional: ['filters', 'orderBy'] },
+  ruleScript: { required: ['script'], optional: ['skill', 'writes'] },
   instructionsAsset: { required: ['assetId', 'version', 'hash'], optional: [] }
 };
 
@@ -994,7 +1020,7 @@ export class NhAssistantMockAgentPackages {
             // The import writes only what the check found new or changed.
             const outcome = planned && planned.outcome !== 'created' && planned.outcome !== 'changed'
               ? planned
-              : this.applyPart(agentPackage, agent, part, value, options, mode);
+              : this.applyPart(agentPackage, agent, part, value, options, mode, plan !== null);
             results.set(agent.id, [...(results.get(agent.id) ?? []), outcome]);
             if (kind === 'agent' && outcome.outcome === 'refused') {
               refusedAgents.add(agent.id);
@@ -1040,7 +1066,8 @@ export class NhAssistantMockAgentPackages {
     part: string,
     value: unknown,
     options: AgentPackageImportOptions,
-    mode: 'live' | 'shadow'
+    mode: 'live' | 'shadow',
+    importing: boolean
   ): PlannedPart {
     const lockedFields = agent.locks?.[part] ?? [];
     const link = this.links.get(agent.id);
@@ -1065,6 +1092,10 @@ export class NhAssistantMockAgentPackages {
     // and a package that differs from it is a conflict (AO-9).
     if (linkedHere && !relinked && kindOf(part) !== 'subjectSet' && (link!.local.has(part) || link!.local.has(NH_ASSISTANT_PACKAGE_LOCK_ALL))) {
       return { ...base(agent.id, part, lockedFields), outcome: 'kept-local' };
+    }
+
+    if (kindOf(part) === 'ruleScript') {
+      return this.applyRuleScript(agent, part, value as PackageRuleScript, lockedFields, linkedHere ? link!.parts.get(part) : undefined, importing);
     }
 
     // A subject set belongs to the application, whether the host has the agent or not (AO-9).
@@ -1113,6 +1144,65 @@ export class NhAssistantMockAgentPackages {
       ...(outcome === 'created' && kind === 'trigger' && (value as { source?: unknown }).source === 'webhook' ? { webhookSecretToFetch: true } : {}),
       hashAfter,
       viewAfter: this.lockView(agent.id, part)
+    };
+  }
+
+  /**
+   * A rule script of the package (PK8, AO-18): the next version within the ceiling, live, or as the candidate in
+   * the importing administrator's name when the ceiling imports rule scripts as candidates or requires four eyes,
+   * while the live version keeps running. It is unchanged when the package's version is the live one, or already
+   * waits as the candidate; the link records the package's version, so its candidate is no local change.
+   */
+  private applyRuleScript(
+    agent: PackageAgent,
+    part: string,
+    value: PackageRuleScript,
+    lockedFields: readonly string[],
+    partLink: PartLink | undefined,
+    importing: boolean
+  ): PlannedPart {
+    const ruleScripts = this.context.ruleScripts?.();
+    if (!ruleScripts) {
+      return { ...base(agent.id, part, lockedFields), outcome: 'refused', code: 'assistant-rule-scripts-not-allowed' };
+    }
+    const skillId = keyOf(part) || null;
+    const configuration = this.read(agent.id)?.configuration;
+    const skillKnown = skillId === null
+      || (configuration?.dataSkills ?? []).some(skill => skill.skillId === skillId)
+      || (configuration?.codeSkills ?? []).some(skill => skill.skillId === skillId);
+    if (!skillKnown) {
+      return { ...base(agent.id, part, lockedFields), outcome: 'refused', code: 'assistant-skill-not-found' };
+    }
+
+    const wanted = mockSha256(canonicalJson(value));
+    const { live, candidate } = ruleScripts.inEffect(agent.id, skillId);
+    const [liveHash, candidateHash] = [live, candidate]
+      .map(version => version ? mockSha256(canonicalJson(packageRuleScriptOf(version.script, skillId, version.writes))) : null);
+    const changedLocally = !!partLink && partLink.hash !== liveHash && partLink.hash !== candidateHash;
+    const asCandidate = ruleScripts.importsAsCandidate();
+    const unchanged: PlannedPart = {
+      ...base(agent.id, part, lockedFields),
+      changedLocally,
+      hashAfter: wanted,
+      viewAfter: { ...value }
+    };
+    if (liveHash === wanted) {
+      return unchanged;
+    }
+    if (asCandidate && candidateHash === wanted) {
+      return { ...unchanged, asCandidate: true };
+    }
+
+    const result = ruleScripts.importVersion(agent.id, skillId, value.script, value.writes ?? []);
+    if (result.status >= 300) {
+      return refusalOf(agent.id, part, result, lockedFields);
+    }
+    return {
+      ...unchanged,
+      outcome: live === null ? 'created' : 'changed',
+      // As the server: a preview names no candidate's version.
+      candidateVersion: asCandidate && importing ? (result.body as RuleScriptVersion).version : null,
+      ...(asCandidate ? { asCandidate: true } : {})
     };
   }
 
@@ -1201,6 +1291,9 @@ export class NhAssistantMockAgentPackages {
           ? this.context.call('PUT', `${agentPath}/metadata/${encodeURIComponent(key)}`, { value, expectedVersion: entry.version })
           : failure('assistant-metadata-entry-not-found');
       }
+      default:
+        // A rule script is applied before a write (AO-18).
+        return failure('assistant-validation', { part: ['invalid'] });
     }
   }
 
@@ -1372,7 +1465,7 @@ export class NhAssistantMockAgentPackages {
       packageVersion: partLink.packageVersion,
       lockedFields: [...partLink.lockedFields],
       hash: partLink.hash,
-      changedLocally: host ? this.hostHash(host, part) !== partLink.hash : false,
+      changedLocally: host ? !this.currentHashes(host, part).includes(partLink.hash) : false,
       linkedAt: partLink.linkedAt,
       linkedBy: partLink.linkedBy
     };
@@ -1393,13 +1486,36 @@ export class NhAssistantMockAgentPackages {
       configuration: configuration.status === 200 ? configuration.body as AgentRunConfiguration : null,
       handOffs: handOffs.status === 200 ? handOffs.body as AgentHandOffs : null,
       metadata: metadata.status === 200 ? metadata.body as AgentMetadata[] : [],
-      subjectSets: this.subjectSets()
+      subjectSets: this.subjectSets(),
+      ruleScripts: this.ruleScriptsOf(agentId)
     };
+  }
+
+  /** The agent's rule scripts with their live version and candidate (AO-18). */
+  private ruleScriptsOf(agentId: string): HostRead['ruleScripts'] {
+    const ruleScripts = this.context.ruleScripts?.();
+    return ruleScripts
+      ? ruleScripts.keysOf(agentId).map(skillId => ({ skillId, ...ruleScripts.inEffect(agentId, skillId) }))
+      : [];
   }
 
   private agents(): AdminAgent[] {
     const result = this.context.call('GET', 'admin/agents');
     return result.status === 200 ? result.body as AdminAgent[] : [];
+  }
+
+  /**
+   * The hashes a part's link compares with: the host's part, and for a rule script also its candidate, which an
+   * import made of the package's version (AO-18).
+   */
+  private currentHashes(read: HostRead, part: string): (string | null)[] {
+    if (kindOf(part) !== 'ruleScript') {
+      return [this.hostHash(read, part)];
+    }
+    const skillId = keyOf(part) || null;
+    const ruleScript = read.ruleScripts.find(item => item.skillId === skillId);
+    return [ruleScript?.live ?? null, ruleScript?.candidate ?? null]
+      .map(version => version ? mockSha256(canonicalJson(packageRuleScriptOf(version.script, skillId, version.writes))) : null);
   }
 
   /** The SHA-256 of the canonical JSON of the host's part as a package holds it; `null` without the part. */
@@ -1426,7 +1542,7 @@ export class NhAssistantMockAgentPackages {
 
   /** The agent as a package holds it, without locks and hashes. */
   private packageAgentOf(read: HostRead): PackageAgent {
-    const { agent, configuration, handOffs, metadata, subjectSets } = read;
+    const { agent, configuration, handOffs, metadata, subjectSets, ruleScripts } = read;
     const inCode = agent.source === 'code';
     // The subject sets as data its live triggers name travel with it (AO-9).
     const setNames = new Set((configuration?.dataTriggers ?? []).map(trigger => trigger.subjectSet).filter((name): name is string => !!name));
@@ -1451,7 +1567,11 @@ export class NhAssistantMockAgentPackages {
       ...nonEmpty('subjectSets', subjectSets
         .filter(set => setNames.has(set.name))
         .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
-        .map(subjectSetOf))
+        .map(subjectSetOf)),
+      // Only the live version of a rule script travels.
+      ...nonEmpty('ruleScripts', ruleScripts
+        .filter(item => item.live !== null)
+        .map(item => packageRuleScriptOf(item.live!.script, item.skillId, item.live!.writes)))
     };
     if (values.length > 0) {
       packageAgent['metadata'] = Object.fromEntries(values.map(entry => [entry.name, entry.value]));
@@ -1599,7 +1719,21 @@ function partsOf(agent: PackageAgent): Map<string, unknown> {
   for (const subjectSet of agent.subjectSets ?? []) {
     parts.set(`subjectSet:${subjectSet.name}`, subjectSet);
   }
+  // A rule script is the agent's own (`ruleScript`) or a skill's (`ruleScript:{skillId}`) (AO-18).
+  for (const ruleScript of agent.ruleScripts ?? []) {
+    const value = packageRuleScriptOf(ruleScript.script, ruleScript.skill ?? null, ruleScript.writes ?? []);
+    parts.set(ruleScript.skill ? `ruleScript:${ruleScript.skill}` : 'ruleScript', value);
+  }
   return parts;
+}
+
+/** A rule script as a package holds it: the skill and the writes only when it has them, the writes in order. */
+function packageRuleScriptOf(script: string, skillId: string | null, writes: readonly string[]): PackageRuleScript {
+  return {
+    script,
+    ...(skillId ? { skill: skillId } : {}),
+    ...(writes.length > 0 ? { writes: [...writes].sort() } : {})
+  };
 }
 
 /** A subject set as data as a package holds it: without filters or an order when it has none (AO-9). */
@@ -1637,7 +1771,7 @@ function keyOf(part: string): string {
 
 /** Whether a part key names a known kind, with a dash-case key for the kinds that take one. */
 function validPartKey(part: string): boolean {
-  if (part === 'agent' || part === 'runSettings') {
+  if (part === 'agent' || part === 'runSettings' || part === 'ruleScript') {
     return true;
   }
   const kind = kindOf(part);
@@ -1645,7 +1779,7 @@ function validPartKey(part: string): boolean {
     // A subject set's name: dash-case segments joined by dots.
     return keyOf(part).split('.').every(segment => mockDashCase.test(segment));
   }
-  return ['skill', 'trigger', 'consultation', 'handOff', 'metadata'].includes(kind) && mockDashCase.test(keyOf(part));
+  return ['skill', 'trigger', 'consultation', 'handOff', 'metadata', 'ruleScript'].includes(kind) && mockDashCase.test(keyOf(part));
 }
 
 /** The definition of an agent as a package holds an agent created here. */
@@ -1859,7 +1993,10 @@ function fitsAgent(value: unknown): boolean {
   if (agent['runSettings'] !== undefined && agent['runSettings'] !== null && !fits(agent['runSettings'], 'runSettings')) {
     return false;
   }
-  const lists: [string, string][] = [['skills', 'skill'], ['triggers', 'trigger'], ['consultations', 'consultation'], ['handOffs', 'handOff'], ['subjectSets', 'subjectSet']];
+  const lists: [string, string][] = [
+    ['skills', 'skill'], ['triggers', 'trigger'], ['consultations', 'consultation'], ['handOffs', 'handOff'], ['subjectSets', 'subjectSet'],
+    ['ruleScripts', 'ruleScript']
+  ];
   for (const [list, shape] of lists) {
     const items = agent[list];
     if (items !== undefined && items !== null && (!Array.isArray(items) || !items.every(item => fits(item, shape)))) {

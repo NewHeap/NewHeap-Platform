@@ -115,6 +115,80 @@ export class NhAssistantMockRuleScripts {
     }
   }
 
+  /**
+   * Whether a rule script an agent package brings arrives as the candidate (AO-18): under `importAsCandidate` or
+   * four eyes.
+   */
+  importsAsCandidate(): boolean {
+    return this.ceiling.importAsCandidate === true || this.ceiling.requireFourEyes === true;
+  }
+
+  /** The live version and the candidate of an agent's own rules or of one skill, as an import compares them. */
+  inEffect(agentId: string, skillId: string | null): { live: RuleScriptVersion | null; candidate: RuleScriptVersion | null } {
+    const script = this.scriptOf(agentId, skillId);
+    return {
+      live: script?.versions.find(version => version.version === script.liveVersion) ?? null,
+      candidate: script?.versions.find(version => version.version === script.candidateVersion) ?? null
+    };
+  }
+
+  /** The skills of the agent with a rule script, `null` for its own rules, in the order an export lists them. */
+  keysOf(agentId: string): (string | null)[] {
+    const prefix = `${agentId}\u0000`;
+    return [...this.scripts.keys()]
+      .filter(key => key.startsWith(prefix))
+      .map(key => key.slice(prefix.length))
+      .sort()
+      .map(skillId => skillId.length === 0 ? null : skillId);
+  }
+
+  /**
+   * The version an agent package's import adds (PK8, AO-18), within the ceiling as a save checks it: live, or the
+   * candidate in the importing administrator's name when the ceiling imports rule scripts as candidates or
+   * requires four eyes, replacing a candidate that waited. The import writes it whatever four eyes says.
+   */
+  importVersion(agentId: string, skillId: string | null, script: string, writes: readonly string[]): NhAssistantMockResult {
+    const agent = this.agentCeiling(agentId);
+    if (!agent) {
+      return failure('assistant-rule-scripts-not-allowed');
+    }
+    if (script.trim().length === 0 || script.length > this.limits().maxScriptLength || !checkScript(script, this.limits().maxScriptLength).valid) {
+      return failure('assistant-validation', { script: ['invalid'] });
+    }
+    const sorted = [...new Set(writes)].sort();
+    if (sorted.length > maxWritesPerVersion || sorted.some(write => !(agent.writes ?? []).includes(write))) {
+      return failure('assistant-rule-script-write-not-allowed', { writes: ['not-allowed'] });
+    }
+
+    const saved = this.add(agentId, skillId, {
+      script,
+      writes: sorted,
+      live: !this.importsAsCandidate(),
+      shadow: false,
+      reason: null,
+      authorActorId: currentUser,
+      authorAgentId: null,
+      createdAt: this.now()
+    });
+    return { status: 200, body: { ...saved, revision: this.scriptOf(agentId, skillId)!.revision } };
+  }
+
+  /** A copy of every rule script; the returned function puts it back, for an import's check and a failed import. */
+  snapshot(): () => void {
+    const copy = new Map([...this.scripts].map(([key, script]) => [key, {
+      ...script,
+      versions: structuredClone(script.versions),
+      dryRuns: new Map(script.dryRuns),
+      shadowRuns: new Map(script.shadowRuns)
+    }]));
+    return () => {
+      this.scripts.clear();
+      for (const [key, script] of copy) {
+        this.scripts.set(key, script);
+      }
+    };
+  }
+
   /** Routes `admin/agents/{id}/...`; `null` for a route that is not one of rule scripts. */
   handle(method: string, agentId: string, rest: string[], body: unknown, query: URLSearchParams): NhAssistantMockResult | null {
     let skillId: string | null = null;
@@ -199,7 +273,8 @@ export class NhAssistantMockRuleScripts {
         writes: [...(agent?.writes ?? [])],
         maxWritesPerRun: Math.min(agent?.maxWritesPerRun ?? 1, this.limits().maxRuleScriptWritesPerRun),
         destructive: [...(agent?.destructive ?? [])],
-        requireFourEyes: this.ceiling.requireFourEyes === true
+        requireFourEyes: this.ceiling.requireFourEyes === true,
+        importAsCandidate: this.ceiling.importAsCandidate === true
       },
       versions: [...(script?.versions ?? [])].reverse().map(version => ({ ...version, revision: script!.revision })),
       limits: { ...this.limits() }

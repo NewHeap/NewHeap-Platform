@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.7",
   "backEnd": {
-    "hash": "a5abafc3c5d33df5bbd360a6316670a50cd5acabf23501f58b06416a120ccc02",
-    "declarationCount": 15512,
+    "hash": "1eb177eb00ea699a95f9c55ff99cec8bae8862b2436573f50d90fdd2b5047e09",
+    "declarationCount": 15518,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -5196,6 +5196,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
         "declaration": "public int? CandidateVersion { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AsCandidate { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
@@ -33235,6 +33239,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRuleScriptStore.cs",
+        "declaration": "public async Task<IReadOnlyList<AssistantRuleScriptVersion>> GetLiveAndCandidatesOfAgentAsync(string agentId, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantRuleScriptStore.cs",
         "declaration": "public async Task AddRunRecordAsync(AssistantRuleScriptRunRecord record, int keep, CancellationToken cancellationToken) {"
       },
       {
@@ -34715,7 +34723,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
-        "declaration": "public sealed record NhAssistantRuleScriptCeilingDto( IReadOnlyList<string> Writes, int MaxWritesPerRun, IReadOnlyList<string> Destructive, bool RequireFourEyes);"
+        "declaration": "public sealed record NhAssistantRuleScriptCeilingDto( IReadOnlyList<string> Writes, int MaxWritesPerRun, IReadOnlyList<string> Destructive, bool RequireFourEyes) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
+        "declaration": "public bool ImportAsCandidate { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptContracts.cs",
@@ -35250,6 +35262,10 @@
         "declaration": "public static IReadOnlyList<NhAssistantRuleScriptLineDto> Compare(string other, string script) {"
       },
       {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptService.cs",
+        "declaration": "public AssistantRuleScriptVersion? Candidate { get; init; }"
+      },
+      {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptTool.cs",
         "declaration": "public static class NhAssistantRuleScriptTool {"
       },
@@ -35284,6 +35300,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
         "declaration": "public bool RequireFourEyes { get; internal set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
+        "declaration": "public bool ImportAsCandidate { get; internal set; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
@@ -35328,6 +35348,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
         "declaration": "public NhAssistantRuleScriptCeilingBuilder RequireFourEyes(bool enabled = true)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
+        "declaration": "public NhAssistantRuleScriptCeilingBuilder ImportAsCandidate(bool enabled = true)"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
@@ -67656,6 +67680,7 @@
       "NhAssistantRuleScriptCeiling",
       "NhAssistantRuleScriptAgentCeiling",
       "NhAssistantRuleScriptCeilingBuilder",
+      "ImportAsCandidate",
       "NhAssistantRuleScriptAgentCeilingBuilder",
       "NhAssistantRuleScriptLimits",
       "NhAssistantRuleScriptStatuses",
@@ -67710,6 +67735,7 @@
       "AssistantRuleScriptRunRecord",
       "NhAssistantRuleScriptRunKinds",
       "NhAssistantPackageRuleScript",
+      "PackageRuleScript",
       "ConfigureRuleScripts",
       "RuleScriptLimitsOf",
       "getRuleScript",

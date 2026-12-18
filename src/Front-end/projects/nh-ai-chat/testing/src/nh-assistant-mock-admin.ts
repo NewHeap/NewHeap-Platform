@@ -266,17 +266,28 @@ export class NhAssistantMockAdmin {
   }
 
   /**
-   * A copy of the agents and their run configuration, consultations and hand-offs, and of the subject sets
-   * as data (AO-9); the returned
+   * A copy of the agents and their run configuration, consultations and hand-offs, of the subject sets
+   * as data (AO-9) and of the rule scripts (AO-18); the returned
    * function puts it back, for an import of an agent package that fails as a whole and for its preview.
    */
   snapshot(): () => void {
-    const restores = [this.agents.snapshot(), this.runConfiguration.snapshot(), this.handOffs.snapshot(), this.subjectSets.snapshot()];
+    const restores = [
+      this.agents.snapshot(),
+      this.runConfiguration.snapshot(),
+      this.handOffs.snapshot(),
+      this.subjectSets.snapshot(),
+      this.ruleScripts.snapshot()
+    ];
     return () => {
       for (const restore of restores) {
         restore();
       }
     };
+  }
+
+  /** The rule scripts, which an agent package's import reads and writes as its parts (AO-18). */
+  get packageRuleScripts(): NhAssistantMockRuleScripts {
+    return this.ruleScripts;
   }
 
   /** Makes the next version of an agent, as a change of its metadata does. */
