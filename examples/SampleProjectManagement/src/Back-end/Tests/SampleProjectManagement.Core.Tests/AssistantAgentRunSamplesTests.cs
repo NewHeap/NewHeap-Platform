@@ -3988,8 +3988,21 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
             Assert.DoesNotContain(host.OperationsAccountId.ToString("D"), NhAssistantAgentPackageFormat.Write(package), StringComparison.Ordinal);
             Assert.DoesNotContain("escalations-north", NhAssistantAgentPackageFormat.Write(package), StringComparison.Ordinal);
 
-            // Imported with the desks relinked, the host's desks belong to the package and nothing changes.
-            var linked = await ImportPackageAsync(administrator, package, new NhAssistantAgentPackageImportOptions(Relink: [new(desk), new(kickoff)]));
+            // The host made the desks by hand, so they belong to no package: Join lets them join it, and the preview
+            // says so per desk (AO-27).
+            var join = new NhAssistantAgentPackageImportOptions { Join = [desk, kickoff] };
+            using (var joining = await administrator.PostAsJsonAsync(
+                       "/api/assistant/admin/agent-packages/preview",
+                       new { package = JsonSerializer.SerializeToElement(package, NhAssistantAgentPackageFormatJsonSerializerContext.Default.NhAssistantAgentPackage), options = join },
+                       Json))
+            {
+                var previewed = (await joining.Content.ReadFromJsonAsync<NhAssistantAgentPackagePreviewDto>(Json))!;
+                Assert.True(previewed.Importable);
+                Assert.All(previewed.Parts.Where(part => part.Part == NhAssistantPackagePartKinds.Agent), part => Assert.True(part.JoinsPackage));
+            }
+
+            // Imported with Join, the host's desks belong to the package and nothing changes.
+            var linked = await ImportPackageAsync(administrator, package, join);
             Assert.All(linked.Parts, part => Assert.Equal(NhAssistantPackagePartOutcomes.Unchanged, part.Outcome));
             // The import kept this installation's queue as it was and linked nothing of it (AO-28).
             Assert.DoesNotContain(linked.Parts, part => part.Part == "metadata:" + queue);
@@ -4122,7 +4135,7 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
                 Json);
             Assert.Equal(HttpStatusCode.OK, export.StatusCode);
             var package = NhAssistantAgentPackageFormat.Read(await export.Content.ReadAsStringAsync()).Data!;
-            await ImportPackageAsync(administrator, package, new NhAssistantAgentPackageImportOptions(Relink: [new(desk), new(kickoff)]));
+            await ImportPackageAsync(administrator, package, new NhAssistantAgentPackageImportOptions { Join = [desk, kickoff] });
 
             // The next version of the kickoff desk waits as a shadow variant in a package of its own,
             // with the same locks; it answers to the operations account while it is evaluated.
@@ -4245,7 +4258,7 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
                 Json);
             Assert.Equal(HttpStatusCode.OK, export.StatusCode);
             var package = NhAssistantAgentPackageFormat.Read(await export.Content.ReadAsStringAsync()).Data!;
-            await ImportPackageAsync(administrator, package, new NhAssistantAgentPackageImportOptions(Relink: [new(desk), new(kickoff)]));
+            await ImportPackageAsync(administrator, package, new NhAssistantAgentPackageImportOptions { Join = [desk, kickoff] });
 
             // The next version of the kickoff desk carries the desk's parts without its hand-off.
             var current = package.Agents.Single(agent => agent.Id == kickoff);
@@ -4382,7 +4395,7 @@ public sealed class AssistantAgentRunSamplesTests(AssistantAgentRunSampleHost ho
 
             // The existing import takes it: the desks join the package, the edited skill changes and the rest
             // stays as it is.
-            var imported = await ImportPackageAsync(administrator, package, new NhAssistantAgentPackageImportOptions(Relink: [new(desk), new(kickoff)]));
+            var imported = await ImportPackageAsync(administrator, package, new NhAssistantAgentPackageImportOptions { Join = [desk, kickoff] });
             Assert.Equal(NhAssistantPackagePartOutcomes.Changed, imported.Parts.Single(part => part.AgentId == kickoff && part.Part == reviewPart).Outcome);
             Assert.All(imported.Parts.Where(part => part.Part != reviewPart), part => Assert.Equal(NhAssistantPackagePartOutcomes.Unchanged, part.Outcome));
             using (var parts = await administrator.PostAsJsonAsync("/api/assistant/admin/agent-packages/read", new NhAssistantAgentPackageReadRequest([kickoff]), Json))

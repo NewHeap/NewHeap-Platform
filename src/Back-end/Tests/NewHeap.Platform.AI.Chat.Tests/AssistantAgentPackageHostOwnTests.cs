@@ -115,7 +115,7 @@ public sealed class AssistantAgentPackageHostOwnTests(AssistantDatabaseFixture d
         await using var host = await CreateHostAsync(provider, hostOwn: true);
         await CreateIntakeAsync(host, "queue-south");
         var package = (await PackagesAsync(host, packages => packages.ExportAsync([Intake], new NhAssistantAgentPackageExportOptions(PackageId), Admin))).Data!.Package;
-        Assert.True((await PackagesAsync(host, packages => packages.ImportAsync(package, new NhAssistantAgentPackageImportOptions(Relink: [new NhAssistantPackagePartReference(Intake)]), Admin))).Success);
+        Assert.True((await PackagesAsync(host, packages => packages.ImportAsync(package, new NhAssistantAgentPackageImportOptions { Join = [Intake] }, Admin))).Success);
 
         // An import before the application registered the entry with HostOwn() linked the queue.
         var context = host.Services.GetRequiredService<NhAssistantDbContextFactory>().CreateDbContext();

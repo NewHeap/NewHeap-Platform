@@ -33,7 +33,9 @@ public interface INhAssistantAgentPackages
     /// field errors, after one check of the whole package against the host as it would be after the
     /// import (PK17). Changes nothing. A package this host does not read fails with
     /// <c>assistant-package-format-unsupported</c>, one that is too large with
-    /// <c>assistant-package-too-large</c>.
+    /// <c>assistant-package-too-large</c>. An agent the host has outside every package refuses the package with
+    /// <c>assistant-agent-exists</c> unless <see cref="NhAssistantAgentPackageImportOptions.Join"/> names it; it then
+    /// joins the package, marked <see cref="NhAssistantAgentPackagePartDto.JoinsPackage"/> (AO-27).
     /// </summary>
     Task<TaskResult<NhAssistantAgentPackagePreviewDto>> PreviewImportAsync(
         NhAssistantAgentPackage package,

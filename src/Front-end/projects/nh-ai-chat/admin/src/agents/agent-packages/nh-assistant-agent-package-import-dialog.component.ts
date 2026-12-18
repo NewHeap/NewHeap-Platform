@@ -73,10 +73,12 @@ interface ImportRow {
    */
   hostOwn: boolean;
   /**
-   * The import may take over the host's agent with the package's id (`relink` naming the whole
-   * agent): it is created here and belongs to no package, or the import takes it over already.
+   * The import may let the host's agent with the package's id join the package (`join`, AO-27): it was created here
+   * and belongs to no package, or the import lets it join already.
    */
   takeOver: boolean;
+  /** The agent joins the package with this import: the host has it outside every package (AO-27). */
+  joinsPackage: boolean;
 }
 
 /** The parts of one agent, with what the import still needs of it. */
@@ -122,7 +124,8 @@ let nextId = 0;
  * check of what the import would do per agent and part (`created`, `changed` with "changed locally",
  * `unchanged`, `kept-local`, `left-behind` or `refused` with its code and field errors), a technical
  * account per agent whose run settings answer to one, whether changed skills and triggers take effect
- * at once or run in shadow first, and per kept-local part whether to take the package's version again.
+ * at once or run in shadow first, per kept-local part whether to take the package's version again, and for
+ * an agent the host made here outside every package whether it joins the package (`join`, AO-27).
  * The import applies everything or nothing; when its own check refuses a part after all, the dialog
  * checks again to show which. The check names what a part changes of an agent's rights; a person without the
  * agent rights policy then reads that the import takes that permission, and cannot start it. A modal dialog that
@@ -176,6 +179,8 @@ export class NhAssistantAgentPackageImportDialogComponent {
   readonly apply = signal<SkillApplyMode>('live');
   readonly accounts = signal<Readonly<Record<string, string>>>({});
   readonly relink = signal<readonly PackagePartReference[]>([]);
+  /** The agents the host created here outside every package that join the package (AO-27). */
+  readonly join = signal<readonly string[]>([]);
   readonly previewing = signal(false);
   readonly importing = signal(false);
   readonly busy = computed(() => this.previewing() || this.importing() || this.readingFiles());
@@ -239,10 +244,12 @@ export class NhAssistantAgentPackageImportDialogComponent {
       .map(([agentId, actorId]) => [agentId, actorId.trim()] as const)
       .filter(([agentId, actorId]) => actorId.length > 0 && agentIds.has(agentId)));
     const relink = this.relink().filter(item => agentIds.has(item.agentId));
+    const join = this.join().filter(agentId => agentIds.has(agentId));
     return {
       serviceAccounts: Object.keys(accounts).length > 0 ? accounts : null,
       apply: this.apply(),
-      relink: relink.length > 0 ? relink : null
+      relink: relink.length > 0 ? relink : null,
+      join: join.length > 0 ? join : null
     };
   });
 
@@ -382,7 +389,16 @@ export class NhAssistantAgentPackageImportDialogComponent {
     this.accounts.update(accounts => ({ ...accounts, [agentId]: actorId }));
   }
 
-  /** Whether the import takes the package's version of a part again; `part` `null` takes over the whole agent. */
+  /** Whether the host's agent of no package joins the package with the import (AO-27). */
+  isJoining(agentId: string): boolean {
+    return this.join().includes(agentId);
+  }
+
+  toggleJoin(agentId: string, checked: boolean): void {
+    this.join.update(agentIds => checked ? [...agentIds.filter(item => item !== agentId), agentId] : agentIds.filter(item => item !== agentId));
+  }
+
+  /** Whether the import takes the package's version of a part again; `part` `null` relinks the whole agent. */
   isRelinked(agentId: string, part: string | null): boolean {
     return this.relink().some(item => item.agentId === agentId && item.part === part);
   }
@@ -538,13 +554,14 @@ export class NhAssistantAgentPackageImportDialogComponent {
       webhookSecretToFetch: part.webhookSecretToFetch === true,
       asCandidate: part.asCandidate === true,
       hostOwn: part.hostOwn === true,
-      takeOver: part.part === 'agent' && (this.isRelinked(part.agentId, null) || refusal?.takeOver === true)
+      takeOver: part.part === 'agent' && (this.isJoining(part.agentId) || refusal?.takeOver === true),
+      joinsPackage: part.joinsPackage === true
     };
   }
 
   /**
    * What the refusal of an agent the host has with the package's id means here: an agent created here
-   * that belongs to no package can be taken over (PL7) or removed first; one of another package must
+   * that belongs to no package can join the package (`join`, AO-27) or be removed first; one of another package must
    * be unlinked from it first; one in code cannot be replaced. The import never chooses another id.
    */
   private agentRefusal(packageId: string, part: AgentPackagePart): { keys: string[]; params: Record<string, unknown>; takeOver: boolean } | null {

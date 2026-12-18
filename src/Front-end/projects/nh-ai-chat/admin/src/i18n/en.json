@@ -2200,11 +2200,11 @@
           "imported": "The package was imported.",
           "result-title": "What the import did",
           "done": "Done",
-          "agent-exists": "An agent with this id exists on this host and is not linked to this package. Take it over to let the package replace its configuration and link it, or remove it first.",
-          "agent-exists-other-package": "An agent with this id belongs to package {{package}} on this host. Unlink it from that package first, then take it over or remove it.",
+          "agent-exists": "An agent with this id exists on this host and is not linked to this package. Let it join the package, so the package's version of its parts takes effect and is linked, or remove it first.",
+          "agent-exists-other-package": "An agent with this id belongs to package {{package}} on this host. Unlink it from that package first, then let it join this one or remove it.",
           "agent-exists-in-code": "An agent in code has this id on this host; the package's agent cannot replace it.",
-          "take-over": "Take over the existing agent",
-          "take-over-hint": "The package replaces its configuration and links it.",
+          "take-over": "Let the existing agent join the package",
+          "take-over-hint": "The package's version of its parts takes effect and is linked.",
           "refused-one": "The import refuses {{count}} part. Fix the package or the host, then check again.",
           "rights-changes": "Changes agent rights: {{fields}}.",
           "rights-required": "This package changes agent rights in {{parts}}, so its import takes permission to change them. Someone with that permission can import it."
@@ -2267,7 +2267,9 @@
         },
         "reset-locked": "Package {{package}} locks fields of the definition. Unlink them first to reset the agent.",
         "host-own": "This host's own",
-        "host-own-hint": "This field names something of this installation only: the import never takes the package's value and keeps this host's own."
+        "host-own-hint": "This field names something of this installation only: the import never takes the package's value and keeps this host's own.",
+        "joins-package": "Joins the package",
+        "joins-package-hint": "This agent exists here and belongs to no package: the import takes the package's version of its parts and links them."
       },
       "agent-builder": {
         "chat-title": "Agent builder",

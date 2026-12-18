@@ -2200,11 +2200,11 @@
           "imported": "Het pakket is geïmporteerd.",
           "result-title": "Wat de import deed",
           "done": "Klaar",
-          "agent-exists": "Op deze host bestaat al een agent met dit id die niet aan dit pakket gekoppeld is. Neem hem over, zodat het pakket zijn configuratie vervangt en hem koppelt, of verwijder hem eerst.",
-          "agent-exists-other-package": "Een agent met dit id hoort op deze host bij pakket {{package}}. Ontkoppel hem eerst van dat pakket en neem hem daarna over of verwijder hem.",
+          "agent-exists": "Op deze host bestaat al een agent met dit id die niet aan dit pakket gekoppeld is. Laat hem bij het pakket horen, zodat de versie van het pakket van zijn onderdelen geldt en gekoppeld wordt, of verwijder hem eerst.",
+          "agent-exists-other-package": "Een agent met dit id hoort op deze host bij pakket {{package}}. Ontkoppel hem eerst van dat pakket en laat hem dan bij dit pakket horen, of verwijder hem.",
           "agent-exists-in-code": "Op deze host heeft een agent in code dit id; de agent van het pakket kan hem niet vervangen.",
-          "take-over": "De bestaande agent overnemen",
-          "take-over-hint": "Het pakket vervangt zijn configuratie en koppelt hem.",
+          "take-over": "De bestaande agent bij het pakket laten horen",
+          "take-over-hint": "De versie van het pakket van zijn onderdelen gaat gelden en wordt gekoppeld.",
           "refused-one": "De import weigert {{count}} onderdeel. Herstel het pakket of de host en controleer opnieuw.",
           "rights-changes": "Wijzigt agentrechten: {{fields}}.",
           "rights-required": "Dit pakket wijzigt agentrechten in {{parts}}, dus voor de import heb je toestemming nodig om die te wijzigen. Iemand met die toestemming kan het importeren."
@@ -2267,7 +2267,9 @@
         },
         "reset-locked": "Pakket {{package}} vergrendelt velden van de definitie. Ontkoppel ze eerst om de agent terug te zetten.",
         "host-own": "Van deze host",
-        "host-own-hint": "Dit veld noemt iets van alleen deze installatie: de import neemt nooit de waarde uit het pakket over en houdt die van deze host."
+        "host-own-hint": "Dit veld noemt iets van alleen deze installatie: de import neemt nooit de waarde uit het pakket over en houdt die van deze host.",
+        "joins-package": "Gaat bij het pakket horen",
+        "joins-package-hint": "Deze agent bestaat hier al en hoort bij geen pakket: de import neemt de versie van het pakket van zijn onderdelen over en koppelt ze."
       },
       "agent-builder": {
         "chat-title": "Agentbouwer",

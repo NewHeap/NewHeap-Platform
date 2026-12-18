@@ -304,7 +304,7 @@ describe('The import dialog of agent packages', () => {
     page = await click(fixture, page.querySelector('[data-import-apply-action]'));
     expect(requestBodies('POST', 'admin/agent-packages/import')).toEqual([{
       package: desksPackage(),
-      options: { serviceAccounts: { 'intake-desk': 'ops' }, apply: 'live', relink: null }
+      options: { serviceAccounts: { 'intake-desk': 'ops' }, apply: 'live', relink: null, join: null }
     }]);
     expect(text(page.querySelector('[data-import-done]'))).toBe('The package was imported.');
     expect(page.querySelectorAll('[data-import-result] [data-import-part]').length).toBe(7);
@@ -340,7 +340,7 @@ describe('The import dialog of agent packages', () => {
     expect(page.querySelector('[data-import-result]')).toBeNull();
   }, formFlowTimeout);
 
-  it('takes over an agent the host made by hand when the administrator chooses to', async () => {
+  it('lets an agent the host made by hand join the package when the administrator chooses to (AO-27)', async () => {
     await configure(scenario([planner, desks[1]]));
     const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
     let page = await click(fixture, element.querySelector('[data-import-package]'));
@@ -354,7 +354,7 @@ describe('The import dialog of agent packages', () => {
     const refused = page.querySelector('[data-import-agent="kickoff-desk"] [data-import-part="agent"]') as HTMLElement;
     expect(refused.dataset['outcome']).toBe('refused');
     expect(text(refused.querySelector('[data-part-code]'))).toBe(
-      'An agent with this id exists on this host and is not linked to this package. Take it over to let the package replace its configuration and link it, or remove it first.');
+      'An agent with this id exists on this host and is not linked to this package. Let it join the package, so the package\'s version of its parts takes effect and is linked, or remove it first.');
     expect(text(refused)).not.toContain('Choose another id');
 
     refused.querySelector<HTMLInputElement>('[data-take-over] input')!.click();
@@ -364,11 +364,13 @@ describe('The import dialog of agent packages', () => {
     const taken = page.querySelector('[data-import-agent="kickoff-desk"] [data-import-part="agent"]') as HTMLElement;
     expect(taken.dataset['outcome']).not.toBe('refused');
     expect((taken.querySelector('[data-take-over] input') as HTMLInputElement).checked).toBeTrue();
+    expect(text(taken.querySelector('[data-part-joins-package]'))).toContain('Joins the package');
+    expect(page.querySelector('[data-import-agent="intake-desk"] [data-part-joins-package]')).toBeNull();
     expect(page.querySelector('[data-import-refused]')).toBeNull();
 
     page = await click(fixture, page.querySelector('[data-import-apply-action]'));
-    const imports = requestBodies('POST', 'admin/agent-packages/import') as { options: { relink: unknown } }[];
-    expect(imports.map(item => item.options.relink)).toEqual([[{ agentId: 'kickoff-desk', part: null }]]);
+    const imports = requestBodies('POST', 'admin/agent-packages/import') as { options: { relink: unknown; join: unknown } }[];
+    expect(imports.map(item => [item.options.join, item.options.relink])).toEqual([[['kickoff-desk'], null]]);
     expect(page.querySelector('[data-import-done]')).not.toBeNull();
     page = await click(fixture, page.querySelector('[data-import-close]'));
     expect(text(row(page, 'kickoff-desk').querySelector('[data-package-badge]'))).toBe('Package desks 1');
@@ -413,7 +415,7 @@ describe('The import dialog of agent packages', () => {
     page = await choose(new File([JSON.stringify(desksPackage())], 'desks.json', { type: 'application/json' }));
     expect(text(page.querySelector('[data-file-name]'))).toBe('Read from desks.json.');
     page = await click(fixture, page.querySelector('[data-import-preview-action]'));
-    expect(requestBodies('POST', 'admin/agent-packages/preview')).toEqual([{ package: desksPackage(), options: { serviceAccounts: null, apply: 'live', relink: null } }]);
+    expect(requestBodies('POST', 'admin/agent-packages/preview')).toEqual([{ package: desksPackage(), options: { serviceAccounts: null, apply: 'live', relink: null, join: null } }]);
     expect(page.querySelectorAll('[data-import-part]').length).toBe(7);
   }, formFlowTimeout);
 

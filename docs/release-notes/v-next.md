@@ -207,3 +207,31 @@ changes.
   host"; the import dialog shows such a part as "This host's own", kept as the host has it, without the choice to take
   the package's version, in English and Dutch.
 - The mock API's `NhAssistantMockAgentMetadataEntry.hostOwn` plays the server's rules in export, read and import.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: an existing agent joins a package explicitly (AO-27)
+
+- `NhAssistantAgentPackageImportOptions.Join` (`join` in the import and preview options) names agents of the package
+  that the host created in the administration and that belong to no package: they join the package with the import.
+  Every part of such an agent takes the package's version with the import's validators, locks and rights checks and
+  is linked to the package's version, as for an agent of the package; the import is audited as before, each part as
+  its save and then `AdminAgentPackageImported`.
+- The preview and the import mark the part `agent` of such an agent with the new
+  `NhAssistantAgentPackagePartDto.JoinsPackage` (`joinsPackage`, written only when `true`), and also an agent in code
+  that the package overlays for the first time, which joined implicitly before as well.
+- Without `Join` such an agent still refuses the package with `assistant-agent-exists`, and a `Relink` of the whole
+  agent still takes it over, as before; `Join` is the explicit way, `Relink` stays for parts an administrator
+  unlinked. An agent of another package must be unlinked first, a host's subject set that differs from the package's
+  stays `assistant-subject-set-conflict` unless `Relink` names it, and an id outside the package is the field error
+  `join: invalid`. No migration and no audit kind.
+
+## @newheap/platform-ai-chat: an existing agent joins a package explicitly (AO-27)
+
+- `AgentPackageImportOptions.join` and `AgentPackagePart.joinsPackage`.
+- The import dialog offers "Let the existing agent join the package" for an agent the host made here outside every
+  package and sends it as `join` instead of a `relink` of the whole agent, and shows "Joins the package" for every
+  agent the check marks so, in English and Dutch. The options it sends now always carry `join` (`null` without one).
+- The mock API plays `join` with the server's rules (`join: invalid`, `joinsPackage`).
+
+| Breaking change | Required action |
+| --- | --- |
+| The import dialog sends `join` instead of a `relink` of the whole agent to let an existing agent join a package. | Update the server with the library; a host on an older server ignores `join` and still refuses such an agent with `assistant-agent-exists`. |

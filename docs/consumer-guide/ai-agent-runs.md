@@ -1863,7 +1863,14 @@ every agent and part in one transaction with one change of the run configuration
 (`assistant-package-refused` with the plain field error `parts: invalid`; the preview names every
 refused part with its code and field errors): an agent whose id is
 free is created, one the package linked is upgraded, any other agent with the id refuses the package
-(`assistant-agent-exists`). Name the technical account per agent in
+(`assistant-agent-exists`). Let an agent the host created in the administration that belongs to no package join
+the package explicitly with `NhAssistantAgentPackageImportOptions.Join = [agentId, ...]` (AO-27, SPM-321): its
+parts take the package's version with the import's validators, locks and rights checks and are linked, the preview
+marks its part `agent` with `JoinsPackage` (also an agent in code the package overlays for the first time), a
+subject set of the host that differs stays a conflict unless `Relink` names it, and an agent of another package
+must be unlinked first; an id outside the package is `join: invalid`. `Relink` is for parts an administrator
+unlinked; a `Relink` of a whole agent still takes over such an agent, as before, but `Join` says what is meant.
+Name the technical account per agent in
 `NhAssistantAgentPackageImportOptions.ServiceAccounts` (an upgrade keeps the host's); it must be able
 to sign in. New skills and triggers start in shadow; with `Apply = "shadow"` a changed skill or
 trigger becomes the candidate next to its live version, to compare and promote. A new or changed rule script
@@ -2941,6 +2948,8 @@ of agent work bound only how large one piece of work may be.
   `UncarriedParts = NhAssistantUncarriedParts.Relink`.
 - Reading a package leniently or dropping what a host does not know; read it with
   `NhAssistantAgentPackageFormat.Read` and fix a refused package at its source.
+- Naming an existing agent of no package in `Relink` so an import takes it over: name it in `Join`, which says
+  that it joins the package; `Relink` is for parts an administrator unlinked.
 - Stripping an installation's own metadata, such as its queue or mailbox, from an export by hand, or letting an
   import take another installation's value of it: register the entry with `HostOwn()`.
 - Copying the platform's part hashing or its reading of a refusal's code into the application: use

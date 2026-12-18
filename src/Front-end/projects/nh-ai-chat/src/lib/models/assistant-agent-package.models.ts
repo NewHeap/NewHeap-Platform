@@ -436,6 +436,12 @@ export interface AgentPackageImportOptions {
   apply?: SkillApplyMode | null;
   /** Unlinked parts that take the package's version again instead of staying `kept-local`. */
   relink?: PackagePartReference[] | null;
+  /**
+   * Agents of the package, by id, that this host created in the administration and that belong to no package, which
+   * join the package with this import (AO-27): their parts take the package's version and are linked. Without it such
+   * an agent refuses the package with `assistant-agent-exists`; an id outside the package is `join: invalid`.
+   */
+  join?: string[] | null;
 }
 
 /** Body of `POST admin/agent-packages/preview` and `POST admin/agent-packages/import`. */
@@ -494,6 +500,12 @@ export interface AgentPackagePart {
    * it, so it is never changed or left behind; missing otherwise.
    */
   hostOwn?: boolean | null;
+  /**
+   * For the part `agent` of an agent this host has outside every package that the import makes one of the package's
+   * agents (AO-27): `true`. That is an agent created here that `join` names, and an agent in code the package overlays
+   * for the first time; missing otherwise, also for a refused part.
+   */
+  joinsPackage?: boolean | null;
 }
 
 /** What an import would do: the parts per agent in dependency order, left-behind agents and parts last. */

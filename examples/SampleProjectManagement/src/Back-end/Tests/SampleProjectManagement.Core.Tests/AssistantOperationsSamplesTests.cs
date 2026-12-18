@@ -127,7 +127,7 @@ public sealed class AssistantOperationsSamplesTests(AssistantOperationsSampleHos
                 var exported = await packages.ExportAsync([RiskDesk], new NhAssistantAgentPackageExportOptions(RiskDesk, Description: "The risk desk of the sample."), actor);
                 Assert.True(exported.Success, string.Join("; ", exported.GetResultItems().Select(item => item.Name)));
                 shipped = exported.Data!.Package;
-                var installed = await packages.ImportAsync(shipped, new NhAssistantAgentPackageImportOptions(Relink: [new(RiskDesk)]), actor);
+                var installed = await packages.ImportAsync(shipped, new NhAssistantAgentPackageImportOptions { Join = [RiskDesk] }, actor);
                 Assert.True(installed.Success, string.Join("; ", installed.GetResultItems().Select(item => item.Name)));
             }
             var exports = ExportCount();
@@ -271,7 +271,7 @@ public sealed class AssistantOperationsSamplesTests(AssistantOperationsSampleHos
                 var exported = await packages.ExportAsync([RiskDesk], new NhAssistantAgentPackageExportOptions(ShippedDeskPackage, installedBefore + 1, "The risk desk of the sample."), actor);
                 Assert.True(exported.Success, string.Join("; ", exported.GetResultItems().Select(item => item.Name)));
                 shipped = exported.Data!.Package;
-                var installed = await packages.ImportAsync(shipped, new NhAssistantAgentPackageImportOptions(Relink: [new(RiskDesk)]), actor);
+                var installed = await packages.ImportAsync(shipped, new NhAssistantAgentPackageImportOptions { Join = [RiskDesk] }, actor);
                 Assert.True(installed.Success, string.Join("; ", installed.GetResultItems().Select(item => item.Name)));
             }
             await DescribeRiskDeskAsync(administrator, "Reviews the riskiest tasks of a project, by hand on this host.");

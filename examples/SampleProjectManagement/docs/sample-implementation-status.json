@@ -3628,6 +3628,7 @@
       "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Agents/NhAssistantAgentMetadata.cs",
       "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageService.Planning.cs",
       "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantAgentPackageHostOwnTests.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantAgentPackageJoinTests.cs",
       "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/agent-packages/nh-assistant-agent-package-export-dialog.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/agent-packages/nh-assistant-agent-package-import-dialog.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-agent-packages.ts",

@@ -176,6 +176,9 @@
                 <td [attr.data-label]="'nh-assistant.admin.packages.import-dialog.column-details' | translate">
                   <span class="details">
                     <span class="muted">{{ 'nh-assistant.admin.packages.outcome-explain.' + (row.hostOwn ? 'host-own' : row.outcome) | translate }}</span>
+                    @if (row.joinsPackage) {
+                      <span data-part-joins-package><span class="badge success">{{ 'nh-assistant.admin.packages.joins-package' | translate }}</span> <span class="muted">{{ 'nh-assistant.admin.packages.joins-package-hint' | translate }}</span></span>
+                    }
                     @if (row.hostOwn) {
                       <span data-part-host-own><span class="badge">{{ 'nh-assistant.admin.packages.host-own' | translate }}</span> <span class="muted">{{ 'nh-assistant.admin.packages.host-own-hint' | translate }}</span></span>
                     }
@@ -207,9 +210,9 @@
                 @if (choose && agent.relinkable) {
                   <td [attr.data-label]="'nh-assistant.admin.packages.import-dialog.column-relink' | translate">
                     @if (row.takeOver) {
-                      <!-- A relink of the whole agent takes over the host's agent with the package's id. -->
+                      <!-- The host's agent with the package's id and no package joins the package (AO-27). -->
                       <label class="check" data-take-over>
-                        <input type="checkbox" [checked]="isRelinked(agent.agentId, null)" (change)="toggleRelink(agent.agentId, null, checkedOf($event))" />
+                        <input type="checkbox" [checked]="isJoining(agent.agentId)" (change)="toggleJoin(agent.agentId, checkedOf($event))" />
                         <span>
                           {{ 'nh-assistant.admin.packages.import-dialog.take-over' | translate }}
                           <span class="muted block">{{ 'nh-assistant.admin.packages.import-dialog.take-over-hint' | translate }}</span>

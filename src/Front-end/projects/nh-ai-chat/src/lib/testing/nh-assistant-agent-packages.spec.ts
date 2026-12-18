@@ -214,6 +214,29 @@ describe('Agent packages in the mock API', () => {
     expect(account.body.errors).toEqual({ serviceAccounts: ['invalid'] });
   });
 
+  it('lets agents the host made by hand join the package when join names them (AO-27)', async () => {
+    const agentPackage = await exportDesks();
+    const options = { serviceAccounts: { 'intake-desk': 'ops' }, join: ['intake-desk', 'kickoff-desk'] };
+    const preview = (await call('POST', 'admin/agent-packages/preview', { package: agentPackage, options })).body as AgentPackagePreview;
+    expect(preview.importable).toBeTrue();
+    expect(preview.parts.filter(part => part.part === 'agent').map(part => [part.agentId, part.joinsPackage])).toEqual([
+      ['intake-desk', true],
+      ['kickoff-desk', true]
+    ]);
+    expect(preview.parts.filter(part => part.part !== 'agent').every(part => part.joinsPackage === undefined)).toBeTrue();
+
+    // Join names agents of the package only.
+    const outside = await call('POST', 'admin/agent-packages/preview', { package: agentPackage, options: { join: ['planner'] } });
+    expect([outside.status, outside.body.errors]).toEqual([400, { join: ['invalid'] }]);
+
+    expect((await call('POST', 'admin/agent-packages/import', { package: agentPackage, options })).status).toBe(200);
+    const agents = (await call('GET', 'admin/agents')).body as AdminAgent[];
+    expect(agents.find(agent => agent.id === 'kickoff-desk')?.package?.packageId).toBe('intake-desk');
+    // Once they belong to the package, nothing joins again.
+    const again = (await call('POST', 'admin/agent-packages/preview', { package: agentPackage, options })).body as AgentPackagePreview;
+    expect(again.parts.some(part => part.joinsPackage)).toBeFalse();
+  });
+
   it('refuses agents the host has but did not import from the package, and reads packages strictly', async () => {
     const agentPackage = await exportDesks();
     // The same host has both desks, created here and not from this package.

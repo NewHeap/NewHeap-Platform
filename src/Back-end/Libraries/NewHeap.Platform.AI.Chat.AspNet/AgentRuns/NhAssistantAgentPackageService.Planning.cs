@@ -219,6 +219,10 @@ internal sealed partial class NhAssistantAgentPackageService
                                               && ids.Contains(item.AgentId, StringComparer.Ordinal)
                                               && (item.Part is null || NhAssistantPackagePartKinds.TryParse(item.Part, out _, out _))),
                 "relink",
+                NhAssistantFieldErrors.Invalid)
+            .Require(
+                options.Join is null || options.Join.All(id => id is not null && ids.Contains(id, StringComparer.Ordinal)),
+                "join",
                 NhAssistantFieldErrors.Invalid);
         return errors.IsEmpty ? null : errors.ToResult();
     }
@@ -236,16 +240,26 @@ internal sealed partial class NhAssistantAgentPackageService
     {
         var packageId = plan.Package.Package.Id;
         var hostRow = await admin.FindAgentAsync(source.Id, cancellationToken);
+        var installedMember = installedAgents.Contains(source.Id, StringComparer.Ordinal);
         var agent = new NhAssistantPlannedAgent(source, hostRow)
         {
-            Member = installedAgents.Contains(source.Id, StringComparer.Ordinal) || Relinks(options, source.Id, null),
+            Member = installedMember || Relinks(options, source.Id, null),
+            // An agent the host has outside every package joins it when the import's Join names it (or, as before,
+            // relinks it as a whole); an agent in code joins with its first overlay (AO-27).
+            Joining = plan.Promotion is null
+                      && hostRow is not null
+                      && !installedMember
+                      && (Joins(options, source.Id) || Relinks(options, source.Id, null) || source.Source == NhAssistantAgentSources.Code),
             PromotedVariantId = plan.Promotion?.VariantId,
             Links = allLinks.Where(link => link.AgentId == source.Id && link.PackageId == packageId).ToArray(),
             HostMetadata = hostRow is null ? [] : await metadataStore.ListAsync(source.Id, cancellationToken)
         };
         plan.Agents.Add(agent);
 
-        var agentPart = new NhAssistantPlannedPart(source.Id, NhAssistantPackagePartKinds.Agent, string.Empty);
+        var agentPart = new NhAssistantPlannedPart(source.Id, NhAssistantPackagePartKinds.Agent, string.Empty)
+        {
+            JoinsPackage = agent.Joining
+        };
         plan.Parts.Add(agentPart);
         await PlanDefinitionAsync(agent, agentPart, options, allLinks, packageId, actorId, cancellationToken);
         PlanMetadata(plan, agent, options);
@@ -406,9 +420,10 @@ internal sealed partial class NhAssistantAgentPackageService
             return;
         }
 
-        if (registration.TryGetAgent(source.Id, out _) || hostRow?.Source == NhAssistantAgentSources.Code || (hostRow is not null && !agent.Member))
+        if (registration.TryGetAgent(source.Id, out _) || hostRow?.Source == NhAssistantAgentSources.Code || (hostRow is not null && !agent.Member && !agent.Joining))
         {
-            // Another agent with the id refuses the whole package (PK5).
+            // Another agent with the id refuses the whole package (PK5), unless it belongs to no package and the
+            // import lets it join (AO-27).
             part.Refuse(TaskResult.Failed(NhAssistantAdminErrorCodes.AgentExists, "An agent with this id already exists."));
             return;
         }
@@ -1144,6 +1159,14 @@ internal sealed partial class NhAssistantAgentPackageService
     private bool IsHostOwnLink(AssistantAgentPackageLink link)
     {
         return link.PartKind == NhAssistantPackagePartKinds.Metadata && IsHostOwn(link.PartKey);
+    }
+
+    /// <summary>
+    /// Whether the import's <c>Join</c> names the agent (AO-27).
+    /// </summary>
+    private static bool Joins(NhAssistantAgentPackageImportOptions options, string agentId)
+    {
+        return options.Join?.Contains(agentId, StringComparer.Ordinal) == true;
     }
 
     private static bool Relinks(NhAssistantAgentPackageImportOptions options, string agentId, string? part)

@@ -226,8 +226,9 @@ const formatShapes: Readonly<Record<string, { required: readonly string[]; optio
  * in every read; every save path refuses a change of a locked field with `{field}: locked`, and removing
  * a locked part or deleting or resetting a linked agent answers `409 assistant-package-locked`.
  * Unlinking makes a part local: the next upgrade keeps it as `kept-local` unless the import relinks it.
- * An import takes over an agent the host has with a package agent's id and no package of its own when
- * `relink` names that whole agent; otherwise the agent refuses the package (`assistant-agent-exists`).
+ * An import lets an agent the host has with a package agent's id and no package of its own join the package when
+ * `join` names it (AO-27), or `relink` names that whole agent, marking its part `agent` with `joinsPackage`;
+ * otherwise the agent refuses the package (`assistant-agent-exists`).
  * Hashes are the SHA-256 of each part's canonical JSON; a hash a package gives is not checked. A read
  * (`POST admin/agent-packages/read`) answers agents as an export builds them and the installed package
  * (`GET admin/agent-packages/{packageId}`) its current links, both without an export (FB34). The export
@@ -939,6 +940,9 @@ export class NhAssistantMockAgentPackages {
       || (item.part !== null && item.part !== undefined && (typeof item.part !== 'string' || !validPartKey(item.part))))) {
       optionErrors['relink'] = ['invalid'];
     }
+    if ((options.join ?? []).some(agentId => typeof agentId !== 'string' || !ids.has(agentId))) {
+      optionErrors['join'] = ['invalid'];
+    }
     if (Object.keys(optionErrors).length > 0) {
       return failure('assistant-validation', optionErrors);
     }
@@ -1090,14 +1094,18 @@ export class NhAssistantMockAgentPackages {
     if (kindOf(part) === 'metadata' && this.isHostOwnPart(agent.id, part)) {
       return hostOwnPart(agent.id, part, lockedFields);
     }
+    // An agent the host has outside every package joins it when join names it, or a relink of the whole agent (AO-27);
+    // an agent in code joins with its first overlay.
+    let joinsPackage = false;
     if (part === 'agent') {
-      // A relink of the whole agent lets the import take over an agent the host has with its id.
-      const takenOver = (options.relink ?? []).some(item => item.agentId === agent.id && (item.part === null || item.part === undefined));
+      const takenOver = (options.join ?? []).includes(agent.id)
+        || (options.relink ?? []).some(item => item.agentId === agent.id && (item.part === null || item.part === undefined));
       const otherPackage = !!link && !linkedHere && link.parts.size > 0;
       const refusal = agentRefusal(agent, host?.agent ?? null, linkedHere || takenOver, otherPackage);
       if (refusal) {
         return { ...base(agent.id, part, lockedFields), outcome: 'refused', code: refusal };
       }
+      joinsPackage = !!host && !linkedHere && (takenOver || agent.source === 'code');
     }
     // A subject set the administrator unlinked is no local part of the agent: it belongs to the application,
     // and a package that differs from it is a conflict (AO-9).
@@ -1153,6 +1161,7 @@ export class NhAssistantMockAgentPackages {
       ...(rightsChanges.length > 0 ? { rightsChanges } : {}),
       // A package never carries a webhook's secret: a new one waits here to be fetched (AO-10).
       ...(outcome === 'created' && kind === 'trigger' && (value as { source?: unknown }).source === 'webhook' ? { webhookSecretToFetch: true } : {}),
+      ...(joinsPackage ? { joinsPackage: true } : {}),
       hashAfter,
       viewAfter: this.lockView(agent.id, part)
     };

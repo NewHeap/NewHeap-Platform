@@ -415,11 +415,27 @@ public static class NhAssistantAgentPackageWarnings
 /// and triggers start in shadow either way.</param>
 /// <param name="Relink">Parts an administrator unlinked that take the package's version again instead of
 /// staying <c>kept-local</c>; a reference without a part relinks every part of the agent, also an agent
-/// that was unlinked as a whole.</param>
+/// that was unlinked as a whole. To let an existing agent that belongs to no package join the package, name
+/// it in <see cref="Join"/> instead.</param>
 public sealed record NhAssistantAgentPackageImportOptions(
     IReadOnlyDictionary<string, string>? ServiceAccounts = null,
     string? Apply = null,
-    IReadOnlyList<NhAssistantPackagePartReference>? Relink = null);
+    IReadOnlyList<NhAssistantPackagePartReference>? Relink = null)
+{
+    /// <summary>
+    /// Agents of the package, by id, that this host has created in the administration and that belong to no
+    /// package, which join the package with this import (AO-27): every part of such an agent takes the package's
+    /// version, as for an agent of the package, with the save validators, locks and rights checks of an import,
+    /// and is linked to the package's version; the preview and the import mark its part <c>agent</c> with
+    /// <see cref="NhAssistantAgentPackagePartDto.JoinsPackage"/>. A subject set of the host that differs from the
+    /// package's stays a conflict (<c>assistant-subject-set-conflict</c>) unless <see cref="Relink"/> names it,
+    /// because a set belongs to the application. Without it such an agent refuses the package with
+    /// <c>assistant-agent-exists</c>, as before. An agent of another package must be unlinked from it first, and
+    /// one the host does not have, or that already belongs to the package, is created or upgraded as usual. Each
+    /// id must name an agent of the package (<c>join: invalid</c>).
+    /// </summary>
+    public IReadOnlyList<string>? Join { get; init; }
+}
 
 /// <summary>
 /// A part of an agent: <paramref name="Part"/> a key of <see cref="NhAssistantPackagePartKinds"/>, or
@@ -492,6 +508,16 @@ public sealed record NhAssistantAgentPackagePartDto(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? HostOwn { get; init; }
+
+    /// <summary>
+    /// For the part <c>agent</c> of an agent this host has that belongs to no package and that the import makes one
+    /// of the package's agents (AO-27): <see langword="true"/>. That is an agent created in the administration that
+    /// <see cref="NhAssistantAgentPackageImportOptions.Join"/> names (or a <c>Relink</c> of the whole agent), and an
+    /// agent in code the package overlays for the first time; its parts take the package's version and are linked.
+    /// <see langword="null"/> otherwise, also for a refused part.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? JoinsPackage { get; init; }
 }
 
 /// <summary>
