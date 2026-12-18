@@ -97,6 +97,18 @@ export interface HttpConnectionSettings {
   sendToolPerConnectionAllowed?: boolean;
   /** Whether the proposals of a connection's own send tool may be decided together (AO-15). */
   sendToolWithoutIndividualDecisionAllowed?: boolean;
+  /**
+   * Whether a host that resolves into a private network is refused when a request is sent (AO-17), with
+   * `assistant-http-private-network-blocked`; on unless the installation turned it off. An older server leaves it out.
+   */
+  privateNetworksBlocked?: boolean;
+  /** The private hosts the application's code still allows while private networks are blocked. */
+  allowedPrivateHosts?: string[];
+  /**
+   * Whether the application's code registered a host source (AO-24) that allows hosts its own data names next to
+   * `allowedHosts`, read per call; such hosts are not listed here.
+   */
+  hostSource?: boolean;
 }
 
 /** The longest id of a connection, shared with the MCP servers. */

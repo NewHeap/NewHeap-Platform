@@ -5017,7 +5017,10 @@
       "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantProposalDecisions.cs",
       "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/RuleScripts/NhAssistantRuleScriptsAsData.cs",
       "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.SqlServer/Migrations/20261217104852_SendToolPerConnection.cs",
-      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217104922_SendToolPerConnection.cs"
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.PostgreSql/Migrations/20261217104922_SendToolPerConnection.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleSupplierDirectory.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/Http/NhAssistantHttpConnectionHostSource.cs",
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock.models.ts"
     ],
     "SPM-415": [
       "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantHttpConnectionSamplesTests.cs",
@@ -5038,7 +5041,14 @@
       "../../src/Front-end/projects/nh-ai-chat/src/lib/i18n/nh-assistant-error-codes.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/i18n/en.json",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/i18n/nl.json",
-      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-status.ts"
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-status.ts",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/http/nh-assistant-admin-http-connection-editor.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/http/nh-assistant-admin-http-connection-editor.component.html",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/i18n/en.json",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/i18n/nl.json",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/models/assistant-http-connection.models.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-http-connections-admin.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-http-connections.ts"
     ],
     "SPM-416": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleWebhookTriggersComposition.cs",

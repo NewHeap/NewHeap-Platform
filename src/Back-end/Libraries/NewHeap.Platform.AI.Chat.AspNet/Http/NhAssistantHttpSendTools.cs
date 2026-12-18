@@ -17,13 +17,14 @@ namespace NewHeap.Platform.AI.Chat.AspNet.Http;
 /// change on this host, builds an immutable view per change, attested on its own, and announces a change of its
 /// tool list. Its functions bind to the connection, base address and mode they were built with, so a call after the
 /// connection lost its send tool or changed its address fails closed with
-/// <see cref="NhAssistantHttpCodes.SendToolUnavailable"/>. MCP clients never see these tools.
+/// <see cref="NhAssistantHttpCodes.SendToolUnavailable"/>. The tools' bounds follow the options in effect: a reloaded
+/// configuration that changed them replaces the view at the next listing (AO-26). MCP clients never see these tools.
 /// </summary>
 internal sealed class NhAssistantHttpSendToolCatalog : INhAiChangingToolCatalog, INhAssistantDecisionToolSource
 {
     private readonly NhAssistantHttpConnectionRegistration _registration;
-    private readonly NhAssistantRegistrationState _state;
-    private readonly NhAssistantOptions _options;
+    private readonly IOptionsMonitor<NhAssistantOptions> _options;
+    private readonly Lazy<string> _policy;
     private readonly IServiceScopeFactory _scopes;
     private readonly IServiceProvider _services;
     private readonly ILogger<NhAssistantHttpSendToolCatalog> _logger;
@@ -37,14 +38,17 @@ internal sealed class NhAssistantHttpSendToolCatalog : INhAiChangingToolCatalog,
     public NhAssistantHttpSendToolCatalog(
         NhAssistantHttpConnectionRegistration registration,
         NhAssistantRegistrationState state,
-        IOptions<NhAssistantOptions> options,
+        IOptionsMonitor<NhAssistantOptions> options,
         IServiceScopeFactory scopes,
         IServiceProvider services,
         ILogger<NhAssistantHttpSendToolCatalog> logger)
     {
         _registration = registration;
-        _state = state;
-        _options = options.Value;
+        _options = options;
+        // The policy is part of every tool's contract, so it stays as it was first read.
+        _policy = new Lazy<string>(
+            () => NhAssistantHttpToolCatalog.PolicyOf(registration, state, options.CurrentValue),
+            LazyThreadSafetyMode.ExecutionAndPublication);
         _scopes = scopes;
         _services = services;
         _logger = logger;
@@ -74,12 +78,13 @@ internal sealed class NhAssistantHttpSendToolCatalog : INhAiChangingToolCatalog,
     }
 
     /// <summary>
-    /// Reads the connections when the last read is older than the check interval. When they cannot be read, the
-    /// view in effect stays; before the first read that is no tool at all.
+    /// Reads the connections when the last read is older than the check interval, or at once when the bounds of the
+    /// options in effect are no longer those of the view's tools. When they cannot be read, the view in effect stays;
+    /// before the first read that is no tool at all.
     /// </summary>
     public async ValueTask RefreshAsync(CancellationToken cancellationToken)
     {
-        if (!IsDue())
+        if (!IsDue() && !BoundsChanged())
         {
             return;
         }
@@ -162,13 +167,23 @@ internal sealed class NhAssistantHttpSendToolCatalog : INhAiChangingToolCatalog,
         return checkedAt == long.MinValue || Environment.TickCount64 - checkedAt >= _checkInterval.TotalMilliseconds;
     }
 
+    /// <summary>
+    /// Whether the view has tools built with other bounds than the options in effect give, after a reloaded
+    /// configuration changed the request timeout or a byte limit (AO-26).
+    /// </summary>
+    private bool BoundsChanged()
+    {
+        var view = Volatile.Read(ref _view);
+        return view.Descriptors.Count > 0 && view.Bounds != NhAssistantHttpToolBounds.Of(_options.CurrentValue.HttpConnections);
+    }
+
     private async Task LoadAsync(bool force, CancellationToken cancellationToken)
     {
         var changed = false;
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            if (!force && !IsDue())
+            if (!force && !IsDue() && !BoundsChanged())
             {
                 return;
             }
@@ -201,7 +216,8 @@ internal sealed class NhAssistantHttpSendToolCatalog : INhAiChangingToolCatalog,
 
     private NhAssistantHttpSendToolView Build(IReadOnlyList<AssistantMcpServer> connections)
     {
-        var policy = NhAssistantHttpToolCatalog.PolicyOf(_registration, _state, _options);
+        var policy = _policy.Value;
+        var bounds = NhAssistantHttpToolBounds.Of(_options.CurrentValue.HttpConnections);
         var tools = new List<(NhAiToolDescriptor Descriptor, NhAssistantHttpSendToolBinding Binding)>();
         foreach (var connection in connections.Where(_registration.OffersOwnSendTool))
         {
@@ -213,7 +229,7 @@ internal sealed class NhAssistantHttpSendToolCatalog : INhAiChangingToolCatalog,
             var descriptor = NhAssistantHttpToolCatalog.SendToDescriptor(
                 _registration,
                 policy,
-                _options.HttpConnections,
+                bounds,
                 connection,
                 _registration.RequiresIndividualDecision(connection));
             if (_reserved.IsReserved(descriptor.Id, descriptor.ExportName))
@@ -229,7 +245,7 @@ internal sealed class NhAssistantHttpSendToolCatalog : INhAiChangingToolCatalog,
             tools.Add((descriptor, new NhAssistantHttpSendToolBinding(connection.Id, connection.Url, connection.AuthMode)));
         }
 
-        var view = NhAssistantHttpSendToolView.Create(tools);
+        var view = NhAssistantHttpSendToolView.Create(tools, bounds);
         try
         {
             // A view enters turns and decisions only once its own attestation holds.
@@ -257,14 +273,19 @@ internal sealed class NhAssistantHttpSendToolView : INhAiAttestedToolCatalog
     private NhAssistantHttpSendToolView(
         IReadOnlyList<NhAiToolDescriptor> descriptors,
         IReadOnlyDictionary<string, NhAssistantHttpSendToolBinding> bindings,
-        NhAiToolCatalogManifest manifest)
+        NhAiToolCatalogManifest manifest,
+        NhAssistantHttpToolBounds? bounds)
     {
         Descriptors = descriptors;
         _bindings = bindings;
         Manifest = manifest;
+        Bounds = bounds;
     }
 
-    public static NhAssistantHttpSendToolView Empty { get; } = Create([]);
+    public static NhAssistantHttpSendToolView Empty { get; } = Create([], null);
+
+    /// <summary>The bounds the view's tools were built with; <see langword="null"/> for <see cref="Empty"/>.</summary>
+    public NhAssistantHttpToolBounds? Bounds { get; }
 
     public NhAiToolCatalogGovernance Governance => NhAiToolCatalogGovernance.SharedInvoker;
 
@@ -275,8 +296,8 @@ internal sealed class NhAssistantHttpSendToolView : INhAiAttestedToolCatalog
     public string AttestationHash => Manifest.SchemaHash;
 
     /// <summary>
-    /// What a listing and a decision read of every tool: its id, contract, description and whether it is decided
-    /// on its own. A change of it is a change of the tool list.
+    /// What a listing and a decision read of every tool: its id, contract, description, whether it is decided on its
+    /// own and its bounds (AO-26). A change of it is a change of the tool list.
     /// </summary>
     public string ListingHash => NhAssistantHttpToolCatalog.Hash(string.Join(
         "\n",
@@ -285,9 +306,14 @@ internal sealed class NhAssistantHttpSendToolView : INhAiAttestedToolCatalog
             descriptor.Id,
             descriptor.ContractHash,
             descriptor.RequireIndividualDecision ? "individual" : "together",
-            descriptor.Description))));
+            descriptor.Description,
+            descriptor.Timeout.Ticks.ToString(CultureInfo.InvariantCulture),
+            descriptor.MaxResultBytes.ToString(CultureInfo.InvariantCulture),
+            descriptor.MaxInputBytes.ToString(CultureInfo.InvariantCulture)))));
 
-    public static NhAssistantHttpSendToolView Create(IReadOnlyList<(NhAiToolDescriptor Descriptor, NhAssistantHttpSendToolBinding Binding)> tools)
+    public static NhAssistantHttpSendToolView Create(
+        IReadOnlyList<(NhAiToolDescriptor Descriptor, NhAssistantHttpSendToolBinding Binding)> tools,
+        NhAssistantHttpToolBounds? bounds)
     {
         var ordered = tools
             .OrderBy(tool => tool.Descriptor.Id, StringComparer.Ordinal)
@@ -309,7 +335,8 @@ internal sealed class NhAssistantHttpSendToolView : INhAiAttestedToolCatalog
         return new NhAssistantHttpSendToolView(
             descriptors,
             ordered.ToDictionary(tool => tool.Descriptor.Id, tool => tool.Binding, StringComparer.Ordinal),
-            manifest);
+            manifest,
+            bounds);
     }
 
     public NhAssistantHttpSendToolBinding? BindingOf(string toolId)

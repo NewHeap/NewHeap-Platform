@@ -2,6 +2,7 @@ using NewHeap.Platform.AI;
 using NewHeap.Platform.AI.Chat;
 using NewHeap.Platform.AI.Chat.AspNet;
 using NewHeap.Platform.AI.Chat.AspNet.Http;
+using SampleProjectManagement.Api.Services;
 using SampleProjectManagement.Core.Services;
 
 namespace SampleProjectManagement.Api.Composition;
@@ -23,6 +24,20 @@ namespace SampleProjectManagement.Api.Composition;
 /// text, JSON or CSV, and send nothing they refuse (SPM-415).
 /// </para>
 /// <para>
+/// Private networks are refused for HTTP connections by a switch of their own, on by default (AO-17,
+/// <c>NewHeap:AI:Assistant:HttpConnections:BlockPrivateNetworks</c>): a host whose DNS answer is a private address is
+/// refused when the connection is made, whatever the switch of MCP servers says. The code names the one internal
+/// system the sample's agents really need, its stock system at <see cref="StockHost"/>, with <c>AllowPrivateHosts</c>;
+/// configuration can only shorten that list, and an administrator cannot add to it. The supplier's stub on loopback
+/// stays under the loopback rule of development and test hosts, so it needs no such entry.
+/// </para>
+/// <para>
+/// The hosts of the suppliers the application works with come from its own data as well (AO-24): the code registers
+/// <see cref="SampleSupplierHostSource"/>, which reads <see cref="SampleSupplierDirectory"/> on every call that checks
+/// a host, next to the configured list. A supplier added to the directory can be connected at once, and one removed
+/// is refused from the next request on, without a post-configure, a change token or a poller.
+/// </para>
+/// <para>
 /// Asking the supplier for a new date is routine, so the code also lets an administrator give a connection a send
 /// tool of its own, <c>http.send.{connection}</c>, and let its requests be decided together (AO-15,
 /// <c>AllowSendToolPerConnection</c>). The administrator gives the supplier's connection
@@ -42,6 +57,13 @@ public static class SampleHttpConnectionsComposition
 
     /// <summary>The name of the supplier's connection, which an administrator gives it.</summary>
     public const string ConnectionId = "supplier";
+
+    /// <summary>
+    /// The sample's stock system in its own private network (AO-17): the one host in a private network the code lets
+    /// HTTP connections reach while private networks are blocked. An installation must still list it among the
+    /// allowed hosts to use it, and may leave it out of <c>AllowedPrivateHosts</c> to refuse it.
+    /// </summary>
+    public const string StockHost = "10.20.30.41";
 
     /// <summary>The send tools of single connections, as selector, grant and write of the ceiling: <c>http.send.*</c>.</summary>
     public const string SendToolsPerConnection = NhAssistantHttpConnections.SendToolPrefix + "*";
@@ -95,10 +117,16 @@ public static class SampleHttpConnectionsComposition
 
     public static IServiceCollection AddSampleHttpConnections(this IServiceCollection services)
     {
+        services.AddSingleton<SampleSupplierDirectory>();
         services.AddNewHeapAssistant(assistant => assistant
             // The tools and the administration's connections; only the organization's credentials. An administrator
-            // may give a connection a send tool of its own and let its requests be decided together (AO-15).
-            .AddHttpConnections(http => http.AllowSendToolPerConnection(send => send.AllowWithoutIndividualDecision()))
+            // may give a connection a send tool of its own and let its requests be decided together (AO-15). Private
+            // networks stay blocked except the stock system the code names (AO-17).
+            .AddHttpConnections(http => http
+                .AllowSendToolPerConnection(send => send.AllowWithoutIndividualDecision())
+                .AllowPrivateHosts(StockHost)
+                // The hosts of the suppliers in the application's own data, read per call (AO-24).
+                .UseHostSource<SampleSupplierHostSource>())
             .AddAgent(new NhAssistantAgentDefinition(
                 Id: AgentId,
                 Version: 1,

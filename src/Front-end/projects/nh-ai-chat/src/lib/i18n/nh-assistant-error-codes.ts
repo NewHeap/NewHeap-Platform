@@ -302,6 +302,8 @@ export const NH_ASSISTANT_SERVER_ERROR_CODES: readonly string[] = [
   'assistant-http-error-status',
   // The send tools of single HTTP connections (AO-15)
   'assistant-http-send-tool-unavailable',
+  // Private networks blocked for HTTP connections (AO-17)
+  'assistant-http-private-network-blocked',
   // Subject sets composed in the administration (AO-9)
   'assistant-subject-set-not-found',
   'assistant-subject-set-in-code',

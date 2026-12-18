@@ -14,6 +14,7 @@ using NewHeap.Platform.AI.Chat.AspNet;
 using NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 using NewHeap.Platform.AI.Chat.AspNet.Http;
 using SampleProjectManagement.Api.Composition;
+using SampleProjectManagement.Api.Services;
 using SampleProjectManagement.Core.Services;
 using SampleProjectManagement.DAL.Entities;
 using Xunit;
@@ -26,11 +27,12 @@ namespace SampleProjectManagement.Core.Tests;
 /// check's rule script reads the supplier's order through <c>http.get</c> with the connection's credential; asking
 /// the supplier for a new date through <c>http.send</c> becomes a proposal for the project's approvers, which a dry
 /// run records without sending and a live run leaves waiting (SPM-414). A host outside the configuration's list, an
-/// address in a private network, a redirect to another host, a full address in a path, a too-large answer and an
-/// HTML page are refused with their codes, and nothing refused reaches a server (SPM-415). The supplier is a stub
-/// API on loopback, never the internet. Where the code allows it, the administrator gives the supplier's connection a
+/// address in a private network the code does not name, a redirect to another host, a full address in a path, a
+/// too-large answer and an HTML page are refused with their codes, and nothing refused reaches a server; the private
+/// host the code names is let through (SPM-415, AO-17). The supplier is a stub API on loopback, never the internet. Where the code allows it, the administrator gives the supplier's connection a
 /// send tool of its own, <c>http.send.supplier</c>, whose requests the project's approver decides with "Decide all"
-/// (SPM-414, AO-15).
+/// (SPM-414, AO-15). The hosts of the suppliers the application works with also come from its own data, read per call
+/// (SPM-414, AO-24).
 /// </summary>
 public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionSampleHost host) : IClassFixture<AssistantHttpConnectionSampleHost>
 {
@@ -103,6 +105,12 @@ public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionS
         var project = await host.CreateProjectAsync("REFUSALS", host.OwnerId, ProjectStatus.Active);
         using var admin = host.CreateClient(host.OwnerId.ToString(), admin: true);
 
+        // Private networks are blocked for HTTP connections by their own switch, on by default, while the MCP servers'
+        // switch stays off; only the stock system the code names is reached in a private network (AO-17).
+        var settings = (await admin.GetFromJsonAsync<NhAssistantHttpConnectionSettingsDto>("/api/assistant/admin/http-connections/settings", Json))!;
+        Assert.True(settings.PrivateNetworksBlocked);
+        Assert.Equal([SampleHttpConnectionsComposition.StockHost], settings.AllowedPrivateHosts);
+
         // A host the configuration does not list is refused when the connection is saved.
         using (var outside = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", Connection("elsewhere", "https://elsewhere.example.org/api"), Json))
         {
@@ -110,14 +118,25 @@ public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionS
             Assert.Equal(NhAssistantHttpCodes.HostBlocked, (await outside.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("code").GetString());
         }
 
-        // A listed address in a private network is saved, but never contacted while private networks are blocked.
+        // A listed address in a private network is saved, but never contacted while private networks are blocked and
+        // the code does not name it: the address is checked when the connection is made, before a socket opens.
         using (var created = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", Connection("warehouse", "https://10.20.30.40/api"), Json))
         {
             Assert.True(created.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict);
         }
         var privateTest = await (await admin.PostAsync("/api/assistant/admin/http-connections/warehouse/test", null))
             .Content.ReadFromJsonAsync<NhAssistantHttpConnectionTestResultDto>(Json);
-        Assert.Equal((false, NhAssistantHttpCodes.HostBlocked), (privateTest!.Ok, privateTest.Code));
+        Assert.Equal((false, NhAssistantHttpCodes.PrivateNetworkBlocked), (privateTest!.Ok, privateTest.Code));
+
+        // The stock system the code names passes the host rules: the test tries to connect, and the sample's test
+        // network has no server there, so it fails as unreachable, never as refused by the rules.
+        using (var created = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", Connection("stock", $"https://{SampleHttpConnectionsComposition.StockHost}/api"), Json))
+        {
+            Assert.True(created.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict);
+        }
+        var namedTest = await (await admin.PostAsync("/api/assistant/admin/http-connections/stock/test", null))
+            .Content.ReadFromJsonAsync<NhAssistantHttpConnectionTestResultDto>(Json);
+        Assert.DoesNotContain(namedTest!.Code, new[] { NhAssistantHttpCodes.PrivateNetworkBlocked, NhAssistantHttpCodes.HostBlocked });
 
         using (var created = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", Connection("supplier-probe", supplier.BaseUrl), Json))
         {
@@ -153,7 +172,7 @@ public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionS
         Assert.True(dryRun.Success, string.Join(",", dryRun.GetResultItems().Select(item => item.Name)));
         var onProject = Assert.Single(dryRun.Data!.Subjects);
         Assert.Equal(
-            string.Join(" ", NhAssistantHttpCodes.PathInvalid, NhAssistantHttpCodes.PathInvalid, NhAssistantHttpCodes.RedirectRefused, NhAssistantHttpCodes.ResponseTooLarge, NhAssistantHttpCodes.ContentTypeRefused, NhAssistantHttpCodes.HostBlocked),
+            string.Join(" ", NhAssistantHttpCodes.PathInvalid, NhAssistantHttpCodes.PathInvalid, NhAssistantHttpCodes.RedirectRefused, NhAssistantHttpCodes.ResponseTooLarge, NhAssistantHttpCodes.ContentTypeRefused, NhAssistantHttpCodes.PrivateNetworkBlocked),
             onProject.End!.Text);
 
         // The refused paths never left the host; the redirect was not followed to the other host.
@@ -216,6 +235,49 @@ public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionS
         // Only after that approval the request reaches the supplier, with the connection's credential.
         var posted = await WaitForPostAsync(supplier);
         Assert.Equal(($"/api/orders/{ProjectSubjects.IdOf(project)}/date-requests", "Bearer " + Secret), (posted.PathAndQuery, posted.Authorization));
+    }
+
+    [Fact]
+    public async Task SPM_414_the_supplier_directory_allows_a_suppliers_host_per_call()
+    {
+        await using var supplier = await SupplierApi.StartAsync();
+        using var admin = host.CreateClient(host.OwnerId.ToString(), admin: true);
+        var directory = host.Services.GetRequiredService<SampleSupplierDirectory>();
+        var settings = (await admin.GetFromJsonAsync<NhAssistantHttpConnectionSettingsDto>("/api/assistant/admin/http-connections/settings", Json))!;
+        Assert.True(settings.HostSource);
+
+        // The supplier's API by its name: no configured list of this host names localhost.
+        var byName = supplier.BaseUrl.Replace("127.0.0.1", "localhost", StringComparison.Ordinal);
+        using (var refused = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", Connection("supplier-by-name", byName), Json))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal(NhAssistantHttpCodes.HostBlocked, (await refused.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("code").GetString());
+        }
+
+        // AO-24: the application records the supplier in its own data, and the host source allows its host at once.
+        directory.Add("sample-supplier", "localhost");
+        try
+        {
+            using (var created = await admin.PostAsJsonAsync("/api/assistant/admin/http-connections", Connection("supplier-by-name", byName), Json))
+            {
+                Assert.True(created.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict, await created.Content.ReadAsStringAsync());
+            }
+            await ReplaceAddressAsync(admin, "supplier-by-name", byName);
+            var tested = await (await admin.PostAsync("/api/assistant/admin/http-connections/supplier-by-name/test", null))
+                .Content.ReadFromJsonAsync<NhAssistantHttpConnectionTestResultDto>(Json);
+            Assert.Equal((true, (int?)200), (tested!.Ok, tested.Status));
+
+            // Removed from the data, the host is refused at the next call, before anything is sent.
+            directory.Remove("sample-supplier");
+            var removed = await (await admin.PostAsync("/api/assistant/admin/http-connections/supplier-by-name/test", null))
+                .Content.ReadFromJsonAsync<NhAssistantHttpConnectionTestResultDto>(Json);
+            Assert.Equal((false, NhAssistantHttpCodes.HostBlocked), (removed!.Ok, removed.Code));
+            Assert.Single(supplier.Requests);
+        }
+        finally
+        {
+            directory.Remove("sample-supplier");
+        }
     }
 
     private static object Connection(string id, string url)
@@ -375,7 +437,10 @@ public sealed class AssistantHttpConnectionSamplesTests(AssistantHttpConnectionS
 
 /// <summary>
 /// SPM-414 and SPM-415: the agent-runs host with the delivery check of Program.cs. Its configuration allows the
-/// loopback address of the tests' supplier and one address in a private network, and blocks private networks.
+/// loopback address of the tests' supplier, one address in a private network the code does not name and the stock
+/// system's address the code names. It configures no switch of private networks: HTTP connections block them by
+/// default (AO-17), while the MCP servers' switch stays off. A short connect timeout bounds the attempt to reach the
+/// stock system, which has no server in the test network.
 /// </summary>
 public class AssistantHttpConnectionSampleHost(SamplePostgreSqlServer postgreSql) : AssistantAgentRunSampleHost(postgreSql)
 {
@@ -384,8 +449,10 @@ public class AssistantHttpConnectionSampleHost(SamplePostgreSqlServer postgreSql
         base.ConfigureSettings(settings);
         settings["NewHeap:AI:Assistant:HttpConnections:AllowedHosts:0"] = "127.0.0.1";
         settings["NewHeap:AI:Assistant:HttpConnections:AllowedHosts:1"] = "10.20.30.40";
+        settings["NewHeap:AI:Assistant:HttpConnections:AllowedHosts:2"] = SampleHttpConnectionsComposition.StockHost;
         settings["NewHeap:AI:Assistant:HttpConnections:MaxResponseBytes"] = "1024";
-        settings["NewHeap:AI:Assistant:Mcp:BlockPrivateNetworks"] = "true";
+        settings["NewHeap:AI:Assistant:Mcp:BlockPrivateNetworks"] = "false";
+        settings["NewHeap:AI:Assistant:Mcp:ConnectTimeout"] = "00:00:03";
     }
 
     protected override void ConfigureAssistant(IServiceCollection services)

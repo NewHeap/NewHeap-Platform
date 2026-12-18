@@ -28,7 +28,7 @@ internal static class NhAssistantHttpConnectionEndpoints
         admin.MapGet(Prefix + "/settings", GetSettings)
             .WithName("NhAssistantAdminGetHttpConnectionSettings")
             .WithSummary("Read what HTTP connections may use")
-            .WithDescription("The authentication modes the code allows (authModes), the hosts the configuration allows (allowedHosts; empty allows none), whether http.send is registered next to http.get (sendEnabled), whether a connection may have a send tool of its own (sendToolPerConnectionAllowed) and drop its individual decision (sendToolWithoutIndividualDecisionAllowed), and the bounds of one request: maxResponseBytes, maxRequestBytes and requestTimeoutSeconds.")
+            .WithDescription("The authentication modes the code allows (authModes), the hosts the configuration allows (allowedHosts; empty allows none) and whether the application's host source allows hosts its data names next to them, read per call (hostSource), whether http.send is registered next to http.get (sendEnabled), whether a connection may have a send tool of its own (sendToolPerConnectionAllowed) and drop its individual decision (sendToolWithoutIndividualDecisionAllowed), whether a host that resolves into a private network is refused (privateNetworksBlocked) and the private hosts the code still allows (allowedPrivateHosts), and the bounds of one request: maxResponseBytes, maxRequestBytes and requestTimeoutSeconds.")
             .Produces<NhAssistantHttpConnectionSettingsDto>()
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces<NhAssistantErrorDto>(StatusCodes.Status403Forbidden);
@@ -70,7 +70,7 @@ internal static class NhAssistantHttpConnectionEndpoints
         admin.MapPost(Prefix + "/{id}/test", TestAsync)
             .WithName("NhAssistantAdminTestHttpConnection")
             .WithSummary("Test an HTTP connection")
-            .WithDescription("Sends the harmless request GET of the base address with the connection's credential and outbound rules, reads nothing of the answer and keeps nothing of it. ok is true when the server answered without refusing the credential (any status but 401, 403 and 5xx), with the status; otherwise the code, such as assistant-http-host-blocked, assistant-http-unreachable, assistant-http-redirect-refused or assistant-http-error-status. Recorded as the connection's last test. 404 for an unknown connection. Audited as AdminHttpConnectionTested.")
+            .WithDescription("Sends the harmless request GET of the base address with the connection's credential and outbound rules, reads nothing of the answer and keeps nothing of it. ok is true when the server answered without refusing the credential (any status but 401, 403 and 5xx), with the status; otherwise the code, such as assistant-http-host-blocked, assistant-http-private-network-blocked, assistant-http-unreachable, assistant-http-redirect-refused or assistant-http-error-status. Recorded as the connection's last test. 404 for an unknown connection. Audited as AdminHttpConnectionTested.")
             .Produces<NhAssistantHttpConnectionTestResultDto>()
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces<NhAssistantErrorDto>(StatusCodes.Status403Forbidden)

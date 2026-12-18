@@ -77,8 +77,20 @@
         </span>
         @if (settings().allowedHosts.length > 0) {
           <span>{{ 'nh-assistant.admin.http.allowed-hosts' | translate: { hosts: settings().allowedHosts.join(', ') } }}</span>
-        } @else {
+        } @else if (!settings().hostSource) {
           <span class="error-text">{{ 'nh-assistant.admin.http.no-allowed-hosts' | translate }}</span>
+        }
+        @if (settings().hostSource) {
+          <span data-http-host-source>{{ 'nh-assistant.admin.http.host-source' | translate }}</span>
+        }
+        @if (privateNetworks(); as network) {
+          <span [attr.data-http-private-networks]="network.kind">{{
+            (network.kind === 'allowed'
+              ? 'nh-assistant.admin.http.private-networks-allowed'
+              : network.kind === 'except'
+                ? 'nh-assistant.admin.http.private-networks-blocked-except'
+                : 'nh-assistant.admin.http.private-networks-blocked') | translate: { hosts: network.hosts }
+          }}</span>
         }
       </p>
       @if (serverInvalid('url')) {

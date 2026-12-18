@@ -277,13 +277,14 @@ internal sealed class NhAssistantMcpHostGuard(
     }
 
     /// <summary>
-    /// Resolves the host of an HTTP connection's request: private networks are blocked whenever
-    /// <see cref="NhAssistantMcpOptions.BlockPrivateNetworks"/> is on. The connections' own list of allowed
-    /// hosts must always name the host, so being on it lifts nothing.
+    /// Resolves the host of an HTTP connection's request with every rule but the block of private networks:
+    /// empty when an address is link-local, a cloud metadata address or loopback where loopback is not allowed, or
+    /// when plain http to a loopback name leaves loopback. HTTP connections block private networks by a switch of
+    /// their own (AO-17), which the caller checks on the addresses returned; the MCP switch never applies to them.
     /// </summary>
-    public Task<IReadOnlyList<IPAddress>> ResolveAllowedStrictAsync(string host, string scheme, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<IPAddress>> ResolveUnlessBlockedAsync(string host, string scheme, CancellationToken cancellationToken)
     {
-        return ResolveAllowedAsync(host, scheme, options.CurrentValue.Mcp.BlockPrivateNetworks, cancellationToken);
+        return ResolveAllowedAsync(host, scheme, blockPrivateNetworks: false, cancellationToken);
     }
 
     private async Task<IReadOnlyList<IPAddress>> ResolveAllowedAsync(
