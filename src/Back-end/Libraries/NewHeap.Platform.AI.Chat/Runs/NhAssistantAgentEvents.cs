@@ -1104,13 +1104,16 @@ internal sealed class NhAssistantAgentEvents(
 
     /// <summary>
     /// The platform returned a live switch for running a tool without approval to shadow (AO-5), audited
-    /// with the platform as actor and the reason code as result.
+    /// with the platform as actor and the reason code as result, and (AO-21) the run whose outcome tipped it with
+    /// the subject of its thread.
     /// </summary>
     public Task AgentToolWithoutApprovalFellBackAsync(
         string agentId,
         string toolId,
         int version,
         string reasonCode,
+        Guid? runId,
+        AssistantThread? thread,
         CancellationToken cancellationToken)
     {
         return RecordAsync(
@@ -1126,7 +1129,10 @@ internal sealed class NhAssistantAgentEvents(
                 ObjectId = agentId,
                 ToolId = toolId,
                 ResultCode = reasonCode,
-                WithoutApprovalVersion = version
+                WithoutApprovalVersion = version,
+                RunId = runId,
+                SubjectType = thread?.SubjectType,
+                SubjectId = thread?.SubjectId
             },
             cancellationToken);
     }

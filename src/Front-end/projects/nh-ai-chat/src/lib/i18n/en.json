@@ -666,6 +666,7 @@
       "assistant-without-approval-not-allowed": "This tool cannot run without approval for this agent: its code does not allow it, it is not among the agent's tools, or the agent does no work of its own.",
       "assistant-without-approval-shadow-first": "Switch this kind of action to shadow first. It goes live only from shadow, also after its tool changed.",
       "assistant-without-approval-setting": "This application's setting of running without approval does not allow this. A developer or the installation's configuration changes it; switching off is always possible.",
+      "assistant-without-approval-not-approver": "Only someone who may approve this kind of action themselves can try it in shadow or let it run without approval. Ask a person who approves it, or get that right first; switching off and back to shadow are always possible.",
       "assistant-not-shadow-variant": "Only a shadow variant created here can be promoted onto its live agent.",
       "assistant-service-account-not-used": "This agent does not answer to a technical account.",
       "assistant-service-account-not-found": "No account that may sign in exists with this id.",

@@ -807,7 +807,11 @@ internal sealed partial class NhAssistantAgentBuilderToolHandler
                     return Missing("toolId");
                 }
 
-                var changed = await WithoutApproval.SetAsync(agentId, toolId, new NhAssistantWithoutApprovalRequest(mode, expectedVersion, reason), call.Person, cancellationToken);
+                // The builder acts for the person of the chat, so the rights check of AO-19 checks that person.
+                var request = new NhAssistantWithoutApprovalRequest(mode, expectedVersion, reason);
+                var changed = WithoutApproval is NhAssistantWithoutApprovalService own
+                    ? await own.SetForPersonAsync(agentId, toolId, request, call.Person, cancellationToken)
+                    : await WithoutApproval.SetAsync(agentId, toolId, request, call.Person, cancellationToken);
                 return Outcome(changed, data => new { agentId, toolWithoutApproval = data });
             }
             case NhAssistantAgentBuilderTools.SwitchParts.AlertModel:

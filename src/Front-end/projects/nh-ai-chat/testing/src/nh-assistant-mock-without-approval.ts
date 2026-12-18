@@ -40,7 +40,9 @@ export interface NhAssistantMockWithoutApprovalHost {
  * shadow and none goes live, under `off` every switch reads as off; refusals answer
  * `assistant-without-approval-setting`. The administrator's daily maximum (AO-5) is kept, lower than the
  * application's. The mock has no tool contracts, so a switch never reads as changed; a preset switch can read
- * as changed by a new rule script (`scriptChanged`) or as fallen back (`reasonCode`).
+ * as changed by a new rule script (`scriptChanged`) or as fallen back (`reasonCode`). A tool the scenario names in
+ * `notApproverOf` is one the current user may not approve themselves (AO-19): keeping its switch above off or raising
+ * it answers `403 assistant-without-approval-not-approver`, while switching off and lowering stay open.
  */
 export class NhAssistantMockWithoutApproval {
   private readonly versions = new Map<string, MockVersion[]>();
@@ -149,6 +151,11 @@ export class NhAssistantMockWithoutApproval {
     const inEffect = current?.mode === 'live' && current.scriptChanged === true ? 'shadow' : current?.mode;
     if (mode === 'live' && inEffect !== 'shadow' && inEffect !== 'live') {
       return failure('assistant-without-approval-shadow-first');
+    }
+    // AO-19: a switch stays above off only for someone who may approve the tool; lowering stays open.
+    const keepsOrRaises = mode === 'live' || (mode === 'shadow' && inEffect !== 'live');
+    if (keepsOrRaises && (this.scenario?.notApproverOf ?? []).includes(toolId)) {
+      return failure('assistant-without-approval-not-approver');
     }
     // Going live is what lets the tool run without a person; off and shadow stay open.
     const rightsRefused = mode === 'live' ? this.host.rightsRefusal(['mode']) : null;

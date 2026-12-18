@@ -182,6 +182,7 @@ internal static class NhAssistantHttpErrors
             NhAssistantErrorCodes.FileForbidden,
             NhAssistantErrorCodes.ServiceAccountNotPermitted,
             NhAssistantErrorCodes.AgentRightsForbidden,
+            NhAssistantErrorCodes.WithoutApprovalNotApprover,
             NhAssistantAdminErrorCodes.Forbidden,
             NhAssistantAdminErrorCodes.McpCredentialMismatch,
             NhAssistantAdminErrorCodes.McpInitiatorOnly);

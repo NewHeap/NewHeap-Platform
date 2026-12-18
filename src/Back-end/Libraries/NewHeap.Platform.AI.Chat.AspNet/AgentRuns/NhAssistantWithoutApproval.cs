@@ -43,11 +43,19 @@ public interface INhAssistantWithoutApprovalSwitches
     /// <c>assistant-without-approval-not-allowed</c> (the tool does not allow it in code, is not among the
     /// agent's tools, or the agent does no work of its own), <c>assistant-without-approval-setting</c> (the
     /// application's setting does not allow the mode, AO-1), <c>assistant-without-approval-shadow-first</c>
-    /// (live from anything but the mode in effect shadow), <c>assistant-version-conflict</c>, or field errors
-    /// for <c>mode</c>, <c>reason</c> and <c>maxRunsPerDay</c>. The same mode, maximum and rule scripts again
-    /// change nothing. Every version remembers the agent's live rule scripts when they may run without
-    /// approval (AO-2) and the administrator's daily maximum (AO-5).
+    /// (live from anything but the mode in effect shadow), <c>assistant-without-approval-not-approver</c> (the
+    /// person could not approve a proposal of the tool themselves, AO-19), <c>assistant-version-conflict</c>, or
+    /// field errors for <c>mode</c>, <c>reason</c> and <c>maxRunsPerDay</c>. The same mode, maximum and rule
+    /// scripts again change nothing. Every version remembers the agent's live rule scripts when they may run
+    /// without approval (AO-2) and the administrator's daily maximum (AO-5).
     /// </summary>
+    /// <remarks>
+    /// A change that leaves the switch in shadow or live, except one that lowers it from live to shadow, is made
+    /// only by a person who could approve a proposal of the tool by the agent (AO-19): who passes the tool's
+    /// approve policies and is not shut out by the approval policies of the agent's runs, evaluated without a
+    /// subject. Switching off and lowering to shadow stay open. Switches that are live already stay; their next
+    /// change meets the check. An actor the platform knows as no person is application code and decides for itself.
+    /// </remarks>
     /// <param name="actorId">Who switches: a person's actor id or the application's own actor, at most
     /// 256 characters.</param>
     Task<TaskResult<NhAssistantWithoutApprovalSwitchDto>> SetAsync(
@@ -232,7 +240,8 @@ internal sealed class NhAssistantWithoutApprovalService(
     NhAssistantWithoutApprovalRuns runs,
     NhAssistantAgentEvents events,
     TimeProvider? timeProvider = null,
-    INhAssistantAgentRightsGate? rightsGate = null) : INhAssistantWithoutApprovalSwitches
+    INhAssistantAgentRightsGate? rightsGate = null,
+    NhAssistantWithoutApprovalApprovers? approvers = null) : INhAssistantWithoutApprovalSwitches
 {
     private const int MaxActorIdLength = 256;
 
@@ -290,12 +299,38 @@ internal sealed class NhAssistantWithoutApprovalService(
             .ToArray();
     }
 
-    public async Task<TaskResult<NhAssistantWithoutApprovalSwitchDto>> SetAsync(
+    public Task<TaskResult<NhAssistantWithoutApprovalSwitchDto>> SetAsync(
         string agentId,
         string toolId,
         NhAssistantWithoutApprovalRequest request,
         string actorId,
         CancellationToken cancellationToken = default)
+    {
+        return SetCoreAsync(agentId, toolId, request, actorId, person: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// <see cref="SetAsync"/> for an actor the caller knows is a person, such as the person who chats with the
+    /// agent builder: one the platform cannot rebuild is refused by the rights check of AO-19 instead of read as
+    /// application code.
+    /// </summary>
+    internal Task<TaskResult<NhAssistantWithoutApprovalSwitchDto>> SetForPersonAsync(
+        string agentId,
+        string toolId,
+        NhAssistantWithoutApprovalRequest request,
+        string personActorId,
+        CancellationToken cancellationToken = default)
+    {
+        return SetCoreAsync(agentId, toolId, request, personActorId, person: true, cancellationToken);
+    }
+
+    private async Task<TaskResult<NhAssistantWithoutApprovalSwitchDto>> SetCoreAsync(
+        string agentId,
+        string toolId,
+        NhAssistantWithoutApprovalRequest request,
+        string actorId,
+        bool person,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
         ArgumentException.ThrowIfNullOrWhiteSpace(toolId);
@@ -390,6 +425,14 @@ internal sealed class NhAssistantWithoutApprovalService(
                 NhAssistantErrorCodes.WithoutApprovalShadowFirst,
                 "Switch the tool to shadow first; it goes live only from shadow.");
         }
+        // AO-19: a switch stays above off only for a person who could approve a proposal of the tool themselves;
+        // switching off and lowering from live to shadow stay open to everyone.
+        if (KeepsOrRaises(request.Mode, inEffect)
+            && approvers is not null
+            && await approvers.RefusalAsync(agentId, toolId, actorId, person, cancellationToken) is { } notApprover)
+        {
+            return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Failed(notApprover);
+        }
         // Going live is what lets the tool run without a person; off and shadow stay open to everyone here.
         if (request.Mode == NhAssistantWithoutApprovalModes.Live
             && rightsGate is not null
@@ -421,6 +464,20 @@ internal sealed class NhAssistantWithoutApprovalService(
 
         await events.AgentToolWithoutApprovalChangedAsync(agentId, toolId, tool.Version, actorId, next.Mode, next.Version, cancellationToken);
         return TaskResult<NhAssistantWithoutApprovalSwitchDto>.Succeeded(ToDto(tool, next, setting, scripts, today));
+    }
+
+    /// <summary>
+    /// Whether a change to <paramref name="requested"/> from the mode in effect <paramref name="inEffect"/> needs the
+    /// rights check of AO-19: it leaves the switch in shadow or live, and does not lower it from live to shadow.
+    /// </summary>
+    private static bool KeepsOrRaises(string requested, string inEffect)
+    {
+        return requested switch
+        {
+            NhAssistantWithoutApprovalModes.Live => true,
+            NhAssistantWithoutApprovalModes.Shadow => inEffect != NhAssistantWithoutApprovalModes.Live,
+            _ => false
+        };
     }
 
     /// <summary>

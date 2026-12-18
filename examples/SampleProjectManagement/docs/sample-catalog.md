@@ -428,7 +428,10 @@ lets the administrator's switches apply to the script's writes. In shadow its co
 approver; live, the evening round ticks the task off itself, and a new live version of the script puts the
 switch back in shadow until an administrator puts it live again. The sample executes the follow-up itself:
 a live switch approves it in place of a person and the planning desk records the switch as evidence and reports
-back. The sample sets the bounds in code: at most 20 runs per agent, tool and day, which an administrator lowers
+back, and the audit of that decision names the project and the run as a person's decision does. Only someone who
+may approve completing tasks puts the switch in shadow or live: a reader of the division who may administer the
+assistant is refused with `assistant-without-approval-not-approver`, while the project manager switches it and
+anyone may lower it. The sample sets the bounds in code: at most 20 runs per agent, tool and day, which an administrator lowers
 per switch, and a fallback to shadow after three failed, stale or uncertain outcomes within a day, so the desk's
 refusals for a project on hold return the follow-up's switch to shadow, audited and told to the administrator.
 With `NewHeap:AI:Assistant:WithoutApproval:Mode` on `ShadowOnly` nothing runs alone, whatever the switches say.

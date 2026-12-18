@@ -691,6 +691,12 @@ export interface NhAssistantMockWithoutApprovalSetup {
   /** Switches set before the mock starts, each as its first version. */
   switches?: NhAssistantMockWithoutApprovalSwitch[];
   /**
+   * The tools, by id, whose proposals the mock's current user may not approve themselves (AO-19): putting their
+   * switch in shadow, keeping it live or putting it live answers `403 assistant-without-approval-not-approver`;
+   * switching off and lowering from live to shadow stay open. Default: none, the user approves every tool.
+   */
+  notApproverOf?: string[];
+  /**
    * What `GET admin/without-approval/report` lists before its filters (AO-12, "Ran on its own"); a part left
    * out lists nothing. Default: a fixed example over the first agent, with runs on the last three days and a
    * switch that fell back to shadow.

@@ -2318,6 +2318,25 @@ version and the outcome next to `ToolInvoked`. Watch the candidates of the view 
 before you put a kind live; the administration offers the switch on the agent's Rollout and next to the
 numbers, where a kind that is no candidate names the thresholds it misses before it goes live.
 
+Let only a person who could approve the kind of action put its switch above off (AO-19, SPM-409): a switch is a
+standing approval, so nobody hands one out that they could not give once. A change that leaves the switch in
+`shadow` or `live` (from off to shadow, from shadow to live, and a new daily maximum of a live switch), except one that
+lowers it from live to shadow, is refused with `403 assistant-without-approval-not-approver` unless the person passes
+the tool's approve policies (`ApprovalPolicy`, otherwise its authorization policies) and is not shut out by an
+approval policy of the agent's runs (the agent's policy for the tool, each skill's, each trigger's, else
+`trigger-default`): a policy whose approvers are all authorization policies (`NhAiApprovers.Policy`) needs one the
+person passes, while a subject role and the initiator can only be decided at a proposal and never refuse here. Both
+are evaluated without a subject, first as the administration's own policies are (a division policy reads the division
+the person works in now), otherwise in one of the divisions `INhDivisionDirectory` lists; the approval policy selector
+is not asked. Switching off and lowering to shadow stay open to everyone, the platform's own fallback is exempt, and
+switches that are live already stay until their next change. The endpoint checks the person of the request, the
+agent builder the person it acts for (also one the platform cannot rebuild, who is refused), and an actor the
+platform knows as no person is application code that decides for itself, as for `UseAgentRightsPolicy`; development
+data that seeds a switch in a person's name needs a person who passes outside a request, in one of the listed
+divisions for a division policy. Grant the people
+who put switches live the rights of the tools they switch, or ask someone who holds them; the administration says so
+in the change form and explains the refusal.
+
 Say once for the whole application what running without approval may do (AO-1, SPM-411), and bound it (AO-5).
 `ConfigureWithoutApproval(options => ...)` sets the ceiling in code: `Mode` (`NhAssistantWithoutApprovalSetting`) is
 `Off` (every switch reads as off and nothing is marked), `ShadowOnly` (a live switch reads as shadow) or `Allowed`, the
@@ -2403,7 +2422,12 @@ decided by `assistant-system`, marked `approved`, audited as `AgentProposalAppro
 `NhAssistantProposalHandOff.WithoutApproval` (`NhAssistantWithoutApprovalEvidence`: the switch's version, who set it and
 when, the tool's contract hash, the source and a rule script's hash), which the application records instead of an
 approver. The report closes the proposal as always, an uncertain outcome still waits for an approver, and such
-proposals count in no approval number. Without the declaration's key a switch never applies to the tool
+proposals count in no approval number. A switch's decisions name what a person's decision names (AO-21): the audit
+events `AgentProposalApprovedWithoutApproval`, `AgentToolWithoutApprovalHeld`, `AgentProposalWouldRunWithoutApproval`
+and `AgentToolRanWithoutApproval` carry `SubjectType`, `SubjectId` and `RunId` as `ApprovalApproved` does,
+`AgentToolWithoutApprovalFellBack` the run whose outcome tipped the fallback with its object, and an asker's decision
+or expiry of a consultation's proposal the consulted agent's object; record decisions as events without looking the
+object up. Without the declaration's key a switch never applies to the tool
 (`applies: false`). The administration's Rollout shows the setting and its bounds, a switch the setting keeps lower, one
 a new rule script or repeated failures put back in shadow, today's runs against the daily maximum and the daily maximum
 with the switch; the mock API of `@newheap/platform-ai-chat/testing` takes `admin.withoutApproval`.
@@ -3949,7 +3973,7 @@ SPM-316 and SPM-317 are the executable references.
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs)
-- SPM-409 — The task keeper's rule script ticks off a routine task without approval once its switch went through shadow, and a new live version of the script puts the switch back in shadow
+- SPM-409 — The task keeper's rule script ticks off a routine task without approval once its switch went through shadow, and a new live version of the script puts the switch back in shadow; only someone who may approve completing tasks puts the switch above off, and anyone lowers it
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
   - [src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs](../../examples/SampleProjectManagement/src/Back-end/Libraries/SampleProjectManagement.Core/Services/ProjectRoutineTaskAiTools.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)

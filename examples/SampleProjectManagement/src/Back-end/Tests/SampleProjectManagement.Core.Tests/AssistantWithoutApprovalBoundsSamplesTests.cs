@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +10,8 @@ using NewHeap.Platform.AI.Chat;
 using NewHeap.Platform.AI.Chat.AspNet;
 using NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 using NewHeap.Platform.AI.Chat.Entities;
+using NewHeap.Platform.AspNet.Common;
+using NewHeap.Platform.Common.Identity.Claims;
 using SampleProjectManagement.Api.Composition;
 using SampleProjectManagement.Api.Services;
 using SampleProjectManagement.Core.Services;
@@ -20,9 +24,10 @@ namespace SampleProjectManagement.Core.Tests;
 /// <summary>
 /// SPM-409 to SPM-411 and SPM-413: the task keeper runs routine work without approval within bounds. Its rule script
 /// ticks off a project's routine tasks once its switch went through shadow, and a new live script puts the
-/// switch back in shadow (SPM-409). The follow-up it asks for is a tool the sample executes itself: a live
-/// switch approves it in place of a person and the planning desk records the switch as evidence and reports
-/// back (SPM-410). The daily maximum turns the next call into a proposal, repeated refusals of the desk return
+/// switch back in shadow (SPM-409); only someone who may approve completing tasks puts that switch above off, and
+/// anyone lowers it (AO-19). The follow-up it asks for is a tool the sample executes itself: a live switch
+/// approves it in place of a person, the audit names the project and the run (AO-21), and the planning desk
+/// records the switch as evidence and reports back (SPM-410). The daily maximum turns the next call into a proposal, repeated refusals of the desk return
 /// the switch to shadow, and with the installation's setting on <c>ShadowOnly</c> nothing runs alone (SPM-411).
 /// The administration's "Ran on its own" reads what the keeper ran with the switch version that let it run
 /// (SPM-413). The tests share one host, and each sets the switches it needs from where the one before left them.
@@ -97,6 +102,57 @@ public sealed class AssistantWithoutApprovalBoundsSamplesTests(AssistantRoutineT
     }
 
     [Fact]
+    public async Task SPM_409_only_someone_who_may_approve_completing_tasks_puts_the_keepers_switch_above_off_and_anyone_lowers_it()
+    {
+        const string route = $"/api/assistant/admin/agents/{AgentId}/tools/{Complete}/without-approval";
+        var audit = host.Services.GetRequiredService<SampleAssistantAuditLog>();
+        // Both may administer the assistant; only the project manager may manage projects in the division, which
+        // completing a task takes, so only the project manager could approve such a proposal.
+        using var reader = host.CreateClient(host.ReaderId.ToString(), admin: true);
+        using var manager = host.CreateClient(host.OwnerId.ToString(), admin: true);
+        await SwitchAsync(Complete, NhAssistantWithoutApprovalModes.Off);
+        var off = await ToolAsync(Complete);
+
+        // The reader cannot hand out an approval they could not give once: shadow is refused with a code of its own.
+        using (var refused = await reader.PutAsync(route, AssistantSampleHost.Json(new { mode = "shadow", expectedVersion = off.Version })))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal(
+                NhAssistantErrorCodes.WithoutApprovalNotApprover,
+                (await refused.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("code").GetString());
+        }
+        Assert.Equal(off.Version, (await ToolAsync(Complete)).Version);
+
+        // The project manager tries it in shadow and puts it live.
+        using (var shadow = await manager.PutAsync(route, AssistantSampleHost.Json(new { mode = "shadow", expectedVersion = off.Version })))
+        {
+            Assert.Equal(HttpStatusCode.OK, shadow.StatusCode);
+        }
+        using (var live = await manager.PutAsync(route, AssistantSampleHost.Json(new { mode = "live", expectedVersion = off.Version + 1 })))
+        {
+            Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        }
+
+        // Keeping it live with a new maximum is the reader's version of it, so it is refused; lowering is open to anyone.
+        using (var keep = await reader.PutAsync(route, AssistantSampleHost.Json(new { mode = "live", expectedVersion = off.Version + 2, maxRunsPerDay = 5 })))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, keep.StatusCode);
+        }
+        using (var lowered = await reader.PutAsync(route, AssistantSampleHost.Json(new { mode = "shadow", expectedVersion = off.Version + 2 })))
+        {
+            Assert.Equal(HttpStatusCode.OK, lowered.StatusCode);
+        }
+        var current = await ToolAsync(Complete);
+        Assert.Equal((NhAssistantWithoutApprovalModes.Shadow, host.ReaderId.ToString()), (current.Mode, current.ChangedBy));
+        Assert.Contains(audit.Events, evt => evt.Kind == NhAssistantAuditEventKind.AdminAgentToolWithoutApprovalChanged
+            && evt.ActorId == host.OwnerId.ToString()
+            && evt.ResultCode == NhAssistantWithoutApprovalModes.Live);
+        Assert.DoesNotContain(audit.Events, evt => evt.Kind == NhAssistantAuditEventKind.AdminAgentToolWithoutApprovalChanged
+            && evt.ActorId == host.ReaderId.ToString()
+            && evt.ResultCode == NhAssistantWithoutApprovalModes.Live);
+    }
+
+    [Fact]
     public async Task SPM_410_a_tool_the_sample_executes_itself_runs_alone_and_reports_back_with_the_switch_as_evidence()
     {
         var audit = host.Services.GetRequiredService<SampleAssistantAuditLog>();
@@ -115,6 +171,10 @@ public sealed class AssistantWithoutApprovalBoundsSamplesTests(AssistantRoutineT
         var approved = Assert.Single(audit.Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentProposalApprovedWithoutApproval
             && evt.ConversationId == run.ConversationId);
         Assert.Equal(followUp.Version, approved.WithoutApprovalVersion);
+        // AO-21: the switch's decision names the project and the run, as a person's decision does.
+        Assert.Equal(
+            (ProjectSubjects.Type, ProjectSubjects.IdOf(project), (Guid?)run.Id),
+            (approved.SubjectType, approved.SubjectId, approved.RunId));
         // The planning desk got it with the switch as evidence, scheduled the next occurrence and reported back.
         var record = await WaitForAsync(() => desk.Records.SingleOrDefault(item => item.ApprovalId == approved.ApprovalId), "the planning desk's follow-up");
         Assert.Equal(SampleRoutinePlanningDesk.ScheduledCode, record.Code);
@@ -385,5 +445,17 @@ public class AssistantRoutineTaskSampleHost(SamplePostgreSqlServer postgreSql) :
     {
         base.ConfigureAssistant(services);
         services.AddSampleRoutineTasks();
+    }
+
+    /// <summary>
+    /// SPM-409 (AO-19): managing projects, the policy of completing a task, takes the division permission
+    /// <c>project.manage</c> as in Program.cs, so the administration's permission alone puts no switch above off.
+    /// </summary>
+    protected override void ConfigureAuthorization(AuthorizationOptions options)
+    {
+        base.ConfigureAuthorization(options);
+        options.AddPolicy(ManagePolicy, policy => policy.RequireActiveDivisionAccess(
+            null,
+            new Claim(NhPlatformClaimTypes.DivisionPermission, SampleEquipmentOrderExecutor.ManagePermission)));
     }
 }

@@ -62,11 +62,16 @@ internal sealed class NhAssistantAuditRelay(
         if (record is { WithoutApprovalMode: NhAiWithoutApprovalMode.Live, WithoutApprovalSwitchVersion: { } switchVersion })
         {
             // FB82: the call ran without a person's approval under an administrator's switch, which the
-            // audit names with its version next to the call itself.
+            // audit names with its version next to the call itself. AO-21: like a person's decision, the
+            // switch's decision names the run and the object it was made for.
+            var subject = NhAiAgentInvocationScopes.Current?.Subject.Subject;
             var withoutApproval = evt with
             {
                 Kind = NhAssistantAuditEventKind.AgentToolRanWithoutApproval,
-                WithoutApprovalVersion = switchVersion
+                WithoutApprovalVersion = switchVersion,
+                RunId = turn.RunId,
+                SubjectType = subject?.Type,
+                SubjectId = subject?.Id
             };
             foreach (var sink in _businessSinks)
             {
