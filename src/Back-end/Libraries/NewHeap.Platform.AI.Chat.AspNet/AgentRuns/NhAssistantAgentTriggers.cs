@@ -988,16 +988,23 @@ internal sealed class NhAssistantAgentTriggers(
         if (input.ConsumedAt is null)
         {
             // The step has not started: its input waits, alone while the agent is paused or for the run it queued.
-            var queued = await runs.FindRunByEventKeyAsync(thread.ConversationId, NhAssistantTriggerIds.ApplicationStep, idempotencyKey, cancellationToken);
+            var stepRun = await runs.FindRunByEventKeyAsync(thread.ConversationId, NhAssistantTriggerIds.ApplicationStep, idempotencyKey, cancellationToken);
             if (await runs.TryDropWaitingInputAsync(input.Id, cancellationToken))
             {
-                if (queued is { Status: NhAssistantRunStatuses.Queued })
+                // A queued run of the step ends before it starts; one that started before it claimed the input ends
+                // at its next safe point.
+                var outcome = NhAssistantStepWithdrawalOutcomes.Withdrawn;
+                if (stepRun is not null && !NhAssistantRunStatuses.IsTerminal(stepRun.Status))
                 {
-                    await CancelStepRunAsync(queued, thread, cancellationToken);
+                    await CancelStepRunAsync(stepRun, thread, cancellationToken);
+                    if (stepRun.Status != NhAssistantRunStatuses.Queued)
+                    {
+                        outcome = NhAssistantStepWithdrawalOutcomes.Cancelled;
+                    }
                 }
 
-                await events.StepWithdrawnAsync(thread, queued?.Id, input.SkillId, NhAssistantStepWithdrawalOutcomes.Withdrawn, cancellationToken);
-                return new NhAssistantStepWithdrawal(NhAssistantStepWithdrawalOutcomes.Withdrawn, queued?.Id, thread.ConversationId, input.Id);
+                await events.StepWithdrawnAsync(thread, stepRun?.Id, input.SkillId, outcome, cancellationToken);
+                return new NhAssistantStepWithdrawal(outcome, stepRun?.Id, thread.ConversationId, input.Id);
             }
 
             // A run claimed the input at the same moment: the step has started after all.
