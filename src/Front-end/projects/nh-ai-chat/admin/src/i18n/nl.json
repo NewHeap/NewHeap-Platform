@@ -2679,6 +2679,18 @@
             "repeated-failures": "Teruggezet naar schaduw na herhaald mislukte, verouderde of onzekere keren"
           }
         },
+        "changes": {
+          "title": "Wijzigingen van de schakelaars",
+          "kind": {
+            "went-live": "Live gezet",
+            "raised-to-shadow": "Naar schaduw gezet",
+            "lowered": "Verlaagd",
+            "fell-back": "Teruggevallen naar schaduw",
+            "changed": "Gewijzigd"
+          },
+          "modes": "Van {{from}} naar {{to}}",
+          "truncated": "De periode heeft meer wijzigingen dan de {{count}} die hier staan."
+        },
         "runs": {
           "title": "Nieuwste keren",
           "switch-version": "Schakelaarversie {{version}}",

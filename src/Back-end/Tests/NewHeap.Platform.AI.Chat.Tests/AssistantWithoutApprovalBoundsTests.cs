@@ -450,6 +450,54 @@ public sealed class AssistantWithoutApprovalBoundsTests(AssistantDatabaseFixture
     [Theory]
     [InlineData(AssistantTestProvider.SqlServer)]
     [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task The_report_lists_the_history_of_the_switches_in_its_period_from_which_mode_to_which_by_whom(AssistantTestProvider provider)
+    {
+        var clock = new AssistantTestClock(Start);
+        await using var host = await CreateHostAsync(provider, clock: clock, bounds: options =>
+        {
+            options.FallbackAfterFailures = 1;
+            options.FallbackPeriod = TimeSpan.FromDays(1);
+        });
+        var recorder = host.Services.GetRequiredService<WithoutApprovalToolRecorder>();
+        await SwitchAsync(host, WithoutApprovalToolCatalog.Tick.Id, NhAssistantWithoutApprovalModes.Shadow, 0);
+        clock.Advance(TimeSpan.FromDays(2));
+        await SwitchAsync(host, WithoutApprovalToolCatalog.Tick.Id, NhAssistantWithoutApprovalModes.Live, 1);
+        await SwitchAsync(host, WithoutApprovalToolCatalog.Tick.Id, NhAssistantWithoutApprovalModes.Live, 2, maxRunsPerDay: 3);
+        recorder.Fail = true;
+        Assert.Equal(NhAssistantProposeOutcome.Ran, (await RunAsync(host, "tick:fails")).Outcome);
+        await SwitchAsync(host, WithoutApprovalToolCatalog.Tick.Id, NhAssistantWithoutApprovalModes.Off, 4);
+
+        // The day of the last changes: newest first, each from the mode of the version before it, also when that
+        // version lies before the period.
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        await using var reading = host.Services.CreateAsyncScope();
+        var reports = reading.ServiceProvider.GetRequiredService<INhAssistantWithoutApprovalReport>();
+        var report = (await reports.GetAsync(new NhAssistantWithoutApprovalReportQuery(today, today) { AgentId = AgentId })).Data!;
+        Assert.Equal(
+            [
+                (5, NhAssistantWithoutApprovalChangeKinds.Lowered, NhAssistantWithoutApprovalModes.Shadow, NhAssistantWithoutApprovalModes.Off, Administrator),
+                (4, NhAssistantWithoutApprovalChangeKinds.FellBack, NhAssistantWithoutApprovalModes.Live, NhAssistantWithoutApprovalModes.Shadow, NhAssistantProposalInvalidation.SystemActorId),
+                (3, NhAssistantWithoutApprovalChangeKinds.Changed, NhAssistantWithoutApprovalModes.Live, NhAssistantWithoutApprovalModes.Live, Administrator),
+                (2, NhAssistantWithoutApprovalChangeKinds.WentLive, NhAssistantWithoutApprovalModes.Shadow, NhAssistantWithoutApprovalModes.Live, Administrator)
+            ],
+            report.Changes.Select(change => (change.Version, change.Kind, change.FromMode, change.ToMode, change.ChangedBy)).ToArray());
+        Assert.Equal(NhAssistantWithoutApprovalReasons.RepeatedFailures, report.Changes[1].ReasonCode);
+        Assert.Equal(((int?)3, (int?)null), (report.Changes[2].MaxRunsPerDay, report.Changes[2].PreviousMaxRunsPerDay));
+        Assert.All(report.Changes, change => Assert.Equal((AgentId, WithoutApprovalToolCatalog.Tick.Id, clock.GetUtcNow()), (change.AgentId, change.ToolId, change.ChangedAt)));
+        Assert.False(report.ChangesTruncated);
+
+        // A period that holds the first version shows it raised from off; another tool's history is empty.
+        var whole = (await reports.GetAsync(new NhAssistantWithoutApprovalReportQuery(today.AddDays(-2), today))).Data!;
+        var first = whole.Changes[^1];
+        Assert.Equal((1, NhAssistantWithoutApprovalChangeKinds.RaisedToShadow, NhAssistantWithoutApprovalModes.Off, Start), (first.Version, first.Kind, first.FromMode, first.ChangedAt));
+        Assert.Equal(5, whole.Changes.Count);
+        var other = (await reports.GetAsync(new NhAssistantWithoutApprovalReportQuery(today.AddDays(-2), today) { ToolId = WithoutApprovalToolCatalog.Order.Id })).Data!;
+        Assert.Empty(other.Changes);
+    }
+
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
     public async Task Runs_taken_at_once_never_exceed_the_daily_maximum(AssistantTestProvider provider)
     {
         await using var host = await CreateHostAsync(provider);

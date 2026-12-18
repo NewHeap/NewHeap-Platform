@@ -11,6 +11,7 @@ import {
   AdminAlertKind,
   AlertModelSwitch,
   WithoutApprovalFallback,
+  WithoutApprovalSwitchChange,
   WithoutApprovalMode,
   WithoutApprovalReasonCode,
   WithoutApprovalReportDay,
@@ -727,6 +728,8 @@ export interface NhAssistantMockWithoutApprovalReport {
   runs?: WithoutApprovalReportRun[];
   switches?: WithoutApprovalReportSwitch[];
   fallbacks?: WithoutApprovalFallback[];
+  /** The history of the switches (AO-30), narrowed to the period by `changedAt`. */
+  changes?: WithoutApprovalSwitchChange[];
 }
 
 /** A switch of the mock set before it starts. */

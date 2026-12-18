@@ -479,3 +479,62 @@ public static class NhAssistantWithoutApprovalReasons
     /// </summary>
     public const string RepeatedFailures = "repeated-failures";
 }
+
+/// <summary>
+/// What a version of a switch for running without approval did (AO-30), as "Ran on its own" reports the history of
+/// the switches in a period.
+/// </summary>
+public static class NhAssistantWithoutApprovalChangeKinds
+{
+    /// <summary>A person or the application put the switch live, from shadow.</summary>
+    public const string WentLive = "went-live";
+
+    /// <summary>A person or the application raised the switch from off to shadow.</summary>
+    public const string RaisedToShadow = "raised-to-shadow";
+
+    /// <summary>A person or the application lowered the switch: from live to shadow or off, or from shadow to off.</summary>
+    public const string Lowered = "lowered";
+
+    /// <summary>
+    /// The platform returned the live switch to shadow by itself, with a reason code such as
+    /// <see cref="NhAssistantWithoutApprovalReasons.RepeatedFailures"/> (AO-5).
+    /// </summary>
+    public const string FellBack = "fell-back";
+
+    /// <summary>
+    /// The mode stayed: the version changed the daily maximum, or was set again for a changed contract or new rule
+    /// scripts.
+    /// </summary>
+    public const string Changed = "changed";
+
+    /// <summary>
+    /// The kind of a version that set <paramref name="mode"/> after <paramref name="previousMode"/> (off before the
+    /// first version); a version the platform set with a reason code fell back.
+    /// </summary>
+    internal static string Of(string? previousMode, string mode, string? reasonCode)
+    {
+        if (reasonCode is not null)
+        {
+            return FellBack;
+        }
+
+        var before = Rank(previousMode ?? Entities.NhAssistantWithoutApprovalModes.Off);
+        var after = Rank(mode);
+        if (after > before)
+        {
+            return mode == Entities.NhAssistantWithoutApprovalModes.Live ? WentLive : RaisedToShadow;
+        }
+
+        return after < before ? Lowered : Changed;
+    }
+
+    private static int Rank(string mode)
+    {
+        return mode switch
+        {
+            Entities.NhAssistantWithoutApprovalModes.Live => 2,
+            Entities.NhAssistantWithoutApprovalModes.Shadow => 1,
+            _ => 0
+        };
+    }
+}

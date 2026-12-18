@@ -135,3 +135,26 @@ changes.
   English and Dutch.
 - The mock API takes `withoutApproval.setting.loweredBy` (`configuration` by default below `allowed`) and answers the
   refusal `assistant-without-approval-setting` with `errors.loweredBy`, as the server does.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: the history of the switches in "Ran on its own" (AO-30)
+
+- `INhAssistantWithoutApprovalReport` and `GET admin/without-approval/report` add `Changes` (`changes`): every version a
+  switch for running without approval got within the period, newest first, at most 500
+  (`NhAssistantWithoutApprovalReportQuery.MaxChanges`, `ChangesTruncated` when there were more), as
+  `NhAssistantWithoutApprovalSwitchChangeDto` with its `Kind` (`NhAssistantWithoutApprovalChangeKinds`: `went-live`,
+  `raised-to-shadow`, `lowered`, `fell-back` with the platform's `ReasonCode`, or `changed` when the mode stayed),
+  `FromMode` and `ToMode`, `ChangedBy` (`assistant-system` for the platform), `ChangedAt`, the `Reason` and the daily
+  maximum next to the previous one. The report's filters narrow it to an agent, a tool and the period.
+- It is read from the switches' append-only versions in one query on SQL Server and PostgreSQL: no migration. An
+  application that kept its own outbox of switch changes for reporting can read it here instead.
+
+## @newheap/platform-ai-chat: the history of the switches in "Ran on its own" (AO-30)
+
+- "Ran on its own" shows "Changes of the switches": per version what it did ("Went live", "Raised to shadow",
+  "Lowered", "Fell back to shadow", "Changed"), from which mode to which, the version, by whom and when, a new daily
+  maximum, the platform's reason and the reason given, each opening its switch on the agent's Rollout, in English and
+  Dutch.
+- `WithoutApprovalReport.changes` and `changesTruncated` with `WithoutApprovalSwitchChange`,
+  `WithoutApprovalChangeKind` and `NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES`; the mock API's example carries a
+  history of both switches, narrowed by the filters as on the server, or the scenario's
+  `withoutApproval.report.changes`.

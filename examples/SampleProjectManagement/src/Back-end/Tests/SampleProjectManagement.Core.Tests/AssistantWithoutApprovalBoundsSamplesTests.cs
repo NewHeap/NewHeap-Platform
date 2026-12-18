@@ -300,6 +300,15 @@ public sealed class AssistantWithoutApprovalBoundsSamplesTests(AssistantRoutineT
         Assert.Equal(
             (NhAssistantWithoutApprovalSettings.Allowed, SampleRoutineTasksComposition.MaxRunsPerDay, SampleRoutineTasksComposition.FallbackAfterFailures),
             (report.Setting.Mode, report.Setting.MaxRunsPerDay, report.Setting.FallbackAfterFailures));
+        // AO-30: the history of the switches in the period, read from their versions: the version that let the run
+        // through, from which mode to which, by whom and when, without an outbox of the application's own.
+        var history = report.Changes.Where(item => item.ToolId == Complete).ToArray();
+        var wentLive = Assert.Single(history, item => item.Version == live.Version);
+        Assert.Equal(NhAssistantWithoutApprovalModes.Live, wentLive.ToMode);
+        Assert.Equal(Administrator, wentLive.ChangedBy);
+        Assert.Contains(wentLive.Kind, new[] { NhAssistantWithoutApprovalChangeKinds.WentLive, NhAssistantWithoutApprovalChangeKinds.Changed });
+        Assert.Equal(history.OrderByDescending(item => item.ChangedAt).ThenByDescending(item => item.Version).Select(item => item.Version), history.Select(item => item.Version));
+        Assert.All(history, item => Assert.Equal(AgentId, item.AgentId));
 
         // Only the administration reads it, and a refused filter answers 400 as the runs view does.
         using var colleague = host.CreateClient(host.ColleagueId.ToString());

@@ -7,7 +7,9 @@ import {
   WithoutApprovalReportDay,
   WithoutApprovalReportRun,
   WithoutApprovalReportSwitch,
-  WithoutApprovalSetting
+  WithoutApprovalSetting,
+  WithoutApprovalSwitchChange,
+  NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES
 } from '@newheap/platform-ai-chat';
 import { NhAssistantMockResult, mockFailure as failure } from './nh-assistant-mock-admin-shared';
 import { NhAssistantMockWithoutApprovalReport } from './nh-assistant-mock.models';
@@ -25,7 +27,8 @@ const followUpTool = 'projects.schedule-follow-up';
  * `GET admin/without-approval/report` of the mock API (AO-12, "Ran on its own"). The mock records no runs of
  * its own, so it answers the scenario's `withoutApproval.report`, or else a fixed example over the mock's first
  * agent: a routine completion that ran live on the last two days, one run failed and one still pending, and a
- * follow-up the application executes whose three failed runs two days ago returned its switch to shadow. The
+ * follow-up the application executes whose three failed runs two days ago returned its switch to shadow, with the
+ * history of both switches (AO-30): each raised to shadow and put live, and the follow-up's fallback. The
  * application's setting is the scenario's. The period, `agentId`, `toolId` and `maxRuns` narrow it as on the
  * server, and a refused filter answers `400 assistant-run-filter-invalid` with the refused fields.
  */
@@ -87,6 +90,12 @@ export function mockWithoutApprovalReport(
       .filter(fallback => inScope(fallback) && fallback.at.slice(0, 10) >= from && fallback.at.slice(0, 10) <= to)
       .sort((left, right) => right.at.localeCompare(left.at))
   };
+  // AO-30: the history of the switches within the period, newest first, at most the server's bound.
+  const changes = (data.changes ?? [])
+    .filter(change => inScope(change) && change.changedAt.slice(0, 10) >= from && change.changedAt.slice(0, 10) <= to)
+    .sort((left, right) => right.changedAt.localeCompare(left.changedAt) || right.version - left.version);
+  body.changes = changes.slice(0, NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES);
+  body.changesTruncated = changes.length > NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES;
   return { status: 200, body };
 }
 
@@ -94,7 +103,7 @@ export function mockWithoutApprovalReport(
 function example(agents: AdminAgent[], today: string): Required<NhAssistantMockWithoutApprovalReport> {
   const agent = agents[0];
   if (!agent) {
-    return { days: [], runs: [], switches: [], fallbacks: [] };
+    return { days: [], runs: [], switches: [], fallbacks: [], changes: [] };
   }
 
   const yesterday = addDays(today, -1);
@@ -147,7 +156,29 @@ function example(agents: AdminAgent[], today: string): Required<NhAssistantMockW
   const fallbacks: WithoutApprovalFallback[] = [
     { agentId: agent.id, toolId: followUpTool, version: 4, reasonCode: 'repeated-failures', at: `${twoDaysAgo}T20:01:00.000Z`, liveVersion: 3 }
   ];
-  return { days, runs, switches, fallbacks };
+  const change = (toolId: string, version: number, kind: WithoutApprovalSwitchChange['kind'], fromMode: WithoutApprovalSwitchChange['fromMode'], toMode: WithoutApprovalSwitchChange['toMode'], changedBy: string, changedAt: string, maxRunsPerDay: number | null, previousMaxRunsPerDay: number | null): WithoutApprovalSwitchChange => ({
+    agentId: agent.id,
+    toolId,
+    version,
+    kind,
+    fromMode,
+    toMode,
+    changedBy,
+    changedAt,
+    reasonCode: kind === 'fell-back' ? 'repeated-failures' : null,
+    reason: kind === 'fell-back' ? null : 'Routine work of the evening round.',
+    maxRunsPerDay,
+    previousMaxRunsPerDay
+  });
+  const changes: WithoutApprovalSwitchChange[] = [
+    change(completeTool, 1, 'raised-to-shadow', 'off', 'shadow', 'admin-1', `${addDays(today, -13)}T09:00:00.000Z`, null, null),
+    change(completeTool, 2, 'went-live', 'shadow', 'live', 'admin-1', `${addDays(today, -6)}T09:00:00.000Z`, 5, null),
+    change(followUpTool, 1, 'raised-to-shadow', 'off', 'shadow', 'admin-1', `${addDays(today, -10)}T09:00:00.000Z`, null, null),
+    change(followUpTool, 2, 'went-live', 'shadow', 'live', 'admin-1', `${addDays(today, -5)}T09:00:00.000Z`, null, null),
+    change(followUpTool, 3, 'changed', 'live', 'live', 'admin-1', `${addDays(today, -3)}T09:00:00.000Z`, null, null),
+    change(followUpTool, 4, 'fell-back', 'live', 'shadow', 'assistant-system', `${twoDaysAgo}T20:01:00.000Z`, null, null)
+  ];
+  return { days, runs, switches, fallbacks, changes };
 }
 
 /** The runs of one agent, tool and day added up by outcome; `null` without runs. */

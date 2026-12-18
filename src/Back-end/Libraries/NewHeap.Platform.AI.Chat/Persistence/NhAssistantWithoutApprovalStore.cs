@@ -393,6 +393,54 @@ internal sealed class NhAssistantWithoutApprovalStore(NhAssistantDbContextFactor
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// The versions of the switches written within the period, newest first, at most <paramref name="take"/>, each
+    /// with the mode and daily maximum of the version before it (AO-30): read from the append-only versions in one
+    /// query that joins every version to its predecessor, optionally of one agent and one tool.
+    /// </summary>
+    public async Task<IReadOnlyList<NhAssistantWithoutApprovalSwitchChange>> GetChangesAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        string? agentId,
+        string? toolId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        var versions = context.AgentToolSwitches
+            .AsNoTracking()
+            .Where(item => item.ChangedAt >= from && item.ChangedAt < to);
+        if (agentId is not null)
+        {
+            versions = versions.Where(item => item.AgentId == agentId);
+        }
+        if (toolId is not null)
+        {
+            versions = versions.Where(item => item.ToolId == toolId);
+        }
+
+        var changes =
+            from version in versions
+            join previous in context.AgentToolSwitches.AsNoTracking()
+                on new { version.AgentId, version.ToolId, Version = version.Version - 1 }
+                equals new { previous.AgentId, previous.ToolId, previous.Version } into before
+            from previous in before.DefaultIfEmpty()
+            orderby version.ChangedAt descending, version.Version descending, version.AgentId, version.ToolId
+            select new NhAssistantWithoutApprovalSwitchChange(
+                version.AgentId,
+                version.ToolId,
+                version.Version,
+                version.Mode,
+                previous == null ? null : previous.Mode,
+                version.ChangedBy,
+                version.ChangedAt,
+                version.ReasonCode,
+                version.Reason,
+                version.MaxRunsPerDay,
+                previous == null ? null : previous.MaxRunsPerDay);
+        return await changes.Take(take).ToListAsync(cancellationToken);
+    }
+
     private const int MaxReserveAttempts = 8;
 
     private async Task<bool> RunNumberExistsAsync(AssistantWithoutApprovalRun run, CancellationToken cancellationToken)
@@ -408,3 +456,21 @@ internal sealed class NhAssistantWithoutApprovalStore(NhAssistantDbContextFactor
 /// How many runs without approval of one agent and one tool ended one way on one day.
 /// </summary>
 internal sealed record NhAssistantWithoutApprovalDayCount(string AgentId, string ToolId, DateOnly Day, string Outcome, int Count);
+
+/// <summary>
+/// One version of a switch with the version before it (AO-30): what it changed from and to, by whom and when.
+/// </summary>
+/// <param name="PreviousMode">The mode of the version before; <see langword="null"/> for the first version.</param>
+/// <param name="PreviousMaxRunsPerDay">The daily maximum of the version before.</param>
+internal sealed record NhAssistantWithoutApprovalSwitchChange(
+    string AgentId,
+    string ToolId,
+    int Version,
+    string Mode,
+    string? PreviousMode,
+    string ChangedBy,
+    DateTimeOffset ChangedAt,
+    string? ReasonCode,
+    string? Reason,
+    int? MaxRunsPerDay,
+    int? PreviousMaxRunsPerDay);

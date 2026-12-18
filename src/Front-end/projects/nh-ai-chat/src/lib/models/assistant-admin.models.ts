@@ -394,6 +394,41 @@ export interface WithoutApprovalReport {
   switches: WithoutApprovalReportSwitch[];
   /** The switches the platform returned to shadow within the period, newest first. */
   fallbacks: WithoutApprovalFallback[];
+  /**
+   * The history of the switches in the period (AO-30): every version written within it, newest first, at most
+   * `NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES`. Missing on older servers.
+   */
+  changes?: WithoutApprovalSwitchChange[];
+  /** The period had more changes than `changes` lists. */
+  changesTruncated?: boolean;
+}
+
+/**
+ * What a version of a switch did (AO-30): put it live, raised it from off to shadow, lowered it, the platform's
+ * fallback to shadow, or a change that kept the mode (the daily maximum, a changed contract or new rule scripts).
+ */
+export type WithoutApprovalChangeKind = 'went-live' | 'raised-to-shadow' | 'lowered' | 'fell-back' | 'changed';
+
+/** One version of a switch in the period of `GET admin/without-approval/report` (AO-30). */
+export interface WithoutApprovalSwitchChange {
+  agentId: string;
+  toolId: string;
+  /** The version written. */
+  version: number;
+  kind: WithoutApprovalChangeKind;
+  /** The mode of the version before it; `off` for the first version. */
+  fromMode: WithoutApprovalMode;
+  toMode: WithoutApprovalMode;
+  /** Who wrote it: a person's or the application's actor, `assistant-system` for the platform. */
+  changedBy: string;
+  changedAt: string;
+  /** Why the platform wrote it itself, such as `repeated-failures`; `null` for a person's version. */
+  reasonCode: WithoutApprovalReasonCode | null;
+  /** The reason given with the version. */
+  reason: string | null;
+  /** The administrator's daily maximum the version set, next to the one before it. */
+  maxRunsPerDay: number | null;
+  previousMaxRunsPerDay: number | null;
 }
 
 /**
@@ -411,6 +446,9 @@ export interface WithoutApprovalReportFilter {
 
 /** The most runs `GET admin/without-approval/report` lists. */
 export const NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_RUNS = 1000;
+
+/** The most changes of the switches `GET admin/without-approval/report` lists (AO-30). */
+export const NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES = 500;
 
 /**
  * Where a trigger comes from: an application event, a schedule tick or a signed webhook call. Another source

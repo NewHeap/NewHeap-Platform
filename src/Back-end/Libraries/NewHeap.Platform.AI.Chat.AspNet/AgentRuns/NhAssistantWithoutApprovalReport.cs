@@ -9,7 +9,9 @@ namespace NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 /// What ran without approval across agents (AO-5, the data of the view "Ran on its own" of AO-12): per
 /// agent, tool and day the runs a live switch let through with their outcomes, the newest runs with the
 /// version of the switch that let each run, the switches that are not off with their daily maximum in
-/// effect, and the switches the platform returned to shadow and why. Runs count on the application's clock
+/// effect, the switches the platform returned to shadow and why, and the history of the switches in the period:
+/// every version that put one live, raised it to shadow, lowered it or let it fall back, by whom and when (AO-30).
+/// Runs count on the application's clock
 /// (UTC dates). It reads only; <c>GET admin/without-approval/report</c> serves it behind the administration
 /// policy, which the view "Ran on its own" of <c>nh-assistant-admin</c> reads.
 /// </summary>
@@ -46,6 +48,9 @@ public sealed record NhAssistantWithoutApprovalReportQuery(DateOnly? From = null
 
     /// <summary>How many of the newest runs the report lists, from 1 to <see cref="MaxRunsLimit"/>; 200 by default.</summary>
     public int MaxRuns { get; init; } = 200;
+
+    /// <summary>The most changes of the switches a report lists (AO-30), the newest first.</summary>
+    public const int MaxChanges = 500;
 }
 
 /// <summary>
@@ -67,7 +72,18 @@ public sealed record NhAssistantWithoutApprovalReportDto(
     IReadOnlyList<NhAssistantWithoutApprovalRunDto> Runs,
     bool RunsTruncated,
     IReadOnlyList<NhAssistantWithoutApprovalReportSwitchDto> Switches,
-    IReadOnlyList<NhAssistantWithoutApprovalFallbackDto> Fallbacks);
+    IReadOnlyList<NhAssistantWithoutApprovalFallbackDto> Fallbacks)
+{
+    /// <summary>
+    /// The history of the switches in the period (AO-30): every version written within it, newest first, at most
+    /// <see cref="NhAssistantWithoutApprovalReportQuery.MaxChanges"/>, with what it changed from and to, by whom
+    /// and when; read from the switches' append-only versions.
+    /// </summary>
+    public IReadOnlyList<NhAssistantWithoutApprovalSwitchChangeDto> Changes { get; init; } = [];
+
+    /// <summary>Whether the period had more changes than <see cref="Changes"/> lists.</summary>
+    public bool ChangesTruncated { get; init; }
+}
 
 /// <summary>
 /// The runs without approval of one agent and one tool on one day and how they ended
@@ -159,6 +175,43 @@ public sealed record NhAssistantWithoutApprovalFallbackDto(
     DateTimeOffset At,
     int LiveVersion);
 
+/// <summary>
+/// One version of a switch in the period (AO-30): what it did (<see cref="NhAssistantWithoutApprovalChangeKinds"/>:
+/// <c>went-live</c>, <c>raised-to-shadow</c>, <c>lowered</c>, <c>fell-back</c> or <c>changed</c>), from which mode to
+/// which, by whom and when.
+/// </summary>
+/// <param name="Version">The version written.</param>
+/// <param name="Kind">What the version did.</param>
+/// <param name="FromMode">The mode of the version before it, <c>off</c> for the first version.</param>
+/// <param name="ToMode">The mode it set: <c>off</c>, <c>shadow</c> or <c>live</c>.</param>
+/// <param name="ChangedBy">Who wrote it: a person's or the application's actor, <c>assistant-system</c> for the platform.</param>
+/// <param name="ChangedAt">When, on the application's clock.</param>
+public sealed record NhAssistantWithoutApprovalSwitchChangeDto(
+    string AgentId,
+    string ToolId,
+    int Version,
+    string Kind,
+    string FromMode,
+    string ToMode,
+    string ChangedBy,
+    DateTimeOffset ChangedAt)
+{
+    /// <summary>
+    /// Why the platform wrote the version itself, such as <c>repeated-failures</c>
+    /// (<see cref="NhAssistantWithoutApprovalReasons"/>); <see langword="null"/> for a person's or the application's.
+    /// </summary>
+    public string? ReasonCode { get; init; }
+
+    /// <summary>The reason given with the version, as the switch's versions show it.</summary>
+    public string? Reason { get; init; }
+
+    /// <summary>The administrator's daily maximum the version set; <see langword="null"/> without one.</summary>
+    public int? MaxRunsPerDay { get; init; }
+
+    /// <summary>The administrator's daily maximum of the version before it.</summary>
+    public int? PreviousMaxRunsPerDay { get; init; }
+}
+
 internal sealed class NhAssistantWithoutApprovalReportService(
     NhAssistantWithoutApprovalStore store,
     NhAssistantWithoutApprovalRuns runs) : INhAssistantWithoutApprovalReport
@@ -203,6 +256,13 @@ internal sealed class NhAssistantWithoutApprovalReportService(
         var periodStart = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var periodEnd = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var fallbacks = await store.GetPlatformVersionsAsync(periodStart, periodEnd, query.AgentId, query.ToolId, cancellationToken);
+        var changes = await store.GetChangesAsync(
+            periodStart,
+            periodEnd,
+            query.AgentId,
+            query.ToolId,
+            NhAssistantWithoutApprovalReportQuery.MaxChanges + 1,
+            cancellationToken);
         return TaskResult<NhAssistantWithoutApprovalReportDto>.Succeeded(new NhAssistantWithoutApprovalReportDto(
             NhAssistantWithoutApprovalSettingDto.Of(setting),
             from,
@@ -230,7 +290,30 @@ internal sealed class NhAssistantWithoutApprovalReportService(
                     item.ReasonCode!,
                     item.ChangedAt,
                     item.Version - 1))
-                .ToArray()));
+                .ToArray())
+        {
+            Changes = changes.Take(NhAssistantWithoutApprovalReportQuery.MaxChanges).Select(ToDto).ToArray(),
+            ChangesTruncated = changes.Count > NhAssistantWithoutApprovalReportQuery.MaxChanges
+        });
+    }
+
+    private static NhAssistantWithoutApprovalSwitchChangeDto ToDto(NhAssistantWithoutApprovalSwitchChange change)
+    {
+        return new NhAssistantWithoutApprovalSwitchChangeDto(
+            change.AgentId,
+            change.ToolId,
+            change.Version,
+            NhAssistantWithoutApprovalChangeKinds.Of(change.PreviousMode, change.Mode, change.ReasonCode),
+            change.PreviousMode ?? NhAssistantWithoutApprovalModes.Off,
+            change.Mode,
+            change.ChangedBy,
+            change.ChangedAt)
+        {
+            ReasonCode = change.ReasonCode,
+            Reason = change.Reason,
+            MaxRunsPerDay = change.MaxRunsPerDay,
+            PreviousMaxRunsPerDay = change.PreviousMaxRunsPerDay
+        };
     }
 
     private static int CountOf(IEnumerable<NhAssistantWithoutApprovalDayCount> counts, string outcome)

@@ -443,7 +443,8 @@ administrator sees why; resumed, the switch decides again. A source never raises
 The administration shows what ran on its own across agents (SPM-413): the section "Ran on its own" next to
 "Kinds of action", which `?section=without-approval` opens, shows the setting in effect, the keeper's runs per
 kind of action against the daily maximum, the switches that are not off, the follow-up's switch that fell back to
-shadow and the newest runs with the switch version that let each run; a run opens as in the runs view and a
+shadow, the history of the switches (which version put one live, raised it to shadow, lowered it or let it fall back,
+by whom and when, read from the switches' versions) and the newest runs with the switch version that let each run; a run opens as in the runs view and a
 switch on the keeper's Rollout. `AssistantWithoutApprovalBoundsSamplesTests` runs it.
 A rule script reaches a system outside the application through a named HTTP connection (SPM-414, SPM-415). The
 supplier's system has an ordinary API and no MCP server: an administrator sets up the connection `supplier` in the

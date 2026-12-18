@@ -77,8 +77,9 @@ let nextId = 0;
  * The view "Ran on its own" across agents, for administrators (AO-12, `GET admin/without-approval/report`):
  * the application's setting in effect; per kind of action and agent the runs without approval in the period
  * with their outcomes, the busiest day against the daily maximum; the switches that are not off; the switches
- * the platform returned to shadow, with their reason and time; and the newest runs with the version of the
- * switch that let them run and their source and outcome. "Show the run" opens a run's whole result in
+ * the platform returned to shadow, with their reason and time; the history of the switches in the period (AO-30):
+ * every version that put one live, raised it to shadow, lowered it or let it fall back, from which mode to which, by
+ * whom and when; and the newest runs with the version of the switch that let them run and their source and outcome. "Show the run" opens a run's whole result in
  * `nh-assistant-run-result`, as the runs view does, and "Open the conversation" opens the agent's thread of
  * the call in the assistant panel. Filters on agent, kind of action and period. The view only reads; a switch
  * changes on the agent's Rollout, which `openSwitch` asks the host to open, as the administration page does.
@@ -133,6 +134,8 @@ export class NhAssistantAdminWithoutApprovalReportComponent {
   readonly runs = computed(() => this.report()?.runs ?? []);
   readonly switches = computed(() => this.report()?.switches ?? []);
   readonly fallbacks = computed(() => this.report()?.fallbacks ?? []);
+  /** AO-30: the history of the switches in the period, newest first; empty from an older server. */
+  readonly changes = computed(() => this.report()?.changes ?? []);
   /** The agents a filter offers: those of the administration and any the report names, by name. */
   readonly agentOptions = computed(() => {
     const ids = new Set(this.agents().filter(agent => !agent.shadowOf).map(agent => agent.id));
@@ -188,7 +191,7 @@ export class NhAssistantAdminWithoutApprovalReportComponent {
         next: report => {
           this.report.set(report);
           this.loading.set(false);
-          this.names.load(report.switches.map(item => item.changedBy).filter(actor => actor !== platformActor));
+          this.names.load([...report.switches, ...(report.changes ?? [])].map(item => item.changedBy).filter(actor => actor !== platformActor));
         },
         error: (failure: unknown) => {
           this.report.set(null);
@@ -255,7 +258,7 @@ export class NhAssistantAdminWithoutApprovalReportComponent {
   }
 
   /** Who changed a switch: the platform, a person's name, or their account id while no name is known. */
-  changedBy(item: WithoutApprovalReportSwitch): string {
+  changedBy(item: { changedBy: string }): string {
     return item.changedBy === platformActor
       ? this.translate.instant('nh-assistant.admin.without-approval-report.platform') as string
       : this.names.nameOf(item.changedBy);
@@ -275,7 +278,7 @@ export class NhAssistantAdminWithoutApprovalReportComponent {
     if (!report) {
       return [];
     }
-    return [...report.days, ...report.switches, ...report.fallbacks].map(of);
+    return [...report.days, ...report.switches, ...report.fallbacks, ...(report.changes ?? [])].map(of);
   }
 }
 

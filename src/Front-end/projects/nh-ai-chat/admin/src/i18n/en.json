@@ -2679,6 +2679,18 @@
             "repeated-failures": "Returned to shadow after repeated failed, stale or uncertain runs"
           }
         },
+        "changes": {
+          "title": "Changes of the switches",
+          "kind": {
+            "went-live": "Went live",
+            "raised-to-shadow": "Raised to shadow",
+            "lowered": "Lowered",
+            "fell-back": "Fell back to shadow",
+            "changed": "Changed"
+          },
+          "modes": "From {{from}} to {{to}}",
+          "truncated": "The period has more changes than the {{count}} listed here."
+        },
         "runs": {
           "title": "Newest runs",
           "switch-version": "Switch version {{version}}",
