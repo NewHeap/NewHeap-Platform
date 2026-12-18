@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { NhAssistantMockScenario, provideNhAssistantMockApi } from '@newheap/platform-ai-chat/testing';
 import { firstValueFrom } from 'rxjs';
-import { NhAssistantAdminAgentsComponent } from '../../../admin/src/public-api';
+import { NhAssistantAdminAgentsComponent, NhAssistantAgentsLocation } from '../../../admin/src/public-api';
 import { nhAssistantBuilderChanges } from '../../../admin/src/agents/builder/agent-builder';
 import { ClientContext, Conversation } from '../models/assistant-api.models';
 import { NhAssistantStore } from '../services/nh-assistant.store';
@@ -241,6 +241,28 @@ describe('The agent builder in the administration', () => {
     await until(fixture, () => page.querySelector('[data-agent-builder-chat] nh-assistant-panel') !== null);
     expect(store.activeConversation()?.id).toBe(conversationId);
     expect(store.pageContext()?.entities?.[0]?.id).toBe('deadline-watch');
+  });
+
+  it('opens "New agent with help" from a location and reports it while it is open (AO-31)', async () => {
+    await configure(true);
+    const fixture = TestBed.createComponent(NhAssistantAdminAgentsComponent);
+    const reported: NhAssistantAgentsLocation[] = [];
+    fixture.componentInstance.navigated.subscribe(location => reported.push(location));
+    fixture.componentRef.setInput('newAgent', 'with-help');
+    await settleAdmin(fixture);
+    const element = fixture.nativeElement as HTMLElement;
+
+    const help = element.querySelector<HTMLElement>('[data-new-agent-with-help-page]');
+    expect(text(help?.querySelector('[data-agent-builder] h4'))).toBe('New agent with help');
+    expect(help?.querySelector('[data-agent-builder-chat] nh-assistant-panel')).not.toBeNull();
+    expect(reported).toEqual([]);
+
+    (element.querySelector('[data-back]') as HTMLButtonElement).click();
+    await settleAdmin(fixture);
+    expect(reported.at(-1)).toEqual({ agentId: null, agentTab: null });
+    (element.querySelector('[data-new-agent-with-help]') as HTMLButtonElement).click();
+    await settleAdmin(fixture);
+    expect(reported.at(-1)).toEqual({ agentId: null, agentTab: null, newAgent: 'with-help' });
   });
 
   it('goes back to the agents when the builder removed the agent the page shows', async () => {

@@ -179,3 +179,15 @@ changes.
   `AgentPackagePart.webhookAddress`), and otherwise keep building it from the administration's own API base. The
   import dialog names it per webhook trigger part ("The calling system posts to", in English and Dutch).
 - The mock API takes `admin.publicBaseUrl` and names every webhook trigger's address below it, as the server does.
+
+## @newheap/platform-ai-chat: the administration's location opens a new agent and the agent builder (AO-31)
+
+- `NhAssistantAdminLocation.newAgent` (`NhAssistantNewAgentView`: `form` for "New agent", `with-help` for "New agent with
+  help") opens those views from a host's location, such as a link or the application's own button, without pressing the
+  administration's buttons; `nh-assistant-admin-agents` takes it as `newAgent`. `nhAssistantNewAgentView` reads it from a
+  URL parameter and `NH_ASSISTANT_NEW_AGENT_VIEWS` lists the views.
+- `locationChange` of `nh-assistant-admin` and `navigated` of `nh-assistant-admin-agents` name `newAgent` only while
+  such a view is open, so a host that does not keep it reports exactly the same locations as before; a location
+  without it closes the view, as the browser's back button does.
+- "New agent with help" opened by a location where the application has no agent builder says so ("The agent builder is
+  not switched on in this application", in English and Dutch) instead of a chat.

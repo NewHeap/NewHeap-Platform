@@ -2267,6 +2267,7 @@
         "new-title": "Nieuwe agent met hulp",
         "new-description": "Beschrijf wat de agent moet doen. De agentbouwer stelt de agent voor en maakt hem aan na jouw goedkeuring; daarna ga je verder op zijn pagina met dezelfde chat.",
         "new-context": "Nieuwe agent",
+        "unavailable": "De agentbouwer staat niet aan in deze applicatie. Maak de agent in plaats daarvan met \"Nieuwe agent\".",
         "open": "Open de agentbouwer",
         "close": "Sluit de chat",
         "rights": "De agentbouwer werkt met jouw eigen rechten en gaat nooit verder dan de code toestaat. Zijn kaart zegt het als een wijziging verandert met wiens rechten een agent werkt of iets verwijdert. Hij handelt nooit geheimen af: MCP-servers en hun gegevens koppel je in deze schermen."

@@ -15,7 +15,8 @@ import {
   NhAssistantAdminContextComponent,
   NhAssistantAdminLocation,
   NhAssistantAdminMcpServersComponent,
-  nhAssistantAgentTab
+  nhAssistantAgentTab,
+  nhAssistantNewAgentView
 } from '../../../admin/src/public-api';
 import { ownShadowModeKey, shadowActionKey, shadowExplainKey } from '../../../admin/src/agents/agent-operations';
 import {
@@ -268,6 +269,43 @@ describe('NhAssistantAdminComponent', () => {
     expect(reported.at(-1)).toEqual({ tab: 'mcp-servers', agentId: null, agentTab: null });
     expect(nhAssistantAgentTab('rollout')).toBe('rollout');
     expect(nhAssistantAgentTab('elsewhere')).toBe('overview');
+  });
+
+  it('opens New agent from its location and reports it while it is open (AO-31)', async () => {
+    await configure();
+    const fixture = TestBed.createComponent(NhAssistantAdminComponent);
+    const reported: NhAssistantAdminLocation[] = [];
+    fixture.componentInstance.locationChange.subscribe(location => reported.push(location));
+    fixture.componentRef.setInput('location', { tab: 'agents', agentId: null, agentTab: null, newAgent: 'form' });
+    const element = await settle(fixture);
+
+    // The host opens the view by its location, without pressing the administration's own button.
+    expect(element.querySelector('[data-new-agent-page]')).not.toBeNull();
+    expect(reported).toEqual([]);
+
+    // Back to the list reports the list as before; the button reports the view while it is open.
+    (element.querySelector('[data-back]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(reported.at(-1)).toEqual({ tab: 'agents', agentId: null, agentTab: null });
+    expect(element.querySelector('[data-agent-list]')).not.toBeNull();
+    (element.querySelector('[data-new-agent]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(reported.at(-1)).toEqual({ tab: 'agents', agentId: null, agentTab: null, newAgent: 'form' });
+
+    // The browser's back button: the location without the view opens the list again.
+    fixture.componentRef.setInput('location', { tab: 'agents', agentId: null, agentTab: null });
+    await settle(fixture);
+    expect(element.querySelector('[data-new-agent-page]')).toBeNull();
+    expect(element.querySelector('[data-agent-list]')).not.toBeNull();
+
+    // "New agent with help" where the application has no agent builder says so instead of a chat.
+    fixture.componentRef.setInput('location', { tab: 'agents', agentId: null, agentTab: null, newAgent: 'with-help' });
+    await settle(fixture);
+    expect(element.querySelector('[data-new-agent-with-help-page] [data-agent-builder-unavailable]')).not.toBeNull();
+    expect(element.querySelector('[data-new-agent-with-help-page] nh-assistant-agent-builder-chat')).toBeNull();
+    expect(nhAssistantNewAgentView('with-help')).toBe('with-help');
+    expect(nhAssistantNewAgentView('form')).toBe('form');
+    expect(nhAssistantNewAgentView('elsewhere')).toBeNull();
   });
 
   it('shows a no-access state without canAdminister', async () => {

@@ -31,7 +31,7 @@ import {
   ɵNhAssistantTokensDirective as NhAssistantTokensDirective
 } from '@newheap/platform-ai-chat';
 import { NhAssistantAccountNames, NhAssistantAccountNamesErrorComponent } from '../nh-assistant-account-names';
-import { NhAssistantAgentTab } from '../nh-assistant-admin-location';
+import { NhAssistantAgentTab, NhAssistantNewAgentView } from '../nh-assistant-admin-location';
 import { mayChangeAgentRights } from './agent-rights';
 import { NhAssistantAdminAgentEditorComponent, NhAssistantAgentEditorSection } from './nh-assistant-admin-agent-editor.component';
 import { NhAssistantAgentPackageExportDialogComponent } from './agent-packages/nh-assistant-agent-package-export-dialog.component';
@@ -66,6 +66,8 @@ export interface NhAssistantAgentsLocation {
   agentId: string | null;
   /** The tab of the agent's page; `null` for the list. */
   agentTab: NhAssistantAgentTab | null;
+  /** The view of a new agent that is open (AO-31); named only while one is. */
+  newAgent?: NhAssistantNewAgentView;
 }
 
 /**
@@ -83,8 +85,9 @@ export interface NhAssistantAgentsLocation {
  * until then nothing that depends on it is offered.
  *
  * A host that keeps the open agent in its URL binds `agentId` and `agentTab` and follows
- * `navigated`, which reports every navigation of the administrator; `openMcpServers` asks the host to
- * show the MCP servers.
+ * `navigated`, which reports every navigation of the administrator; `newAgent` opens "New agent" or
+ * "New agent with help" without pressing their buttons, and `navigated` names them while they are open
+ * (AO-31); `openMcpServers` asks the host to show the MCP servers.
  */
 @Component({
   selector: 'nh-assistant-admin-agents',
@@ -118,6 +121,11 @@ export class NhAssistantAdminAgentsComponent {
   readonly agentId = input<string | null>(null);
   /** The tab of the agent's page that opens. */
   readonly agentTab = input<NhAssistantAgentTab | null>(null);
+  /**
+   * The view of a new agent that opens without an agent (AO-31): "New agent" or, while the builder is on,
+   * "New agent with help"; `null` for the list.
+   */
+  readonly newAgent = input<NhAssistantNewAgentView | null>(null);
   /** The administrator opened the list, an agent's page or one of its tabs. */
   readonly navigated = output<NhAssistantAgentsLocation>();
   /** An agent's flow asks to show the MCP servers, whose background use it explains. */
@@ -173,7 +181,8 @@ export class NhAssistantAdminAgentsComponent {
     effect(() => {
       const agentId = this.agentId();
       const tab = this.agentTab();
-      untracked(() => this.follow(agentId, tab));
+      const newAgent = this.newAgent();
+      untracked(() => this.follow(agentId, tab, newAgent));
     });
   }
 
@@ -337,11 +346,13 @@ export class NhAssistantAdminAgentsComponent {
   }
 
   /** Follows a location the host gives, without reporting it back. */
-  private follow(agentId: string | null, tab: NhAssistantAgentTab | null): void {
+  private follow(agentId: string | null, tab: NhAssistantAgentTab | null, newAgent: NhAssistantNewAgentView | null): void {
     const view = this.view();
     if (agentId === null) {
-      if (view.kind === 'agent') {
-        this.view.set({ kind: 'list' });
+      // AO-31: the location may name a view of a new agent; without one it names the list.
+      const wanted = newAgent === 'with-help' ? 'new-with-help' : newAgent === 'form' ? 'new' : 'list';
+      if (view.kind !== wanted) {
+        this.view.set({ kind: wanted });
       }
       return;
     }
@@ -353,9 +364,7 @@ export class NhAssistantAdminAgentsComponent {
 
   private navigate(view: AgentsView): void {
     this.view.set(view);
-    this.navigated.emit(view.kind === 'agent'
-      ? { agentId: view.agentId, agentTab: view.tab }
-      : { agentId: null, agentTab: null });
+    this.navigated.emit(locationOf(view));
   }
 
   /** Looks up the names of the technical accounts and of the people who changed an agent's state. */
@@ -388,5 +397,22 @@ export class NhAssistantAdminAgentsComponent {
   /** Agent changes affect the agent picker of the panel. */
   private refreshChat(): void {
     void this.store.reloadStatus();
+  }
+}
+
+/**
+ * Where a view of the agents section is, for the host: the agent's page with its tab, a view of a new agent
+ * (AO-31), named only then so other locations read as before, or the list.
+ */
+function locationOf(view: AgentsView): NhAssistantAgentsLocation {
+  switch (view.kind) {
+    case 'agent':
+      return { agentId: view.agentId, agentTab: view.tab };
+    case 'new':
+      return { agentId: null, agentTab: null, newAgent: 'form' };
+    case 'new-with-help':
+      return { agentId: null, agentTab: null, newAgent: 'with-help' };
+    default:
+      return { agentId: null, agentTab: null };
   }
 }
