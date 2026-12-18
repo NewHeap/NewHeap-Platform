@@ -335,7 +335,12 @@ no Rollout and no runs. A host that keeps the open agent in its URL binds `locat
 (`NhAssistantAdminLocation`: `tab`, `agentId`, `agentTab`) and follows `locationChange`,
 which reports every navigation of the administrator, as SampleProjectManagement's
 `sampleAssistantAdminLocation` does with `?section=…&agent=…&view=…`; `nhAssistantAgentTab`
-reads a tab from a URL parameter. A host with a sticky header of its own sets
+reads a tab from a URL parameter. The location also names the views "New agent" and "New agent with help"
+(AO-31): `newAgent` (`NhAssistantNewAgentView`: `form` or `with-help`, read from a URL parameter with
+`nhAssistantNewAgentView`, the sample's `?new=…`) opens them without pressing the administration's own buttons, and
+`locationChange` (and `navigated` of `nh-assistant-admin-agents`) names it only while such a view is open, so a host that
+does not keep it reports the same locations as before. `with-help` opens the agent builder's chat while the
+application has the builder on, and otherwise says it is not. A host with a sticky header of its own sets
 `--nh-assistant-scroll-margin-top` to its height, so Build scrolls its sections below it. The agent
 editor (`sections`: `profile`, `tools`, `access`) and the run configuration (`sections`:
 `flow`, `skills`, `triggers`, `consultations`, `settings`) still show everything without
@@ -1971,7 +1976,7 @@ shows its source with the reason (SPM-336).
   - [src/Back-end/Applications/SampleProjectManagement.Api/Program.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Program.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWorkLimitsSamplesTests.cs)
-- SPM-413 — The administration shows what ran on its own across agents: the task keeper's runs per kind of action against the daily maximum, the switch version that let each run, and the switch that fell back to shadow
+- SPM-413 — The administration shows what ran on its own across agents: the task keeper's runs per kind of action against the daily maximum, the switch version that let each run, the switch that fell back to shadow and the history of the switches
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs)
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs)
   - [src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-administration/sample-assistant-admin-location.ts)

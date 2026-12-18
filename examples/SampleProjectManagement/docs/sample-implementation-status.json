@@ -410,7 +410,8 @@
     "SPM-421",
     "SPM-422",
     "SPM-425",
-    "SPM-428"
+    "SPM-428",
+    "SPM-437"
   ],
   "gaps": {
     "SPM-102": "OneOfSchemaTransformer currently clears properties but does not yet construct the two OpenAPI variants.",
@@ -2308,7 +2309,9 @@
       "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/page/nh-assistant-agent-rollout.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/components/panel/nh-assistant-panel.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-panel-page.spec.ts",
-      "src/Front-end/compatibility/assistant.ts"
+      "src/Front-end/compatibility/assistant.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-builder.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/nh-assistant-admin-agents.component.html"
     ],
     "SPM-254": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantComposition.cs",
@@ -4983,7 +4986,9 @@
       "../../src/Front-end/projects/nh-ai-chat/admin/src/nh-assistant-admin.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-admin-api.service.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-report.spec.ts",
-      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-without-approval-report.ts"
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-without-approval-report.ts",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantWithoutApprovalStore.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantWithoutApprovalBoundsTests.cs"
     ],
     "SPM-414": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleHttpConnectionsComposition.cs",
@@ -5136,7 +5141,12 @@
       "../../src/Front-end/projects/nh-ai-chat/admin/src/nh-assistant-admin.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/services/nh-assistant-admin-api.service.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-schedule.spec.ts",
-      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-schedule.ts"
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-schedule.ts",
+      "src/Back-end/Applications/SampleProjectManagement.Api/appsettings.Development.json",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantPublicAddresses.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantDataWebhookTriggerTests.cs",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/run-config/nh-assistant-webhook-trigger.component.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-webhook-triggers.spec.ts"
     ],
     "SPM-420": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAgentPackageCommand.cs",
@@ -5222,6 +5232,20 @@
       "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-agent-packages.ts",
       "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-rule-scripts.ts",
       "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-rule-script-import-as-candidate.spec.ts"
+    ],
+    "SPM-437": [
+      "src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantWithoutApprovalBoundsSamplesTests.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleAssistantAutonomy.cs",
+      "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Governance/NhAssistantWithoutApprovalRuns.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApproval.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantWithoutApprovalBoundsTests.cs",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/without-approval/without-approval-lowered-by.ts",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/page/nh-assistant-agent-without-approval.component.html",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-admin.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-report.spec.ts",
+      "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-without-approval.ts"
     ]
   }
 }
