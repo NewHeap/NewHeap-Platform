@@ -10,7 +10,8 @@ namespace NewHeap.Platform.AI.Chat.Governance;
 /// It answers only for a call the model, a step or the agent's rules make in an assistant turn, and only for
 /// the contract the switch was made for; a call that does not fit every rule a proposal of it would meet
 /// stays off, so it becomes the proposal it was. The application's setting (AO-1) is read for every call
-/// too: under <c>ShadowOnly</c> a live switch reads as shadow, under <c>Off</c> as off. A live switch of an
+/// too, with the application's own sources of it (AO-24): under <c>ShadowOnly</c> a live switch reads as shadow,
+/// under <c>Off</c> as off. A live switch of an
 /// agent whose rule scripts may run without approval reads as shadow once another rule script went live
 /// (AO-2). Live, the call takes a run of the day within the daily maximum (AO-5); beyond it the call becomes
 /// the proposal it would have been, marked as held. For a tool the application executes, a live switch does
@@ -40,7 +41,7 @@ internal sealed class NhAssistantWithoutApprovalSwitches(
             return NhAiWithoutApprovalDecision.Off;
         }
 
-        var setting = runs.InEffect();
+        var setting = await runs.InEffectAsync(cancellationToken);
         if (setting.Mode == NhAssistantWithoutApprovalSetting.Off)
         {
             // Nothing runs without approval in this application, and nothing is recorded as such.

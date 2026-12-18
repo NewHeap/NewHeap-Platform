@@ -142,6 +142,19 @@ public sealed class NhAssistantOptions
     /// </summary>
     public NhAssistantLimitOptions Limits { get; set; } = new();
 
+    /// <summary>
+    /// The public address of the assistant's endpoints (<c>NewHeap:AI:Assistant:PublicBaseUrl</c>, AO-25): the absolute URL
+    /// at which systems outside the application reach what <c>MapNewHeapAssistant</c> maps, route prefix included, such
+    /// as <c>https://api.example.com/api/assistant</c>. Set it when the API lives at another address than the
+    /// administration, or behind a proxy that rewrites the path. The platform then reports the full address of every
+    /// webhook trigger, <c>{PublicBaseUrl}/triggers/{triggerId}</c>, next to the path relative to its endpoints:
+    /// in the run configuration and the secret of a webhook trigger defined as data, the view "Schedule" and an agent
+    /// package's preview and import. An absolute https URL without a query, a fragment or user information; http only
+    /// on a loopback host outside Production. Checked when the host starts. Without it nothing changes: the platform
+    /// reports the path, and the administration builds the address from its own API base.
+    /// </summary>
+    public string? PublicBaseUrl { get; set; }
+
     public const string DefaultHubPath = "/hub/assistant";
 
     /// <summary>

@@ -46,7 +46,7 @@
           <nh-assistant-admin-default-preferences class="next-section" />
         }
         @case ('agents') {
-          <nh-assistant-admin-agents [agentId]="agentId()" [agentTab]="agentTab()" (navigated)="onAgentsNavigated($event)" (openMcpServers)="showMcpServers()" />
+          <nh-assistant-admin-agents [agentId]="agentId()" [agentTab]="agentTab()" [newAgent]="newAgent()" (navigated)="onAgentsNavigated($event)" (openMcpServers)="showMcpServers()" />
         }
         @case ('proposal-kinds') {
           <nh-assistant-admin-proposal-kinds [candidateActions]="withoutApprovalAction" />

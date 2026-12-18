@@ -57,7 +57,12 @@ export class NhAssistantWebhookTriggerComponent implements OnInit {
   readonly copied = signal<'address' | 'secret' | null>(null);
 
   readonly webhook = computed(() => this.trigger().webhook ?? null);
-  readonly address = computed(() => this.admin.webhookAddress(this.webhook()?.path ?? `triggers/${this.trigger().triggerId}`));
+  /**
+   * The address a calling system posts to: the server's public address when it has one (AO-25), else the
+   * assistant's API base this administration uses with the trigger's path.
+   */
+  readonly address = computed(() => this.webhook()?.address
+    ?? this.admin.webhookAddress(this.webhook()?.path ?? `triggers/${this.trigger().triggerId}`));
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {

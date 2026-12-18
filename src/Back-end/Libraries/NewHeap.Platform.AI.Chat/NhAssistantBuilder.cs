@@ -379,6 +379,21 @@ public sealed class NhAssistantBuilder
     }
 
     /// <summary>
+    /// Adds a source of the application's own data that may lower the mode of running without approval for the
+    /// whole application (AO-24), such as a setting an administrator changes in the application: read for every
+    /// call next to code (<see cref="ConfigureWithoutApproval"/>) and configuration, it may only lower the mode,
+    /// never raise it, and the administration names it as the layer that lowered the setting. Registered scoped,
+    /// so it may read the application's database; several sources may be added, the strictest wins. Use it instead
+    /// of a post-configure of <see cref="NhAssistantOptions.WithoutApproval"/> fed by a change token or a poller.
+    /// </summary>
+    public NhAssistantBuilder AddWithoutApprovalModeSource<TSource>()
+        where TSource : class, INhAssistantWithoutApprovalModeSource
+    {
+        Services.TryAddEnumerable(ServiceDescriptor.Scoped<INhAssistantWithoutApprovalModeSource, TSource>());
+        return this;
+    }
+
+    /// <summary>
     /// Lets owners invite colleagues directly, next to sharing an invitation link. The directory
     /// decides who the caller may invite.
     /// </summary>

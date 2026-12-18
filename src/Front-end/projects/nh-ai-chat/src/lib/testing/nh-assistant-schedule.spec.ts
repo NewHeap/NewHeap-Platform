@@ -29,7 +29,7 @@ import { settleAdmin as settle } from './nh-assistant-admin-navigation';
 
 const runId = '00000000-0000-4000-8500-000000000888';
 
-function scenario(options: { canAdminister?: boolean; schedule?: NhAssistantMockSchedule } = {}): NhAssistantMockScenario {
+function scenario(options: { canAdminister?: boolean; schedule?: NhAssistantMockSchedule; publicBaseUrl?: string } = {}): NhAssistantMockScenario {
   return {
     agents: [],
     turns: [],
@@ -50,12 +50,13 @@ function scenario(options: { canAdminister?: boolean; schedule?: NhAssistantMock
         }
       ],
       runCatalog: { triggerEvents: [], subjectSets: [], ruleHandlers: [], approvalPolicies: [], profiles: [] },
-      schedule: options.schedule
+      schedule: options.schedule,
+      ...(options.publicBaseUrl ? { publicBaseUrl: options.publicBaseUrl } : {})
     }
   };
 }
 
-async function configure(options: { canAdminister?: boolean; schedule?: NhAssistantMockSchedule; language?: string } = {}): Promise<void> {
+async function configure(options: { canAdminister?: boolean; schedule?: NhAssistantMockSchedule; language?: string; publicBaseUrl?: string } = {}): Promise<void> {
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService({ fallbackLang: 'en' }),
@@ -160,6 +161,13 @@ describe('The view "Schedule" in the administration', () => {
     expect(text(statusChanged.querySelector('[data-schedule-last-run]'))).toBe('Not run yet');
     expect(text(element.querySelector('[data-schedule-webhooks] [data-schedule-webhook-path]'))).toBe('triggers/review-board');
     expect(element.querySelector('[data-schedule-truncated]')).toBeNull();
+  });
+
+  it('shows a webhook\'s full address when the server has a public address (AO-25)', async () => {
+    await configure({ publicBaseUrl: 'https://api.example.com/api/assistant/' });
+    const { element } = await render();
+
+    expect(text(element.querySelector('[data-schedule-webhooks] [data-schedule-webhook-path]'))).toBe('https://api.example.com/api/assistant/triggers/review-board');
   });
 
   it('shows a source it does not know by its name, in a section and a filter of its own', async () => {

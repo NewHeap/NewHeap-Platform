@@ -335,7 +335,12 @@ no Rollout and no runs. A host that keeps the open agent in its URL binds `locat
 (`NhAssistantAdminLocation`: `tab`, `agentId`, `agentTab`) and follows `locationChange`,
 which reports every navigation of the administrator, as SampleProjectManagement's
 `sampleAssistantAdminLocation` does with `?section=…&agent=…&view=…`; `nhAssistantAgentTab`
-reads a tab from a URL parameter. A host with a sticky header of its own sets
+reads a tab from a URL parameter. The location also names the views "New agent" and "New agent with help"
+(AO-31): `newAgent` (`NhAssistantNewAgentView`: `form` or `with-help`, read from a URL parameter with
+`nhAssistantNewAgentView`, the sample's `?new=…`) opens them without pressing the administration's own buttons, and
+`locationChange` (and `navigated` of `nh-assistant-admin-agents`) names it only while such a view is open, so a host that
+does not keep it reports the same locations as before. `with-help` opens the agent builder's chat while the
+application has the builder on, and otherwise says it is not. A host with a sticky header of its own sets
 `--nh-assistant-scroll-margin-top` to its height, so Build scrolls its sections below it. The agent
 editor (`sections`: `profile`, `tools`, `access`) and the run configuration (`sections`:
 `flow`, `skills`, `triggers`, `consultations`, `settings`) still show everything without

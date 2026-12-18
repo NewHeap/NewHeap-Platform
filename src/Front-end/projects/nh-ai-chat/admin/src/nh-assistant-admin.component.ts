@@ -38,7 +38,8 @@ let nextId = 0;
  *
  * It opens on `initialTab`, Agents unless the host chooses otherwise. A host that keeps the section
  * and the open agent in its URL binds them to `location` and follows `locationChange`, which reports
- * every navigation of the administrator: a section, an agent's page and its tab, or the list. A
+ * every navigation of the administrator: a section, an agent's page and its tab, the views "New agent" and "New agent
+ * with help" (`newAgent`, AO-31), or the list. A
  * switch opened from Ran on its own opens its agent's Rollout, and a trigger opened from Schedule its
  * agent's Build, where the run configuration changes, reported the same way.
  */
@@ -86,6 +87,8 @@ export class NhAssistantAdminComponent {
   /** The agent and tab the agents section opens, as `location` names them or another section opened them. */
   readonly agentId = computed(() => this.openedAgent()?.agentId ?? this.location()?.agentId ?? null);
   readonly agentTab = computed(() => this.openedAgent()?.agentTab ?? this.location()?.agentTab ?? null);
+  /** AO-31: the view of a new agent the location names, unless another section opened an agent's page. */
+  readonly newAgent = computed(() => this.openedAgent() ? null : this.location()?.newAgent ?? null);
 
   constructor() {
     startNhAssistantAdminTranslations();

@@ -87,6 +87,9 @@
             <nh-assistant-icon name="warning" />
           }
           <span>{{ 'nh-assistant.admin.without-approval-report.setting.' + current.mode | translate }}</span>
+          @if (loweredBy(); as lowered) {
+            <span data-report-lowered-by [attr.data-layer]="current.loweredBy">{{ lowered.key | translate: lowered.params }}</span>
+          }
         </p>
         <ul class="bounds">
           <li data-report-max-per-day>
@@ -106,7 +109,7 @@
         <p>{{ errorKeys() | nhAssistantTranslate: failure.code }}</p>
         <button class="secondary" type="button" data-report-retry (click)="load()">{{ 'nh-assistant.admin.retry' | translate }}</button>
       </div>
-    } @else if (rows().length === 0 && runs().length === 0 && switches().length === 0 && fallbacks().length === 0) {
+    } @else if (rows().length === 0 && runs().length === 0 && switches().length === 0 && fallbacks().length === 0 && changes().length === 0) {
       <p class="state" data-report-empty>{{ 'nh-assistant.admin.without-approval-report.empty' | translate }}</p>
     } @else {
       @if (fallbacks().length > 0) {
@@ -233,6 +236,55 @@
           </ul>
         }
       </section>
+
+      <!-- AO-30: the history of the switches in the period, newest first, read from their versions. -->
+      @if (changes().length > 0) {
+        <section class="subsection" [attr.aria-labelledby]="id + '-changes-title'" data-report-changes>
+          <h4 [id]="id + '-changes-title'">{{ 'nh-assistant.admin.without-approval-report.changes.title' | translate }}</h4>
+          <ol class="items">
+            @for (change of changes(); track change.agentId + '/' + change.toolId + '/' + change.version) {
+              <li
+                class="item"
+                [class.fell-back]="change.kind === 'fell-back'"
+                [attr.data-report-change-for]="change.agentId + '/' + change.toolId"
+                [attr.data-report-change-kind]="change.kind"
+                [attr.data-report-change-version]="change.version">
+                <span class="grow">
+                  <strong>
+                    {{ 'nh-assistant.admin.without-approval-report.changes.kind.' + change.kind | translate }}:
+                    <span class="mono">{{ change.toolId }}</span>
+                    · {{ agentName(change.agentId) }}
+                  </strong>
+                  <span class="muted" data-report-change-detail>
+                    {{ 'nh-assistant.admin.without-approval-report.changes.modes' | translate: { from: ('nh-assistant.admin.without-approval-report.switches.mode.' + change.fromMode | translate), to: ('nh-assistant.admin.without-approval-report.switches.mode.' + change.toMode | translate) } }}
+                    · {{ 'nh-assistant.admin.without-approval-report.switches.changed' | translate: { version: change.version, user: changedBy(change), date: (change.changedAt | date: 'medium') } }}
+                    @if (change.maxRunsPerDay !== change.previousMaxRunsPerDay) {
+                      · {{ (change.maxRunsPerDay === null ? 'nh-assistant.admin.without-approval-report.switches.no-max' : 'nh-assistant.admin.without-approval-report.switches.max') | translate: { max: change.maxRunsPerDay } }}
+                    }
+                    @if (change.reasonCode) {
+                      · {{ 'nh-assistant.admin.without-approval-report.fallbacks.reason.' + change.reasonCode | translate }}
+                    }
+                  </span>
+                  @if (change.reason) {
+                    <span class="muted" data-report-change-reason>{{ change.reason }}</span>
+                  }
+                </span>
+                <button
+                  class="secondary"
+                  type="button"
+                  data-report-open-switch
+                  [attr.aria-label]="'nh-assistant.admin.without-approval-report.open-label' | translate: { kind: change.toolId, agent: agentName(change.agentId) }"
+                  (click)="open(change)">
+                  <nh-assistant-icon name="settings" />{{ 'nh-assistant.admin.without-approval-report.open' | translate }}
+                </button>
+              </li>
+            }
+          </ol>
+          @if (report()?.changesTruncated) {
+            <p class="muted" data-report-changes-truncated>{{ 'nh-assistant.admin.without-approval-report.changes.truncated' | translate: { count: changes().length } }}</p>
+          }
+        </section>
+      }
 
       <section class="subsection" [attr.aria-labelledby]="id + '-runs-title'" data-report-runs>
         <h4 [id]="id + '-runs-title'">{{ 'nh-assistant.admin.without-approval-report.runs.title' | translate }}</h4>

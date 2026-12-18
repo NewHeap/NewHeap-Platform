@@ -518,6 +518,14 @@ public sealed record NhAssistantAgentPackagePartDto(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? JoinsPackage { get; init; }
+
+    /// <summary>
+    /// For a webhook trigger part: its full public address on this host, <c>{PublicBaseUrl}/triggers/{triggerId}</c>,
+    /// when the host has <c>NewHeap:AI:Assistant:PublicBaseUrl</c> (AO-25), so the administrator who imports it can
+    /// give the calling system its address with the secret; <see langword="null"/> otherwise, also for a refused part.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WebhookAddress { get; init; }
 }
 
 /// <summary>

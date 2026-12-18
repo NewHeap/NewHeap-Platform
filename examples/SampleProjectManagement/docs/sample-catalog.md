@@ -438,10 +438,16 @@ anyone may lower it. The sample sets the bounds in code: at most 20 runs per age
 per switch, and a fallback to shadow after three failed, stale or uncertain outcomes within a day, so the desk's
 refusals for a project on hold return the follow-up's switch to shadow, audited and told to the administrator.
 With `NewHeap:AI:Assistant:WithoutApproval:Mode` on `ShadowOnly` nothing runs alone, whatever the switches say.
+The application's own data may lower the setting too (SPM-437): `SampleAutonomySource`, registered with
+`AddWithoutApprovalModeSource`, reads the sample's setting that pauses running alone for every call. While an
+administrator has it paused the keeper's live switch reads as shadow and its next round proposes again, putting the
+switch live is refused, and the administration reports the setting as lowered by `sample-autonomy-pause`, so an
+administrator sees why; resumed, the switch decides again. A source never raises what code and configuration allow.
 The administration shows what ran on its own across agents (SPM-413): the section "Ran on its own" next to
 "Kinds of action", which `?section=without-approval` opens, shows the setting in effect, the keeper's runs per
 kind of action against the daily maximum, the switches that are not off, the follow-up's switch that fell back to
-shadow and the newest runs with the switch version that let each run; a run opens as in the runs view and a
+shadow, the history of the switches (which version put one live, raised it to shadow, lowered it or let it fall back,
+by whom and when, read from the switches' versions) and the newest runs with the switch version that let each run; a run opens as in the runs view and a
 switch on the keeper's Rollout. `AssistantWithoutApprovalBoundsSamplesTests` runs it.
 A rule script reaches a system outside the application through a named HTTP connection (SPM-414, SPM-415). The
 supplier's system has an ordinary API and no MCP server: an administrator sets up the connection `supplier` in the
@@ -493,7 +499,8 @@ The administration shows what starts the agents when across agents (SPM-419): th
 "Ran on its own", which `?section=schedule` opens, lists the planner's daily deadline check and the intake
 reviewer's weekly review by their next tick in Amsterdam on the application's clock, the planner's event trigger by
 the event it is registered under, the review board's webhook with its address and the last run each trigger
-started; a paused planner is marked on every trigger of its own, a run opens as in the runs view and a trigger in
+started. The webhook's address is the full one below `NewHeap:AI:Assistant:PublicBaseUrl`, which the development
+settings name, so the administration shows where the API lives instead of building it from its own origin; a paused planner is marked on every trigger of its own, a run opens as in the runs view and a trigger in
 its agent's run configuration. `AssistantScheduleSamplesTests` runs it.
 A schedule's objects can come from the application's data without a developer (SPM-417):
 `SampleSubjectSetsComposition` declares the gateway's resources `project` and `project-mine` as sources of

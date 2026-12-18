@@ -1729,7 +1729,15 @@ public sealed record NhAssistantDataTriggerWebhookDto(
     bool SecretToFetch,
     DateTimeOffset? SecretCreatedAt,
     DateTimeOffset? SecretRotatedAt,
-    DateTimeOffset? PreviousSecretValidUntil);
+    DateTimeOffset? PreviousSecretValidUntil)
+{
+    /// <summary>
+    /// The trigger's full public address, <c>{PublicBaseUrl}/triggers/{triggerId}</c>, when the host has
+    /// <c>NewHeap:AI:Assistant:PublicBaseUrl</c> (AO-25): the address a calling system posts to.
+    /// <see langword="null"/> otherwise; the caller then makes <see cref="Path"/> absolute itself.
+    /// </summary>
+    public string? Address { get; init; }
+}
 
 /// <summary>
 /// The secret of a webhook trigger defined as data, given out once (AO-10): to the administrator who fetches
@@ -1746,7 +1754,14 @@ public sealed record NhAssistantWebhookSecretDto(
     string Secret,
     string Path,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? PreviousSecretValidUntil);
+    DateTimeOffset? PreviousSecretValidUntil)
+{
+    /// <summary>
+    /// The trigger's full public address when the host has <c>NewHeap:AI:Assistant:PublicBaseUrl</c> (AO-25);
+    /// <see langword="null"/> otherwise.
+    /// </summary>
+    public string? Address { get; init; }
+}
 
 /// <summary>
 /// The application's ceiling of webhook triggers defined as data (<c>UseWebhookTriggersAsData</c>, AO-10),
@@ -2294,7 +2309,7 @@ internal sealed class NhAssistantAgentConfiguration(
             {
                 Package = links.GetValueOrDefault(NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Trigger, item.TriggerId)),
                 Webhook = item.Source == NhAssistantDataTriggerSources.Webhook
-                    ? NhAssistantWebhookSecretFactory.ToDto(item.TriggerId, webhookSecrets.GetValueOrDefault(item.TriggerId))
+                    ? NhAssistantWebhookSecretFactory.ToDto(item.TriggerId, webhookSecrets.GetValueOrDefault(item.TriggerId), WebhookSecrets.AddressOf(item.TriggerId))
                     : null
             })
             .ToArray();
@@ -3338,7 +3353,7 @@ internal sealed class NhAssistantAgentConfiguration(
         }
 
         var secret = await store.FindWebhookSecretAsync(trigger.TriggerId, cancellationToken);
-        return trigger with { Webhook = NhAssistantWebhookSecretFactory.ToDto(trigger.TriggerId, secret) };
+        return trigger with { Webhook = NhAssistantWebhookSecretFactory.ToDto(trigger.TriggerId, secret, WebhookSecrets.AddressOf(trigger.TriggerId)) };
     }
 
     /// <summary>

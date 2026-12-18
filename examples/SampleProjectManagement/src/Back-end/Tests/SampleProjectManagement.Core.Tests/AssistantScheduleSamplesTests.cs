@@ -15,7 +15,7 @@ namespace SampleProjectManagement.Core.Tests;
 /// SPM-419: the administration shows the schedule of the sample's agents across agents (AO-12, the view
 /// "Schedule"): the planner's daily deadline check and the intake reviewer's weekly review with their next tick in
 /// Amsterdam on the application's clock, the planner's event trigger by the event it is registered under, the
-/// review board's webhook with its address, the last run a trigger started, and an agent that is paused marked on
+/// review board's webhook with its address (in full below the public address the sample's settings name, AO-25), the last run a trigger started, and an agent that is paused marked on
 /// every trigger of its own. The host is the agent run host of Program.cs's agents, with a class of its own, so
 /// the test pauses the planner without touching other evidence.
 /// </summary>
@@ -68,6 +68,9 @@ public sealed class AssistantScheduleSamplesTests(AssistantAgentRunSampleHost ho
         Assert.Equal((NhAssistantDataTriggerSources.Event, SampleProjectPlannerComposition.TaskCompletedEvent), (taskCompleted.Source, taskCompleted.Event));
         var reviewBoard = Assert.Single(schedule.Triggers, trigger => trigger.TriggerId == SampleIntakeReviewerComposition.ReviewBoardTriggerId);
         Assert.Equal("triggers/" + SampleIntakeReviewerComposition.ReviewBoardTriggerId, reviewBoard.WebhookPath);
+        // AO-25: the full address below the public address the sample's settings name, which the administration shows
+        // instead of building one from its own origin.
+        Assert.Equal(AssistantAgentRunSampleHost.PublicBaseUrl + "/triggers/" + SampleIntakeReviewerComposition.ReviewBoardTriggerId, reviewBoard.WebhookAddress);
         var intake = Assert.Single(schedule.Triggers, trigger => trigger.TriggerId == SampleIntakeReviewerComposition.TriggerId);
         Assert.Equal((started.RunId, started.ConversationId, ProjectSubjects.IdOf(project)), (intake.LastRun?.RunId, (Guid?)intake.LastRun?.ConversationId, intake.LastRun?.SubjectId));
 

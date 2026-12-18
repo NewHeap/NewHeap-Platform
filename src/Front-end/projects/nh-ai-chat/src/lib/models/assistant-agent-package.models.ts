@@ -506,6 +506,11 @@ export interface AgentPackagePart {
    * for the first time; missing otherwise, also for a refused part.
    */
   joinsPackage?: boolean | null;
+  /**
+   * For a webhook trigger part: its full public address on this host when the server has
+   * `NewHeap:AI:Assistant:PublicBaseUrl` (AO-25), which the calling system posts to; missing otherwise.
+   */
+  webhookAddress?: string | null;
 }
 
 /** What an import would do: the parts per agent in dependency order, left-behind agents and parts last. */

@@ -2101,6 +2101,7 @@
         "changed-locally": "Changed locally",
         "changed-locally-hint": "Someone changed it here since it was imported; the import overwrites that change.",
         "webhook-secret-to-fetch": "This webhook gets a new secret here: a package never carries one. Fetch it with the trigger and give it to the calling system.",
+        "webhook-address": "The calling system posts to",
         "as-candidate": "Will be saved as a candidate",
         "saved-as-candidate": "Saved as a candidate",
         "waits-as-candidate": "Waits as a candidate",
@@ -2279,6 +2280,7 @@
         "new-title": "New agent with help",
         "new-description": "Describe what the agent should do. The agent builder proposes the agent and creates it after your approval; you then continue on its page with the same chat.",
         "new-context": "New agent",
+        "unavailable": "The agent builder is not switched on in this application. Make the agent with \"New agent\" instead.",
         "open": "Open the agent builder",
         "close": "Close the chat",
         "rights": "The agent builder works with your own rights and never goes beyond what the code allows. Its card says so when a change alters whose rights an agent works with or removes something. It never handles secrets: connecting MCP servers and their credentials stays in these screens."
@@ -2639,6 +2641,11 @@
           "allowed": "The application allows running without approval: a kind of action runs alone where an administrator put its switch live.",
           "shadow-only": "The application allows shadow only: every live switch reads as shadow, so nothing runs without approval.",
           "off": "The application has running without approval off: every switch reads as off, so nothing runs without approval.",
+          "lowered-by": {
+            "code": "Lowered by the application's code.",
+            "configuration": "Lowered by this installation's configuration.",
+            "source": "Lowered by the application's own setting {{name}}."
+          },
           "max-per-day": "At most {{max}} runs per agent and kind of action a day.",
           "no-max": "No daily maximum of the application.",
           "fallback": "A live switch returns to shadow by itself after {{failures}} failed, stale or uncertain runs within {{hours}} hours.",
@@ -2686,6 +2693,18 @@
           "reason": {
             "repeated-failures": "Returned to shadow after repeated failed, stale or uncertain runs"
           }
+        },
+        "changes": {
+          "title": "Changes of the switches",
+          "kind": {
+            "went-live": "Went live",
+            "raised-to-shadow": "Raised to shadow",
+            "lowered": "Lowered",
+            "fell-back": "Fell back to shadow",
+            "changed": "Changed"
+          },
+          "modes": "From {{from}} to {{to}}",
+          "truncated": "The period has more changes than the {{count}} listed here."
         },
         "runs": {
           "title": "Newest runs",

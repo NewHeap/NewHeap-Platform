@@ -129,6 +129,8 @@ export class NhAssistantMockRunConfiguration {
   private readonly webhookSecrets = new Map<string, StoredWebhookSecret>();
   /** The application's ceiling of webhook triggers as data; `null` while they exist in code only. */
   private readonly webhookCeiling: WebhookTriggerCeiling | null;
+  /** AO-25: the public address of the assistant's endpoints, without a trailing slash; `null` without one. */
+  private readonly publicBaseUrl: string | null;
   private readonly consultations: NhAssistantMockConsultations;
   private readonly catalog: RunCatalog;
   private readonly codeTriggers: (CodeTrigger & { agentId: string })[];
@@ -201,6 +203,7 @@ export class NhAssistantMockRunConfiguration {
       ...(scenario.webhookTriggersAsData ? { webhookTriggers: scenario.webhookTriggersAsData } : {})
     };
     this.webhookCeiling = scenario.webhookTriggersAsData ?? null;
+    this.publicBaseUrl = scenario.publicBaseUrl?.trim().replace(/\/+$/, '') || null;
     this.codeTriggers = (scenario.codeTriggers ?? []).map(trigger => ({
       ...trigger,
       skillId: trigger.skillId ?? null,
@@ -966,6 +969,7 @@ export class NhAssistantMockRunConfiguration {
       ...shown,
       webhook: {
         path: `triggers/${trigger.triggerId}`,
+        address: this.addressOf(trigger.triggerId),
         secretToFetch: secret !== undefined && !secret.fetched,
         secretCreatedAt: secret?.createdAt ?? null,
         secretRotatedAt: secret?.rotatedAt ?? null,
@@ -1009,9 +1013,15 @@ export class NhAssistantMockRunConfiguration {
       triggerId,
       secret: secret.secret,
       path: `triggers/${triggerId}`,
+      address: this.addressOf(triggerId),
       createdAt: secret.createdAt,
       previousSecretValidUntil: previousValidUntil
     };
+  }
+
+  /** AO-25: a webhook trigger's full address below the server's public address; `null` without one. */
+  private addressOf(triggerId: string): string | null {
+    return this.publicBaseUrl === null ? null : `${this.publicBaseUrl}/triggers/${encodeURIComponent(triggerId)}`;
   }
 
   /** `admin/agents/{id}/triggers/{triggerId}/candidate/{promote|discard|comparison}`. */

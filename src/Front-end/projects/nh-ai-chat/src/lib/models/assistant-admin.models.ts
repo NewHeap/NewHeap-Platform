@@ -228,7 +228,18 @@ export interface WithoutApprovalSetting {
   fallbackAfterFailures: number | null;
   /** How far back the failures count, in hours. */
   fallbackPeriodHours: number;
+  /**
+   * The layer that lowered `mode` below `allowed` (AO-24): `code`, `configuration` or the name of the
+   * application's own source of the setting; `null` while everything is allowed. Missing on older servers.
+   */
+  loweredBy?: WithoutApprovalSettingLayer | null;
 }
+
+/**
+ * What lowered the application's setting of running without approval (AO-24): its code, the installation's
+ * configuration, or a source of the application's own data by its name.
+ */
+export type WithoutApprovalSettingLayer = 'code' | 'configuration' | (string & {});
 
 /** The tools of an agent that allow running without approval. */
 export interface AgentWithoutApproval {
@@ -383,6 +394,41 @@ export interface WithoutApprovalReport {
   switches: WithoutApprovalReportSwitch[];
   /** The switches the platform returned to shadow within the period, newest first. */
   fallbacks: WithoutApprovalFallback[];
+  /**
+   * The history of the switches in the period (AO-30): every version written within it, newest first, at most
+   * `NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES`. Missing on older servers.
+   */
+  changes?: WithoutApprovalSwitchChange[];
+  /** The period had more changes than `changes` lists. */
+  changesTruncated?: boolean;
+}
+
+/**
+ * What a version of a switch did (AO-30): put it live, raised it from off to shadow, lowered it, the platform's
+ * fallback to shadow, or a change that kept the mode (the daily maximum, a changed contract or new rule scripts).
+ */
+export type WithoutApprovalChangeKind = 'went-live' | 'raised-to-shadow' | 'lowered' | 'fell-back' | 'changed';
+
+/** One version of a switch in the period of `GET admin/without-approval/report` (AO-30). */
+export interface WithoutApprovalSwitchChange {
+  agentId: string;
+  toolId: string;
+  /** The version written. */
+  version: number;
+  kind: WithoutApprovalChangeKind;
+  /** The mode of the version before it; `off` for the first version. */
+  fromMode: WithoutApprovalMode;
+  toMode: WithoutApprovalMode;
+  /** Who wrote it: a person's or the application's actor, `assistant-system` for the platform. */
+  changedBy: string;
+  changedAt: string;
+  /** Why the platform wrote it itself, such as `repeated-failures`; `null` for a person's version. */
+  reasonCode: WithoutApprovalReasonCode | null;
+  /** The reason given with the version. */
+  reason: string | null;
+  /** The administrator's daily maximum the version set, next to the one before it. */
+  maxRunsPerDay: number | null;
+  previousMaxRunsPerDay: number | null;
 }
 
 /**
@@ -400,6 +446,9 @@ export interface WithoutApprovalReportFilter {
 
 /** The most runs `GET admin/without-approval/report` lists. */
 export const NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_RUNS = 1000;
+
+/** The most changes of the switches `GET admin/without-approval/report` lists (AO-30). */
+export const NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES = 500;
 
 /**
  * Where a trigger comes from: an application event, a schedule tick or a signed webhook call. Another source
@@ -479,6 +528,11 @@ export interface ScheduleTrigger {
   nextTick: string | null;
   /** For a webhook: its address relative to the assistant's endpoints, `triggers/{triggerId}`. */
   webhookPath: string | null;
+  /**
+   * For a webhook: its full public address when the server has `NewHeap:AI:Assistant:PublicBaseUrl` (AO-25);
+   * `null` otherwise or from an older server.
+   */
+  webhookAddress?: string | null;
   /** The newest run it started; `null` before its first run. */
   lastRun: ScheduleTriggerRun | null;
 }
@@ -2079,6 +2133,12 @@ export interface WebhookTriggerCeiling {
 export interface DataTriggerWebhook {
   /** The address relative to the assistant's endpoints, `triggers/{triggerId}`, stable for the trigger. */
   path: string;
+  /**
+   * The full public address of the trigger when the server has `NewHeap:AI:Assistant:PublicBaseUrl` (AO-25):
+   * the address a calling system posts to. `null` otherwise or from an older server; the administration then
+   * builds it from its own API base.
+   */
+  address?: string | null;
   /** The secret in effect waits to be fetched: after the trigger was created or imported, until fetched once. */
   secretToFetch: boolean;
   secretCreatedAt: string | null;
@@ -2098,6 +2158,8 @@ export interface WebhookTriggerSecret {
   secret: string;
   /** The trigger's address relative to the assistant's endpoints. */
   path: string;
+  /** The trigger's full public address when the server has `NewHeap:AI:Assistant:PublicBaseUrl` (AO-25). */
+  address?: string | null;
   createdAt: string;
   /** After a rotation: until when the previous secret still verifies calls. */
   previousSecretValidUntil: string | null;

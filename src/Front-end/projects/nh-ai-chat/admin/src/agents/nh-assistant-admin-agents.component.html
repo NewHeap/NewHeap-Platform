@@ -23,7 +23,14 @@
       <button class="secondary back" type="button" data-back (click)="backToList()">
         <nh-assistant-icon name="chevron-down" />{{ 'nh-assistant.admin.agent-page.back' | translate }}
       </button>
-      <nh-assistant-agent-builder-chat [agent]="null" [startOpen]="true" (agentCreated)="onCreatedWithHelp($event)" />
+      <!-- AO-31: a location may name this view before the agents are read, or where the builder is off. -->
+      @if (buildsWithHelp()) {
+        <nh-assistant-agent-builder-chat [agent]="null" [startOpen]="true" (agentCreated)="onCreatedWithHelp($event)" />
+      } @else if (loading()) {
+        <p class="state" role="status">{{ 'nh-assistant.admin.loading' | translate }}</p>
+      } @else {
+        <p class="state" role="alert" data-agent-builder-unavailable>{{ 'nh-assistant.admin.agent-builder.unavailable' | translate }}</p>
+      }
     </div>
   }
   @case ('agent') {

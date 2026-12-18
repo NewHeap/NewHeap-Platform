@@ -41,6 +41,12 @@ namespace SampleProjectManagement.Api.Composition;
 /// (<c>NhAssistantTriggerFilterContext.IsOwnChange</c>), so a trigger of the keeper on the event skips the keeper's own
 /// follow-up on the project without a cause stamped on the event.
 /// </para>
+/// <para>
+/// The application's own data may lower the setting further for the next call: an administrator pauses running
+/// without approval in the sample's setting (<see cref="SampleAssistantAutonomy"/>), which
+/// <see cref="SampleAutonomySource"/> reads for every call, and the administration names it where it reports the
+/// setting (SPM-437).
+/// </para>
 /// Call it after <c>AddSampleIntakeReviewer</c>, which registers the project subject type and the task tool, and
 /// <c>AddSampleEquipmentOrders</c>, whose order desk shares the application's executor.
 /// </summary>
@@ -98,6 +104,7 @@ public static class SampleRoutineTasksComposition
         services.TryAddSingleton<SampleRoutinePlanningDesk>();
         services.TryAddScoped<SampleRoutineFollowUpExecutor>();
         services.TryAddScoped<SampleEquipmentOrderExecutor>();
+        services.TryAddSingleton<SampleAssistantAutonomy>();
         services.AddNewHeapPlatformAI(ai => ai.AddGeneratedToolCatalog<ProjectRoutineTaskAiToolsNhAiCatalog>());
 
         services.AddNewHeapAssistant(assistant => assistant
@@ -165,6 +172,9 @@ public static class SampleRoutineTasksComposition
                     NotOwnChangeFilter,
                     "Skips a follow-up that the agent's own approved proposal scheduled on this project.",
                     (_, trigger) => !trigger.IsOwnChange))
+            // AO-24: the sample's own setting may pause running without approval for the whole application, read for
+            // every call; it only lowers what code and configuration allow, and the administration names it (SPM-437).
+            .AddWithoutApprovalModeSource<SampleAutonomySource>()
             .AddScheduledTrigger(TriggerId, schedule => schedule
                 .StartAgent(AgentId)
                 .Cron("0 18 * * 1-5", SampleDeadlineAlertsComposition.TimeZone)

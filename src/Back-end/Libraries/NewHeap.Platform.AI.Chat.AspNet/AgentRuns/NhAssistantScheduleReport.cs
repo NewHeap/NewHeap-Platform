@@ -170,6 +170,12 @@ public sealed record NhAssistantScheduleTriggerDto(
     public string? WebhookPath { get; init; }
 
     /// <summary>
+    /// For a webhook: its full public address, <c>{PublicBaseUrl}/triggers/{triggerId}</c>, when the host has
+    /// <c>NewHeap:AI:Assistant:PublicBaseUrl</c> (AO-25); <see langword="null"/> otherwise.
+    /// </summary>
+    public string? WebhookAddress { get; init; }
+
+    /// <summary>
     /// The newest run the trigger started for its agent, live or in shadow, and for a candidate the newest run
     /// of this candidate version; <see langword="null"/> before its first run.
     /// </summary>
@@ -393,7 +399,10 @@ internal sealed class NhAssistantScheduleReportService(
             TimeZone = schedule ? trigger.TimeZone.Id : null,
             SubjectSet = schedule && trigger.DataVersion is not null ? trigger.BlockName : null,
             NextTick = schedule && trigger.Cron is { } cron ? NextTickOf(cron, trigger.TimeZone, now) : null,
-            WebhookPath = trigger.Source == NhAssistantTriggerSource.Webhook ? "triggers/" + trigger.Id : null
+            WebhookPath = trigger.Source == NhAssistantTriggerSource.Webhook ? NhAssistantWebhookSecretFactory.PathOf(trigger.Id) : null,
+            WebhookAddress = trigger.Source == NhAssistantTriggerSource.Webhook
+                ? NhAssistantPublicAddresses.WebhookAddressOf(assistantOptions.CurrentValue.PublicBaseUrl, trigger.Id)
+                : null
         };
     }
 

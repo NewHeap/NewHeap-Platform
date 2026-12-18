@@ -13,7 +13,7 @@ import {
   NhAssistantAdminWithoutApprovalReportComponent,
   NhAssistantWithoutApprovalSwitchTarget
 } from '../../../admin/src/public-api';
-import { WithoutApprovalReport, WithoutApprovalReportDay, WithoutApprovalReportRun } from '../models/assistant-admin.models';
+import { WithoutApprovalReport, WithoutApprovalReportDay, WithoutApprovalReportRun, WithoutApprovalSetting } from '../models/assistant-admin.models';
 import { provideNhAssistant } from '../provide-nh-assistant';
 import { NhAssistantAdminApiService } from '../services/nh-assistant-admin-api.service';
 import { NhAssistantPanelService } from '../services/nh-assistant-panel.service';
@@ -29,7 +29,7 @@ import { settleAdmin as settle } from './nh-assistant-admin-navigation';
 
 const runId = '00000000-0000-4000-8500-000000000777';
 
-function scenario(options: { canAdminister?: boolean; report?: NhAssistantMockWithoutApprovalReport } = {}): NhAssistantMockScenario {
+function scenario(options: { canAdminister?: boolean; report?: NhAssistantMockWithoutApprovalReport; setting?: Partial<WithoutApprovalSetting> } = {}): NhAssistantMockScenario {
   return {
     agents: [],
     turns: [],
@@ -56,14 +56,14 @@ function scenario(options: { canAdminister?: boolean; report?: NhAssistantMockWi
       ],
       runCatalog: { triggerEvents: [], subjectSets: [], ruleHandlers: [], approvalPolicies: [], profiles: [] },
       withoutApproval: {
-        setting: { mode: 'allowed', maxRunsPerDay: 20, fallbackAfterFailures: 3, fallbackPeriodHours: 24 },
+        setting: { mode: 'allowed', maxRunsPerDay: 20, fallbackAfterFailures: 3, fallbackPeriodHours: 24, ...options.setting },
         report: options.report
       }
     }
   };
 }
 
-async function configure(options: { canAdminister?: boolean; report?: NhAssistantMockWithoutApprovalReport; language?: string } = {}): Promise<void> {
+async function configure(options: { canAdminister?: boolean; report?: NhAssistantMockWithoutApprovalReport; language?: string; setting?: Partial<WithoutApprovalSetting> } = {}): Promise<void> {
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService({ fallbackLang: 'en' }),
@@ -133,6 +133,8 @@ describe('The view "Ran on its own" in the administration', () => {
     expect(setting.getAttribute('data-setting')).toBe('allowed');
     expect(text(setting.querySelector('[data-report-max-per-day]'))).toBe('At most 20 runs per agent and kind of action a day.');
     expect(text(setting.querySelector('[data-report-fallback]'))).toContain('after 3 failed, stale or uncertain runs within 24 hours');
+    // Nothing lowers an allowed setting, so no layer is named (AO-24).
+    expect(setting.querySelector('[data-report-lowered-by]')).toBeNull();
 
     // Per kind of action and agent: the runs and outcomes of the period, the busiest day against the maximum.
     const complete = element.querySelector('tr[data-report-kind="projects.complete-task"][data-report-agent-id="planner"]') as HTMLElement;
@@ -168,6 +170,34 @@ describe('The view "Ran on its own" in the administration', () => {
     expect(failed.querySelector('[data-report-executed-by-application]')).not.toBeNull();
     expect(failed.querySelector('[data-report-outcome-code]')).not.toBeNull();
     expect(element.querySelector('[data-report-truncated]')).toBeNull();
+
+    // AO-30: the history of the switches in the period, newest first, from which mode to which, by whom.
+    const changes = Array.from(element.querySelectorAll('[data-report-change-kind]')) as HTMLElement[];
+    expect(changes.map(item => [item.getAttribute('data-report-change-for'), item.getAttribute('data-report-change-kind'), item.getAttribute('data-report-change-version')])).toEqual([
+      ['planner/projects.schedule-follow-up', 'fell-back', '4'],
+      ['planner/projects.schedule-follow-up', 'changed', '3'],
+      ['planner/projects.schedule-follow-up', 'went-live', '2'],
+      ['planner/projects.complete-task', 'went-live', '2'],
+      ['planner/projects.schedule-follow-up', 'raised-to-shadow', '1'],
+      ['planner/projects.complete-task', 'raised-to-shadow', '1']
+    ]);
+    expect(text(changes[0])).toContain('Fell back to shadow: projects.schedule-follow-up · Project planner');
+    expect(text(changes[0].querySelector('[data-report-change-detail]'))).toContain('From Live to Shadow');
+    expect(text(changes[0].querySelector('[data-report-change-detail]'))).toContain('by the platform');
+    expect(text(changes[0].querySelector('[data-report-change-detail]'))).toContain('Returned to shadow after repeated failed, stale or uncertain runs');
+    expect(text(changes[3].querySelector('[data-report-change-detail]'))).toContain('At most 5 a day');
+    expect(text(changes[3].querySelector('[data-report-change-reason]'))).toBe('Routine work of the evening round.');
+    expect(element.querySelector('[data-report-changes-truncated]')).toBeNull();
+  });
+
+  it('names the layer that lowered the application\'s setting (AO-24)', async () => {
+    await configure({ setting: { mode: 'shadow-only', loweredBy: 'code' } });
+    const { element } = await render();
+    const setting = element.querySelector('[data-report-setting]') as HTMLElement;
+
+    expect(setting.getAttribute('data-setting')).toBe('shadow-only');
+    expect(setting.querySelector('[data-report-lowered-by]')?.getAttribute('data-layer')).toBe('code');
+    expect(text(setting.querySelector('[data-report-lowered-by]'))).toBe('Lowered by the application\'s code.');
   });
 
   it('says nothing ran when the period has no runs and no switch is on', async () => {
@@ -222,6 +252,7 @@ describe('The view "Ran on its own" in the administration', () => {
     expect(read.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ agentId: 'planner', toolId: 'projects.schedule-follow-up' }));
     expect(element.querySelectorAll('tr[data-report-kind]').length).toBe(1);
     expect(element.querySelectorAll('[data-report-run-id]').length).toBe(3);
+    expect(element.querySelectorAll('[data-report-change-kind]').length).toBe(4);
 
     await choose(fixture, element.querySelector('[data-report-period]') as HTMLSelectElement, '7');
     expect(read.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ from: today(-6), agentId: 'planner', toolId: 'projects.schedule-follow-up' }));
@@ -330,6 +361,8 @@ describe('The view "Ran on its own" in the administration', () => {
     expect(text(element.querySelector('h3'))).toBe('Zelf uitgevoerd');
     expect(text(element.querySelector('[data-report-fallbacks] h4'))).toBe('Teruggegaan naar schaduw');
     expect(text(element.querySelector('tr[data-report-kind="projects.complete-task"] [data-report-busiest-day]'))).toBe('4 van 5');
+    expect(text(element.querySelector('[data-report-changes] h4'))).toBe('Wijzigingen van de schakelaars');
+    expect(text(element.querySelector('[data-report-change-kind="fell-back"] [data-report-change-detail]'))).toContain('Van Live naar Schaduw');
   });
 
   it('is answered by the mock API as by the server: a fixed example within the filters, refused filters with their fields', async () => {
@@ -347,6 +380,11 @@ describe('The view "Ran on its own" in the administration', () => {
     const narrowed = (await call(`admin/without-approval/report?toolId=projects.complete-task&from=${today()}&maxRuns=2`)).body as WithoutApprovalReport;
     expect(narrowed.days.map(day => [day.toolId, day.runs])).toEqual([['projects.complete-task', 3]]);
     expect([narrowed.runs.length, narrowed.runsTruncated, narrowed.fallbacks.length]).toEqual([2, true, 0]);
+    // AO-30: the history narrows to the tool and the period as on the server.
+    expect((all.changes ?? []).length).toBe(6);
+    expect(narrowed.changes).toEqual([]);
+    const week = (await call(`admin/without-approval/report?toolId=projects.complete-task&from=${today(-6)}`)).body as WithoutApprovalReport;
+    expect((week.changes ?? []).map(item => [item.version, item.kind, item.fromMode, item.toMode])).toEqual([[2, 'went-live', 'shadow', 'live']]);
 
     const refused = await call(`admin/without-approval/report?from=${today(1)}&maxRuns=0&agentId=`);
     expect(refused.status).toBe(400);

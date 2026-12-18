@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using NewHeap.Platform.AI.Chat.Entities;
 using NewHeap.Platform.AI.Chat.Persistence;
 using NewHeap.Platform.AI.Chat.Runs;
@@ -118,16 +119,31 @@ internal sealed class NhAssistantWebhookSecretFactory(IDataProtectionProvider pr
     }
 
     /// <summary>
-    /// The address and the state of the secret of a webhook trigger, never the secret.
+    /// The full public address of a webhook trigger when the host has <see cref="NhAssistantOptions.PublicBaseUrl"/>
+    /// (AO-25), read per call so a reloaded configuration applies; <see langword="null"/> otherwise.
     /// </summary>
-    public static NhAssistantDataTriggerWebhookDto ToDto(string triggerId, AssistantAgentWebhookSecret? secret)
+    public string? AddressOf(string triggerId)
+    {
+        return NhAssistantPublicAddresses.WebhookAddressOf(
+            services.GetService<IOptionsMonitor<NhAssistantOptions>>()?.CurrentValue.PublicBaseUrl,
+            triggerId);
+    }
+
+    /// <summary>
+    /// The address and the state of the secret of a webhook trigger, never the secret, with its full public
+    /// <paramref name="address"/> when the host has one (AO-25).
+    /// </summary>
+    public static NhAssistantDataTriggerWebhookDto ToDto(string triggerId, AssistantAgentWebhookSecret? secret, string? address = null)
     {
         return new NhAssistantDataTriggerWebhookDto(
             PathOf(triggerId),
             secret is not null && secret.FetchedAt is null,
             secret?.CreatedAt,
             secret?.RotatedAt,
-            secret?.PreviousProtectedSecret is null ? null : secret.PreviousValidUntil);
+            secret?.PreviousProtectedSecret is null ? null : secret.PreviousValidUntil)
+        {
+            Address = address
+        };
     }
 
     /// <summary>
@@ -200,7 +216,10 @@ internal sealed class NhAssistantWebhookTriggerSecrets(
             plain,
             NhAssistantWebhookSecretFactory.PathOf(triggerId),
             secret.CreatedAt,
-            secret.PreviousProtectedSecret is null ? null : secret.PreviousValidUntil));
+            secret.PreviousProtectedSecret is null ? null : secret.PreviousValidUntil)
+        {
+            Address = secrets.AddressOf(triggerId)
+        });
     }
 
     public async Task<TaskResult<NhAssistantWebhookSecretDto>> RotateAsync(
@@ -244,7 +263,10 @@ internal sealed class NhAssistantWebhookTriggerSecrets(
             plain,
             NhAssistantWebhookSecretFactory.PathOf(triggerId),
             rotated.CreatedAt,
-            rotated.PreviousValidUntil));
+            rotated.PreviousValidUntil)
+        {
+            Address = secrets.AddressOf(triggerId)
+        });
     }
 
     /// <summary>

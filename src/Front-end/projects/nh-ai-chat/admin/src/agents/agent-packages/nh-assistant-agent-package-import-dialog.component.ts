@@ -62,6 +62,8 @@ interface ImportRow {
    * a package never carries one (AO-10).
    */
   webhookSecretToFetch: boolean;
+  /** The webhook trigger's public address on this host, when the server has one (AO-25); `null` otherwise. */
+  webhookAddress: string | null;
   /**
    * The import saves the part as the candidate next to its live version, or its candidate already is the
    * package's version (AO-18): the live version keeps running until an administrator sets it live.
@@ -552,6 +554,7 @@ export class NhAssistantAgentPackageImportDialogComponent {
       locked: this.lockedText(part.lockedFields),
       rightsChanges: this.rightsText(part.rightsChanges ?? []),
       webhookSecretToFetch: part.webhookSecretToFetch === true,
+      webhookAddress: part.webhookAddress ?? null,
       asCandidate: part.asCandidate === true,
       hostOwn: part.hostOwn === true,
       takeOver: part.part === 'agent' && (this.isJoining(part.agentId) || refusal?.takeOver === true),

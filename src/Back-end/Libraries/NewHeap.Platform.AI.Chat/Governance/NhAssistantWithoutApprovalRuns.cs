@@ -65,11 +65,63 @@ internal sealed class NhAssistantWithoutApprovalRuns(
     public DateOnly Today => DateOnly.FromDateTime(Now.UtcDateTime);
 
     /// <summary>
-    /// The setting in effect now: the stricter of code and the configuration, read for every call.
+    /// The setting in effect now, read for every call: the stricter of code and the configuration, value by
+    /// value, with the mode lowered further by every source of the application's data (AO-24), and the layer that
+    /// lowered it. A source that throws counts as off for this call and is logged.
     /// </summary>
-    public NhAssistantWithoutApprovalInEffect InEffect()
+    public async Task<NhAssistantWithoutApprovalInEffect> InEffectAsync(CancellationToken cancellationToken)
+    {
+        var setting = CodeAndConfiguration();
+        foreach (var source in services.GetServices<INhAssistantWithoutApprovalModeSource>())
+        {
+            if (setting.Mode == NhAssistantWithoutApprovalSetting.Off)
+            {
+                // Nothing can be lower; the layer above already named it.
+                break;
+            }
+
+            if (await ReadSourceAsync(source, cancellationToken) is { } allowed)
+            {
+                setting = setting.LoweredTo(allowed, source.Name);
+            }
+        }
+
+        services.GetService<NhAssistantWithoutApprovalSettingLog>()?.Report(setting);
+        return setting;
+    }
+
+    /// <summary>
+    /// The setting of code and the configuration alone, without the application's sources: the daily maximum and
+    /// the fallback, which no source changes.
+    /// </summary>
+    private NhAssistantWithoutApprovalInEffect CodeAndConfiguration()
     {
         return NhAssistantWithoutApprovalInEffect.Of(registration.WithoutApproval, options.CurrentValue.WithoutApproval);
+    }
+
+    /// <summary>
+    /// What one source allows; off when it throws, so a setting that cannot be read never lets more run alone.
+    /// </summary>
+    private async Task<NhAssistantWithoutApprovalSetting?> ReadSourceAsync(
+        INhAssistantWithoutApprovalModeSource source,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await source.ReadAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(
+                exception,
+                "The without-approval mode source {Source} could not be read; running without approval counts as off for this call.",
+                source.Name);
+            return NhAssistantWithoutApprovalSetting.Off;
+        }
     }
 
     /// <summary>
@@ -135,7 +187,9 @@ internal sealed class NhAssistantWithoutApprovalRuns(
         CancellationToken cancellationToken)
     {
         var tools = new HashSet<string>(StringComparer.Ordinal);
-        if (!canMutate || !RuleScriptsMay(agentId, agentSource) || InEffect().Mode != NhAssistantWithoutApprovalSetting.Allowed)
+        if (!canMutate
+            || !RuleScriptsMay(agentId, agentSource)
+            || (await InEffectAsync(cancellationToken)).Mode != NhAssistantWithoutApprovalSetting.Allowed)
         {
             return tools;
         }
@@ -358,7 +412,7 @@ internal sealed class NhAssistantWithoutApprovalRuns(
     /// </summary>
     private async Task FallBackIfDueAsync(AssistantWithoutApprovalRun run, CancellationToken cancellationToken)
     {
-        var setting = InEffect();
+        var setting = CodeAndConfiguration();
         if (setting.FallbackAfterFailures is not { } threshold)
         {
             return;
@@ -423,5 +477,44 @@ internal sealed class NhAssistantWithoutApprovalRuns(
                 fallback.ReasonCode,
                 cancellationToken);
         }
+    }
+}
+
+/// <summary>
+/// Tells the host's log when the setting of running without approval in effect changes on this host, with the
+/// layer that lowered it (AO-24): once per change rather than for every call, so an operator sees why switches read
+/// lower without a line per tool call.
+/// </summary>
+internal sealed class NhAssistantWithoutApprovalSettingLog(ILogger<NhAssistantWithoutApprovalSettingLog> logger)
+{
+    private readonly object _gate = new();
+    private NhAssistantWithoutApprovalSetting _mode = NhAssistantWithoutApprovalSetting.Allowed;
+    private string? _loweredBy;
+
+    /// <summary>Logs <paramref name="setting"/> when its mode or the layer that lowered it differs from the last one.</summary>
+    public void Report(NhAssistantWithoutApprovalInEffect setting)
+    {
+        ArgumentNullException.ThrowIfNull(setting);
+        lock (_gate)
+        {
+            if (_mode == setting.Mode && string.Equals(_loweredBy, setting.LoweredBy, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _mode = setting.Mode;
+            _loweredBy = setting.LoweredBy;
+        }
+
+        if (setting.LoweredBy is null)
+        {
+            logger.LogInformation("Running without approval is allowed again on this host.");
+            return;
+        }
+
+        logger.LogInformation(
+            "Running without approval is {Mode} on this host, lowered by {Layer}.",
+            NhAssistantWithoutApprovalSettings.Of(setting.Mode),
+            setting.LoweredBy);
     }
 }

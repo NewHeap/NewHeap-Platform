@@ -254,9 +254,25 @@ describe('Running without approval within the application\'s setting and bounds'
     expect(text(row.querySelector('[data-without-approval-runs-today]'))).toBe('4 of 20 runs without approval today');
     expect(Array.from(row.querySelectorAll('[data-without-approval-action]')).map(item => item.getAttribute('data-without-approval-action'))).toEqual(['off']);
 
-    // The mock refuses a step beyond the setting as the server does.
+    // The mock refuses a step beyond the setting as the server does, naming the layer that lowered it (AO-24).
     const live = await call('PUT', route, { mode: 'live', expectedVersion: 1 });
-    expect([live.status, live.body.code]).toEqual([409, 'assistant-without-approval-setting']);
+    expect([live.status, live.body.code, live.body.errors?.loweredBy]).toEqual([409, 'assistant-without-approval-setting', ['configuration']]);
+    expect(text(section.querySelector('[data-without-approval-lowered-by]'))).toBe('Lowered by this installation\'s configuration.');
+  });
+
+  it('names the application\'s own setting that lowered running without approval (AO-24)', async () => {
+    await configure(true, 'en', false, {
+      setting: { mode: 'shadow-only', loweredBy: 'installation-autonomy' },
+      switches: [{ agentId: 'planner', toolId: 'projects.complete-task', mode: 'live' }]
+    });
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    const page = await openAgent(fixture, element, 'planner', 'rollout');
+    const lowered = page.querySelector('[data-without-approval-lowered-by]') as HTMLElement;
+
+    expect(lowered.getAttribute('data-layer')).toBe('installation-autonomy');
+    expect(text(lowered)).toBe('Lowered by the application\'s own setting installation-autonomy.');
+    const live = await call('PUT', route, { mode: 'live', expectedVersion: 1 });
+    expect(live.body.errors?.loweredBy).toEqual(['installation-autonomy']);
   });
 
   it('lets nothing on under a setting that is off', async () => {
@@ -323,6 +339,7 @@ describe('Running without approval within the application\'s setting and bounds'
     const page = await openAgent(fixture, element, 'planner', 'rollout');
 
     expect(text(page.querySelector('[data-without-approval-setting]'))).toContain('Deze applicatie staat alleen schaduw toe');
+    expect(text(page.querySelector('[data-without-approval-lowered-by]'))).toBe('Verlaagd door de configuratie van deze installatie.');
   });
 });
 

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.7",
   "backEnd": {
-    "hash": "505e9034ba0119556b61ea12d117652d9259613bf8701c48ec3dfeee47238938",
-    "declarationCount": 15598,
+    "hash": "90241466e5821c13feebddb466f296c529d8ba76e6ac3defb5a6e338128bf1b9",
+    "declarationCount": 15631,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -4375,11 +4375,19 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
-        "declaration": "public sealed record NhAssistantDataTriggerWebhookDto( string Path, bool SecretToFetch, DateTimeOffset? SecretCreatedAt, DateTimeOffset? SecretRotatedAt, DateTimeOffset? PreviousSecretValidUntil);"
+        "declaration": "public sealed record NhAssistantDataTriggerWebhookDto( string Path, bool SecretToFetch, DateTimeOffset? SecretCreatedAt, DateTimeOffset? SecretRotatedAt, DateTimeOffset? PreviousSecretValidUntil) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
-        "declaration": "public sealed record NhAssistantWebhookSecretDto( string TriggerId, string Secret, string Path, DateTimeOffset CreatedAt, DateTimeOffset? PreviousSecretValidUntil);"
+        "declaration": "public string? Address { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
+        "declaration": "public sealed record NhAssistantWebhookSecretDto( string TriggerId, string Secret, string Path, DateTimeOffset CreatedAt, DateTimeOffset? PreviousSecretValidUntil) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
+        "declaration": "public string? Address { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentConfiguration.cs",
@@ -5231,6 +5239,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
+        "declaration": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? WebhookAddress { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageContracts.cs",
         "declaration": "public static class NhAssistantPackagePartOutcomes {"
       },
       {
@@ -5815,7 +5827,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackagePlan.cs",
-        "declaration": "public NhAssistantAgentPackagePartDto ToDto() {"
+        "declaration": "public NhAssistantAgentPackagePartDto ToDto(Func<string, string?>? webhookAddress = null)"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageService.cs",
@@ -8139,6 +8151,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
+        "declaration": "public string? WebhookAddress { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantScheduleReport.cs",
         "declaration": "public NhAssistantScheduleRunDto? LastRun { get; init; }"
       },
       {
@@ -8547,7 +8563,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWebhookTriggerSecrets.cs",
-        "declaration": "public static NhAssistantDataTriggerWebhookDto ToDto(string triggerId, AssistantAgentWebhookSecret? secret) {"
+        "declaration": "public string? AddressOf(string triggerId) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWebhookTriggerSecrets.cs",
+        "declaration": "public static NhAssistantDataTriggerWebhookDto ToDto(string triggerId, AssistantAgentWebhookSecret? secret, string? address = null)"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWebhookTriggerSecrets.cs",
@@ -8635,6 +8655,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApproval.cs",
+        "declaration": "public string? LoweredBy { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApproval.cs",
         "declaration": "public sealed record NhAssistantWithoutApprovalVersionDto( int Version, string Mode, string ChangedBy, DateTimeOffset ChangedAt, string? Reason, string ContractHash) {"
       },
       {
@@ -8699,7 +8723,19 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
-        "declaration": "public sealed record NhAssistantWithoutApprovalReportDto( NhAssistantWithoutApprovalSettingDto Setting, DateOnly From, DateOnly To, IReadOnlyList<NhAssistantWithoutApprovalDayDto> Days, IReadOnlyList<NhAssistantWithoutApprovalRunDto> Runs, bool RunsTruncated, IReadOnlyList<NhAssistantWithoutApprovalReportSwitchDto> Switches, IReadOnlyList<NhAssistantWithoutApprovalFallbackDto> Fallbacks);"
+        "declaration": "public const int MaxChanges = 500;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
+        "declaration": "public sealed record NhAssistantWithoutApprovalReportDto( NhAssistantWithoutApprovalSettingDto Setting, DateOnly From, DateOnly To, IReadOnlyList<NhAssistantWithoutApprovalDayDto> Days, IReadOnlyList<NhAssistantWithoutApprovalRunDto> Runs, bool RunsTruncated, IReadOnlyList<NhAssistantWithoutApprovalReportSwitchDto> Switches, IReadOnlyList<NhAssistantWithoutApprovalFallbackDto> Fallbacks) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
+        "declaration": "public IReadOnlyList<NhAssistantWithoutApprovalSwitchChangeDto> Changes { get; init; } = [];"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
+        "declaration": "public bool ChangesTruncated { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
@@ -8740,6 +8776,26 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
         "declaration": "public sealed record NhAssistantWithoutApprovalFallbackDto( string AgentId, string ToolId, int Version, string ReasonCode, DateTimeOffset At, int LiveVersion);"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
+        "declaration": "public sealed record NhAssistantWithoutApprovalSwitchChangeDto( string AgentId, string ToolId, int Version, string Kind, string FromMode, string ToMode, string ChangedBy, DateTimeOffset ChangedAt) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
+        "declaration": "public string? ReasonCode { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
+        "declaration": "public string? Reason { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
+        "declaration": "public int? MaxRunsPerDay { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
+        "declaration": "public int? PreviousMaxRunsPerDay { get; init; }"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalReport.cs",
@@ -26167,7 +26223,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Governance/NhAssistantWithoutApprovalRuns.cs",
-        "declaration": "public NhAssistantWithoutApprovalInEffect InEffect() {"
+        "declaration": "public async Task<NhAssistantWithoutApprovalInEffect> InEffectAsync(CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Governance/NhAssistantWithoutApprovalRuns.cs",
@@ -26212,6 +26268,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Governance/NhAssistantWithoutApprovalRuns.cs",
         "declaration": "public async Task EnqueueAsync(AssistantApproval approval, AssistantThread thread, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Governance/NhAssistantWithoutApprovalRuns.cs",
+        "declaration": "public void Report(NhAssistantWithoutApprovalInEffect setting) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Governance/NhAssistantWithoutApprovalSwitches.cs",
@@ -26688,6 +26748,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
         "declaration": "public NhAssistantBuilder ConfigureWithoutApproval(Action<NhAssistantWithoutApprovalOptions> configure) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
+        "declaration": "public NhAssistantBuilder AddWithoutApprovalModeSource<TSource>() where TSource : class, INhAssistantWithoutApprovalModeSource {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantBuilder.cs",
@@ -30975,6 +31039,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
+        "declaration": "public string? PublicBaseUrl { get; set; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantOptions.cs",
         "declaration": "public const string DefaultHubPath = \"/hub/assistant\";"
       },
       {
@@ -31168,6 +31236,14 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantProposalRevalidation.cs",
         "declaration": "public NhAssistantRevalidationBuilder<TEvent> ScopeKey(Func<TEvent, string?> scopeKey) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantPublicAddresses.cs",
+        "declaration": "public static string? WebhookAddressOf(string? publicBaseUrl, string triggerId) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantPublicAddresses.cs",
+        "declaration": "public static void Validate(string? publicBaseUrl, bool allowLoopbackHttp) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantResults.cs",
@@ -31903,7 +31979,35 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public interface INhAssistantWithoutApprovalModeSource {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public static class NhAssistantWithoutApprovalLayers {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public const string Code = \"code\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public const string Configuration = \"configuration\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public const int MaxNameLength = 64;"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public string? LoweredBy { get; init; }"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
         "declaration": "public static NhAssistantWithoutApprovalInEffect Of( NhAssistantWithoutApprovalOptions? code, NhAssistantWithoutApprovalOptions? configured) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public NhAssistantWithoutApprovalInEffect LoweredTo(NhAssistantWithoutApprovalSetting allowed, string name) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
@@ -32008,6 +32112,30 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
         "declaration": "public const string RepeatedFailures = \"repeated-failures\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public static class NhAssistantWithoutApprovalChangeKinds {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public const string WentLive = \"went-live\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public const string RaisedToShadow = \"raised-to-shadow\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public const string Lowered = \"lowered\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public const string FellBack = \"fell-back\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantWithoutApprovalOptions.cs",
+        "declaration": "public const string Changed = \"changed\";"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Notifications/NhAssistantAgentNotificationTexts.cs",
@@ -34760,6 +34888,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantWithoutApprovalStore.cs",
         "declaration": "public async Task<IReadOnlyList<AssistantAgentToolSwitch>> GetPlatformVersionsAsync( DateTimeOffset from, DateTimeOffset to, string? agentId, string? toolId, CancellationToken cancellationToken) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Persistence/NhAssistantWithoutApprovalStore.cs",
+        "declaration": "public async Task<IReadOnlyList<NhAssistantWithoutApprovalSwitchChange>> GetChangesAsync( DateTimeOffset from, DateTimeOffset to, string? agentId, string? toolId, int take, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Personalization/NhAssistantDefaultPreferences.cs",
@@ -67182,7 +67314,17 @@
       "NhAssistantAuditEventKind.AgentStepWithdrawn",
       "NhAssistantExecutionContext",
       "NhAssistantTriggerCause",
-      "NhAssistantTriggerCauseSources"
+      "NhAssistantTriggerCauseSources",
+      "INhAssistantWithoutApprovalModeSource",
+      "AddWithoutApprovalModeSource",
+      "NhAssistantWithoutApprovalLayers",
+      "WithoutApprovalSettingLayer",
+      "NhAssistantWithoutApprovalSwitchChangeDto",
+      "NhAssistantWithoutApprovalChangeKinds",
+      "WithoutApprovalSwitchChange",
+      "WithoutApprovalChangeKind",
+      "NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES",
+      "NhAssistantOptions.PublicBaseUrl"
     ],
     "nh-ai-alerts": [
       "AddAlertKind",
@@ -68762,6 +68904,9 @@
       "NH_ASSISTANT_AGENT_TABS",
       "nhAssistantAgentTab",
       "NhAssistantAgentsLocation",
+      "NhAssistantNewAgentView",
+      "NH_ASSISTANT_NEW_AGENT_VIEWS",
+      "nhAssistantNewAgentView",
       "NhAssistantAdminAgentsComponent",
       "NhAssistantAdminAgentEditorComponent",
       "NhAssistantAgentEditorSection",

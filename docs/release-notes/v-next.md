@@ -282,3 +282,89 @@ changes.
 | Breaking change | Required action |
 | --- | --- |
 | The import dialog sends `join` instead of a `relink` of the whole agent to let an existing agent join a package. | Update the server with the library; a host on an older server ignores `join` and still refuses such an agent with `assistant-agent-exists`. |
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: a per-call source that lowers running without approval (AO-24)
+
+- `INhAssistantWithoutApprovalModeSource`, registered with `AddWithoutApprovalModeSource<TSource>()` (scoped, several
+  allowed), feeds the application's own data into the setting of running without approval for the whole application:
+  read for every call, every change of a switch and every view of the administration, it answers the highest
+  `NhAssistantWithoutApprovalSetting` the data allows now, or `null`. It only lowers the mode: the mode in effect is
+  the strictest of code (`ConfigureWithoutApproval`), configuration (`NewHeap:AI:Assistant:WithoutApproval`) and every
+  source. An undefined value counts as `Off`; a source that throws counts as `Off` for that call and is logged as an
+  error. The daily maximum keeps its data layer in each switch, and the fallback stays with code and configuration.
+- Where the setting is reported, the platform names the layer that lowered it: `NhAssistantWithoutApprovalSettingDto.LoweredBy`
+  (`setting.loweredBy` of `GET admin/agents/{id}/without-approval` and `GET admin/without-approval/report`: `code`,
+  `configuration` (`NhAssistantWithoutApprovalLayers`) or the source's `Name`), the field error `loweredBy` of
+  `409 assistant-without-approval-setting`, and one information line in the host's log per change of the setting in
+  effect.
+- A source's `Name` is dash-case, at most 64 characters, unique and neither `code` nor `configuration`; the host does
+  not start otherwise.
+- **An application that feeds its own data into `NhAssistantOptions.WithoutApproval` with a post-configure, a change
+  token or a poller should move to a source**: it is read per call without a reload, the administration names it as
+  the layer that lowered the setting, and code and configuration stay a ceiling it cannot raise. Without a source
+  nothing changes.
+
+## @newheap/platform-ai-chat: the layer that lowered running without approval (AO-24)
+
+- `WithoutApprovalSetting.loweredBy` (`WithoutApprovalSettingLayer`: `code`, `configuration` or the name of the
+  application's source). An agent's Rollout and "Ran on its own" say next to the setting what lowered it ("Lowered by
+  the application's code", "… this installation's configuration", "… the application's own setting {name}"), in
+  English and Dutch.
+- The mock API takes `withoutApproval.setting.loweredBy` (`configuration` by default below `allowed`) and answers the
+  refusal `assistant-without-approval-setting` with `errors.loweredBy`, as the server does.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: the history of the switches in "Ran on its own" (AO-30)
+
+- `INhAssistantWithoutApprovalReport` and `GET admin/without-approval/report` add `Changes` (`changes`): every version a
+  switch for running without approval got within the period, newest first, at most 500
+  (`NhAssistantWithoutApprovalReportQuery.MaxChanges`, `ChangesTruncated` when there were more), as
+  `NhAssistantWithoutApprovalSwitchChangeDto` with its `Kind` (`NhAssistantWithoutApprovalChangeKinds`: `went-live`,
+  `raised-to-shadow`, `lowered`, `fell-back` with the platform's `ReasonCode`, or `changed` when the mode stayed),
+  `FromMode` and `ToMode`, `ChangedBy` (`assistant-system` for the platform), `ChangedAt`, the `Reason` and the daily
+  maximum next to the previous one. The report's filters narrow it to an agent, a tool and the period.
+- It is read from the switches' append-only versions in one query on SQL Server and PostgreSQL: no migration. An
+  application that kept its own outbox of switch changes for reporting can read it here instead.
+
+## @newheap/platform-ai-chat: the history of the switches in "Ran on its own" (AO-30)
+
+- "Ran on its own" shows "Changes of the switches": per version what it did ("Went live", "Raised to shadow",
+  "Lowered", "Fell back to shadow", "Changed"), from which mode to which, the version, by whom and when, a new daily
+  maximum, the platform's reason and the reason given, each opening its switch on the agent's Rollout, in English and
+  Dutch.
+- `WithoutApprovalReport.changes` and `changesTruncated` with `WithoutApprovalSwitchChange`,
+  `WithoutApprovalChangeKind` and `NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES`; the mock API's example carries a
+  history of both switches, narrowed by the filters as on the server, or the scenario's
+  `withoutApproval.report.changes`.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: a public base address for webhook triggers (AO-25)
+
+- `NewHeap:AI:Assistant:PublicBaseUrl` (`NhAssistantOptions.PublicBaseUrl`) names the public address of the assistant's
+  endpoints, route prefix included, such as `https://api.example.com/api/assistant`. The platform then reports the full
+  address of every webhook trigger, `{PublicBaseUrl}/triggers/{triggerId}`, next to the path: `Address` of
+  `NhAssistantDataTriggerWebhookDto` (the run configuration) and `NhAssistantWebhookSecretDto` (a fetched or rotated
+  secret), `WebhookAddress` of `NhAssistantScheduleTriggerDto` (the view "Schedule", webhooks in code included) and of
+  `NhAssistantAgentPackagePartDto` (a webhook trigger part of a package preview or import).
+- The value is checked when the host starts: an absolute https URL without a query, a fragment or user information,
+  or http on a loopback host outside Production; anything else stops the host. Without the key nothing changes.
+- **An application whose API lives at another address than its administration, or behind a proxy that rewrites the
+  path, should set it**, so administrators hand calling systems the right address.
+
+## @newheap/platform-ai-chat: a public base address for webhook triggers (AO-25)
+
+- The webhook trigger in the run configuration, "Schedule" and the package import dialog show the server's full
+  address when it has one (`DataTriggerWebhook.address`, `WebhookTriggerSecret.address`, `ScheduleTrigger.webhookAddress`,
+  `AgentPackagePart.webhookAddress`), and otherwise keep building it from the administration's own API base. The
+  import dialog names it per webhook trigger part ("The calling system posts to", in English and Dutch).
+- The mock API takes `admin.publicBaseUrl` and names every webhook trigger's address below it, as the server does.
+
+## @newheap/platform-ai-chat: the administration's location opens a new agent and the agent builder (AO-31)
+
+- `NhAssistantAdminLocation.newAgent` (`NhAssistantNewAgentView`: `form` for "New agent", `with-help` for "New agent with
+  help") opens those views from a host's location, such as a link or the application's own button, without pressing the
+  administration's buttons; `nh-assistant-admin-agents` takes it as `newAgent`. `nhAssistantNewAgentView` reads it from a
+  URL parameter and `NH_ASSISTANT_NEW_AGENT_VIEWS` lists the views.
+- `locationChange` of `nh-assistant-admin` and `navigated` of `nh-assistant-admin-agents` name `newAgent` only while
+  such a view is open, so a host that does not keep it reports exactly the same locations as before; a location
+  without it closes the view, as the browser's back button does.
+- "New agent with help" opened by a location where the application has no agent builder says so ("The agent builder is
+  not switched on in this application", in English and Dutch) instead of a chat.

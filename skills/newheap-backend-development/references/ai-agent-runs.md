@@ -1294,6 +1294,19 @@ administration's trigger form offers the source only where the catalog allows it
 signing and the limits, shows a secret once after creating the trigger or rotating it, and lets an
 administrator fetch a secret that waits.
 
+Name the public address of the assistant's endpoints when the API lives elsewhere than the administration, or
+behind a proxy that rewrites its path (AO-25, SPM-419): `NewHeap:AI:Assistant:PublicBaseUrl` (`NhAssistantOptions.PublicBaseUrl`)
+is the absolute URL that `MapNewHeapAssistant` serves at for callers outside the application, route prefix included,
+such as `https://api.example.com/api/assistant`. The platform then reports the full address of every webhook trigger,
+`{PublicBaseUrl}/triggers/{triggerId}`, next to the path relative to its endpoints: `Address` of
+`NhAssistantDataTriggerWebhookDto` (the run configuration) and of `NhAssistantWebhookSecretDto` (the secret's one
+response and a rotation), `WebhookAddress` of `NhAssistantScheduleTriggerDto` (the view "Schedule", code webhooks
+included) and of `NhAssistantAgentPackagePartDto` (a webhook trigger part of a preview and an import), read per
+request. It is an absolute https URL without a query, a fragment or user information, or http on a loopback host
+outside Production; any other value stops the host at startup. The administration shows the server's address when
+it has one and otherwise keeps building it from its own API base; without the key nothing changes. The mock API takes
+`admin.publicBaseUrl`.
+
 Let administrators choose which objects a data schedule works on without a developer with subject sets
 composed in the administration (AO-9, SPM-417), over sources code declares: `AddGatewaySubjectSource(resource,
 subjectType, idField = "id", maxSubjectsPerTick = 100)` names a resource of the API bridge gateway that lists
@@ -2439,6 +2452,26 @@ before the tool ran, which never counts, or `pending`). `INhAssistantWithoutAppr
 per agent, tool and day the runs and outcomes, the newest runs with the switch version that let each run, the switches
 that are not off with their daily maximum in effect, and the switches that fell back and why.
 
+Feed the application's own data into the setting through a source, not through the options (AO-24, SPM-437). An
+application whose administrators pause running alone in the application itself, for example during an audit or an
+incident, implements `INhAssistantWithoutApprovalModeSource` and registers it with
+`AddWithoutApprovalModeSource<TSource>()` (scoped, so it may read the application's database; several may be added).
+`ReadAsync` answers the highest `NhAssistantWithoutApprovalSetting` the data allows now, or `null` when it lowers
+nothing; it is read for every call, every change of a switch and every view of the administration, so keep it cheap
+and cache the value, clearing the cache when it changes. A source only lowers the mode: the mode in effect is the
+strictest of code, configuration and every source, an undefined value counts as `Off`, and a source that throws counts
+as `Off` for that call and is logged as an error, so a setting that cannot be read never lets more run alone. The daily
+maximum keeps its data layer in each switch and the fallback stays with code and configuration. Where the setting is
+reported the platform names the layer that lowered it: `setting.loweredBy` of `GET admin/agents/{id}/without-approval`
+and of the report (`NhAssistantWithoutApprovalSettingDto.LoweredBy`: `code`, `configuration`
+(`NhAssistantWithoutApprovalLayers`) or the source's `Name`, the layer above naming it when they agree), the field error
+`loweredBy` of `409 assistant-without-approval-setting`, and one log line per change of the setting in effect on a
+host. A source's `Name` is dash-case, at most 64 characters, unique and neither `code` nor `configuration`, or the host
+does not start. Replace a post-configure of `NhAssistantOptions.WithoutApproval` fed by a change token or a poller
+with a source: it names itself to the administrator, and code and configuration stay a ceiling it cannot raise. The
+administration shows the layer next to the setting on an agent's Rollout and in "Ran on its own"; the mock API takes
+`withoutApproval.setting.loweredBy` (`configuration` by default below `allowed`).
+
 Watch what ran on its own across agents before you widen anything (AO-12, SPM-413). `GET admin/without-approval/report`
 serves `INhAssistantWithoutApprovalReport` behind the administration policy: `from` and `to` (days as `yyyy-MM-dd` on
 the application's clock, the last 30 days up to today by default, at most 366 days), `agentId`, `toolId` and `maxRuns`
@@ -2453,6 +2486,19 @@ source and outcome. A run opens as in the runs view and its conversation in the 
 switch on its agent's Rollout, which the page reports through `locationChange`. A host that switches over
 `NhAssistantAdminTab` exhaustively handles `without-approval`. The mock API answers a fixed example, or the scenario's
 `admin.withoutApproval.report`.
+
+Read the history of the switches from the report instead of keeping an outbox of switch changes (AO-30, SPM-413).
+The report's `Changes` (`NhAssistantWithoutApprovalSwitchChangeDto`) list every version a switch got within the period,
+newest first and at most 500 (`NhAssistantWithoutApprovalReportQuery.MaxChanges`, with `ChangesTruncated` when there were
+more), read from the switches' append-only versions with no table of their own: `Kind`
+(`NhAssistantWithoutApprovalChangeKinds`: `went-live`, `raised-to-shadow` from off, `lowered` by a person or the
+application, `fell-back` when the platform wrote it with a `ReasonCode` such as `repeated-failures`, and `changed` when
+the mode stayed and only the daily maximum, the contract or the rule scripts changed), `FromMode` (`off` before the first
+version, also read from a version before the period) and `ToMode`, `ChangedBy` (`assistant-system` for the platform) and
+`ChangedAt` on the application's clock, the `Reason` given with it and its `MaxRunsPerDay` next to
+`PreviousMaxRunsPerDay`. The filters of the report narrow it to an agent, a tool and the period. "Ran on its own" shows it as
+"Changes of the switches", each opening its switch on the agent's Rollout; the mock API's example carries a history
+(`NhAssistantMockWithoutApprovalReport.changes`). Assert the history on both providers when you test the report.
 
 See what starts the agents when across agents (AO-12, SPM-419). `GET admin/schedule` serves `INhAssistantScheduleReport`
 behind the administration policy: every trigger in effect of every agent, in code and defined as data, read through the

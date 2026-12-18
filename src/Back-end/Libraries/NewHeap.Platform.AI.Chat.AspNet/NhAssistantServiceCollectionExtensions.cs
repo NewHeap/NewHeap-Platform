@@ -412,6 +412,8 @@ internal sealed class NhAssistantStartupValidator(
                 + "for example AddNewHeapPlatformAI(ai => ai.UseBudgetManager<TManager>()) or ai.UseInMemoryBudget(...).");
         }
 
+        // AO-24: the application's sources of the setting of running without approval name themselves where they lowered it.
+        NhAssistantWithoutApprovalLayers.Validate(provider.GetServices<INhAssistantWithoutApprovalModeSource>());
         // Invalid push keys or limits fail here instead of at the first notification.
         options.Value.Push.Validate();
         // FB87-4: a time zone for alerts the host does not know fails here instead of at the first digest.
@@ -455,6 +457,8 @@ internal sealed class NhAssistantStartupValidator(
             throw new InvalidOperationException(
                 "NewHeap:AI:Assistant:Mcp:AllowLoopback is for development and test hosts; turn it off in Production.");
         }
+        // AO-25: the public address of the assistant's endpoints is https, or http on a loopback host outside Production.
+        NhAssistantPublicAddresses.Validate(options.Value.PublicBaseUrl, allowLoopbackHttp: environment?.IsProduction() != true);
         // Invalid OAuth URLs or limits fail here instead of at the first authorization. The redirect
         // URI and return origins may be http on loopback where MCP servers may use loopback.
         options.Value.Mcp.OAuth.Validate(

@@ -1,7 +1,7 @@
 import { Signal, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { NhAssistantAdminLocation, NhAssistantAdminTab, nhAssistantAgentTab } from '@newheap/platform-ai-chat/admin';
+import { NhAssistantAdminLocation, NhAssistantAdminTab, nhAssistantAgentTab, nhAssistantNewAgentView } from '@newheap/platform-ai-chat/admin';
 
 /**
  * The sections a link may name besides the agents. A host that switches over `NhAssistantAdminTab`
@@ -18,8 +18,10 @@ export interface SampleAssistantAdminLocation {
 /**
  * SPM-253: keeps the administration's section, the open agent and its tab in the URL's query
  * (`?section=…&agent=…&view=…`), so a link opens the same agent page and the browser's back button
- * returns to the previous one. Call it in the injection context of the page that hosts
- * `nh-assistant-admin`; bind `location` to its `location` and `follow` to its `locationChange`.
+ * returns to the previous one. AO-31: `?new=form` opens "New agent" and `?new=with-help` "New agent
+ * with help", so a link or the application's own button opens them without pressing the administration's
+ * buttons. Call it in the injection context of the page that hosts `nh-assistant-admin`; bind `location`
+ * to its `location` and `follow` to its `locationChange`.
  */
 export function sampleAssistantAdminLocation(): SampleAssistantAdminLocation {
   const route = inject(ActivatedRoute);
@@ -38,7 +40,9 @@ export function sampleAssistantAdminLocation(): SampleAssistantAdminLocation {
       // `?section=subject-sets` the subject sets composed over the gateway's project resources.
       tab: sections.find(item => item === section) ?? 'agents',
       agentId,
-      agentTab: agentId ? nhAssistantAgentTab(params.get('view')) : null
+      agentTab: agentId ? nhAssistantAgentTab(params.get('view')) : null,
+      // AO-31: the views of a new agent, on the agents section without an open agent.
+      newAgent: agentId ? null : nhAssistantNewAgentView(params.get('new'))
     };
   });
 
@@ -50,7 +54,8 @@ export function sampleAssistantAdminLocation(): SampleAssistantAdminLocation {
         queryParams: {
           section: next.tab === 'agents' ? null : next.tab,
           agent: next.agentId,
-          view: next.agentId && next.agentTab !== 'overview' ? next.agentTab : null
+          view: next.agentId && next.agentTab !== 'overview' ? next.agentTab : null,
+          new: next.newAgent ?? null
         },
         queryParamsHandling: 'merge'
       });

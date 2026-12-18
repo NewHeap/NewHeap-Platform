@@ -109,7 +109,7 @@ internal sealed partial class NhAssistantAgentPackageService
             installed.Id,
             installed.Version,
             installed.Hash,
-            plan.Parts.Select(part => part.ToDto()).ToArray()));
+            plan.Parts.Select(part => part.ToDto(WebhookAddressOf)).ToArray()));
     }
 
     /// <summary>

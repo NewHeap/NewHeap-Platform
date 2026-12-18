@@ -11,6 +11,7 @@ import {
   AdminAlertKind,
   AlertModelSwitch,
   WithoutApprovalFallback,
+  WithoutApprovalSwitchChange,
   WithoutApprovalMode,
   WithoutApprovalReasonCode,
   WithoutApprovalReportDay,
@@ -570,6 +571,13 @@ export interface NhAssistantMockAdminScenario {
    */
   webhookTriggersAsData?: WebhookTriggerCeiling;
   /**
+   * The public address of the assistant's endpoints the server has (`NewHeap:AI:Assistant:PublicBaseUrl`, AO-25),
+   * such as `https://api.example.com/api/assistant`: the mock then names every webhook trigger's full address below it
+   * (`webhook.address` of a data trigger and of its secret, `webhookAddress` of the view "Schedule"). Without it
+   * the mock names the path only, as a server without the setting does.
+   */
+  publicBaseUrl?: string;
+  /**
    * What the assistant does with compositions and the script tool, for
    * `GET admin/agents/{id}/compositions`. Agents in code allow them with `compositions` and `scripts`
    * in their scenario. Default: no tool of either feature is registered.
@@ -693,7 +701,9 @@ export interface NhAssistantMockHttpConnectionSetup {
 export interface NhAssistantMockWithoutApprovalSetup {
   /**
    * The application's setting in effect: `mode` `off` (every switch reads as off), `shadow-only` (a live
-   * switch reads as shadow) or `allowed`, with the application's daily maximum and fallback.
+   * switch reads as shadow) or `allowed`, with the application's daily maximum and fallback, and `loweredBy`, the
+   * layer that lowered it (AO-24): `code`, `configuration` (the default below `allowed`) or the name of the
+   * application's own source.
    */
   setting?: Partial<WithoutApprovalSetting>;
   /** The agents, by id, whose live rule scripts and code rules may run without approval. */
@@ -735,6 +745,8 @@ export interface NhAssistantMockWithoutApprovalReport {
   runs?: WithoutApprovalReportRun[];
   switches?: WithoutApprovalReportSwitch[];
   fallbacks?: WithoutApprovalFallback[];
+  /** The history of the switches (AO-30), narrowed to the period by `changedAt`. */
+  changes?: WithoutApprovalSwitchChange[];
 }
 
 /** A switch of the mock set before it starts. */
