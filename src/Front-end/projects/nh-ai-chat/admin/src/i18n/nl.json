@@ -2096,6 +2096,7 @@
         "changed-locally": "Lokaal gewijzigd",
         "changed-locally-hint": "Iemand heeft het hier gewijzigd sinds het is geïmporteerd; de import overschrijft die wijziging.",
         "webhook-secret-to-fetch": "Deze webhook krijgt hier een nieuw geheim: een pakket draagt er nooit een. Haal het op bij de trigger en geef het aan het aanroepende systeem.",
+        "webhook-address": "Het aanroepende systeem post naar",
         "as-candidate": "Wordt opgeslagen als kandidaat",
         "saved-as-candidate": "Opgeslagen als kandidaat",
         "waits-as-candidate": "Wacht als kandidaat",

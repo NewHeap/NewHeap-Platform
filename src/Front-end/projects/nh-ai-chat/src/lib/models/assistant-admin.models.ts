@@ -528,6 +528,11 @@ export interface ScheduleTrigger {
   nextTick: string | null;
   /** For a webhook: its address relative to the assistant's endpoints, `triggers/{triggerId}`. */
   webhookPath: string | null;
+  /**
+   * For a webhook: its full public address when the server has `NewHeap:AI:Assistant:PublicBaseUrl` (AO-25);
+   * `null` otherwise or from an older server.
+   */
+  webhookAddress?: string | null;
   /** The newest run it started; `null` before its first run. */
   lastRun: ScheduleTriggerRun | null;
 }
@@ -2128,6 +2133,12 @@ export interface WebhookTriggerCeiling {
 export interface DataTriggerWebhook {
   /** The address relative to the assistant's endpoints, `triggers/{triggerId}`, stable for the trigger. */
   path: string;
+  /**
+   * The full public address of the trigger when the server has `NewHeap:AI:Assistant:PublicBaseUrl` (AO-25):
+   * the address a calling system posts to. `null` otherwise or from an older server; the administration then
+   * builds it from its own API base.
+   */
+  address?: string | null;
   /** The secret in effect waits to be fetched: after the trigger was created or imported, until fetched once. */
   secretToFetch: boolean;
   secretCreatedAt: string | null;
@@ -2147,6 +2158,8 @@ export interface WebhookTriggerSecret {
   secret: string;
   /** The trigger's address relative to the assistant's endpoints. */
   path: string;
+  /** The trigger's full public address when the server has `NewHeap:AI:Assistant:PublicBaseUrl` (AO-25). */
+  address?: string | null;
   createdAt: string;
   /** After a rotation: until when the previous secret still verifies calls. */
   previousSecretValidUntil: string | null;

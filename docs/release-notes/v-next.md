@@ -158,3 +158,24 @@ changes.
   `WithoutApprovalChangeKind` and `NH_ASSISTANT_WITHOUT_APPROVAL_REPORT_MAX_CHANGES`; the mock API's example carries a
   history of both switches, narrowed by the filters as on the server, or the scenario's
   `withoutApproval.report.changes`.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: a public base address for webhook triggers (AO-25)
+
+- `NewHeap:AI:Assistant:PublicBaseUrl` (`NhAssistantOptions.PublicBaseUrl`) names the public address of the assistant's
+  endpoints, route prefix included, such as `https://api.example.com/api/assistant`. The platform then reports the full
+  address of every webhook trigger, `{PublicBaseUrl}/triggers/{triggerId}`, next to the path: `Address` of
+  `NhAssistantDataTriggerWebhookDto` (the run configuration) and `NhAssistantWebhookSecretDto` (a fetched or rotated
+  secret), `WebhookAddress` of `NhAssistantScheduleTriggerDto` (the view "Schedule", webhooks in code included) and of
+  `NhAssistantAgentPackagePartDto` (a webhook trigger part of a package preview or import).
+- The value is checked when the host starts: an absolute https URL without a query, a fragment or user information,
+  or http on a loopback host outside Production; anything else stops the host. Without the key nothing changes.
+- **An application whose API lives at another address than its administration, or behind a proxy that rewrites the
+  path, should set it**, so administrators hand calling systems the right address.
+
+## @newheap/platform-ai-chat: a public base address for webhook triggers (AO-25)
+
+- The webhook trigger in the run configuration, "Schedule" and the package import dialog show the server's full
+  address when it has one (`DataTriggerWebhook.address`, `WebhookTriggerSecret.address`, `ScheduleTrigger.webhookAddress`,
+  `AgentPackagePart.webhookAddress`), and otherwise keep building it from the administration's own API base. The
+  import dialog names it per webhook trigger part ("The calling system posts to", in English and Dutch).
+- The mock API takes `admin.publicBaseUrl` and names every webhook trigger's address below it, as the server does.

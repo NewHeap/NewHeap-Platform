@@ -2096,6 +2096,7 @@
         "changed-locally": "Changed locally",
         "changed-locally-hint": "Someone changed it here since it was imported; the import overwrites that change.",
         "webhook-secret-to-fetch": "This webhook gets a new secret here: a package never carries one. Fetch it with the trigger and give it to the calling system.",
+        "webhook-address": "The calling system posts to",
         "as-candidate": "Will be saved as a candidate",
         "saved-as-candidate": "Saved as a candidate",
         "waits-as-candidate": "Waits as a candidate",

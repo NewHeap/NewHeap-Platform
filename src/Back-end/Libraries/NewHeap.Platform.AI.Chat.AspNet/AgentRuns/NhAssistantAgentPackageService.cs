@@ -27,6 +27,18 @@ internal sealed partial class NhAssistantAgentPackageService(
     private const int MaxActorIdLength = 256;
 
     /// <summary>
+    /// The full public address of a webhook trigger on this host, when it has <c>NewHeap:AI:Assistant:PublicBaseUrl</c>
+    /// (AO-25).
+    /// </summary>
+    private string? WebhookAddressOf(string triggerId)
+    {
+        return services.GetService<NhAssistantWebhookSecretFactory>()?.AddressOf(triggerId)
+            ?? NhAssistantPublicAddresses.WebhookAddressOf(
+                services.GetService<Microsoft.Extensions.Options.IOptionsMonitor<NhAssistantOptions>>()?.CurrentValue.PublicBaseUrl,
+                triggerId);
+    }
+
+    /// <summary>
     /// The actor a preview checks the package as; nothing is stored for it.
     /// </summary>
     private const string PreviewActor = "assistant-package-preview";
@@ -144,7 +156,7 @@ internal sealed partial class NhAssistantAgentPackageService(
             plan.Package.Package.Version,
             plan.Installed?.Version,
             plan.Importable,
-            plan.Parts.Select(part => part.ToDto()).ToArray()));
+            plan.Parts.Select(part => part.ToDto(WebhookAddressOf)).ToArray()));
     }
 
     public async Task<TaskResult<NhAssistantAgentPackageImportDto>> ImportAsync(
@@ -185,7 +197,7 @@ internal sealed partial class NhAssistantAgentPackageService(
             plan.Package.Package.Id,
             plan.Package.Package.Version,
             plan.Hash,
-            plan.Parts.Select(part => part.ToDto()).ToArray()));
+            plan.Parts.Select(part => part.ToDto(WebhookAddressOf)).ToArray()));
     }
 
     public async Task<TaskResult<NhAssistantAgentPackageUnlinkDto>> UnlinkAsync(

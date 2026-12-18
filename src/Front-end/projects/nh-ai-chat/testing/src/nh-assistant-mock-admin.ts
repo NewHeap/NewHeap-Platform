@@ -436,7 +436,7 @@ export class NhAssistantMockAdmin {
       case 'schedule':
         // AO-12: what starts the agents when across agents, the view "Schedule".
         return segments.length === 2
-          ? mockSchedule(method, this.agents.all().filter(agent => !agent.shadowOf), this.scenario.admin?.schedule, query, this.now())
+          ? mockSchedule(method, this.agents.all().filter(agent => !agent.shadowOf), this.scenario.admin?.schedule, query, this.now(), this.scenario.admin?.publicBaseUrl)
           : failure('assistant-not-found');
       case 'agents':
         if (id !== undefined && (action === 'without-approval' || (action === 'tools' && segments[5] === 'without-approval'))) {

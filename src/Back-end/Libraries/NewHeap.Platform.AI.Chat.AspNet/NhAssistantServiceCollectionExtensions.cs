@@ -455,6 +455,8 @@ internal sealed class NhAssistantStartupValidator(
             throw new InvalidOperationException(
                 "NewHeap:AI:Assistant:Mcp:AllowLoopback is for development and test hosts; turn it off in Production.");
         }
+        // AO-25: the public address of the assistant's endpoints is https, or http on a loopback host outside Production.
+        NhAssistantPublicAddresses.Validate(options.Value.PublicBaseUrl, allowLoopbackHttp: environment?.IsProduction() != true);
         // Invalid OAuth URLs or limits fail here instead of at the first authorization. The redirect
         // URI and return origins may be http on loopback where MCP servers may use loopback.
         options.Value.Mcp.OAuth.Validate(

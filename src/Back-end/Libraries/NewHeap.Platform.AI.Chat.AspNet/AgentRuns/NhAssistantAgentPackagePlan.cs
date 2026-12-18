@@ -262,8 +262,14 @@ internal sealed class NhAssistantPlannedPart(string agentId, string kind, string
         Add(field, error);
     }
 
-    public NhAssistantAgentPackagePartDto ToDto()
+    /// <summary>
+    /// The part as the preview and the import report it; <paramref name="webhookAddress"/> gives a webhook trigger's
+    /// full public address on this host when it has one (AO-25).
+    /// </summary>
+    public NhAssistantAgentPackagePartDto ToDto(Func<string, string?>? webhookAddress = null)
     {
+        var webhook = Kind == NhAssistantPackagePartKinds.Trigger
+            && ((Row ?? Current) as AssistantAgentTriggerDefinition)?.Source == NhAssistantDataTriggerSources.Webhook;
         return new NhAssistantAgentPackagePartDto(
             AgentId,
             Part,
@@ -281,7 +287,8 @@ internal sealed class NhAssistantPlannedPart(string agentId, string kind, string
             WebhookSecretToFetch = Outcome == NhAssistantPackagePartOutcomes.Created
                                    && (Row as AssistantAgentTriggerDefinition)?.Source == NhAssistantDataTriggerSources.Webhook
                 ? true
-                : null
+                : null,
+            WebhookAddress = webhook && !Refused ? webhookAddress?.Invoke(Key) : null
         };
     }
 

@@ -7331,6 +7331,12 @@ public class AssistantAgentRunSampleHost(SamplePostgreSqlServer postgreSql) : As
     public const string JwtIssuer = "sample-project-management";
 
     /// <summary>
+    /// SPM-419 (AO-25): the public address of the assistant's endpoints, as the sample's development settings name it
+    /// (<c>NewHeap:AI:Assistant:PublicBaseUrl</c>), so the platform reports every webhook trigger's full address.
+    /// </summary>
+    public const string PublicBaseUrl = "https://sample-project-management-api.dev.localhost:5281/api/assistant";
+
+    /// <summary>
     /// SPM-251: the host signs its access tokens with ES256. The private key exists only in this
     /// process, as the secrets file holds it in a real deployment; other hosts validate the tokens
     /// with the public key the host publishes (<c>MapNewHeapJwks</c>) and cannot mint any.
@@ -7430,6 +7436,8 @@ public class AssistantAgentRunSampleHost(SamplePostgreSqlServer postgreSql) : As
         // SPM-251: the first-party MCP server of the tests listens on loopback and may receive a
         // person's token.
         settings["NewHeap:AI:Assistant:Mcp:ForwardUserTokenHosts:0"] = "127.0.0.1";
+        // SPM-419 (AO-25): the public address of the assistant's endpoints, as in appsettings.Development.json.
+        settings["NewHeap:AI:Assistant:PublicBaseUrl"] = PublicBaseUrl;
     }
 
     protected override void ConfigureAuthorization(Microsoft.AspNetCore.Authorization.AuthorizationOptions options)

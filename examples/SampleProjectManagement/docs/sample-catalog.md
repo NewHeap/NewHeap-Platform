@@ -486,7 +486,8 @@ The administration shows what starts the agents when across agents (SPM-419): th
 "Ran on its own", which `?section=schedule` opens, lists the planner's daily deadline check and the intake
 reviewer's weekly review by their next tick in Amsterdam on the application's clock, the planner's event trigger by
 the event it is registered under, the review board's webhook with its address and the last run each trigger
-started; a paused planner is marked on every trigger of its own, a run opens as in the runs view and a trigger in
+started. The webhook's address is the full one below `NewHeap:AI:Assistant:PublicBaseUrl`, which the development
+settings name, so the administration shows where the API lives instead of building it from its own origin; a paused planner is marked on every trigger of its own, a run opens as in the runs view and a trigger in
 its agent's run configuration. `AssistantScheduleSamplesTests` runs it.
 A schedule's objects can come from the application's data without a developer (SPM-417):
 `SampleSubjectSetsComposition` declares the gateway's resources `project` and `project-mine` as sources of

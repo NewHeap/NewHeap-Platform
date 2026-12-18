@@ -27,7 +27,8 @@ export function mockSchedule(
   agents: AdminAgent[],
   preset: NhAssistantMockSchedule | undefined,
   query: URLSearchParams,
-  now: string
+  now: string,
+  publicBaseUrl?: string
 ): NhAssistantMockResult {
   if (method !== 'GET') {
     return { status: 405 };
@@ -55,7 +56,7 @@ export function mockSchedule(
     return failure('assistant-run-filter-invalid', errors);
   }
 
-  const data = preset ?? example(agents, now);
+  const data = preset ?? example(agents, now, publicBaseUrl?.trim().replace(/\/+$/, '') || null);
   const matching = (data.triggers ?? [])
     .filter(trigger => (agentId === null || trigger.agentId === agentId)
       && (source === null || trigger.source === source)
@@ -91,7 +92,7 @@ function ordinal(left: string, right: string): number {
 }
 
 /** The fixed example over the first two agents; nothing without agents. */
-function example(agents: AdminAgent[], now: string): NhAssistantMockSchedule {
+function example(agents: AdminAgent[], now: string, publicBaseUrl: string | null): NhAssistantMockSchedule {
   const first = agents[0];
   if (!first) {
     return { triggers: [] };
@@ -181,6 +182,8 @@ function example(agents: AdminAgent[], now: string): NhAssistantMockSchedule {
       source: 'webhook',
       subjectType: 'project',
       webhookPath: 'triggers/review-board',
+      // AO-25: the full address when the server has a public address.
+      webhookAddress: publicBaseUrl === null ? null : `${publicBaseUrl}/triggers/review-board`,
       lastRun: run(4, 'running', null, iso(at - 5 * 60 * 1000), 'project', 'p-2', 'New office')
     })
   ];

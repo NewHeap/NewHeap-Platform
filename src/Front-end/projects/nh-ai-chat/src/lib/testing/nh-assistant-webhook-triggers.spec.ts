@@ -24,7 +24,7 @@ const ceiling: WebhookTriggerCeiling = {
 };
 
 /** Two agents in code that work on projects; the ceiling, when given, names only the first. */
-function scenario(webhooks: WebhookTriggerCeiling | null = ceiling): NhAssistantMockScenario {
+function scenario(webhooks: WebhookTriggerCeiling | null = ceiling, publicBaseUrl?: string): NhAssistantMockScenario {
   const agent = (id: string, displayName: string) => ({
     source: 'code' as const, id, displayName, description: displayName, instructions: 'Code instructions.',
     toolSelectors: [], mcpServerIds: [], requiredPolicy: null, autonomy: 'execute' as const, isEnabled: true,
@@ -44,7 +44,8 @@ function scenario(webhooks: WebhookTriggerCeiling | null = ceiling): NhAssistant
         subjectSets: [],
         approvalPolicies: []
       },
-      ...(webhooks ? { webhookTriggersAsData: webhooks } : {})
+      ...(webhooks ? { webhookTriggersAsData: webhooks } : {}),
+      ...(publicBaseUrl ? { publicBaseUrl } : {})
     }
   };
 }
@@ -218,6 +219,22 @@ describe('Webhook triggers defined as data in the administration', () => {
     expect(rotated).not.toBe(first);
     expect(row().querySelector('[data-previous-secret]')?.textContent).toContain('The previous secret still works until');
     expect(requests('POST', 'admin/agents/projects/triggers/review-board/webhook-secret').length).toBe(1);
+  }, formFlowTimeout);
+
+  it('shows the server\'s public address of a webhook when it has one (AO-25)', async () => {
+    await configure(scenario(ceiling, 'https://api.example.com/api/assistant'));
+    const admin = TestBed.inject(NhAssistantAdminApiService);
+    const saved = await firstValueFrom(admin.saveDataTrigger('projects', 'review-board', {
+      source: 'webhook', subjectType: 'project', subjectField: 'project.id', message: 'The review board answered.', filters: [], expectedVersion: null
+    }));
+    expect(saved.webhook?.address).toBe('https://api.example.com/api/assistant/triggers/review-board');
+    expect((await firstValueFrom(admin.fetchWebhookSecret('projects', 'review-board'))).address).toBe('https://api.example.com/api/assistant/triggers/review-board');
+
+    const { fixture, element } = await render(NhAssistantAdminAgentsComponent);
+    await openAdminAgent(fixture, element, 'projects', 'build');
+    await settle(fixture);
+    const row = element.querySelector('nh-assistant-agent-run-configuration [data-data-trigger="review-board"]') as HTMLElement;
+    expect(row.querySelector('[data-webhook-address]')?.textContent?.trim()).toBe('https://api.example.com/api/assistant/triggers/review-board');
   }, formFlowTimeout);
 });
 

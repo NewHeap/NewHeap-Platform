@@ -210,7 +210,7 @@ internal static class NhAssistantAgentConfigurationEndpoints
         admin.MapPost("agents/{id}/triggers/{triggerId}/webhook-secret", FetchWebhookSecretAsync)
             .WithName("NhAssistantAdminFetchWebhookSecret")
             .WithSummary("Fetch the secret of a webhook trigger defined as data, once")
-            .WithDescription("Gives out the secret a webhook trigger defined as data got when it was created or imported, once: keep it in the calling system's secret store. It appears in no other response, audit, log or agent package. A secret that was fetched before answers 409 assistant-webhook-secret-fetched: rotate it for a new one. Without such a webhook trigger 404.")
+            .WithDescription("Gives out the secret a webhook trigger defined as data got when it was created or imported, once: keep it in the calling system's secret store. It appears in no other response, audit, log or agent package. A secret that was fetched before answers 409 assistant-webhook-secret-fetched: rotate it for a new one. The response names the trigger's path and, when the host has NewHeap:AI:Assistant:PublicBaseUrl, its full public address (AO-25). Without such a webhook trigger 404.")
             .Produces<NhAssistantWebhookSecretDto>()
             .Produces<NhAssistantErrorDto>(StatusCodes.Status400BadRequest)
             .Produces<NhAssistantErrorDto>(StatusCodes.Status404NotFound)

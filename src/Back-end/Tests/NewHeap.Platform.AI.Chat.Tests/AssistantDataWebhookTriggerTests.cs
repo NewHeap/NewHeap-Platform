@@ -279,7 +279,65 @@ public sealed class AssistantDataWebhookTriggerTests(AssistantDatabaseFixture da
         Assert.NotEqual(secret, renewed);
     }
 
-    private Task<AssistantWebApplication> StartAsync(AssistantTestProvider provider, CapturedBusinessAuditSink audit, TimeProvider? clock = null)
+    [Fact]
+    public void A_public_base_url_is_an_absolute_https_address_and_names_every_webhook_trigger_below_it()
+    {
+        // AO-25: the trigger's address below the assistant's public address, with or without a trailing slash.
+        Assert.Equal("https://api.example.com/api/assistant/triggers/review-board", NhAssistantPublicAddresses.WebhookAddressOf("https://api.example.com/api/assistant", "review-board"));
+        Assert.Equal("https://api.example.com/api/assistant/triggers/review-board", NhAssistantPublicAddresses.WebhookAddressOf(" https://api.example.com/api/assistant/ ", "review-board"));
+        Assert.Null(NhAssistantPublicAddresses.WebhookAddressOf(null, "review-board"));
+        Assert.Null(NhAssistantPublicAddresses.WebhookAddressOf("  ", "review-board"));
+
+        // Checked when the host starts: https, or http on a loopback host outside Production; nothing else.
+        NhAssistantPublicAddresses.Validate(null, allowLoopbackHttp: false);
+        NhAssistantPublicAddresses.Validate("https://api.example.com/api/assistant", allowLoopbackHttp: false);
+        NhAssistantPublicAddresses.Validate("http://localhost:5000/api/assistant", allowLoopbackHttp: true);
+        Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("http://localhost:5000/api/assistant", allowLoopbackHttp: false));
+        Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("http://api.example.com/api/assistant", allowLoopbackHttp: true));
+        Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("/api/assistant", allowLoopbackHttp: true));
+        Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("https://api.example.com/api/assistant?tenant=1", allowLoopbackHttp: false));
+        Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("https://user:secret@api.example.com/api/assistant", allowLoopbackHttp: false));
+        Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("https://api.example.com/api/assistant#triggers", allowLoopbackHttp: false));
+    }
+
+    [Fact]
+    public async Task With_a_public_base_url_the_platform_reports_the_full_address_of_a_webhook_trigger_wherever_it_names_its_path()
+    {
+        const string publicBase = "https://api.example.com/api/assistant/";
+        const string address = "https://api.example.com/api/assistant/triggers/" + TriggerId;
+        await using var app = await StartAsync(AssistantTestProvider.PostgreSql, new CapturedBusinessAuditSink(), publicBaseUrl: publicBase);
+        using var admin = app.CreateClient(admin: true);
+        await SaveAsync(app, AgentId);
+
+        // The run configuration and the secret's one response name the address next to the path.
+        using (var read = await admin.GetAsync(BasePath + $"admin/agents/{AgentId}/configuration"))
+        {
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            var webhook = (await read.Content.ReadFromJsonAsync<NhAssistantAgentConfigurationDto>())!.DataTriggers.Single().Webhook!;
+            Assert.Equal(("triggers/" + TriggerId, address), (webhook.Path, webhook.Address));
+        }
+        using (var fetched = await admin.PostAsync(BasePath + $"admin/agents/{AgentId}/triggers/{TriggerId}/webhook-secret", null))
+        {
+            Assert.Equal(address, (await fetched.Content.ReadFromJsonAsync<NhAssistantWebhookSecretDto>())!.Address);
+        }
+
+        // The view "Schedule" and an agent package's import name it too.
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var schedule = (await scope.ServiceProvider.GetRequiredService<INhAssistantScheduleReport>().GetAsync(new NhAssistantScheduleReportQuery { AgentId = AgentId })).Data!;
+            var listed = Assert.Single(schedule.Triggers, item => item.TriggerId == TriggerId);
+            Assert.Equal(("triggers/" + TriggerId, address), (listed.WebhookPath, listed.WebhookAddress));
+
+            var packages = scope.ServiceProvider.GetRequiredService<INhAssistantAgentPackages>();
+            var export = (await packages.ExportAsync([AgentId], new NhAssistantAgentPackageExportOptions(), Admin)).Data!;
+            Assert.True((await ConfigureAsync(app, configuration => configuration.RemoveTriggerAsync(AgentId, TriggerId, 1, Admin))).Success);
+            var imported = (await packages.ImportAsync(export.Package, new NhAssistantAgentPackageImportOptions(), Admin)).Data!;
+            var part = Assert.Single(imported.Parts, item => item.Part == "trigger:" + TriggerId);
+            Assert.Equal(((bool?)true, address), (part.WebhookSecretToFetch, part.WebhookAddress));
+        }
+    }
+
+    private Task<AssistantWebApplication> StartAsync(AssistantTestProvider provider, CapturedBusinessAuditSink audit, TimeProvider? clock = null, string? publicBaseUrl = null)
     {
         return AssistantWebApplication.StartAsync(
             database,
@@ -293,6 +351,11 @@ public sealed class AssistantDataWebhookTriggerTests(AssistantDatabaseFixture da
                 if (clock is not null)
                 {
                     services.AddSingleton(clock);
+                }
+                if (publicBaseUrl is not null)
+                {
+                    // AO-25: the public address of the assistant's endpoints.
+                    services.Configure<NhAssistantOptions>(options => options.PublicBaseUrl = publicBaseUrl);
                 }
 
                 // Runs are recorded, not executed: the startup check would require their background operations.

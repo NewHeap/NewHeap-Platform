@@ -196,7 +196,8 @@
             <span class="mono">{{ trigger.event ?? trigger.triggerId }}</span>
           }
           @case ('webhook') {
-            <span class="mono" data-schedule-webhook-path>{{ trigger.webhookPath }}</span>
+            <!-- AO-25: the server's public address when it has one, else the path relative to the assistant's endpoints. -->
+            <span class="mono" data-schedule-webhook-path>{{ trigger.webhookAddress ?? trigger.webhookPath }}</span>
           }
           @default {
             <span>{{ sourceName(trigger.source) }}</span>
