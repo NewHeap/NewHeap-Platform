@@ -1156,7 +1156,7 @@ internal sealed partial class NhAssistantAgentPackageService
             return;
         }
 
-        var computed = HashesOf(source);
+        var computed = NhAssistantAgentPackageFormat.HashesOf(source);
         foreach (var (part, hash) in given)
         {
             if (!computed.TryGetValue(part, out var expected))

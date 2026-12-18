@@ -42,9 +42,7 @@ public sealed class ApprovalReplyController(SampleApprovalReplyChannel channel) 
                 result.Duplicate));
         }
 
-        var code = decided.GetResultItems()
-            .Select(item => item.Name)
-            .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)) ?? SampleApprovalReplyChannel.ReplyInvalidCode;
+        var code = NhAssistantResults.CodeOf(decided, SampleApprovalReplyChannel.ReplyInvalidCode);
         var error = new ApprovalReplyErrorViewModel(code);
         return code switch
         {

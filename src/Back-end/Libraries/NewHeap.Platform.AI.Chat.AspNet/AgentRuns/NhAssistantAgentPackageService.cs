@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using NewHeap.Platform.AI.Chat.Entities;
@@ -356,7 +355,7 @@ internal sealed partial class NhAssistantAgentPackageService(
     private async Task<NhAssistantPackageAgent> ReadAgentAsync(AssistantAgent row, CancellationToken cancellationToken)
     {
         var agent = await ExportAgentAsync(row, cancellationToken);
-        return agent with { Hashes = HashesOf(agent) };
+        return agent with { Hashes = NhAssistantAgentPackageFormat.HashesOf(agent) };
     }
 
     /// <summary>
@@ -473,58 +472,11 @@ internal sealed partial class NhAssistantAgentPackageService(
     }
 
     /// <summary>
-    /// The SHA-256 of every part an agent carries, by part key, ordered by part key; the folder of files
-    /// (<see cref="NhAssistantAgentPackageFiles"/>) uses the same hashes.
-    /// </summary>
-    internal static IReadOnlyDictionary<string, string> HashesOf(NhAssistantPackageAgent agent)
-    {
-        var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        if (agent.Definition is { } definition)
-        {
-            hashes[NhAssistantPackagePartKinds.Agent] = NhAssistantAgentPackageFormat.HashOf(definition);
-        }
-        if (agent.RunSettings is { } settings)
-        {
-            hashes[NhAssistantPackagePartKinds.RunSettings] = NhAssistantAgentPackageFormat.HashOf(settings);
-        }
-        foreach (var skill in agent.Skills ?? [])
-        {
-            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Skill, skill.Id)] = NhAssistantAgentPackageFormat.HashOf(skill);
-        }
-        foreach (var trigger in agent.Triggers ?? [])
-        {
-            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Trigger, trigger.Id)] = NhAssistantAgentPackageFormat.HashOf(trigger);
-        }
-        foreach (var consultation in agent.Consultations ?? [])
-        {
-            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Consultation, consultation.SubjectType)] = NhAssistantAgentPackageFormat.HashOf(consultation);
-        }
-        foreach (var handOff in agent.HandOffs ?? [])
-        {
-            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.HandOff, handOff.SubjectType)] = NhAssistantAgentPackageFormat.HashOf(handOff);
-        }
-        foreach (var (name, value) in agent.Metadata ?? new Dictionary<string, JsonElement>())
-        {
-            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.Metadata, name)] = NhAssistantAgentPackageFormat.HashOf(value);
-        }
-        foreach (var ruleScript in agent.RuleScripts ?? [])
-        {
-            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.RuleScript, ruleScript.Skill)] = NhAssistantAgentPackageFormat.HashOf(ruleScript);
-        }
-        foreach (var subjectSet in agent.SubjectSets ?? [])
-        {
-            hashes[NhAssistantPackagePartKinds.PartOf(NhAssistantPackagePartKinds.SubjectSet, subjectSet.Name)] = NhAssistantAgentPackageFormat.HashOf(subjectSet);
-        }
-
-        return hashes;
-    }
-
-    /// <summary>
     /// The part keys an agent of a package carries.
     /// </summary>
     private static IReadOnlyList<string> PartsOf(NhAssistantPackageAgent agent)
     {
-        return HashesOf(agent).Keys.ToArray();
+        return NhAssistantAgentPackageFormat.HashesOf(agent).Keys.ToArray();
     }
 
     /// <summary>

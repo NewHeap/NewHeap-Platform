@@ -169,3 +169,15 @@ changes.
   are checked at every request, in English and Dutch.
 - The mock API's `admin.httpConnections.sourceHosts` stands for the hosts of such a source: they are allowed next to
   the settings' hosts, and the settings say `hostSource: true`.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: the hashes of a package agent and the code of a result are public (AO-29)
+
+- `NhAssistantAgentPackageFormat.HashesOf(NhAssistantPackageAgent)` returns the SHA-256 of every part an agent of a
+  package carries, by part key and ordered by part key: what an export writes as `Hashes`, what an import checks a
+  given hash against and what a part's link records. A tool that writes a package fills its hashes with it, and
+  operations code compares a package without hashes with `INhAssistantAgentPackages.ReadAsync` through it; it
+  follows every part kind the platform adds, so copies of the hashing are no longer needed.
+- `NhAssistantResults` is public: `CodeOf(TaskResult)` gives the code of a failed result of the assistant's services
+  (the first result item that is no field error, `null` when it names none), `CodeOf(TaskResult, fallback)` a
+  fallback instead of `null`, and `FieldErrorsOf(TaskResult)` its field errors by field. An application that answers
+  the assistant's refusals in its own channel reads them here instead of walking the result items.

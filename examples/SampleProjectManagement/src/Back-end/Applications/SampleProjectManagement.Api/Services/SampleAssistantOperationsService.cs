@@ -198,8 +198,9 @@ public sealed class SampleAssistantOperationsService(
     /// <summary>
     /// Which parts of the shipped package's agents the host has otherwise, by comparing the package's
     /// hashes with those of the host's agents as an export would build them, and the version of the
-    /// package the host installed. Nothing is exported, so nothing is audited; the package must carry
-    /// its hashes, as every export writes them.
+    /// package the host installed. Nothing is exported, so nothing is audited. A package a tool wrote
+    /// without hashes is hashed here as an export hashes it (<see cref="NhAssistantAgentPackageFormat.HashesOf"/>,
+    /// AO-29), so the comparison never copies the platform's hashing.
     /// </summary>
     public async Task<TaskResult<SamplePackageComparison>> CompareWithHostAsync(
         NhAssistantAgentPackage shipped,
@@ -217,7 +218,7 @@ public sealed class SampleAssistantOperationsService(
         foreach (var agent in shipped.Agents)
         {
             var host = read.Data!.Single(item => item.Id == agent.Id).Hashes ?? new Dictionary<string, string>();
-            var package = agent.Hashes ?? new Dictionary<string, string>();
+            var package = agent.Hashes ?? NhAssistantAgentPackageFormat.HashesOf(agent);
             foreach (var part in host.Keys.Union(package.Keys).Order(StringComparer.Ordinal))
             {
                 if (!string.Equals(host.GetValueOrDefault(part), package.GetValueOrDefault(part), StringComparison.Ordinal))

@@ -304,9 +304,8 @@ public sealed class AssistantChannelController(SampleAssistantMessagingChannel c
 
     private IActionResult Refusal(TaskResult result)
     {
-        var code = result.GetResultItems()
-            .Select(item => item.Name)
-            .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)) ?? SampleAssistantMessagingChannel.DeliveryInvalidCode;
+        // AO-29: the platform reads the refusal's code; the channel's own code when it names none.
+        var code = NhAssistantResults.CodeOf(result, SampleAssistantMessagingChannel.DeliveryInvalidCode);
         // SPM-381: the status the portal's endpoints give the code, attachments (SPM-358) included.
         return StatusCode(SampleAssistantMessagingChannel.StatusOf(code), new AssistantChannelErrorViewModel(code));
     }

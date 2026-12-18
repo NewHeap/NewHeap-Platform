@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.7",
   "backEnd": {
-    "hash": "f59409220cc2a94003022fb71137e87c8a9ea7fada9e3ea3b03aa1a151ba0697",
-    "declarationCount": 15538,
+    "hash": "22397c0be701f9029e713779626d687d84ccec9a8cc03b5b1c1f56d3ccf552d5",
+    "declarationCount": 15540,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -5488,6 +5488,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFormat.cs",
         "declaration": "public static string HashOf(JsonElement json) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFormat.cs",
+        "declaration": "public static IReadOnlyDictionary<string, string> HashesOf(NhAssistantPackageAgent agent) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantAgentPackageFormat.cs",
@@ -30940,6 +30944,10 @@
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantProposalRevalidation.cs",
         "declaration": "public NhAssistantRevalidationBuilder<TEvent> ScopeKey(Func<TEvent, string?> scopeKey) {"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantResults.cs",
+        "declaration": "public static class NhAssistantResults {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantResults.cs",

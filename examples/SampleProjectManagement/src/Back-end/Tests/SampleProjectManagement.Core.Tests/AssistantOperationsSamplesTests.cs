@@ -144,6 +144,11 @@ public sealed class AssistantOperationsSamplesTests(AssistantOperationsSampleHos
             var changed = await OperationsAsync(operations => operations.CompareWithHostAsync(shipped, CancellationToken.None));
 
             Assert.Equal([RiskDesk + "/agent"], changed.Data!.DifferentParts);
+            // AO-29: a package a deploy tool wrote without hashes compares the same, hashed as an export hashes it.
+            var unhashed = shipped with { Agents = shipped.Agents.Select(agent => agent with { Hashes = null }).ToArray() };
+            Assert.Equal(shipped.Agents.Single().Hashes, NhAssistantAgentPackageFormat.HashesOf(unhashed.Agents.Single()));
+            var written = await OperationsAsync(operations => operations.CompareWithHostAsync(unhashed, CancellationToken.None));
+            Assert.Equal([RiskDesk + "/agent"], written.Data!.DifferentParts);
             await using (var scope = host.Services.CreateAsyncScope())
             {
                 var installed = (await scope.ServiceProvider.GetRequiredService<INhAssistantAgentPackages>().GetPackageAsync(RiskDesk))!;

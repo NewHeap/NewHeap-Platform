@@ -1952,7 +1952,13 @@ The schema of the format, which tools that write packages follow:
 
 Every object of a part is read as strictly as the package itself. A part's hash is the SHA-256 of its
 canonical JSON: the part as the format writes it without null values, object properties ordered by
-name, no white space (`NhAssistantAgentPackageFormat.HashOf`).
+name, no white space (`NhAssistantAgentPackageFormat.HashOf`). `NhAssistantAgentPackageFormat.HashesOf(agent)`
+returns the hash of every part an agent of a package carries by part key, ordered, as an export writes
+`Hashes` and an import checks them; a tool that writes a package, or operations code that compares a
+package without hashes with `ReadAsync`, uses it instead of copying the platform's hashing (AO-29, SPM-331).
+Read the code and the field errors of a refused `TaskResult` of the assistant's services with
+`NhAssistantResults.CodeOf(result)` (or `CodeOf(result, fallback)`) and `NhAssistantResults.FieldErrorsOf(result)`
+instead of walking its result items: the code is the first item that is no field error (AO-29, SPM-381).
 
 Keep packages in the application's repository as a folder of files, so a review reads instructions as
 Markdown and rule scripts as JavaScript instead of escaped strings (AO-13, SPM-420). The platform does
@@ -2924,6 +2930,9 @@ of agent work bound only how large one piece of work may be.
   `UncarriedParts = NhAssistantUncarriedParts.Relink`.
 - Reading a package leniently or dropping what a host does not know; read it with
   `NhAssistantAgentPackageFormat.Read` and fix a refused package at its source.
+- Copying the platform's part hashing or its reading of a refusal's code into the application: use
+  `NhAssistantAgentPackageFormat.HashesOf` and `NhAssistantResults.CodeOf`, which follow every part kind and
+  code the platform adds.
 - Registering an agent's triggers twice to evaluate a variant; use `ShadowOf`. Promoting a variant
   on percentages of a few runs, or reading a replay as the past: it ran against today's state.
 - Requiring a reason before a person may reject a proposal, or counting `not-now` and
