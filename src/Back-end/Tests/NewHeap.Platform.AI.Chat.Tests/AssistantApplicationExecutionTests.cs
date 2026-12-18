@@ -70,6 +70,19 @@ public sealed class AssistantApplicationExecutionTests(AssistantDatabaseFixture 
         Assert.Equal(("order-review", (NhAiApprovalMode?)NhAiApprovalMode.Deferred), (handOff.PolicyId, handOff.Mode));
         Assert.Equal(TestProjectToolCatalog.ChangeStatus.Id, handOff.ToolId);
         Assert.Equal("Active", handOff.Proposal.Arguments.GetProperty("status").GetString());
+        // AO-23: while it executes, the application's code knows the agent and the proposal, also in a task it starts.
+        var (ambient, inTask) = Assert.Single(Executor(host).Contexts);
+        Assert.Equal(
+            new NhAssistantExecutionContext(AgentId, "assistant-agent:" + AgentId, approval.Id, approval.ProposalId, TestProjectToolCatalog.ChangeStatus.Id, handOff.Subject)
+            {
+                RunId = approval.RunId,
+                Attempt = 1
+            },
+            ambient);
+        Assert.NotNull(approval.RunId);
+        Assert.Same(ambient, inTask);
+        Assert.False(ambient!.ApprovedWithoutApproval);
+        Assert.Null(NhAssistantExecutionContext.Current);
         Assert.Empty(host.Services.GetRequiredService<TestProjectToolRecorder>().StatusChanges);
         var waiting = await FindApprovalAsync(host, approval.Id);
         Assert.Equal(
@@ -873,15 +886,22 @@ public sealed class TestApplicationExecutions
 {
     public ConcurrentQueue<NhAssistantProposalHandOff> HandOffs { get; } = new();
 
+    /// <summary>
+    /// AO-23: the execution context the executor read while it ran, and the one a task it started inside read.
+    /// </summary>
+    public ConcurrentQueue<(NhAssistantExecutionContext? Ambient, NhAssistantExecutionContext? InTask)> Contexts { get; } = new();
+
     /// <summary>How the executor answers a hand-off; it accepts every one by default.</summary>
     public Func<NhAssistantProposalHandOff, TaskResult> Answer { get; set; } = _ => TaskResult.Succeeded();
 }
 
 public sealed class TestApplicationExecutor(TestApplicationExecutions executions) : INhAssistantProposalExecutor
 {
-    public Task<TaskResult> ExecuteAsync(NhAssistantProposalHandOff handOff, CancellationToken cancellationToken = default)
+    public async Task<TaskResult> ExecuteAsync(NhAssistantProposalHandOff handOff, CancellationToken cancellationToken = default)
     {
         executions.HandOffs.Enqueue(handOff);
-        return Task.FromResult(executions.Answer(handOff));
+        var inTask = await Task.Run(() => NhAssistantExecutionContext.Current, cancellationToken);
+        executions.Contexts.Enqueue((NhAssistantExecutionContext.Current, inTask));
+        return executions.Answer(handOff);
     }
 }

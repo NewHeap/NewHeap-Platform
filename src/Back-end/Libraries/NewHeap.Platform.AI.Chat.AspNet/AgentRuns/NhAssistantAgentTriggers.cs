@@ -767,7 +767,11 @@ internal sealed class NhAssistantAgentTriggers(
             trigger.SkillId,
             trigger.Id,
             NhAssistantAgentEvents.AgentActorPrefix + trigger.AgentId,
-            subject);
+            subject)
+        {
+            // AO-23: the agent's work the event is published in, read where the publisher runs.
+            Cause = NhAssistantTriggerCause.Current()
+        };
         foreach (var filter in trigger.Filters)
         {
             if (!filter.Accepts(evt, context))
