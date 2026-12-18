@@ -296,7 +296,7 @@ public sealed class AssistantDataWebhookTriggerTests(AssistantDatabaseFixture da
         Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("http://api.example.com/api/assistant", allowLoopbackHttp: true));
         Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("/api/assistant", allowLoopbackHttp: true));
         Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("https://api.example.com/api/assistant?tenant=1", allowLoopbackHttp: false));
-        Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("https://user:secret@api.example.com/api/assistant", allowLoopbackHttp: false));
+        Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("https://reader@api.example.com/api/assistant", allowLoopbackHttp: false));
         Assert.Throws<InvalidOperationException>(() => NhAssistantPublicAddresses.Validate("https://api.example.com/api/assistant#triggers", allowLoopbackHttp: false));
     }
 
