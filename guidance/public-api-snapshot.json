@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "guidanceVersion": "1.14.7",
   "backEnd": {
-    "hash": "a5abafc3c5d33df5bbd360a6316670a50cd5acabf23501f58b06416a120ccc02",
-    "declarationCount": 15512,
+    "hash": "e96767849945c4622720fad15a3cb7997fb32ba5085d58e86ec19c62072bcd4a",
+    "declarationCount": 15514,
     "declarations": [
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.AgentFramework/NhAiAgentFrameworkAdapter.cs",
@@ -8523,7 +8523,11 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApproval.cs",
-        "declaration": "public async Task<TaskResult<NhAssistantWithoutApprovalSwitchDto>> SetAsync( string agentId, string toolId, NhAssistantWithoutApprovalRequest request, string actorId, CancellationToken cancellationToken = default)"
+        "declaration": "public Task<TaskResult<NhAssistantWithoutApprovalSwitchDto>> SetAsync( string agentId, string toolId, NhAssistantWithoutApprovalRequest request, string actorId, CancellationToken cancellationToken = default)"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalApprovers.cs",
+        "declaration": "public async Task<TaskResult?> RefusalAsync( string agentId, string toolId, string actorId, bool person, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalEndpoints.cs",
@@ -28239,6 +28243,10 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
+        "declaration": "public const string WithoutApprovalNotApprover = \"assistant-without-approval-not-approver\";"
+      },
+      {
+        "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantConstants.cs",
         "declaration": "public const string WithoutApprovalDailyMaximum = \"assistant-without-approval-daily-maximum\";"
       },
       {
@@ -35511,7 +35519,7 @@
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantAgentEvents.cs",
-        "declaration": "public Task AgentToolWithoutApprovalFellBackAsync( string agentId, string toolId, int version, string reasonCode, CancellationToken cancellationToken) {"
+        "declaration": "public Task AgentToolWithoutApprovalFellBackAsync( string agentId, string toolId, int version, string reasonCode, Guid? runId, AssistantThread? thread, CancellationToken cancellationToken) {"
       },
       {
         "path": "src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantAgentEvents.cs",

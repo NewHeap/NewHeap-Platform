@@ -4914,7 +4914,9 @@
       "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/page/nh-assistant-agent-without-approval.component.html",
       "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/page/nh-assistant-without-approval-switch.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-without-approval.ts",
-      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-admin.spec.ts"
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-admin.spec.ts",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat.AspNet/AgentRuns/NhAssistantWithoutApprovalApprovers.cs",
+      "../../src/Back-end/Tests/NewHeap.Platform.AI.Chat.Tests/AssistantWithoutApprovalApproverTests.cs"
     ],
     "SPM-410": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Services/SampleRoutinePlanningDesk.cs",
@@ -4938,7 +4940,10 @@
       "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/page/nh-assistant-agent-without-approval.component.html",
       "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/page/nh-assistant-without-approval-switch.component.ts",
       "../../src/Front-end/projects/nh-ai-chat/testing/src/nh-assistant-mock-without-approval.ts",
-      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-admin.spec.ts"
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-without-approval-admin.spec.ts",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Governance/NhAssistantAuditRelay.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/Runs/NhAssistantAgentEvents.cs",
+      "../../src/Back-end/Libraries/NewHeap.Platform.AI.Chat/NhAssistantHooks.cs"
     ],
     "SPM-411": [
       "src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleRoutineTasksComposition.cs",
