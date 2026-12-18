@@ -163,6 +163,26 @@ public sealed class AssistantWithoutApprovalBoundsSamplesTests(AssistantRoutineT
         Assert.True(followUp.ExecutedByApplication);
         Assert.True(followUp.Applies);
 
+        // AO-23: a trigger of the keeper on a scheduled follow-up selects the not-own-change filter.
+        await SaveFollowUpTriggerAsync();
+        try
+        {
+            await RunFollowUpAsync(audit, desk, followUp);
+        }
+        finally
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<INhAssistantAgentConfiguration>().RemoveTriggerAsync(
+                AgentId,
+                FollowUpTriggerId,
+                null,
+                Administrator,
+                cancellationToken: TestContext.Current.CancellationToken);
+        }
+    }
+
+    private async Task RunFollowUpAsync(SampleAssistantAuditLog audit, SampleRoutinePlanningDesk desk, NhAssistantWithoutApprovalSwitchDto followUp)
+    {
         var (project, task) = await ProjectWithRoutineTaskAsync("FOLLOW-UP");
         var run = await RunKeeperAsync(project);
 
@@ -187,6 +207,47 @@ public sealed class AssistantWithoutApprovalBoundsSamplesTests(AssistantRoutineT
             async () => (await ProposalsAsync(run)).SingleOrDefault(item => item.ApprovalId == approved.ApprovalId && item.Status == NhAssistantApprovalStatuses.Executed),
             "the executed follow-up");
         Assert.Equal(FollowUp, proposal.ToolId);
+
+        // AO-23: while it executed, the desk knew the keeper, its proposal, its run and that a switch approved it.
+        var execution = record.Execution!;
+        Assert.Equal(
+            (AgentId, "assistant-agent:" + AgentId, approved.ApprovalId!.Value, FollowUp, ProjectSubjects.For(project), (Guid?)run.Id, true),
+            (execution.AgentId, execution.AgentActorId, execution.ApprovalId, execution.ToolId, execution.Subject, execution.RunId, execution.ApprovedWithoutApproval));
+        // The event it published inside carried the keeper as its cause: the keeper's own follow-up did not start it.
+        var own = Assert.Single(record.Triggers, receipt => receipt.TriggerId == FollowUpTriggerId);
+        Assert.Equal((NhAssistantTriggerOutcomes.Ignored, NhAssistantTriggerReasons.Filtered), (own.Outcome, own.ReasonCode));
+        // The same event published outside the keeper's work, such as for a follow-up a person scheduled, starts it.
+        await using var scope = host.Services.CreateAsyncScope();
+        var receipts = await scope.ServiceProvider.GetRequiredService<INhAssistantAgentTriggers>().PublishAsync(
+            new SampleRoutineFollowUpScheduled(Guid.NewGuid(), project, record.FollowUpTaskId!.Value),
+            TestContext.Current.CancellationToken);
+        Assert.Contains(
+            Assert.Single(receipts, receipt => receipt.TriggerId == FollowUpTriggerId).Outcome,
+            new[] { NhAssistantTriggerOutcomes.Started, NhAssistantTriggerOutcomes.Queued });
+    }
+
+    private const string FollowUpTriggerId = "keeper-follow-up-scheduled";
+
+    /// <summary>
+    /// AO-23: a trigger an administrator adds to the keeper on every scheduled follow-up, which selects the event's
+    /// <c>not-own-change</c> filter. It starts in shadow.
+    /// </summary>
+    private async Task SaveFollowUpTriggerAsync()
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var saved = await scope.ServiceProvider.GetRequiredService<INhAssistantAgentConfiguration>().SaveTriggerAsync(
+            AgentId,
+            FollowUpTriggerId,
+            new NhAssistantDataTriggerRequest(
+                NhAssistantDataTriggerSources.Event,
+                Event: SampleRoutineTasksComposition.FollowUpScheduledEvent,
+                Conflict: NhAssistantTriggerConflictNames.Queue,
+                DebounceSeconds: 0,
+                Reason: "Look at a project again when a routine task is scheduled",
+                Filters: [SampleRoutineTasksComposition.NotOwnChangeFilter]),
+            Administrator,
+            TestContext.Current.CancellationToken);
+        Assert.True(saved.Success, string.Join(",", saved.GetResultItems().Select(item => item.Name)));
     }
 
     [Fact]

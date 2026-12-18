@@ -169,3 +169,50 @@ changes.
   are checked at every request, in English and Dutch.
 - The mock API's `admin.httpConnections.sourceHosts` stands for the hosts of such a source: they are allowed next to
   the settings' hosts, and the settings say `hostSource: true`.
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: a proposal's status without a person, and the end of a deferred proposal in the audit (AO-20)
+
+- `INhAssistantProposalStatus.GetAsync(approvalId, tenantId)` reads a proposal's status by its id for the application's
+  own code, without a person, such as a background flow that waits for a proposal: `NhAssistantProposalStatusInfo` with
+  the status, whether people may still decide it (`CanBeDecided`), `IsClosed`, the tool, agent, subject, thread, run,
+  policy and mode, when it was created, expires, escalated, decided and executed, who decided it,
+  `ApprovedWithoutApproval` and the execution's code. Content-free: never the arguments, presentation, reason or
+  result. With a tenant it reads that tenant's proposals (and the whole application's when the tenant takes part);
+  an unknown id or another tenant's is `assistant-approval-not-found`, never an exception.
+- New content-free audit kinds for a deferred proposal nobody decided, with the platform as actor and the run and the
+  object as `ApprovalApproved` carries them: `AgentProposalExpired` (260) when its lifetime ends and the policy does not
+  escalate it, `AgentProposalEscalated` (261) with the escalation policy as result code when it does, and
+  `AgentProposalWithdrawnAfterEscalation` (262) when the escalation ends without a decision. The expiry kinds name what
+  the policy did, `withdraw` or `fail-run` (`NhAssistantProposalExpiryActions`). Until now the maintenance recorded an
+  expiry only for a consultation's proposal (`ApprovalExpired`, which stays).
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: withdraw a step of the application's flow (AO-22)
+
+- `INhAssistantAgentTriggers.WithdrawStepAsync(agentId, idempotencyKey)` withdraws a step that
+  `StartAsync(NhAssistantAgentStart)` started with that key, for a flow that is cancelled or timed out, and answers
+  `NhAssistantStepWithdrawal` with `NhAssistantStepWithdrawalOutcomes`: `withdrawn` (nothing of the step had run: its
+  waiting input is dropped and a queued run of it ends unstarted as `cancelled`), `cancelled` (its run had started and
+  ends at its next safe point, as a person's cancel), `already-ended` or `not-found`, never an exception for these.
+- A run that ends as `cancelled` signals its end to `INhAssistantAgentRunEndedHandler` as every cancelled run does; a
+  step withdrawn before it had a run signals nothing. The key stays used: a later start with it answers `deduplicated`.
+- `withdrawn` and `cancelled` are audited as the new kind `AgentStepWithdrawn` (263), by the application, never with the
+  key.
+
+| Breaking change | Required action |
+| --- | --- |
+| `INhAssistantAgentTriggers` has the new member `WithdrawStepAsync(string, string, CancellationToken)`. | Implement it in a hand-written test double of the interface; a substitute needs no change. |
+
+## NewHeap.Platform.AI.Chat and NewHeap.Platform.AI.Chat.AspNet: the executing agent and proposal are known while the application executes (AO-23)
+
+- `NhAssistantExecutionContext.Current` names the agent, its actor, the approved proposal, its tool, run, object and
+  tenant, the attempt and whether a live switch approved it, while the platform calls the application's
+  `INhAssistantProposalExecutor`, after a person's approval and a switch's alike; it is `null` outside. It is ambient and
+  flows into code the executor awaits and into a task it starts inside, not into work stored to run later.
+- An event published with `INhAssistantAgentTriggers.PublishAsync` inside that execution, or inside the agent's own tool
+  call or rule in a run, carries the agent as `NhAssistantTriggerFilterContext.Cause` (`NhAssistantTriggerCause` with
+  `NhAssistantTriggerCauseSources`) into the named filters of trigger events; `NhAssistantTriggerFilterContext.IsOwnChange`
+  says whether it is the trigger's own agent on the trigger's subject. Filters that do not read it behave as before.
+- An application that built its own cause scope around its executor, or stamps the agent on events it publishes
+  in-process, can read `NhAssistantExecutionContext.Current` and let its `not-own-change` filter read
+  `ctx.IsOwnChange` instead. Events published elsewhere, such as by a consumer of a message bus, still need the cause
+  stamped on them.

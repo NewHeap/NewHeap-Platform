@@ -423,7 +423,12 @@ internal sealed class NhAssistantApplicationExecutions(
         TaskResult result;
         try
         {
-            result = await executor.ExecuteAsync(handOff, cancellationToken);
+            // AO-23: the application's code knows the agent and the proposal while it executes it, and an event it
+            // publishes inside carries the agent as its cause into the filters of trigger events.
+            using (NhAssistantExecutionContext.Enter(ExecutionContextOf(handOff, current)))
+            {
+                result = await executor.ExecuteAsync(handOff, cancellationToken);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -461,6 +466,28 @@ internal sealed class NhAssistantApplicationExecutions(
             latest.Status,
             latest.Status == NhAssistantApprovalStatuses.AwaitingApplication ? null : latest.ExecutionResultCode,
             dueAt);
+    }
+
+    /// <summary>
+    /// The ambient context of the executor's call (AO-23): the agent, its actor, the proposal, its run and object,
+    /// and whether a switch approved it, as the hand-off names them.
+    /// </summary>
+    private static NhAssistantExecutionContext ExecutionContextOf(NhAssistantProposalHandOff handOff, AssistantApproval approval)
+    {
+        return new NhAssistantExecutionContext(
+            handOff.AgentId,
+            NhAssistantAgentEvents.AgentActorPrefix + handOff.AgentId,
+            handOff.ApprovalId,
+            handOff.ProposalId,
+            handOff.ToolId,
+            handOff.Subject)
+        {
+            RunId = approval.RunId,
+            TenantId = handOff.TenantId,
+            ApprovedWithoutApproval = handOff.WithoutApproval is not null,
+            Inline = handOff.Inline,
+            Attempt = handOff.Attempt
+        };
     }
 
     /// <summary>
@@ -805,15 +832,23 @@ internal sealed class NhAssistantApplicationExecutions(
     /// </summary>
     private static ExecutionHome HomeOf(AssistantConversation conversation, AssistantApproval approval)
     {
+        return new ExecutionHome(conversation.Id, conversation.AgentId, conversation.TenantId, null, ChatSubjectOf(approval));
+    }
+
+    /// <summary>
+    /// The object a proposal of a person's chat names: its first target, or the whole application when the tool
+    /// names none.
+    /// </summary>
+    internal static NhAiSubjectRef ChatSubjectOf(AssistantApproval approval)
+    {
         var target = NhAssistantProposalSerializer.Deserialize(approval.ProposalJson).Targets.FirstOrDefault();
-        var subject = target is not null
-                      && NhAiSubjectRef.IsValidType(target.Type)
-                      && !string.IsNullOrWhiteSpace(target.Id)
-                      && target.Id.Length <= NhAiSubjectRef.MaxIdLength
-                      && target.Id.Trim() == target.Id
+        return target is not null
+               && NhAiSubjectRef.IsValidType(target.Type)
+               && !string.IsNullOrWhiteSpace(target.Id)
+               && target.Id.Length <= NhAiSubjectRef.MaxIdLength
+               && target.Id.Trim() == target.Id
             ? new NhAiSubjectRef(target.Type, target.Id)
             : NhAiSystemSubjects.Global;
-        return new ExecutionHome(conversation.Id, conversation.AgentId, conversation.TenantId, null, subject);
     }
 
     /// <summary>

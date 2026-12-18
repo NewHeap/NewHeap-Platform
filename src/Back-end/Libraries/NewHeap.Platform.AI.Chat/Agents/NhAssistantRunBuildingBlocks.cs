@@ -203,20 +203,40 @@ public sealed class NhAssistantTriggerEventBuilder<TEvent>
 /// <param name="Subject">The subject the trigger fires for, as the event's <c>Subject</c> function
 /// returned it; the filters run after that function.</param>
 /// <remarks>
-/// An application skips an agent's own change by stamping its cause on the event where its tool
-/// handler makes the change: the handler's <see cref="NhAiInvocationContext.ActorId"/> (with
-/// <see cref="NhAiInvocationContext.ActorKind"/> <see cref="NhAiActorKind.Agent"/>) and the subject
-/// the agent works in, <c>NhAiAgentInvocationScopes.Current?.Subject.Subject</c>. A filter that skips
-/// the event only when both equal <see cref="AgentActorId"/> and <see cref="Subject"/> stops the agent
-/// from starting itself again on the subject it changed, while its change on one subject still
-/// starts it on another, such as a task's change on its project.
+/// An event published with <c>INhAssistantAgentTriggers.PublishAsync</c> inside the agent's own work carries
+/// it as <see cref="Cause"/> (AO-23): inside the application's execution of the agent's approved proposal
+/// (<see cref="NhAssistantExecutionContext"/>) and inside the agent's own tool call or rule in a run. A filter
+/// that skips the event only when the cause's agent actor and subject equal <see cref="AgentActorId"/> and
+/// <see cref="Subject"/> stops the agent from starting itself again on the subject it changed, while its
+/// change on one subject still starts it on another, such as a task's change on its project. An event
+/// published elsewhere, such as by a consumer of a message bus after the commit, has no cause: stamp it on the
+/// event where the change is made, from the handler's <see cref="NhAiInvocationContext.ActorId"/> (with
+/// <see cref="NhAiInvocationContext.ActorKind"/> <see cref="NhAiActorKind.Agent"/>) and
+/// <c>NhAiAgentInvocationScopes.Current?.Subject.Subject</c> in a tool, or from
+/// <see cref="NhAssistantExecutionContext.Current"/> in the application's executor.
 /// </remarks>
 public sealed record NhAssistantTriggerFilterContext(
     string AgentId,
     string? SkillId,
     string TriggerId,
     string AgentActorId,
-    NhAiSubjectRef Subject);
+    NhAiSubjectRef Subject)
+{
+    /// <summary>
+    /// The agent's work the event was published in (AO-23); <see langword="null"/> for an event published
+    /// outside agent work, such as a person's change or a consumer of a message bus.
+    /// </summary>
+    public NhAssistantTriggerCause? Cause { get; init; }
+
+    /// <summary>
+    /// Whether the event was published in the work of the trigger's own agent on the subject the trigger fires
+    /// for: <see cref="Cause"/> names <see cref="AgentActorId"/> and <see cref="Subject"/>. The check a
+    /// <c>not-own-change</c> filter makes for an event published inside the agent's work.
+    /// </summary>
+    public bool IsOwnChange => Cause is { } cause
+        && string.Equals(cause.AgentActorId, AgentActorId, StringComparison.Ordinal)
+        && cause.Subject == Subject;
+}
 
 /// <summary>
 /// A named filter of a trigger event that data triggers on the event may select.

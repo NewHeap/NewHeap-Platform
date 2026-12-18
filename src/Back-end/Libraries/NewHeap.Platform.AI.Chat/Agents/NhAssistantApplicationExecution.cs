@@ -34,6 +34,11 @@ public interface INhAssistantProposalExecutor
     /// application took the work: the proposal becomes <see cref="NhAssistantApprovalStatuses.ExecutionUnknown"/>
     /// (<see cref="NhAssistantApplicationExecutionCodes.HandOffFailed"/>) and an approver resolves it.
     /// </para>
+    /// <para>
+    /// While it runs, <see cref="NhAssistantExecutionContext.Current"/> names the agent, the proposal, its run and
+    /// object and whether a switch approved it (AO-23), and an event the application publishes inside carries the
+    /// agent as its cause into the filters of trigger events.
+    /// </para>
     /// </summary>
     Task<TaskResult> ExecuteAsync(NhAssistantProposalHandOff handOff, CancellationToken cancellationToken = default);
 }

@@ -99,6 +99,83 @@ public sealed class AssistantTriggerEventFilterTests(AssistantDatabaseFixture da
     [Theory]
     [InlineData(AssistantTestProvider.SqlServer)]
     [InlineData(AssistantTestProvider.PostgreSql)]
+    public async Task An_event_published_inside_the_agents_work_carries_it_as_its_cause_into_the_filter(AssistantTestProvider provider)
+    {
+        // AO-23: the application's execution of the agent's approved proposal and the agent's own work in a turn
+        // make the agent the cause of an event published inside them, so not-own-change needs no stamp.
+        await using var host = await CreateHostAsync(provider, new NhAiScriptedChatClient());
+        var decisions = host.Services.GetRequiredService<FilterDecisions>();
+        Assert.True((await SaveTriggerAsync(host, [NotOwnChange])).Success);
+        Assert.True((await ConfigureAsync(host, configuration => configuration.SetTriggerShadowAsync(AgentId, TriggerId, false, Admin))).Success);
+        var project = Guid.NewGuid();
+        var subject = new NhAiSubjectRef("project", project.ToString("N"));
+        const string agentActor = "assistant-agent:" + AgentId;
+        var (approvalId, proposalId, runId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var execution = new NhAssistantExecutionContext(AgentId, agentActor, approvalId, proposalId, "projects.change-status", subject)
+        {
+            RunId = runId,
+            ApprovedWithoutApproval = true
+        };
+
+        // Inside the application's execution of the agent's proposal on the project, its change starts nothing there.
+        NhAssistantTriggerReceipt own;
+        using (NhAssistantExecutionContext.Enter(execution))
+        {
+            Assert.Same(execution, NhAssistantExecutionContext.Current);
+            own = await PublishAsync(host, new ProjectEdited(Guid.NewGuid(), project, EditedBy: null));
+        }
+        Assert.Null(NhAssistantExecutionContext.Current);
+        Assert.Equal((NhAssistantTriggerOutcomes.Ignored, NhAssistantTriggerReasons.Filtered), (own.Outcome, own.ReasonCode));
+        var cause = decisions.Contexts.Last().Cause!;
+        Assert.True(decisions.Contexts.Last().IsOwnChange);
+        Assert.Equal(
+            new NhAssistantTriggerCause(AgentId, agentActor, subject, NhAssistantTriggerCauseSources.ApplicationExecution)
+            {
+                RunId = runId,
+                ApprovalId = approvalId,
+                ToolId = "projects.change-status",
+                ApprovedWithoutApproval = true
+            },
+            cause);
+
+        // The same agent's execution of a proposal on another project still starts it on this one.
+        using (NhAssistantExecutionContext.Enter(execution with { Subject = new NhAiSubjectRef("project", Guid.NewGuid().ToString("N")) }))
+        {
+            var elsewhere = await PublishAsync(host, new ProjectEdited(Guid.NewGuid(), project, EditedBy: null));
+            Assert.Equal(NhAssistantTriggerOutcomes.Started, elsewhere.Outcome);
+            Assert.False(decisions.Contexts.Last().IsOwnChange);
+        }
+
+        // Inside the agent's own tool call or rule on the project the cause is its work; a person's turn in the
+        // agent's thread is no agent work and has no cause.
+        var info = new NhAiSubjectInfo(subject, NhAiSubjectInfo.CreateScopeKey(null, null));
+        var turn = new NhAiAgentInvocationScope(AgentId, agentActor, 1, info, "owner-1", "turn-1", "test") { AgentRunId = runId };
+        using (NhAiAgentInvocationScopes.Begin(turn))
+        {
+            var work = await PublishAsync(host, new ProjectEdited(Guid.NewGuid(), project, EditedBy: null));
+            Assert.Equal(NhAssistantTriggerOutcomes.Ignored, work.Outcome);
+            Assert.Equal(
+                new NhAssistantTriggerCause(AgentId, agentActor, subject, NhAssistantTriggerCauseSources.AgentWork) { RunId = runId },
+                decisions.Contexts.Last().Cause);
+        }
+        using (NhAiAgentInvocationScopes.Begin(turn with { IsAgentWork = false }))
+        {
+            Assert.NotEqual(NhAssistantTriggerOutcomes.Ignored, (await PublishAsync(host, new ProjectEdited(Guid.NewGuid(), project, Person))).Outcome);
+            Assert.Null(decisions.Contexts.Last().Cause);
+        }
+
+        // Another agent's execution on the project is not this agent's change, and outside any work there is no cause.
+        using (NhAssistantExecutionContext.Enter(execution with { AgentId = "other-agent", AgentActorId = "assistant-agent:other-agent" }))
+        {
+            Assert.NotEqual(NhAssistantTriggerOutcomes.Ignored, (await PublishAsync(host, new ProjectEdited(Guid.NewGuid(), project, EditedBy: null))).Outcome);
+        }
+        Assert.NotEqual(NhAssistantTriggerOutcomes.Ignored, (await PublishAsync(host, new ProjectEdited(Guid.NewGuid(), project, Person))).Outcome);
+        Assert.Null(decisions.Contexts.Last().Cause);
+    }
+
+    [Theory]
+    [InlineData(AssistantTestProvider.SqlServer)]
+    [InlineData(AssistantTestProvider.PostgreSql)]
     public async Task A_filter_runs_after_the_subject_function_and_before_the_message_and_dedupe_functions(AssistantTestProvider provider)
     {
         await using var host = await CreateHostAsync(provider, new NhAiScriptedChatClient());
@@ -339,7 +416,9 @@ public sealed class AssistantTriggerEventFilterTests(AssistantDatabaseFixture da
                 .Filter(NotOwnChange, "Skips changes the agent made itself.", (edit, trigger) =>
                 {
                     decisions?.Contexts.Enqueue(trigger);
-                    return !(edit.EditedBy == trigger.AgentActorId && edit.EditedIn == trigger.Subject);
+                    // AO-23: an event published inside the agent's work carries it as its cause; one published
+                    // elsewhere carries the cause the application stamped on it.
+                    return !trigger.IsOwnChange && !(edit.EditedBy == trigger.AgentActorId && edit.EditedIn == trigger.Subject);
                 })
                 .Filter(NotBulk, "Skips bulk imports.", (edit, _) => !edit.Bulk))
             // Its subject type is known only when it fires; the filter still sees what Subject returns.

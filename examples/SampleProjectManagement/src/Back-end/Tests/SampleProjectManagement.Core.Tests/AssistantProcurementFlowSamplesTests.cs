@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NewHeap.Platform.AI.Chat;
 using NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 using NewHeap.Platform.AI.Test;
+using NewHeap.Platform.Common.Models;
 using SampleProjectManagement.Api.Composition;
 using SampleProjectManagement.Core.Services;
 using SampleProjectManagement.DAL.Entities;
@@ -137,6 +138,112 @@ public sealed class AssistantProcurementFlowSamplesTests(AssistantProcurementFlo
         {
             host.Model.Use(new SampleAssistantChatClient());
         }
+    }
+
+    [Fact]
+    public async Task SPM_418_the_flow_reads_its_orders_status_without_a_person_and_reacts_when_nobody_decided_it_in_time()
+    {
+        // AO-20: the planner's order step proposes the order for the project's approvers, and the flow reads the
+        // proposal's status by its id, without a person, as its own background job would.
+        var project = await host.CreateProjectAsync("ORDER", host.OwnerId, ProjectStatus.Active, host.Clock.GetUtcNow().AddDays(30));
+        var today = DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime);
+        var flows = host.Services.GetRequiredService<SampleProcurementFlows>();
+        var flow = await StartAsync(project, new SampleDeliveryRequest("Docking station", 3, today.AddDays(10), SupplierLeadDays: 4));
+        Assert.Equal(SampleProcurementSteps.Ordering, (await WaitAsync(flows, flow.Id)).Step);
+
+        await WithFlowAsync(procurement => procurement.OrderAsync(flow.Id, TestContext.Current.CancellationToken));
+        var awaiting = await WaitAsync(flows, flow.Id, SampleProcurementSteps.Ordering);
+        Assert.Equal(SampleProcurementSteps.AwaitingApproval, awaiting.Step);
+        var approvalId = awaiting.OrderApprovalId!.Value;
+
+        // Pending: the flow waits, and the status names the tool, the planner, the project, the run and the policy.
+        Assert.Equal(SampleProcurementSteps.AwaitingApproval, (await WithFlowAsync(procurement => procurement.CheckOrderAsync(flow.Id, TestContext.Current.CancellationToken))).Step);
+        var pending = await StatusAsync(approvalId);
+        Assert.Equal((NhAssistantApprovalStatuses.Pending, true), (pending.Status, pending.CanBeDecided));
+        Assert.Equal(
+            (ProjectAiEquipmentTools.OrderEquipmentToolId, SampleProcurementFlowComposition.AgentId, ProjectSubjects.For(project), awaiting.OrderRunId, SampleProcurementFlowComposition.OrderPolicyId),
+            (pending.ToolId, pending.AgentId, pending.Subject, pending.RunId, pending.PolicyId));
+
+        // Nobody decides within the order's lifetime: the maintenance withdraws it as expired, the audit records the
+        // expiry with the project and the run, and the flow reads it and waits for a person.
+        host.Clock.Advance(SampleProcurementFlowComposition.OrderLifetime + TimeSpan.FromMinutes(1));
+        await host.RunMaintenanceAsync();
+        var expired = await WithFlowAsync(procurement => procurement.CheckOrderAsync(flow.Id, TestContext.Current.CancellationToken));
+        Assert.Equal((SampleProcurementSteps.OrderExpired, NhAssistantApprovalStatuses.Expired), (expired.Step, expired.OrderStatus));
+        var audited = Assert.Single(
+            host.Services.GetRequiredService<SampleAssistantAuditLog>().Events,
+            evt => evt.Kind == NhAssistantAuditEventKind.AgentProposalExpired && evt.ApprovalId == approvalId);
+        Assert.Equal(
+            (NhAssistantProposalExpiryActions.Withdraw, ProjectSubjects.Type, ProjectSubjects.IdOf(project), awaiting.OrderRunId),
+            (audited.ResultCode, audited.SubjectType, audited.SubjectId, audited.RunId));
+
+        // An unknown proposal reads as not found, never as an exception.
+        await using var scope = host.Services.CreateAsyncScope();
+        var unknown = await scope.ServiceProvider.GetRequiredService<INhAssistantProposalStatus>().GetAsync(Guid.NewGuid(), cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(NhAssistantErrorCodes.ApprovalNotFound, unknown.GetResultItems().Select(item => item.Name).First());
+    }
+
+    [Fact]
+    public async Task SPM_418_a_cancelled_flow_withdraws_its_waiting_step_so_the_planner_never_runs_it()
+    {
+        // AO-22: while the planner is paused the step waits; the cancelled flow withdraws it by the step's key.
+        var project = await host.CreateProjectAsync("CANCEL", host.OwnerId, ProjectStatus.Active, host.Clock.GetUtcNow().AddDays(30));
+        var today = DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime);
+        var flows = host.Services.GetRequiredService<SampleProcurementFlows>();
+        await ControlAsync(control => control.PauseAsync(SampleProcurementFlowComposition.AgentId, "spm-procurement-admin", "SPM-418 waits.", TestContext.Current.CancellationToken));
+        SampleProcurementFlowState waiting;
+        try
+        {
+            waiting = await StartAsync(project, new SampleDeliveryRequest("Projector", 1, today.AddDays(10), SupplierLeadDays: 2));
+            Assert.Equal((SampleProcurementSteps.Estimating, (Guid?)null), (waiting.Step, waiting.EstimateRunId));
+
+            var cancelled = await WithFlowAsync(procurement => procurement.CancelAsync(waiting.Id, TestContext.Current.CancellationToken));
+            Assert.Equal((SampleProcurementSteps.Cancelled, NhAssistantStepWithdrawalOutcomes.Withdrawn), (cancelled.Step, cancelled.Withdrawal));
+            Assert.Contains(host.Services.GetRequiredService<SampleAssistantAuditLog>().Events, evt => evt.Kind == NhAssistantAuditEventKind.AgentStepWithdrawn
+                && evt.AgentId == SampleProcurementFlowComposition.AgentId
+                && evt.SubjectId == ProjectSubjects.IdOf(project)
+                && evt.ResultCode == NhAssistantStepWithdrawalOutcomes.Withdrawn);
+        }
+        finally
+        {
+            await ControlAsync(control => control.ResumeAsync(SampleProcurementFlowComposition.AgentId, "spm-procurement-admin", "SPM-418 goes on.", TestContext.Current.CancellationToken));
+        }
+
+        // Resumed, the planner runs nothing for the withdrawn step: its input no longer waits and no run took it.
+        await host.SettleAsync();
+        await using var scope = host.Services.CreateAsyncScope();
+        var step = (await scope.ServiceProvider.GetRequiredService<INhAssistantAgentRunLookup>().FindByEventAsync(
+            SampleProcurementFlowComposition.AgentId,
+            NhAssistantTriggerIds.ApplicationStep,
+            waiting.EstimateKey,
+            cancellationToken: TestContext.Current.CancellationToken))!;
+        Assert.Equal((false, (Guid?)null), (step.Waiting, step.RunId));
+
+        // A flow whose step already ended withdraws nothing.
+        var done = await StartAsync(project, new SampleDeliveryRequest("Speaker", 2, today.AddDays(10), SupplierLeadDays: 3));
+        Assert.Equal(SampleProcurementSteps.Ordering, (await WaitAsync(flows, done.Id)).Step);
+        var ended = await WithFlowAsync(procurement => procurement.CancelAsync(done.Id, TestContext.Current.CancellationToken));
+        Assert.Equal((SampleProcurementSteps.Cancelled, NhAssistantStepWithdrawalOutcomes.AlreadyEnded), (ended.Step, ended.Withdrawal));
+    }
+
+    private async Task<SampleProcurementFlowState> WithFlowAsync(Func<SampleProcurementFlow, Task<SampleProcurementFlowState>> action)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<SampleProcurementFlow>());
+    }
+
+    private async Task<NhAssistantProposalStatusInfo> StatusAsync(Guid approvalId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var status = await scope.ServiceProvider.GetRequiredService<INhAssistantProposalStatus>().GetAsync(approvalId, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(status.Success);
+        return status.Data!;
+    }
+
+    private async Task ControlAsync(Func<INhAssistantAgentControl, Task<TaskResult<NhAssistantAgentState>>> action)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        Assert.True((await action(scope.ServiceProvider.GetRequiredService<INhAssistantAgentControl>())).Success);
     }
 
     private async Task<SampleProcurementFlowState> StartAsync(Guid projectId, SampleDeliveryRequest request)

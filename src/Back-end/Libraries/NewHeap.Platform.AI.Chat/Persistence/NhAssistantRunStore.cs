@@ -2053,6 +2053,21 @@ internal sealed class NhAssistantRunStore(
     }
 
     /// <summary>
+    /// Ends one waiting input without a run, when the application withdraws the step it holds (AO-22): only
+    /// while no run claimed it, in one compare-and-set, so a run that claims it at the same moment keeps it.
+    /// Returns whether this call ended it.
+    /// </summary>
+    public async Task<bool> TryDropWaitingInputAsync(Guid inputId, CancellationToken cancellationToken)
+    {
+        await using var context = contextFactory.CreateDbContext();
+        var now = DateTimeOffset.UtcNow;
+        var dropped = await context.QueuedInputs
+            .Where(input => input.Id == inputId && input.ConsumedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(input => input.ConsumedAt, now), cancellationToken);
+        return dropped == 1;
+    }
+
+    /// <summary>
     /// Ends the waiting inputs of one thread without a run, when its subject is gone.
     /// </summary>
     public async Task DiscardWaitingInputsAsync(Guid conversationId, CancellationToken cancellationToken)

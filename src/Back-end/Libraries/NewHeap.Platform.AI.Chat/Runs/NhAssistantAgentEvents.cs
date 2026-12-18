@@ -684,6 +684,38 @@ internal sealed class NhAssistantAgentEvents(
             cancellationToken);
     }
 
+    /// <summary>
+    /// Records that the application withdrew a step of its own flow (AO-22): <paramref name="outcome"/> is
+    /// <c>withdrawn</c> or <c>cancelled</c>, with the agent's thread, the run of the step when it had one and
+    /// its skill; never the step's key, message or payload.
+    /// </summary>
+    public Task StepWithdrawnAsync(
+        AssistantThread thread,
+        Guid? runId,
+        string? skillId,
+        string outcome,
+        CancellationToken cancellationToken)
+    {
+        return RecordAsync(
+            new NhAssistantAuditEvent(
+                NhAssistantAuditEventKind.AgentStepWithdrawn,
+                thread.ConversationId,
+                Guid.Empty,
+                NhAssistantSpeakers.ApplicationActorId,
+                thread.AgentId,
+                0,
+                DateTimeOffset.UtcNow)
+            {
+                ResultCode = outcome,
+                RunId = runId,
+                TriggerId = NhAssistantTriggerIds.ApplicationStep,
+                SubjectType = thread.SubjectType,
+                SubjectId = thread.SubjectId,
+                SkillId = skillId
+            },
+            cancellationToken);
+    }
+
     public Task ProposalAsync(
         NhAssistantAuditEventKind kind,
         AssistantThread thread,

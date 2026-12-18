@@ -428,7 +428,10 @@ lets the administrator's switches apply to the script's writes. In shadow its co
 approver; live, the evening round ticks the task off itself, and a new live version of the script puts the
 switch back in shadow until an administrator puts it live again. The sample executes the follow-up itself:
 a live switch approves it in place of a person and the planning desk records the switch as evidence and reports
-back, and the audit of that decision names the project and the run as a person's decision does. Only someone who
+back, and the audit of that decision names the project and the run as a person's decision does. While the desk
+executes, `NhAssistantExecutionContext.Current` names the keeper, its proposal and its run (AO-23): the desk records
+them, and the event it publishes about the follow-up carries the keeper as its cause, so a trigger of the keeper with
+the event's `not-own-change` filter skips the keeper's own follow-up without a cause stamped on the event. Only someone who
 may approve completing tasks puts the switch in shadow or live: a reader of the division who may administer the
 assistant is refused with `assistant-without-approval-not-approver`, while the project manager switches it and
 anyone may lower it. The sample sets the bounds in code: at most 20 runs per agent, tool and day, which an administrator lowers
@@ -478,7 +481,12 @@ run and a repeated signal changes nothing. When the supplier answers in its own 
 planner's skill `supplier-confirmation`, whose model reads the answer and gives the confirmed delivery with the
 platform tool `submit_result` (AO-16): a result that does not fit comes back with the place in the schema, and the
 model corrects it in the same turn; a step whose result never fits fails, and the flow waits for a person with
-where it did not fit (`NhAssistantAgentRunFacts.ResultProblem`). `AssistantProcurementFlowSamplesTests` runs it,
+where it did not fit (`NhAssistantAgentRunFacts.ResultProblem`). An item in time is ordered through the planner's
+skill `order-equipment`, whose rules propose the order for the project's approvers and end with the proposal as
+their typed result; the flow reads the proposal's status by its id without a person (`INhAssistantProposalStatus`,
+AO-20) and waits for a person once nobody decided it in time, which the audit records as `AgentProposalExpired`. A
+flow that is cancelled withdraws its step by the step's key (`WithdrawStepAsync`, AO-22), so the planner never runs a
+step that still waited. `AssistantProcurementFlowSamplesTests` runs it,
 and the assistant lab shows such a run's typed result next to its answer and a failed step with where its result
 did not fit.
 The administration shows what starts the agents when across agents (SPM-419): the section "Schedule" next to

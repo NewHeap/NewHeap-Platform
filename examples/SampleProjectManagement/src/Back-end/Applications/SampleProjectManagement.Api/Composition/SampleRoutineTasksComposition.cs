@@ -34,6 +34,13 @@ namespace SampleProjectManagement.Api.Composition;
 /// installation may lower everything with <c>NewHeap:AI:Assistant:WithoutApproval</c>, down to
 /// <c>ShadowOnly</c>, where nothing runs alone whatever the switches say (SPM-411).
 /// </para>
+/// <para>
+/// AO-23: the planning desk publishes <see cref="SampleRoutineFollowUpScheduled"/> where it schedules a follow-up, as
+/// the trigger event <see cref="FollowUpScheduledEvent"/>. Its filter <see cref="NotOwnChangeFilter"/> reads the cause
+/// the platform carries for an event published inside the execution of an agent's approved proposal
+/// (<c>NhAssistantTriggerFilterContext.IsOwnChange</c>), so a trigger of the keeper on the event skips the keeper's own
+/// follow-up on the project without a cause stamped on the event.
+/// </para>
 /// Call it after <c>AddSampleIntakeReviewer</c>, which registers the project subject type and the task tool, and
 /// <c>AddSampleEquipmentOrders</c>, whose order desk shares the application's executor.
 /// </summary>
@@ -51,6 +58,12 @@ public static class SampleRoutineTasksComposition
 
     /// <summary>After how many failed, stale or uncertain outcomes within a day a live switch returns to shadow.</summary>
     public const int FallbackAfterFailures = 3;
+
+    /// <summary>AO-23: the trigger event of a scheduled follow-up, which data triggers name.</summary>
+    public const string FollowUpScheduledEvent = "project.routine-follow-up-scheduled";
+
+    /// <summary>AO-23: the filter of that event that skips an agent's own follow-up on the project.</summary>
+    public const string NotOwnChangeFilter = "not-own-change";
 
     /// <summary>
     /// The script an administrator saves as the keeper's rules (SPM-409): the body of an async function that reads
@@ -140,6 +153,18 @@ public static class SampleRoutineTasksComposition
                 options.FallbackAfterFailures = FallbackAfterFailures;
                 options.FallbackPeriod = TimeSpan.FromDays(1);
             })
+            // AO-23: a data trigger on a scheduled follow-up selects the filter, so the keeper's own follow-up, which the
+            // planning desk publishes inside the execution of the keeper's approved proposal, does not start the keeper
+            // on that project again.
+            .AddTriggerEvent<SampleRoutineFollowUpScheduled>(FollowUpScheduledEvent, evt => evt
+                .Description("The next occurrence of a routine task of a project was scheduled.")
+                .Subject(ProjectSubjects.Type, scheduled => ProjectSubjects.IdOf(scheduled.ProjectId))
+                .Message(scheduled => $"A follow-up of a routine task of project {scheduled.ProjectId:D} was scheduled.")
+                .Dedupe(scheduled => scheduled.EventId.ToString("N"))
+                .Filter(
+                    NotOwnChangeFilter,
+                    "Skips a follow-up that the agent's own approved proposal scheduled on this project.",
+                    (_, trigger) => !trigger.IsOwnChange))
             .AddScheduledTrigger(TriggerId, schedule => schedule
                 .StartAgent(AgentId)
                 .Cron("0 18 * * 1-5", SampleDeadlineAlertsComposition.TimeZone)

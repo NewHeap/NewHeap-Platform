@@ -782,7 +782,50 @@ public enum NhAssistantAuditEventKind
     /// the schedule, <see cref="NhAssistantAuditEvent.ObjectId"/> the set and <see cref="NhAssistantAuditEvent.ResultCode"/>
     /// the refusal, such as <c>assistant-subject-set-unreadable</c> or the gateway's code.
     /// </summary>
-    AgentSubjectSetRefused = 231
+    AgentSubjectSetRefused = 231,
+
+    /// <summary>
+    /// A deferred proposal of an agent thread expired because nobody decided it within its lifetime, and its
+    /// approval policy did not escalate it (AO-20); the run maintenance closed it as <c>expired</c>.
+    /// <see cref="NhAssistantAuditEvent.ActorId"/> is the platform (<c>assistant-system</c>),
+    /// <see cref="NhAssistantAuditEvent.ApprovalId"/> the proposal, <see cref="NhAssistantAuditEvent.ToolId"/> the
+    /// tool, <see cref="NhAssistantAuditEvent.ApprovalPolicyId"/> its policy and
+    /// <see cref="NhAssistantAuditEvent.ResultCode"/> what the policy does on expiry: <c>withdraw</c>, or
+    /// <c>fail-run</c> when its run fails too (<see cref="NhAssistantProposalExpiryActions"/>);
+    /// <see cref="NhAssistantAuditEvent.RunId"/>, <see cref="NhAssistantAuditEvent.SubjectType"/> and
+    /// <see cref="NhAssistantAuditEvent.SubjectId"/> name the run and the object, as on <see cref="ApprovalApproved"/>.
+    /// A consultation's proposal records <see cref="ApprovalExpired"/> next to it, as before. Never the arguments.
+    /// </summary>
+    AgentProposalExpired = 260,
+
+    /// <summary>
+    /// The approval policy of a deferred proposal escalated it when its lifetime ended without a decision (AO-20):
+    /// it waits on under the escalation policy, with that policy's lifetime, approvers and reminders.
+    /// <see cref="NhAssistantAuditEvent.ApprovalPolicyId"/> is the policy the proposal waited under,
+    /// <see cref="NhAssistantAuditEvent.ResultCode"/> the escalation policy, with the actor, proposal, tool, run
+    /// and object of <see cref="AgentProposalExpired"/>.
+    /// </summary>
+    AgentProposalEscalated = 261,
+
+    /// <summary>
+    /// An escalated deferred proposal was closed at the end of its escalation, because nobody decided it under
+    /// the escalation policy either (AO-20): the proposal is <c>expired</c> and withdrawn.
+    /// <see cref="NhAssistantAuditEvent.ResultCode"/> is what the escalation policy does on expiry (<c>withdraw</c>
+    /// or <c>fail-run</c>), with the actor, proposal, tool, policy, run and object of
+    /// <see cref="AgentProposalExpired"/>.
+    /// </summary>
+    AgentProposalWithdrawnAfterEscalation = 262,
+
+    /// <summary>
+    /// The application withdrew a step of its own flow (<c>INhAssistantAgentTriggers.WithdrawStepAsync</c>, AO-22):
+    /// <see cref="NhAssistantAuditEvent.ResultCode"/> is <c>withdrawn</c> when nothing of the step had run (its
+    /// waiting input was dropped and a queued run of it ended as cancelled) and <c>cancelled</c> when its run had
+    /// started and ends at its next safe point. <see cref="NhAssistantAuditEvent.ActorId"/> is the application,
+    /// <see cref="NhAssistantAuditEvent.TriggerId"/> <c>application-step</c>, with the agent, thread, run, skill and
+    /// object of the step. Never the step's key, message or payload. A withdrawal that finds nothing to withdraw
+    /// records nothing.
+    /// </summary>
+    AgentStepWithdrawn = 263
 }
 
 /// <summary>

@@ -285,6 +285,32 @@ public static class NhAssistantApprovalModes
 }
 
 /// <summary>
+/// What happened to a deferred proposal whose lifetime ended without a decision (AO-20), as the
+/// <c>ResultCode</c> of <see cref="NhAssistantAuditEventKind.AgentProposalExpired"/> and
+/// <see cref="NhAssistantAuditEventKind.AgentProposalWithdrawnAfterEscalation"/> names it.
+/// </summary>
+public static class NhAssistantProposalExpiryActions
+{
+    /// <summary>The proposal was withdrawn as <c>expired</c> (<see cref="NhAiApprovalExpiryAction.Withdraw"/>).</summary>
+    public const string Withdraw = "withdraw";
+
+    /// <summary>
+    /// The proposal was withdrawn as <c>expired</c> and its run failed with <c>assistant-approval-expired</c>
+    /// (<see cref="NhAiApprovalExpiryAction.FailRun"/>).
+    /// </summary>
+    public const string FailRun = "fail-run";
+
+    /// <summary>
+    /// The code of what a policy that ends with <paramref name="action"/> did to a proposal it did not escalate:
+    /// an escalation that could not take place withdraws the proposal.
+    /// </summary>
+    internal static string Of(NhAiApprovalExpiryAction? action)
+    {
+        return action == NhAiApprovalExpiryAction.FailRun ? FailRun : Withdraw;
+    }
+}
+
+/// <summary>
 /// Message role values exposed by the assistant HTTP contract.
 /// </summary>
 public static class NhAssistantMessageRoles

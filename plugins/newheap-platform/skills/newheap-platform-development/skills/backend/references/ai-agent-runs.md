@@ -202,6 +202,38 @@ before the deadline, on the application's clock, the maintenance job makes the p
 `hand-to-application` or `mark-resolved`; `re-execute` is refused for it, as `hand-to-application` is for
 a proposal the application does not execute.
 
+While the executor runs, the application's code knows whose change it makes (AO-23, SPM-410):
+`NhAssistantExecutionContext.Current` names the agent and its actor (`AgentId`, `AgentActorId`), the proposal
+(`ApprovalId`, `ProposalId`, `ToolId`), its object (`Subject`), the run that made it (`RunId`), the tenant,
+the attempt, `Inline` and `ApprovedWithoutApproval` for a proposal a live switch approved (AO-3); outside an
+execution it is `null`. It is set for every hand-off, a person's approval and a switch's alike, and cleared
+afterwards. It is ambient and flows where .NET's execution context flows: into code the executor awaits and
+into a task it starts inside, also after `ExecuteAsync` returned; it does not flow into work stored to run
+later (a background operation, a scheduled job, a message on a bus) or into a report made from elsewhere, so
+copy what such work needs from it into its own request. An event the application publishes with
+`INhAssistantAgentTriggers.PublishAsync` inside the execution carries the agent as its cause into the filters
+of trigger events (`NhAssistantTriggerFilterContext.Cause`), as does an event published inside the agent's own
+tool call or rule in a run; publish the event where the change is made, inside the application's transaction,
+and a `not-own-change` filter reads `ctx.IsOwnChange` without a cause scope of the application's own.
+
+A flow of the application that waits for a proposal reads its status by id without a person (AO-20,
+SPM-418): `INhAssistantProposalStatus.GetAsync(approvalId, tenantId)` answers `NhAssistantProposalStatusInfo`,
+content-free: `Status` (`pending`, `approved`, `rejected`, `expired`, `withdrawn`, `stale`,
+`awaiting-application`, `executed`, `execution-failed`, `execution-unknown`, `resolved`), `CanBeDecided` (still
+pending and its expiry not passed on the application's clock), `IsClosed`, the tool, the agent, the subject,
+the thread, the run, the policy, the mode, when it was created, expires, escalated, decided and executed, who
+decided it, `ApprovedWithoutApproval` and the execution's code; never the arguments, presentation, reason or
+result. It reads a proposal of an agent thread and of a person's chat; with a tenant only that tenant's (or
+the whole application's when the tenant takes part), and an unknown id or another tenant's is the failed
+result `assistant-approval-not-found`, never an exception. Use the approval id a rule's `ProposeAsync`,
+`INhAssistantProposals.ProposeForAsync` or a hand-off named. The business audit records the end of a
+deferred proposal nobody decided: `AgentProposalExpired` (260) when its lifetime ends and the policy does
+not escalate it, `AgentProposalEscalated` (261) with the escalation policy as `ResultCode` when it does, and
+`AgentProposalWithdrawnAfterEscalation` (262) when the escalation ends without a decision; the expiry kinds
+name what the policy did (`NhAssistantProposalExpiryActions`: `withdraw` or `fail-run`), all with the
+platform as actor and the run and the object (`RunId`, `SubjectType`, `SubjectId`) as `ApprovalApproved`
+does. A consultation's proposal also records `ApprovalExpired` as before.
+
 When a person's own inline approval should reach the application too, declare the tool with
 `ExecuteInApplication(toolId, reportWithin, execution => execution.AlsoInline())`
 (`NhAssistantApplicationExecutionBuilder`, SPM-328). Without `AlsoInline` a person who approves such a
@@ -923,6 +955,18 @@ filter.ForAgents(agentId).ForApplicationSteps())` (`NhAssistantRunEndedFilterBui
 `ForTriggerKinds`, `ForApplicationSteps`), and it learns only of those runs, while an end no handler wants is
 neither marked nor queued. A handler still checks the event key of its own step, returns for an end it already
 handled, and decides whether it acts on shadow work. The lookup stays.
+A flow that is cancelled or times out withdraws its step (AO-22, SPM-418) with
+`INhAssistantAgentTriggers.WithdrawStepAsync(agentId, idempotencyKey)`, by the step's per-agent key, and reads
+`NhAssistantStepWithdrawal.Outcome` (`NhAssistantStepWithdrawalOutcomes`): `withdrawn` when nothing of the step
+had run (its waiting input is dropped and a queued run of it ends as `cancelled` before it starts),
+`cancelled` when its run had started (it ends as `cancelled` at its next safe point, as a person's cancel, and
+its open proposals are withdrawn), `already-ended` and `not-found`, never an exception for these; an empty or
+too long key is an `ArgumentException`. A run that ends as `cancelled` signals its end to the run-ended handlers
+as every cancelled run does, so mark the flow cancelled before withdrawing and let the handler ignore the end
+of a step the flow withdrew; a step withdrawn before it had a run signals nothing. The key stays used: a later
+start with it answers `deduplicated`. A start deferred inside the application's transaction is `not-found`
+until it fired. `withdrawn` and `cancelled` are audited as `AgentStepWithdrawn` (263) by the application, with
+the agent, thread, run, skill and object, never the key.
 To read what a run did, call `INhAssistantAgentRunLookup.FindRunAsync(runId, tenantId)` with the run a
 receipt or the event lookup named: the `NhAssistantAgentRunFacts` give its agent, subject and thread,
 whether it is shadow work, its trigger with the trigger's kind, version and candidate flag, how it worked
@@ -1376,8 +1420,15 @@ event's `When`, then its `Subject` function, then the selected filters, and only
 dedupe and payload functions. A refusing filter ignores the event with reason `filtered`, without
 an audit, exactly like `When`. The filter receives `NhAssistantTriggerFilterContext`: `AgentId`,
 `SkillId`, `TriggerId`, `Subject` (what the event's subject function returned, also for an event whose
-type is known only when it fires) and `AgentActorId`, the actor the agent acts as in its runs. Stamp
-the cause on the event where the agent's tool makes the change: inside the tool handler,
+type is known only when it fires) and `AgentActorId`, the actor the agent acts as in its runs. An event
+published with `PublishAsync` inside the agent's own work carries it as `Cause` (`NhAssistantTriggerCause`,
+AO-23): inside the application's execution of the agent's approved proposal
+(`NhAssistantTriggerCauseSources.ApplicationExecution`, with the proposal, its tool, run and whether a switch
+approved it) or inside the agent's own tool call or rule in a run (`AgentWork`), with the agent, its actor and
+the subject it works on; `ctx.IsOwnChange` is true when that actor and subject equal the context's, so the
+filter is `(evt, ctx) => !ctx.IsOwnChange`. An event published elsewhere, such as by a consumer of a message
+bus after the commit, has no cause; for it stamp the cause on the event where the agent's tool makes the
+change: inside the tool handler,
 `NhAiInvocationContext.ActorId` (with `ActorKind` `Agent`) is that same actor, and
 `NhAiAgentInvocationScopes.Current` is the agent's invocation scope with `AgentActorId` and the subject
 the agent works in (`Subject.Subject`); stamp `NhAiInvocationContext.AgentRunId` as well when the
@@ -2745,6 +2796,13 @@ of agent work bound only how large one piece of work may be.
   Register a named filter with `Filter(...)` and select it on the data trigger.
 - Skipping every change an agent made, whatever the subject: its change on one subject may rightly
   start it on another. Compare both the actor and the subject with the filter context.
+- A cause scope of the application's own around its executor (an `AsyncLocal` the application sets to know
+  that a change comes from an agent's approved proposal); read `NhAssistantExecutionContext.Current` and let
+  `NhAssistantTriggerFilterContext.Cause` carry the agent into the filters (AO-23, SPM-410).
+- Waiting for a proposal in the application's flow by its own timer or by reading the assistant's tables; read
+  `INhAssistantProposalStatus.GetAsync` by the approval id and react to `expired` (AO-20, SPM-418).
+- Leaving the step of a cancelled flow to run; withdraw it with `WithdrawStepAsync` and ignore the end of the
+  step the flow withdrew (AO-22, SPM-418).
 - Reading the database or calling services in a trigger filter: it runs for every published event.
 - Deciding with `INhAssistantProposalDecisionService` for a person the channel did not authenticate,
   such as an actor id or address read from the reply itself: the service believes the person it is
@@ -3134,6 +3192,20 @@ For webhook deliveries, on both providers, post a signed delivery that starts a 
 that joins it, let the run claim both and end, and assert that delivering either again answers
 `deduplicated` with that run and starts none; do the same for two deliveries that waited while the
 agent was paused and that the resume run claimed.
+
+For a proposal's status (AO-20), on both providers, read a pending deferred proposal by id and assert its
+tool, agent, subject, run, policy and `CanBeDecided`, an unknown id and another tenant's as
+`assistant-approval-not-found`, let the policy escalate it and assert `AgentProposalEscalated` with the run and
+the object, let a lifetime pass and assert `CanBeDecided` false before the maintenance's pass, and after it
+`expired` with `AgentProposalExpired` or `AgentProposalWithdrawnAfterEscalation` (`AssistantPlacedProposalTests`,
+SPM-418). For a withdrawn step (AO-22), on both providers, withdraw a queued step and assert `withdrawn`, its run
+`cancelled` and signalled and its input dropped, a step that waits while the agent is paused and assert that the
+resume starts nothing, a started step and assert `cancelled` in the application's name, and assert
+`already-ended`, `not-found` and the audit (`AssistantAgentStepTests`, SPM-418). For the execution context
+(AO-23), assert that the executor and a task it starts read the agent, proposal and run and that nothing is
+ambient afterwards (`AssistantApplicationExecutionTests`), and that an event published inside the execution or
+the agent's tool call carries the cause that skips the agent's own change on the subject only
+(`AssistantTriggerEventFilterTests`, SPM-410).
 
 For trigger event filters, publish the agent's own change on the trigger's subject and assert
 `ignored` with `filtered` and no audit, publish the same agent's change made on another subject and a

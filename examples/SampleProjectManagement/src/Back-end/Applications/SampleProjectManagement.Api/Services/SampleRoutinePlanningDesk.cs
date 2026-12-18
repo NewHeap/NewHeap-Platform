@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NewHeap.Platform.AI.Chat;
+using NewHeap.Platform.AI.Chat.AspNet.AgentRuns;
 using NewHeap.Platform.Common.Models;
 using SampleProjectManagement.Core.Services;
 using SampleProjectManagement.DAL;
@@ -25,7 +26,32 @@ public sealed record SampleRoutineFollowUpRecord(
     Guid? FollowUpTaskId,
     string Code,
     string DecidedBy,
-    NhAssistantWithoutApprovalEvidence? WithoutApproval);
+    NhAssistantWithoutApprovalEvidence? WithoutApproval)
+{
+    /// <summary>
+    /// AO-23: the agent's approved proposal the desk executed, as the platform made it known while the desk ran
+    /// (<see cref="NhAssistantExecutionContext.Current"/>): the agent, the run, the object and whether a switch approved it.
+    /// </summary>
+    public NhAssistantExecutionContext? Execution { get; init; }
+
+    /// <summary>
+    /// AO-23: the receipts of the event the desk published about the follow-up it scheduled
+    /// (<see cref="SampleRoutineFollowUpScheduled"/>), inside the execution: a trigger whose <c>not-own-change</c>
+    /// filter recognises the agent's own change reads <c>ignored</c>.
+    /// </summary>
+    public IReadOnlyList<NhAssistantTriggerReceipt> Triggers { get; init; } = [];
+}
+
+/// <summary>
+/// AO-23: the application's event that the next occurrence of a routine task was scheduled on a project, which the
+/// planning desk publishes in-process with <c>INhAssistantAgentTriggers.PublishAsync</c> where it makes the change.
+/// It names no cause: published inside the execution of an agent's approved proposal, the platform carries the agent
+/// as its cause into the filters of the trigger event (<c>project.routine-follow-up-scheduled</c>).
+/// </summary>
+/// <param name="EventId">The event, which dedupes a repeated delivery.</param>
+/// <param name="ProjectId">The project the follow-up is scheduled on.</param>
+/// <param name="FollowUpTaskId">The new open task.</param>
+public sealed record SampleRoutineFollowUpScheduled(Guid EventId, Guid ProjectId, Guid FollowUpTaskId);
 
 /// <summary>
 /// SPM-410: the sample's planning desk, which executes approved proposals of
@@ -58,10 +84,17 @@ public sealed class SampleRoutinePlanningDesk
 /// SPM-410: hands an approved follow-up to the planning desk and reports how it ended. It runs in the
 /// background operation that executes the approved proposal, after the platform's checks.
 /// </summary>
+/// <para>
+/// AO-23: while the desk runs, the platform makes the agent and its proposal known
+/// (<see cref="NhAssistantExecutionContext.Current"/>): the desk records them with the follow-up, and the event it
+/// publishes about the follow-up carries the agent as its cause, so the task keeper's <c>not-own-change</c> filter
+/// skips the keeper's own follow-up while a follow-up scheduled any other way still starts it.
+/// </para>
 public sealed class SampleRoutineFollowUpExecutor(
     SampleRoutinePlanningDesk desk,
     SampleProjectManagementDbContext dbContext,
-    INhAssistantProposalExecutionReports reports) : INhAssistantProposalExecutor
+    INhAssistantProposalExecutionReports reports,
+    INhAssistantAgentTriggers triggers) : INhAssistantProposalExecutor
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -102,8 +135,18 @@ public sealed class SampleRoutineFollowUpExecutor(
         var followUp = new ProjectTask { Id = Guid.NewGuid(), ProjectId = task.ProjectId, Title = task.Title };
         dbContext.ProjectTasks.Add(followUp);
         await dbContext.SaveChangesAsync(cancellationToken);
-        // The application records who approved it: a person, or the switch in their place.
-        desk.Record(new SampleRoutineFollowUpRecord(handOff.ApprovalId, followUp.Id, SampleRoutinePlanningDesk.ScheduledCode, handOff.DecidedByActorId, handOff.WithoutApproval));
+        // AO-23: the event about the change, published where the change is made, inside the execution: the platform
+        // carries the keeper as its cause into the filters, so the application stamps nothing on it.
+        var receipts = await triggers.PublishAsync(
+            new SampleRoutineFollowUpScheduled(Guid.NewGuid(), task.ProjectId, followUp.Id),
+            cancellationToken);
+        // The application records who approved it: a person, or the switch in their place, and the agent's proposal
+        // it executed.
+        desk.Record(new SampleRoutineFollowUpRecord(handOff.ApprovalId, followUp.Id, SampleRoutinePlanningDesk.ScheduledCode, handOff.DecidedByActorId, handOff.WithoutApproval)
+        {
+            Execution = NhAssistantExecutionContext.Current,
+            Triggers = receipts
+        });
         var reported = await reports.ReportExecutionAsync(
             NhAssistantExecutionReport.For(handOff, NhAssistantExecutionOutcome.Completed, SampleRoutinePlanningDesk.ScheduledCode, SummaryOf(handOff, task.Title)),
             cancellationToken);
