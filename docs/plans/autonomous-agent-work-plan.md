@@ -47,7 +47,12 @@ Decided by Lars on 2026-12-17: all three as advised. Built the same day in lanes
 Proposed on 2026-12-17: the follow-ups AO-17 to AO-31 in sections G (security) and H (other). They come from what a
 consuming application had to work around while adopting AO-1 to AO-16. Decided by Lars on 2026-12-17: all as
 advised, option (a) of each and AO-26 as a fix, in the suggested order. The OAuth remainder of AO-8 gets a train of
-its own later. Not built yet.
+its own later. Built on 2026-12-18 in six lanes and two trains, verified on SQL Server and PostgreSQL with both
+sample apps built, and released: train 1 (lanes NP, IC, SW: AO-17, AO-18, AO-19, AO-21, AO-24's host source and AO-26)
+in `nuget-common` 41.5.0, `@newheap/platform-ai-chat` 0.46.0 and plugin 1.14.8; train 2 (lanes FL, PK, AD: AO-20,
+AO-22, AO-23, AO-24's mode source, AO-25 and AO-27 to AO-31) in `nuget-common` 41.6.0,
+`@newheap/platform-ai-chat` 0.47.0 and plugin 1.14.9. Every lane choice (NP, IC, SW, FL, AP, AD) is for Lars to
+review. Not checked in a browser: the changed administration views.
 
 ## Proposed decisions
 
@@ -69,21 +74,21 @@ its own later. Not built yet.
 | AO-14 | **Limits below today's values**: keep LM2 and make the floor visible. | follow-up, released |
 | AO-15 | **Sending per connection**: a send tool per connection, so approval and running alone can differ per system. | follow-up, released |
 | AO-16 | **A typed result the model can correct**: a result tool in the turn instead of only a fenced block. | follow-up, released |
-| AO-17 | **Private networks blocked for HTTP connections**, on a switch of their own. | security, decided |
-| AO-18 | **Imported rule scripts arrive as candidates** instead of going live. | security, decided |
-| AO-19 | **A rights check when a switch goes live.** | security, decided |
-| AO-20 | **A proposal's status readable without a person**, with audit kinds for expiry and withdrawal. | decided |
-| AO-21 | **Decision audit events carry the subject and run.** | decided |
-| AO-22 | **An application step can be withdrawn.** | decided |
-| AO-23 | **The executing agent is known while the application executes.** | decided |
-| AO-24 | **Per-call seams for the lowest without-approval mode and for HTTP hosts.** | decided |
-| AO-25 | **A public base address for webhook triggers.** | decided |
-| AO-26 | **The HTTP tool catalog follows changed bounds.** | decided (fix) |
-| AO-27 | **An import can let an existing agent join a package.** | decided |
-| AO-28 | **Host-own metadata stays out of an export.** | decided |
-| AO-29 | **`HashesOf` and `NhAssistantResults.CodeOf` become public.** | decided |
-| AO-30 | **The history of switches in "Ran on its own".** | decided |
-| AO-31 | **The administration's location can open a new agent and the builder.** | decided |
+| AO-17 | **Private networks blocked for HTTP connections**, on a switch of their own. | security, released 41.5.0 |
+| AO-18 | **Imported rule scripts arrive as candidates** instead of going live. | security, released 41.5.0 |
+| AO-19 | **A rights check when a switch goes live.** | security, released 41.5.0 |
+| AO-20 | **A proposal's status readable without a person**, with audit kinds for expiry and withdrawal. | released 41.6.0 |
+| AO-21 | **Decision audit events carry the subject and run.** | released 41.5.0 |
+| AO-22 | **An application step can be withdrawn.** | released 41.6.0 |
+| AO-23 | **The executing agent is known while the application executes.** | released 41.6.0 |
+| AO-24 | **Per-call seams for the lowest without-approval mode and for HTTP hosts.** | released 41.5.0 and 41.6.0 |
+| AO-25 | **A public base address for webhook triggers.** | released 41.6.0 |
+| AO-26 | **The HTTP tool catalog follows changed bounds.** | released 41.5.0 (fix) |
+| AO-27 | **An import can let an existing agent join a package.** | released 41.6.0 |
+| AO-28 | **Host-own metadata stays out of an export.** | released 41.6.0 |
+| AO-29 | **`HashesOf` and `NhAssistantResults.CodeOf` become public.** | released 41.6.0 |
+| AO-30 | **The history of switches in "Ran on its own".** | released 41.6.0 |
+| AO-31 | **The administration's location can open a new agent and the builder.** | released 41.6.0 |
 
 ## What exists and is reused
 
