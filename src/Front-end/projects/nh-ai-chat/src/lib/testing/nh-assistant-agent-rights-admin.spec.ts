@@ -274,6 +274,43 @@ describe('A person who may not change an agent\'s rights', () => {
     backend = await configure(false);
   });
 
+  it('keeps existing write selectors removable and distinguishes chat from rule proposals', async () => {
+    const { fixture, form } = await agentEditor(null);
+    const editor = fixture.componentInstance;
+    fixture.componentRef.setInput('tools', [
+      { id: 'projects.list', source: 'local', effect: 'read-only', description: 'List' },
+      { id: 'projects.archive', source: 'local', effect: 'idempotent-mutation', description: 'Archive' }
+    ]);
+    editor.toolSelectors.set(['projects.*']);
+    fixture.detectChanges();
+    const box = form.querySelectorAll<HTMLInputElement>('.catalog input')[1];
+    expect(form.querySelector('.chip.chat-unavailable')?.textContent).toContain('Read-only in chat');
+    expect(box.checked).toBeTrue();
+    expect(box.disabled).toBeTrue();
+    expect(form.textContent).toContain('Selected tools requiring Execute in chat: 1');
+    editor.toolSelectors.set(['projects.archive']);
+    fixture.detectChanges();
+    expect(box.disabled).toBeFalse();
+    expect(form.querySelector('.chip.chat-unavailable')?.textContent).toContain('Inactive in chat');
+    box.click();
+    fixture.detectChanges();
+    expect(editor.toolSelectors()).toEqual([]);
+    expect(box.disabled).toBeTrue();
+    editor.newSelector.set('projects.archive');
+    editor.addSelector();
+    expect(editor.toolSelectors()).toEqual([]);
+    editor.autonomy.set('propose');
+    fixture.detectChanges();
+    expect(box.disabled).toBeFalse();
+    expect(box.closest('li')?.title).toContain('Execute autonomy');
+    editor.addSelector();
+    editor.autonomy.set('execute');
+    fixture.detectChanges();
+    expect(form.querySelector('.chip.chat-unavailable')).toBeNull();
+    expect(box.disabled).toBeFalse();
+    expect(box.closest('li')?.title).toBe('');
+  });
+
   it('sees who the agent answers to and who approves, disabled, and still saves the other run settings', async () => {
     const { fixture, form } = await runSettingsForm('desk');
 

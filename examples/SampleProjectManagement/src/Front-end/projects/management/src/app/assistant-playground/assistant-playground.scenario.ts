@@ -902,7 +902,7 @@ export const ASSISTANT_PLAYGROUND_SCENARIO: NhAssistantMockScenario = {
         displayName: 'Deadline reviewer',
         description: "Reviews a project's deliverables and warns the project's people about one that is due soon.",
         instructions: 'Review the deliverables of the project and their deadlines.',
-        toolSelectors: ['projects.search'],
+        toolSelectors: ['projects.search', 'sample-api.project.*'],
         mcpServerIds: [],
         requiredPolicy: 'app.project.view',
         autonomy: 'observe',

@@ -284,6 +284,15 @@ export class NhAssistantAdminAgentEditorComponent {
     }
     return this.submitted() && this.assetMissing() ? { code: 'required' } : null;
   });
+  protected readonly selectorBlocked = computed(() => {
+    const selector = this.newSelector().trim();
+    return selector.length > 0 && this.tools().some(tool => tool.id === selector && this.cannotSelect(tool));
+  });
+
+  protected cannotSelect(tool: ToolCatalogEntry): boolean {
+    return tool.effect !== 'read-only' && (this.autonomy() === 'observe' || this.autonomy() === 'explain');
+  }
+
   readonly selectorInvalid = computed(() => this.newSelector().trim().length > 0 && !selectorPattern.test(this.newSelector().trim()));
   /**
    * The application's own object types, by name; the platform's types, such as the whole
@@ -351,8 +360,24 @@ export class NhAssistantAdminAgentEditorComponent {
     return this.tools().filter(tool => !filter ||
       tool.id.toLowerCase().includes(filter) || tool.description.toLowerCase().includes(filter));
   });
-  readonly matchCount = computed(() => this.tools()
-    .filter(tool => this.toolSelectors().some(selector => nhAssistantSelectorMatches(tool.id, selector))).length);
+  private readonly matchedTools = computed(() => this.tools()
+    .filter(tool => this.toolSelectors().some(selector => nhAssistantSelectorMatches(tool.id, selector))));
+  readonly matchCount = computed(() => this.matchedTools().length);
+  protected readonly chatWarnings = computed(() => {
+    const warnings = new Map<string, string>();
+    if (this.autonomy() !== 'execute') {
+      for (const selector of this.toolSelectors()) {
+        const matches = this.matchedTools().filter(tool => nhAssistantSelectorMatches(tool.id, selector));
+        if (matches.some(tool => tool.effect !== 'read-only')) {
+          warnings.set(selector, matches.some(tool => tool.effect === 'read-only')
+            ? 'nh-assistant.admin.agent-editor.chat-partial'
+            : 'nh-assistant.admin.agent-editor.chat-blocked');
+        }
+      }
+    }
+    return warnings;
+  });
+  protected readonly changingMatches = computed(() => this.matchedTools().filter(tool => tool.effect !== 'read-only').length);
 
   constructor() {
     startNhAssistantAdminTranslations();
@@ -381,7 +406,7 @@ export class NhAssistantAdminAgentEditorComponent {
 
   addSelector(): void {
     const selector = this.newSelector().trim();
-    if (selector.length === 0 || this.selectorInvalid()) {
+    if (selector.length === 0 || this.selectorInvalid() || this.selectorBlocked()) {
       return;
     }
 

@@ -226,6 +226,19 @@ textarea.large {
   font-family: var(--nha-mono);
   font-size: 12px;
 
+  &.chat-unavailable {
+    color: var(--nha-text-muted);
+    border-style: dashed;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .chat-status {
+    padding-inline: 5px;
+    font-family: var(--nha-font);
+    font-weight: 600;
+  }
+
   button {
     @include tokens.icon-button;
     width: 26px;
@@ -266,6 +279,19 @@ textarea.large {
 
     &:hover {
       background: var(--nha-surface);
+    }
+  }
+
+  .chat-unavailable {
+    color: var(--nha-text-muted);
+
+    label:has(input:disabled) {
+      cursor: not-allowed;
+    }
+
+    .chat-reason {
+      flex-basis: 100%;
+      font-weight: 600;
     }
   }
 

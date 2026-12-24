@@ -394,7 +394,12 @@ error codes. Agents created by an administrator carry literal text in those fiel
 which the panel shows as is. The administration also reads
 `nh-assistant.agents.<agentId>.skills.<skillId>.name` and `.description` for skills (otherwise
 a readable form of the skill id and the description from code) and `nh-assistant.policies.<policy>`
-for the policy an agent requires (otherwise the policy as it is named in code). Its agent editor
+for the policy an agent requires (otherwise the policy as it is named in code).
+A matching selector alone does not grant chat access. In Build, Tools marks changes as unavailable
+in direct chat below Execute, including wildcard matches. Observe and Explain disable new write
+checkboxes. Propose and Simulate can still select changes for rules. Save or cancel the current
+edit before changing autonomy under Guardrails, Access. The server still checks permissions.
+The agent editor
 shows the translations of an agent in code and sends the keys back unless the administrator
 changes the text. Every place that names an agent, the editor's title, the agent list, the run
 configuration and the package dialogs included, shows an agent in code by its translated
@@ -1705,9 +1710,9 @@ shows its source with the reason (SPM-336).
   - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.html](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.html)
 - SPM-253 — Assistant administration and preferences UI
   - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.routes.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.routes.ts)
+  - [../../src/Front-end/projects/nh-ai-chat/admin/src/agents/nh-assistant-admin-agent-editor.component.html](../../examples/SampleProjectManagement/../../src/Front-end/projects/nh-ai-chat/admin/src/agents/nh-assistant-admin-agent-editor.component.html)
+  - [../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-rights-admin.spec.ts](../../examples/SampleProjectManagement/../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-rights-admin.spec.ts)
   - [src/Front-end/projects/management/src/app/assistant-playground/assistant-admin-page.component.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-admin-page.component.ts)
-  - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.ts)
-  - [src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts](../../examples/SampleProjectManagement/src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts)
 - SPM-264 — Assistant Web Push notifications for longer turns
   - [src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantCollaboration.cs](../../examples/SampleProjectManagement/src/Back-end/Applications/SampleProjectManagement.Api/Composition/SampleAssistantCollaboration.cs)
   - [src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantCollaborationSamplesTests.cs](../../examples/SampleProjectManagement/src/Back-end/Tests/SampleProjectManagement.Core.Tests/AssistantCollaborationSamplesTests.cs)

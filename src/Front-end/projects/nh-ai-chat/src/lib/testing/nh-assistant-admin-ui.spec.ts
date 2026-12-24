@@ -569,6 +569,10 @@ describe('NhAssistantAdminAgentsComponent', () => {
     await settle(fixture);
     const tools = page.querySelector('[data-build-section="tools"]') as HTMLElement;
     const catalog = Array.from(tools.querySelectorAll('.catalog input[type="checkbox"]')) as HTMLInputElement[];
+    expect(catalog[0].disabled).toBeFalse();
+    expect(catalog[1].disabled).toBeTrue();
+    expect(catalog[1].closest('li')?.title).toContain('Execute autonomy');
+    expect(page.querySelector('[data-guardrails-access]')?.textContent).toContain('Save or cancel your changes in Tools');
     catalog[0].click();
     const server = Array.from(tools.querySelectorAll('fieldset .check input[type="checkbox"]')).pop() as HTMLInputElement;
     server.click();
@@ -581,6 +585,7 @@ describe('NhAssistantAdminAgentsComponent', () => {
     expect(requestBodies('PUT', 'admin/mcp-servers/files/agents/support-agent').length).toBe(1);
     expect(tools.querySelector('[data-tools-summary]')?.textContent).toContain('sample-api.project.list');
     expect(tools.querySelector('[data-agent-servers]')?.textContent).toContain('Files');
+    expect((page.querySelector('[data-edit-section="access"]') as HTMLButtonElement).disabled).toBeFalse();
   });
 
   it('creates an agent that works with a model profile of the run catalog', async () => {
