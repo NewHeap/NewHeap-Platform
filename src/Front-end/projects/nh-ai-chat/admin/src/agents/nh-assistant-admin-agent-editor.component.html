@@ -416,6 +416,9 @@
       [attr.aria-describedby]="fieldError('toolSelectors') ? id + '-tool-selectors-error' : null">
       <legend>{{ 'nh-assistant.admin.agent-editor.tool-selectors' | translate }}<nh-assistant-package-locked-mark [lock]="lockOf('toolSelectors')" /></legend>
       <p class="muted">{{ 'nh-assistant.admin.agent-editor.tool-selectors-hint' | translate }}</p>
+      @if (autonomy() !== 'execute' && changingMatches() > 0) {
+        <p class="hint" role="status">{{ 'nh-assistant.admin.agent-editor.chat-unavailable' | translate: { count: changingMatches() } }}</p>
+      }
       @if (fieldError('toolSelectors'); as key) {
         <p class="field-error" [id]="id + '-tool-selectors-error'"><nh-assistant-icon name="warning" />{{ key | translate }}</p>
       }
@@ -425,8 +428,13 @@
       } @else {
         <ul class="chips">
           @for (selector of toolSelectors(); track selector) {
-            <li class="chip">
+            @let warning = chatWarnings().get(selector);
+            <li class="chip" [class.chat-unavailable]="warning"
+                [attr.title]="warning ? ('nh-assistant.admin.agent-editor.chat-requires-execute' | translate) : null">
               <span>{{ selector }}</span>
+              @if (warning) {
+                <span class="chat-status">{{ warning | translate }}</span>
+              }
               <button
                 type="button"
                 [attr.aria-label]="'nh-assistant.admin.agent-editor.remove-selector' | translate: { selector: selector }"
@@ -451,10 +459,14 @@
           [value]="newSelector()"
           (input)="newSelector.set(value($event))"
           (keydown)="onSelectorKeydown($event)" />
-        <button class="secondary" type="button" [disabled]="newSelector().trim().length === 0 || selectorInvalid()" (click)="addSelector()">
+        <button class="secondary" type="button" [disabled]="newSelector().trim().length === 0 || selectorInvalid() || selectorBlocked()" (click)="addSelector()">
           <nh-assistant-icon name="plus" />{{ 'nh-assistant.admin.agent-editor.add-selector' | translate }}
         </button>
       </div>
+
+      @if (selectorBlocked()) {
+        <p class="hint" role="status">{{ 'nh-assistant.admin.agent-editor.chat-requires-execute' | translate }}</p>
+      }
 
       <div class="field">
         <label class="label" [for]="id + '-catalog-filter'">{{ 'nh-assistant.admin.agent-editor.catalog' | translate }}</label>
@@ -466,17 +478,22 @@
           (input)="catalogFilter.set(value($event))" />
         <ul class="catalog" [attr.aria-label]="'nh-assistant.admin.agent-editor.catalog' | translate">
           @for (tool of filteredTools(); track tool.id) {
-            <li>
+            @let unavailable = tool.effect !== 'read-only' && autonomy() !== 'execute';
+            @let reason = 'nh-assistant.admin.agent-editor.chat-requires-execute' | translate;
+            <li [class.chat-unavailable]="unavailable" [attr.title]="unavailable ? reason : null">
               <label>
                 <input
                   type="checkbox"
                   [checked]="isSelected(tool.id) || isCovered(tool.id)"
-                  [disabled]="isCovered(tool.id)"
+                  [disabled]="isCovered(tool.id) || (cannotSelect(tool) && !isSelected(tool.id))"
                   (change)="toggleTool(tool.id, checked($event))" />
                 <span class="tool-id">{{ tool.id }}</span>
                 <span class="badge">{{ 'nh-assistant.admin.source.' + tool.source | translate }}</span>
                 <span class="badge" [class.warning]="tool.effect !== 'read-only'">{{ 'nh-assistant.admin.effect.' + tool.effect | translate }}</span>
                 <span class="muted">{{ tool.description }}</span>
+                @if (unavailable) {
+                  <span class="chat-reason">{{ reason }}</span>
+                }
               </label>
             </li>
           } @empty {

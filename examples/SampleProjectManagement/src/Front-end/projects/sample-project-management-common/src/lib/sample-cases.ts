@@ -3901,6 +3901,8 @@ export const SAMPLE_CASES: readonly SampleCase[] = [
     "implementation": "implemented",
     "evidence": [
       "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.routes.ts",
+      "../../src/Front-end/projects/nh-ai-chat/admin/src/agents/nh-assistant-admin-agent-editor.component.html",
+      "../../src/Front-end/projects/nh-ai-chat/src/lib/testing/nh-assistant-agent-rights-admin.spec.ts",
       "src/Front-end/projects/management/src/app/assistant-playground/assistant-admin-page.component.ts",
       "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.component.ts",
       "src/Front-end/projects/management/src/app/assistant-playground/assistant-playground.scenario.ts",

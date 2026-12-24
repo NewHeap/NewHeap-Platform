@@ -427,6 +427,9 @@
     @if (tools().length > 0) {
       <dt>{{ 'nh-assistant.admin.agent-editor.catalog' | translate }}</dt>
       <dd data-matched-tools>{{ 'nh-assistant.admin.agent-page.build.tools.matched' | translate: { count: matchedTools().length, changing: changingTools() } }}</dd>
+      @if (current.autonomy !== 'execute' && changingTools() > 0) {
+        <dd class="muted">{{ 'nh-assistant.admin.agent-editor.chat-unavailable' | translate: { count: changingTools() } }}</dd>
+      }
     }
     <dt>{{ 'nh-assistant.admin.agent-editor.mcp-servers' | translate }}</dt>
     <dd data-agent-servers>
@@ -481,6 +484,9 @@
         </button>
       }
     </div>
+    @if (editing() && editing() !== 'access') {
+      <p class="muted" role="status">{{ 'nh-assistant.admin.agent-editor.finish-edit' | translate: { section: ('nh-assistant.admin.agent-page.build.sections.' + editing() | translate) } }}</p>
+    }
     @if (editing() === 'access') {
       <nh-assistant-admin-agent-editor
         [agent]="current"
