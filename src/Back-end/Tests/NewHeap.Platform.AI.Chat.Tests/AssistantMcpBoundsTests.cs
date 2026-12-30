@@ -185,6 +185,8 @@ public sealed class AssistantMcpBoundsTests(AssistantDatabaseFixture database) :
     [InlineData("MaxToolListPages", 1_001)]
     [InlineData("MaxTools", 0)]
     [InlineData("MaxTools", 10_001)]
+    [InlineData("MaxToolResultBytes", 1_024)]
+    [InlineData("MaxToolResultBytes", 17 * 1024 * 1024)]
     public async Task Startup_fails_for_a_bound_out_of_its_range(string option, int value)
     {
         await using var host = await CreateHostAsync(AssistantTestProvider.PostgreSql, new InMemoryMcpServers(), mcp =>
@@ -196,6 +198,9 @@ public sealed class AssistantMcpBoundsTests(AssistantDatabaseFixture database) :
                     break;
                 case "MaxToolListPages":
                     mcp.MaxToolListPages = value;
+                    break;
+                case "MaxToolResultBytes":
+                    mcp.MaxToolResultBytes = value;
                     break;
                 default:
                     mcp.MaxTools = value;

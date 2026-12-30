@@ -217,6 +217,10 @@ public static class SampleAssistantComposition
                 mcp.MaxResponseBytes = 16 * 1024 * 1024;
                 mcp.MaxToolListPages = 20;
                 mcp.MaxTools = 500;
+                // SPM-251: a read-only tool of a connected server may return 128 KiB instead of 64, as
+                // JSON of the whole result. Every call tells the server the limit, so one that reads
+                // com.newheap/max-result-bytes answers with what fits. A mutation keeps 64 KiB.
+                mcp.MaxToolResultBytes = 128 * 1024;
                 // SPM-299: OAuth servers need the public address of the assistant's callback,
                 // <prefix>/mcp/oauth/callback, and the origins of the pages that start an
                 // authorization. The sample reads them from NewHeap:AI:Assistant:Mcp:OAuth

@@ -128,6 +128,14 @@ public sealed partial class NhAiMcpRequestMetadata
     public const int MaxEntries = 8;
     public const int MaxKeyLength = 128;
 
+    /// <summary>
+    /// The key every call of an imported tool carries: the <see cref="NhAiMcpImportedToolPolicy.MaxResultBytes"/>
+    /// of the tool, a number of bytes of the whole result as JSON. The importer refuses a larger result, so
+    /// a server that knows the key answers with what fits instead. The importer sets it itself, over what an
+    /// invocation binder gives for it. It is a size only and names nobody.
+    /// </summary>
+    public const string MaxResultBytesKey = "com.newheap/max-result-bytes";
+
     private readonly Dictionary<string, JsonNode> _entries = new(StringComparer.Ordinal);
 
     public IReadOnlyDictionary<string, JsonNode> Entries => _entries;

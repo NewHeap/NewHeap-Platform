@@ -501,6 +501,12 @@ assistant does not know answers `NhAssistantHttpStatuses.UnknownCodeStatus` (`40
   `MaxToolListPages` (20, up to 1,000) and `MaxTools` (500, up to 10,000), beyond which the server is
   not connected and a sync stores no tool (`assistant-mcp-tool-list-too-large`); all are checked at
   start. Raise `MaxResponseBytes` with `MaxFileTokensPerTurn` for readers whose text is longer.
+  `MaxToolResultBytes` (64 KiB, up to 16 MiB) is what one result of a read-only tool may be, as JSON of
+  the whole result, where a structured answer usually counts twice; above it the call fails with
+  `ai-tool-result-too-large`, and a tool that changes something keeps 64 KiB. The server reads the limit
+  from `_meta` `com.newheap/max-result-bytes` (`nh-ai-mcp-imports`). Raise it for servers with long texts,
+  no further than one model call of the profiles in use may read. A result longer than
+  `MaxStoredJsonCharacters` reaches the model whole once and is cut in the stored history.
   Secrets for `bearer`, `api-key` and `basic` are protected with ASP.NET Data Protection and never
   returned (`hasSecret`), logged or audited, and serve only the destination they were entered for:
   a change of the URL's origin (scheme, host or port), of the authentication mode or of the `api-key`

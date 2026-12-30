@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using NewHeap.Platform.AI.Chat.AspNet.Mcp;
 using NewHeap.Platform.AI.Chat.Entities;
 using NewHeap.Platform.AI.Chat.Persistence;
@@ -74,6 +76,40 @@ public sealed class AssistantMcpTests(AssistantDatabaseFixture database) : IClas
 
         Assert.Equal(NhAssistantToolCallStatuses.Succeeded, resumed.Single<NhAssistantToolCompletedEvent>().Status);
         Assert.Equal(["reschedule"], servers.Calls);
+    }
+
+    /// <summary>
+    /// <see cref="NhAssistantMcpOptions.MaxToolResultBytes"/> is how large a result of a read-only tool may
+    /// be: a result above the default of 64 KiB fails its call, and comes through once the host allows it.
+    /// The server is told the limit with every call. A tool that changes something keeps 64 KiB, so the
+    /// contract its approvals are bound to stays the same.
+    /// </summary>
+    [Theory]
+    [InlineData(64 * 1024, false)]
+    [InlineData(256 * 1024, true)]
+    public async Task A_read_only_tool_may_return_as_much_as_the_host_allows(int maxResultBytes, bool succeeds)
+    {
+        var model = new NhAiScriptedChatClient()
+            .RespondWithFunctionCall(LookupFunction, new { order = "A-100" })
+            .RespondWithText("Order A-100 has a long history.")
+            .RespondWithFunctionCall(RescheduleFunction, new { order = "A-100", day = "Friday" })
+            .RespondWithText("Order A-100 moved to Friday.");
+        var limits = new System.Collections.Concurrent.ConcurrentQueue<(string Tool, int Limit)>();
+        var servers = new InMemoryMcpServers();
+        servers.Register(ServerUrl, () => servers.PlanningTools().Select(tool => (McpServerTool)new LimitReadingTool(tool, limits, new string('h', 100_000))).ToList());
+        await using var host = await CreateHostAsync(model, servers, configureMcp: mcp => mcp.MaxToolResultBytes = maxResultBytes);
+        await ConnectPlanningServerAsync(host);
+        await UpdateToolAsync(host, "Lookup_Order", enabled: true, NhAssistantMcpToolEffects.ReadOnly);
+        await UpdateToolAsync(host, "reschedule", enabled: true, NhAssistantMcpToolEffects.Mutation);
+        var conversation = await host.CreateConversationAsync();
+
+        var read = await host.SendAsync(conversation.Id, "What happened with order A-100?");
+        var approval = (await host.SendAsync(conversation.Id, "Move order A-100 to Friday.")).Single<NhAssistantApprovalRequiredEvent>().Approval;
+        await host.DecideAsync(conversation.Id, approval, approve: true);
+
+        var completed = read.Single<NhAssistantToolCompletedEvent>();
+        Assert.Equal(succeeds ? NhAssistantToolCallStatuses.Succeeded : NhAssistantToolCallStatuses.Failed, completed.Status);
+        Assert.Equal([("Lookup_Order", maxResultBytes), ("reschedule", 64 * 1024)], limits);
     }
 
     [Fact]
@@ -557,7 +593,8 @@ public sealed class AssistantMcpTests(AssistantDatabaseFixture database) : IClas
         InMemoryMcpServers? mcpFactory,
         IReadOnlyList<string>? forwardHosts = null,
         IReadOnlyList<string>? allowedHosts = null,
-        Action<IServiceCollection>? configure = null)
+        Action<IServiceCollection>? configure = null,
+        Action<NhAssistantMcpOptions>? configureMcp = null)
     {
         return AssistantTestHost.CreateAsync(
             database,
@@ -575,6 +612,7 @@ public sealed class AssistantMcpTests(AssistantDatabaseFixture database) : IClas
             {
                 mcp.RequireHttps = true;
                 mcp.ForwardUserTokenHosts = forwardHosts?.ToList() ?? [];
+                configureMcp?.Invoke(mcp);
                 mcp.AllowedHosts = allowedHosts?.ToList() ?? [];
             }));
     }
@@ -605,6 +643,26 @@ public sealed class AssistantMcpTests(AssistantDatabaseFixture database) : IClas
     {
         var result = await WithAdministrationAsync(host, administration => administration.ListToolsAsync("planning", CancellationToken.None));
         return result.Data!;
+    }
+
+    /// <summary>
+    /// A tool that notes the result limit it was told and, when it only reads, answers with a long text.
+    /// </summary>
+    private sealed class LimitReadingTool(
+        McpServerTool inner,
+        System.Collections.Concurrent.ConcurrentQueue<(string Tool, int Limit)> limits,
+        string history) : DelegatingMcpServerTool(inner)
+    {
+        public override async ValueTask<CallToolResult> InvokeAsync(
+            RequestContext<CallToolRequestParams> request,
+            CancellationToken cancellationToken = default)
+        {
+            limits.Enqueue((ProtocolTool.Name, request.Params!.Meta![NhAiMcpRequestMetadata.MaxResultBytesKey]!.GetValue<int>()));
+            var result = await base.InvokeAsync(request, cancellationToken);
+            return ProtocolTool.Annotations?.ReadOnlyHint == true
+                ? new CallToolResult { Content = [new TextContentBlock { Text = history }] }
+                : result;
+        }
     }
 
     private static async Task ConnectPlanningServerAsync(AssistantTestHost host)

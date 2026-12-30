@@ -84,6 +84,14 @@ the tool contract that approvals bind to, and a failed binding stops the call
 with an audited result code. Metadata is provenance, not authorization: the
 remote server keeps its own credentials and scope checks.
 
+Every call also carries the tool's `MaxResultBytes` as the number `com.newheap/max-result-bytes`
+(`NhAiMcpRequestMetadata.MaxResultBytesKey`), with a binder and without one, and over what a binder gives
+for that key. The importer refuses a larger result with `ai-tool-result-too-large`, after the server did
+its work, so a server you own should read the key and answer with what fits: fewer rows and a next
+page, or a text that says how much of it is missing. Measure the whole `CallToolResult` as JSON, in which
+a structured answer usually stands twice. Treat the number as a hint of the caller: clamp it to bounds of
+your own, and fall back to 64 KiB without it.
+
 The assistant's own binder is one such binder: `AddMcpContextBinding` registers it for a server id
 and remote name, and a code-owned import opts in with `InvocationBinderId =
 NhAssistantMcpContext.BinderId`. A consultation turn offers no administrator-connected MCP tools,

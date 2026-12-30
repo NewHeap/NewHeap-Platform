@@ -539,7 +539,7 @@ internal sealed class NhAiGovernedMcpClientFunction(
             remoteArguments,
             async (context, invocationCancellationToken) =>
             {
-                RequestOptions? requestOptions = null;
+                var meta = new JsonObject();
                 if (binder is not null)
                 {
                     // Runs after every invoker check, so only an authorized, approved call is bound.
@@ -557,8 +557,12 @@ internal sealed class NhAiGovernedMcpClientFunction(
                     {
                         return TaskResult<CallToolResult>.Failed(bound);
                     }
-                    requestOptions = new RequestOptions { Meta = bound.Data };
+                    meta = bound.Data ?? meta;
                 }
+
+                // How much this call may return, so a server can answer with what fits.
+                meta[NhAiMcpRequestMetadata.MaxResultBytesKey] = imported.Descriptor.MaxResultBytes;
+                var requestOptions = new RequestOptions { Meta = meta };
                 CallToolResult? result;
                 using (NhAiMcpCallContext.Enter(imported.ServerId, imported.Policy.RemoteName, imported.Descriptor, context))
                 {
@@ -597,7 +601,7 @@ internal sealed class NhAiGovernedMcpClientFunction(
     /// </summary>
     private async Task<CallToolResult?> CallRemoteAsync(
         IReadOnlyDictionary<string, object?> remoteArguments,
-        RequestOptions? requestOptions,
+        RequestOptions requestOptions,
         CancellationToken cancellationToken)
     {
         for (var round = 0; ; round++)

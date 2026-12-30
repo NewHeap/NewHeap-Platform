@@ -316,6 +316,24 @@ public sealed class NhAssistantMcpOptions
     /// </summary>
     public int MaxTools { get; set; } = 500;
 
+    /// <summary>The smallest <see cref="MaxToolResultBytes"/>.</summary>
+    internal const int MinToolResultBytes = 64 * 1024;
+
+    /// <summary>The largest <see cref="MaxToolResultBytes"/>.</summary>
+    internal const int MaxToolResultBytesLimit = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// The largest result a read-only tool of a connected server may give, in bytes of the whole result
+    /// as JSON, where a structured answer usually counts twice, as structure and as text: 64 KiB by
+    /// default, from 64 KiB to 16 MiB (<c>NewHeap:AI:Assistant:Mcp:MaxToolResultBytes</c>). A larger
+    /// result fails its call with <c>ai-tool-result-too-large</c>. Every call tells the server the limit
+    /// in its <c>_meta</c> as <c>com.newheap/max-result-bytes</c>, so a server that knows the key answers
+    /// with what fits. A tool that changes something keeps 64 KiB, because the limit is part of the
+    /// contract its approvals are bound to. The model reads what a tool returns, so raise it no further
+    /// than the context of the models in use holds.
+    /// </summary>
+    public int MaxToolResultBytes { get; set; } = 64 * 1024;
+
     /// <summary>
     /// The lifetime of a delegated NewHeap token that a headless run sends to a
     /// <c>forward-user-token</c> server for the person it acts for: 2 minutes by default, at most 5.
@@ -389,6 +407,11 @@ public sealed class NhAssistantMcpOptions
         {
             throw new InvalidOperationException(
                 "NewHeap:AI:Assistant:Mcp:MaxTools must be from 1 to 10,000.");
+        }
+        if (MaxToolResultBytes is < MinToolResultBytes or > MaxToolResultBytesLimit)
+        {
+            throw new InvalidOperationException(
+                "NewHeap:AI:Assistant:Mcp:MaxToolResultBytes must be from 64 KiB to 16 MiB.");
         }
         if (UnreachableRetryDelay < TimeSpan.Zero || UnreachableRetryDelay > MaxUnreachableRetryDelay)
         {
@@ -478,6 +501,14 @@ public sealed class NhAssistantMcpOptions
     internal int BoundedMaxTools()
     {
         return Math.Clamp(MaxTools, 1, MaxToolsLimit);
+    }
+
+    /// <summary>
+    /// <see cref="MaxToolResultBytes"/> within its range, also after a change at runtime.
+    /// </summary>
+    internal int BoundedMaxToolResultBytes()
+    {
+        return Math.Clamp(MaxToolResultBytes, MinToolResultBytes, MaxToolResultBytesLimit);
     }
 
     /// <summary>

@@ -69,6 +69,31 @@ public sealed class NhAiMcpInvocationBinderTests
         Assert.Equal(plain.Descriptor.SchemaHash, bound.Descriptor.SchemaHash);
     }
 
+    /// <summary>
+    /// Every call tells the server how large its result may be, with a binder and without one, so the
+    /// server can answer with what fits. What a binder gives for the key never replaces the limit.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Every_call_carries_the_result_limit_of_the_tool(bool binds)
+    {
+        await using var probe = await Probe.StartAsync(policy => policy with
+        {
+            InvocationBinderId = binds ? "research-context" : null,
+            MaxResultBytes = 200_000
+        });
+        probe.Binder.ResultLimit = 5;
+
+        var result = await probe.InvokeAsync(new AIFunctionArguments { ["question"] = "Status?" });
+
+        Assert.True(Succeeded(result));
+        var meta = Assert.Single(probe.Remote.Calls).Meta!;
+        Assert.Equal(200_000, meta["com.newheap/max-result-bytes"]!.GetValue<int>());
+        Assert.Equal(binds, meta.ContainsKey(MetaKey));
+        Assert.True(NhAiMcpRequestMetadata.IsValidKey(NhAiMcpRequestMetadata.MaxResultBytesKey));
+    }
+
     [Fact]
     public async Task A_policy_cannot_name_a_binder_that_is_not_registered_for_its_server_and_tool()
     {
@@ -215,6 +240,8 @@ public sealed class NhAiMcpInvocationBinderTests
 
         public string? Padding { get; set; }
 
+        public int? ResultLimit { get; set; }
+
         public string? Failure { get; set; }
 
         public Exception? Exception { get; set; }
@@ -237,7 +264,12 @@ public sealed class NhAiMcpInvocationBinderTests
             {
                 json["padding"] = Padding;
             }
-            return ValueTask.FromResult(TaskResult<NhAiMcpRequestMetadata>.Succeeded(NhAiMcpRequestMetadata.Create(MetaKey, json)));
+            var metadata = NhAiMcpRequestMetadata.Create(MetaKey, json);
+            if (ResultLimit is { } limit)
+            {
+                metadata.Add(NhAiMcpRequestMetadata.MaxResultBytesKey, limit);
+            }
+            return ValueTask.FromResult(TaskResult<NhAiMcpRequestMetadata>.Succeeded(metadata));
         }
     }
 

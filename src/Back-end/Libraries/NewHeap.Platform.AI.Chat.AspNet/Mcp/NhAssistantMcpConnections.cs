@@ -1259,6 +1259,7 @@ internal sealed partial class NhAssistantMcpToolSource(
         var storedBinders = new List<NhAiMcpInvocationBinderRegistration>();
         NhAssistantMcpLinkView? stored = null;
         var allowAgentGrant = AllowsHeadlessUse(server);
+        var maxResultBytes = options.CurrentValue.Mcp.BoundedMaxToolResultBytes();
         foreach (var (tool, remote, localName) in candidates)
         {
             if (sharedNames.Contains(localName))
@@ -1321,6 +1322,8 @@ internal sealed partial class NhAssistantMcpToolSource(
                 Idempotency = readOnly ? NhAiIdempotencySupport.None : NhAiIdempotencySupport.Required,
                 DataClassification = NhAiDataClassification.Internal,
                 InvocationBinderId = bound ? NhAssistantMcpContextBinder.BinderId : null,
+                // A mutation keeps the importer's own limit: its approvals are bound to its contract.
+                MaxResultBytes = readOnly ? maxResultBytes : NhAssistantMcpOptions.MinToolResultBytes,
                 // An organization credential that an administrator allowed in headless turns may serve
                 // an agent through a code grant; a person's credential never does.
                 AllowAgentGrant = allowAgentGrant
